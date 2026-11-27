@@ -225,7 +225,9 @@ class ProductCategoryViewSet(BaseModelViewSet):
         qs = super().get_queryset()
         keyword = self.request.query_params.get('keyword')
         if keyword:
-            qs = qs.filter(name__icontains=keyword)
+            qs = qs.filter(
+                Q(name__icontains=keyword) |
+                Q(description__icontains=keyword))
         return qs.order_by('name')
 
     @action(detail=False, methods=['post'], url_path='batch')

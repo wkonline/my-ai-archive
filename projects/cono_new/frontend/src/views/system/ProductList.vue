@@ -1,12 +1,38 @@
 <template>
   <div>
-    <el-card shadow="never" class="toolbar-card">
-      <div class="toolbar-row">
+    <div class="page-head">
+      <h2>产品管理</h2>
+      <div class="page-actions">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增型号</el-button>
-        <span class="spacer"></span>
-        <el-input v-model="search" placeholder="产品名称或型号..." clearable style="width:260px" @keyup.enter="onSearch">
-          <template #append><el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon></el-button></template>
-        </el-input>
+      </div>
+    </div>
+
+    <el-card shadow="never" class="filter-card">
+      <template #header>
+        <div class="filter-head">
+          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
+          <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
+        </div>
+      </template>
+      <div class="filter-body">
+        <el-form inline @submit.prevent="onSearch">
+          <el-form-item label="产品名称">
+            <el-select v-model="filterCategory" placeholder="全部分类" clearable filterable style="width:190px">
+              <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="仓库">
+            <el-select v-model="filterWarehouse" placeholder="全部仓库" clearable filterable style="width:160px">
+              <el-option v-for="w in warehouses" :key="w.id" :label="w.name" :value="w.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="型号/描述">
+            <el-input v-model="search" placeholder="产品型号或描述关键词" clearable style="width:200px" @keyup.enter="onSearch" @clear="onSearch" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon>&nbsp;查询</el-button>
+          </el-form-item>
+        </el-form>
       </div>
     </el-card>
 
@@ -39,7 +65,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Search, List, Edit, Delete, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -50,12 +76,18 @@ const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
 const search = ref('')
+const filterCategory = ref(null)
+const filterWarehouse = ref(null)
+const categories = ref([])
+const warehouses = ref([])
 const stats = ref({})
 const fetchList = async () => {
   loading.value = true
   try {
     const params = { page: page.value }
     if (search.value) params.keyword = search.value
+    if (filterCategory.value) params.productcategory = filterCategory.value
+    if (filterWarehouse.value) params.warehouse = filterWarehouse.value
     const data = await request.get('/product/', { params })
     list.value = (data.results || data).map((item, idx) => ({ ...item, order_number: (page.value - 1) * 50 + idx + 1 }))
     total.value = data.count || list.value.length
@@ -69,7 +101,24 @@ const fetchStats = async () => {
   } catch {}
 }
 
+const fetchOptions = async () => {
+  try {
+    const [c, w] = await Promise.all([
+      request.get('/productcategory/?page_size=500', { silent: true }),
+      request.get('/warehouse/?page_size=500', { silent: true }),
+    ])
+    categories.value = c.results || c || []
+    warehouses.value = w.results || w || []
+  } catch {}
+}
+
 const onSearch = () => { page.value = 1; fetchList() }
+const resetFilter = () => {
+  search.value = ''
+  filterCategory.value = null
+  filterWarehouse.value = null
+  onSearch()
+}
 const openAdd = () => { if (!requirePerm(['product_add'], '新增产品')) return; router.push('/product/new') }
 const openEdit = (row) => { if (!requirePerm(['product_edit'], '编辑产品')) return; router.push(`/product/edit/${row.id}`) }
 const handleDelete = async (row) => {
@@ -86,12 +135,12 @@ const handleDelete = async (row) => {
   }
 }
 
-onMounted(() => { fetchList(); fetchStats() })
+onMounted(() => { fetchList(); fetchStats(); fetchOptions() })
 </script>
 <style scoped>
-.toolbar-card { margin-bottom: 12px; }
-.toolbar-row { display: flex; align-items: center; gap: 8px; }
-.spacer { flex: 1; }
+.filter-head { display: flex; align-items: center; justify-content: space-between; }
+.filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.filter-body { padding-top: 4px; }
 .stats-row { margin-bottom: 12px; }
 .stat-card { text-align: center; }
 .stat-value { font-size: 24px; font-weight: 700; color: #0078e0; }
