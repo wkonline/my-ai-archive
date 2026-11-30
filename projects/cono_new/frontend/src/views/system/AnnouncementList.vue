@@ -56,7 +56,7 @@
         <el-table-column label="发布时间" width="150">
           <template #default="{ row }">{{ formatTime(row.publish_time) }}</template>
         </el-table-column>
-        <el-table-column label="操作" class-name="op-cell" width="230" fixed="right">
+        <el-table-column label="操作" class-name="op-cell" width="230" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)">
               <el-icon><Edit /></el-icon>&nbsp;编辑

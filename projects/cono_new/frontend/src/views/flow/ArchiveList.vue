@@ -71,7 +71,7 @@
             {{ row.customer_name ? `客户：${row.customer_name}` : row.location_type_display }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" class-name="op-cell" width="230" fixed="right">
+        <el-table-column label="操作" class-name="op-cell" width="230" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
             <el-button v-if="row.status === 3" class="op-btn op-success" size="small" @click="markStocked(row)">

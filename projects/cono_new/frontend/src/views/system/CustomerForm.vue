@@ -93,7 +93,7 @@
               <el-input v-model="row.remark" placeholder="选填" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="76" align="center">
+          <el-table-column label="操作" width="76" align="center" :show-overflow-tooltip="false">
             <template #default="{ $index }">
               <el-button class="op-btn op-delete" size="small" @click="removeContact($index)">删除</el-button>
             </template>
