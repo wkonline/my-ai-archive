@@ -15,6 +15,7 @@ from api.core.serializers.common import (
 from api.core.views.base import BaseModelViewSet
 from api.core.permissions import permission_catalog
 from cono.tools.auth_profile import canonical_menus
+from cono.tools.password import generate_password, hash_password
 
 
 class DepartmentViewSet(BaseModelViewSet):
@@ -35,6 +36,10 @@ class UserViewSet(BaseModelViewSet):
     action_permission_codes = {
         'me': [], 'update_profile': [], 'profile_options': [], 'options': [],
         'permission': ['auth_user_permission'],
+        # 重置密码只允许管理员：user_reset 权限码在库里由 upkeeper 等角色持有，
+        # 若按权限码放行，这些账号就能重置 admin 密码并接管系统（与 UserSerializer
+        # 对 password 的 ADMIN_ONLY 立场一致）。真正的校验在 reset_password 里。
+        'reset_password': [],
     }
 
     @action(detail=False, methods=['get'], url_path='options')
@@ -143,6 +148,24 @@ class UserViewSet(BaseModelViewSet):
         profile.menu_customize = bool(data.get('menu_customize'))
         profile.save()
         return Response(self._permission_payload(user))
+
+    @action(detail=True, methods=['post'], url_path='reset-password')
+    def reset_password(self, request, pk=None):
+        """重置密码：生成随机密码并返回明文，供管理员转交用户。
+
+        只有管理员能操作。用 hash_password() 写入（新旧系统共享的盐），
+        否则密码在老系统登不上——老系统不认新 API 的 SECRET_KEY。
+        """
+        if getattr(request.user, 'role', '') != 'admin':
+            return Response({'detail': '只有管理员可以重置密码'}, status=403)
+        user = self.get_object()
+        password = generate_password()
+        user.password = hash_password(password)
+        user.save(update_fields=['password'])
+        return Response({
+            'username': user.username,
+            'password': password,
+        })
 
 
 class CustomerViewSet(BaseModelViewSet):

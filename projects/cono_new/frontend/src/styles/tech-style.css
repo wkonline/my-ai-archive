@@ -276,6 +276,8 @@ html, body, #app {
 .op-success:hover { background: var(--success) !important; color: #fff !important; border-color: var(--success) !important; }
 .op-perm { color: #7a4fbf !important; border-color: rgba(122,79,191,0.28) !important; background: rgba(122,79,191,0.06) !important; }
 .op-perm:hover { background: #7a4fbf !important; color: #fff !important; border-color: #7a4fbf !important; }
+.op-reset { color: #0d7f8f !important; border-color: rgba(13,127,143,0.28) !important; background: rgba(13,127,143,0.06) !important; }
+.op-reset:hover { background: #0d7f8f !important; color: #fff !important; border-color: #0d7f8f !important; }
 
 /* ── 内容卡片 ── */
 .group-card,

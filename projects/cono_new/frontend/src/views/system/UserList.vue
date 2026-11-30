@@ -23,8 +23,9 @@
         <el-table-column prop="department_name" label="所属部门" min-width="115" />
         <el-table-column prop="role_display" label="角色" width="100" />
         <el-table-column prop="create_date" label="入职时间" width="105" align="center" />
-        <el-table-column label="操作" class-name="op-cell" width="230" fixed="right">
+        <el-table-column label="操作" class-name="op-cell" width="310" fixed="right">
           <template #default="{ row }"><el-button v-if="isAdmin" class="op-btn op-perm" size="small" @click="openPermission(row)"><el-icon><Lock /></el-icon>&nbsp;权限</el-button>
+            <el-button v-if="isAdmin" class="op-btn op-reset" size="small" @click="handleReset(row)"><el-icon><Key /></el-icon>&nbsp;重置密码</el-button>
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
           </template>
@@ -34,15 +35,35 @@
         <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
       </div>
     </el-card>
+
+    <el-dialog v-model="resetVisible" title="密码已重置" width="460px" :close-on-click-modal="false">
+      <el-alert type="warning" :closable="false" show-icon class="reset-tip">
+        请立即复制并转交用户。关闭后无法再次查看该密码。
+      </el-alert>
+      <el-descriptions :column="1" border>
+        <el-descriptions-item label="登录账号">
+          <span class="mono">{{ resetResult.username }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="新密码">
+          <span class="mono reset-pwd">{{ resetResult.password }}</span>
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="copyCredential">复制账号密码</el-button>
+        <el-button type="primary" @click="copyNotice">复制通知内容</el-button>
+        <el-button @click="resetVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search, List, Edit, Delete, Lock } from '@element-plus/icons-vue'
+import { Plus, Search, List, Edit, Delete, Lock, Key } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
+import { copyText } from '../../utils/clipboard'
 import { useUserStore } from '../../stores/user'
 
 const router = useRouter()
@@ -83,6 +104,43 @@ const handleDelete = async (row) => {
   }
 }
 
+const resetVisible = ref(false)
+const resetResult = ref({ username: '', password: '' })
+
+const handleReset = async (row) => {
+  if (!isAdmin.value) { ElMessage.warning('只有管理员可以重置密码'); return }
+  try {
+    await ElMessageBox.confirm(
+      `确定重置「${row.username}」的密码吗？系统会生成一个随机密码，原密码立即失效。`,
+      '重置密码', { type: 'warning', confirmButtonText: '重置', cancelButtonText: '取消' })
+  } catch { return }
+  try {
+    const data = await request.post(`/user/${row.id}/reset-password/`)
+    resetResult.value = { username: data.username, password: data.password }
+    resetVisible.value = true
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '重置失败')
+  }
+}
+
+const noticeText = () => [
+  `【科诺智能管理平台】`,
+  `登录账号：${resetResult.value.username}`,
+  `登录密码：${resetResult.value.password}`,
+  `请登录后尽快修改密码。`,
+].join('\n')
+
+async function copyWithFeedback(text, okMsg) {
+  const ok = await copyText(text)
+  if (ok) ElMessage.success(okMsg)
+  else ElMessage.error('复制失败，请手动选中文本复制')
+}
+
+const copyCredential = () => copyWithFeedback(
+  `账号：${resetResult.value.username}\n密码：${resetResult.value.password}`, '账号密码已复制')
+
+const copyNotice = () => copyWithFeedback(noticeText(), '通知内容已复制，可直接发给用户')
+
 onMounted(fetchList)
 </script>
 <style scoped>
@@ -91,4 +149,8 @@ onMounted(fetchList)
 .spacer { flex: 1; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.reset-tip { margin-bottom: 14px; }
+/* 密码要能被逐字核对，等宽字体 + 字距避免 l/1、O/0 看混 */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.reset-pwd { font-size: 16px; font-weight: 600; letter-spacing: 1px; color: var(--navy-700); user-select: all; }
 </style>

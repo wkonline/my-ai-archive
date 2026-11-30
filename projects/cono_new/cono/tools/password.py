@@ -8,6 +8,7 @@
 保证新密码只有一个格式，同时不让任何历史账号失去登录能力。
 """
 import hashlib
+import secrets
 
 from django.conf import settings
 
@@ -68,3 +69,15 @@ def shared_salt():
 def hash_password(password):
     """写入新密码时统一使用的哈希。"""
     return md5_hash(shared_salt(), password)
+
+
+# 排除易混淆字符（0/O/o、1/l/I），管理员要把密码念给或发给用户，看错一个就登不上。
+PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+
+def generate_password(length=10):
+    """生成随机密码。
+
+    用 secrets 而不是 random：这是要交给用户的登录凭据，必须密码学随机。
+    """
+    return ''.join(secrets.choice(PASSWORD_ALPHABET) for _ in range(length))
