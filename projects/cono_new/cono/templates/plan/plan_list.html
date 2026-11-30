@@ -385,10 +385,12 @@
                 <td>{{ obj.delivery_date }}</td>
                 <td>{{ obj.production_man }}</td>
                 <td>
-                    {% if obj.get_completed_status_display == "待生产" %}
+                    {% if obj.completed_status == 1 %}
                         <span style="color: red;">{{ obj.get_completed_status_display }}</span>
-                    {% elif obj.get_completed_status_display == "生产中" %}
+                    {% elif obj.completed_status == 2 %}
                         <span style="color: lawngreen;">{{ obj.get_completed_status_display }}</span>
+                    {% elif obj.completed_status == 4 %}
+                        <span style="color: darkorange; font-weight: bold;">{{ obj.get_completed_status_display }}</span>
                     {% else %}
                         {{ obj.get_completed_status_display }}
                     {% endif %}

@@ -4,6 +4,7 @@ from cono import models
 from cono.tools.pagination import Pagination
 from django.http import JsonResponse
 from cono.tools.form import TaskModelForm,TaskModelForm
+from cono.tools import plan_status
 from django.db.models import Q, Exists,OuterRef
 import datetime
 from io import BytesIO
@@ -38,12 +39,12 @@ def task_list(request):
     for task in page_object.page_queryset:
         plan = task.contract
         contract = plan.contract
-        key = contract.id
+        # 无合同计划用备用编号分组，key 必须与合同分组区分开，否则 id 会撞
+        key = ('contract', contract.id) if contract else ('reserve', plan.reserve_batch_id)
         group = groups.setdefault(key, {
-            # 无合同临时计划不显示备用合同的内部编号
-            'contract_number': '' if plan.is_temp_plan else contract.contract_number,
+            'contract_number': plan.plan_number,
             'is_temp': plan.is_temp_plan,
-            'customer': contract.customer.company_name,
+            'customer': contract.customer.company_name if contract else '',
             'rows': [],
         })
         group['rows'].append(task)
@@ -55,26 +56,26 @@ RESERVE_PREFIX = 'reserve:'
 def _reserve_plans():
     """可派工的临时计划（无合同）备用编号，按生效日期倒序。"""
     rows = models.Plan.objects.filter(
-        completed_status=1,
+        completed_status=models.Plan.STATUS_PENDING,
         is_delete=False,
-        contract__contract_number=models.TEMP_CONTRACT_NUMBER,
-    ).exclude(contract_reserve__isnull=True).exclude(
-        contract_reserve='',
-    ).order_by('-effective_date')
+        contract__isnull=True,
+        reserve_batch__isnull=False,
+    ).select_related('reserve_batch').order_by('-effective_date')
     reserves = []
     for row in rows:
-        if row.contract_reserve not in reserves:
-            reserves.append(row.contract_reserve)
+        if row.reserve_batch.code not in reserves:
+            reserves.append(row.reserve_batch.code)
     return reserves
 
 def task_add(request):
     now = datetime.datetime.now()
     plan_contract_ids = models.Plan.objects.filter(
-        completed_status=1,
+        completed_status=models.Plan.STATUS_PENDING,
+        contract__isnull=False,
     ).values_list('contract_id', flat=True).distinct()
     contracts = models.Contract.objects.filter(
         id__in=plan_contract_ids,
-    ).exclude(contract_number=models.TEMP_CONTRACT_NUMBER).order_by('-date')
+    ).order_by('-date')
     reserve_plans = _reserve_plans()
     title = "新派任务单"
     if request.method == "GET":
@@ -92,7 +93,8 @@ def task_add(request):
     reserve = selection[len(RESERVE_PREFIX):].strip() if selection.startswith(RESERVE_PREFIX) else ''
     plan = None
     if reserve:
-        plan = models.Plan.objects.filter(contract_reserve=reserve, is_delete=False).first()
+        plan = models.Plan.objects.filter(
+            reserve_batch__code=reserve, is_delete=False).first()
     elif selection:
         plan = models.Plan.objects.filter(contract_id=selection).first()
     task_date = request.POST.get('date') or now.strftime('%Y-%m-%d')
@@ -107,6 +109,7 @@ def task_add(request):
 
     if not error:
         created = 0
+        touched_plans = {}
         for index, product in enumerate(products):
             if not product:
                 continue
@@ -119,7 +122,7 @@ def task_add(request):
                 break
             if reserve:
                 task_plan = models.Plan.objects.filter(
-                    contract_reserve=reserve,
+                    reserve_batch__code=reserve,
                     is_delete=False,
                     product__model=product,
                 ).first() or plan
@@ -128,6 +131,12 @@ def task_add(request):
                     contract_id=selection,
                     product__model=product,
                 ).first() or plan
+            # 下单量不能超过该计划行的剩余可派量，否则「已派单」会大于「计划量」
+            remaining = task_plan.quantity - plan_status.tasked_quantity(task_plan)
+            if quantity > remaining:
+                error = '{} 的下单数量 {} 超过剩余可派数量 {}'.format(
+                    product, quantity, max(remaining, 0))
+                break
             models.ProductionTask.objects.create(
                 contract=task_plan,
                 date=task_date,
@@ -136,14 +145,13 @@ def task_add(request):
                 quantity=quantity,
                 production_man_id=request.info_dict_useid,
             )
+            touched_plans[task_plan.id] = task_plan
             created += 1
         if not error and created:
-            if reserve:
-                models.Plan.objects.filter(
-                    contract_reserve=reserve, is_delete=False,
-                ).update(completed_status=2)
-            else:
-                models.Plan.objects.filter(contract_id=selection).update(completed_status=2)
+            # 只重算真正被派到的那几行，不能按合同批量刷：同一合同下
+            # 可能还有尚未派工的计划行，批量刷会把它们一起改成生产中。
+            for plan_row in touched_plans.values():
+                plan_status.refresh_plan_status(plan_row, allow_regress_from_completed=False)
             return redirect('/task/list/')
 
     return render(request, 'task/task_add_dynamic.html', {
@@ -157,9 +165,12 @@ def task_delete(request):
 
     nid = request.GET.get('nid')
     row_object = models.ProductionTask.objects.get(id=nid)
+    plan = row_object.contract
     row_object.is_delete = True
     row_object.save()
-    models.Plan.objects.filter(pk=row_object.contract_id).update(completed_status=1)
+    # 不能无条件回退到「待排产」：该计划可能已经发过货，
+    # 硬写 1 会让「部分完成」的计划状态与实际发货记录矛盾。
+    plan_status.refresh_plan_status(plan, allow_regress_from_completed=False)
     return JsonResponse({'status': True})
 
 def task_edit(request, nid):
@@ -169,9 +180,13 @@ def task_edit(request, nid):
     if request.method == "GET":
         form = TaskModelForm(instance=row_object)
         return render(request, 'task/task_edit.html', {"form": form, "row_object": row_object, "title": "生产任务单编辑"})
+    old_plan = row_object.contract
     form = TaskModelForm(data=request.POST, instance=row_object)
     if form.is_valid():
-        form.save()
+        task = form.save()
+        plan_status.refresh_plan_status(old_plan, allow_regress_from_completed=False)
+        if task.contract_id != old_plan.id:
+            plan_status.refresh_plan_status(task.contract, allow_regress_from_completed=False)
         return redirect('/task/list/')
 
     return render(request, 'task/task_edit.html', {"form": form, "row_object": row_object, "title": "生产任务单编辑"})

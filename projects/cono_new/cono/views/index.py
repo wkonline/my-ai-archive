@@ -118,11 +118,16 @@ def home(request):
     if can_plan:
         # 与新版 api/core/views/home.py 同一口径：以 completed_status 为准，
         # 并排除合同已软删的计划。completed 布尔值不跟手，不能用来计数。
+        # 无合同计划（备用编号）也要算进来：contract 改可空后，裸的
+        # contract__is_delete=False 会把 NULL 外键整批静默丢弃。
         pending_plan_qs = models.Plan.objects.filter(
             is_delete=False,
-            completed_status__in=(1, 2),
-            contract__is_delete=False,
-        )
+            completed_status__in=(
+                models.Plan.STATUS_PENDING,
+                models.Plan.STATUS_PRODUCING,
+                models.Plan.STATUS_PARTIAL,
+            ),
+        ).filter(Q(contract__isnull=True) | Q(contract__is_delete=False))
         pending_plans = pending_plan_qs.count()
         upcoming_plans = pending_plan_qs.select_related(
             'contract',

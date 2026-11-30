@@ -5,6 +5,7 @@ from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.pagination import Pagination
 from cono.tools.form import PlanModelForm,UploadFileForm
+from cono.tools import plan_status
 import datetime
 from datetime import  timedelta
 from io import BytesIO
@@ -22,7 +23,7 @@ def plan_list(request):
     if contract:
         q_objects &= (
             Q(contract__contract_number__icontains=contract.strip()) |
-            Q(contract_reserve__icontains=contract.strip())
+            Q(reserve_batch__code__icontains=contract.strip())
         )
     if completed:
         q_objects &= Q(completed=(completed == "True"))
@@ -43,20 +44,16 @@ def plan_list(request):
     }
     groups = {}
     for row in page_object.page_queryset:
-        # 优先显示合同项目号，其次显示计划备用编号
-        key = row.contract_reserve or row.contract_id
-        if row.contract_reserve:
-            contract_number = row.contract_reserve
-            customer = '临时备用计划'
-        elif row.contract and row.contract.contract_number:
-            contract_number = row.contract.contract_number
+        # 合同优先：挂了正式合同就显示合同号，备用编号退到后台当审计线索。
+        # key 带类型前缀，避免合同 id 与备用批次 id 撞成同一组。
+        key = ('contract', row.contract_id) if row.contract_id else ('reserve', row.reserve_batch_id)
+        if row.contract_id:
             customer = row.contract.customer.company_name if row.contract.customer else ''
         else:
-            contract_number = '备用编号'
             customer = '临时备用计划'
         group = groups.setdefault(key, {
             'contract': row.contract,
-            'contract_number': contract_number,
+            'contract_number': row.plan_number or '备用编号',
             'customer': customer,
             'rows': [],
         })
@@ -71,7 +68,7 @@ def plan_contract_products(request):
     reserve = (request.GET.get('reserve') or '').strip()
     if reserve:
         plans = models.Plan.objects.filter(
-            contract_reserve=reserve,
+            reserve_batch__code=reserve,
             is_delete=False,
         ).select_related('productcategory', 'product').order_by('id')
         products = [
@@ -112,24 +109,6 @@ def plan_add(request):
         Q(id__in=valid_contract_ids) & Q(payment_completed=False) & Q(date__gte=one_month_ago),
     ).order_by('-date')
     unit_choices = models.Plan.UNIT_CHOICES
-    placeholder_contract = models.Contract.objects.filter(
-        contract_number=models.TEMP_CONTRACT_NUMBER,
-    ).first()
-    if placeholder_contract is None:
-        first_customer = models.Customer.objects.first()
-        if first_customer:
-            last_order = models.Contract.objects.order_by('-order_number').values_list(
-                'order_number',
-                flat=True,
-            ).first() or 0
-            placeholder_contract = models.Contract.objects.create(
-                contract_number=models.TEMP_CONTRACT_NUMBER,
-                customer=first_customer,
-                date=datetime.date.today(),
-                quantity=0,
-                total_price=0,
-                order_number=last_order + 1,
-            )
     title = "生产计划添加"
 
     if request.method == "GET":
@@ -139,23 +118,35 @@ def plan_add(request):
             'categorys': categorys,
             'unit_choices': unit_choices,
             'contract_list': contract_list,
-            'placeholder_contract': placeholder_contract,
             'form_data': form_data,
         }
         return render(request, 'plan/plan_add.html', context)
 
     contract_id = request.POST.get('contract')
-    contract_reserve = request.POST.get('contract_reserve', '').strip()
+    contract_reserve = (request.POST.get('contract_reserve') or '').strip().upper()
     error = ''
+    contract = None
+    reserve_batch = None
     if contract_id == 'reserve':
-        contract = placeholder_contract
-        if not contract:
-            error = '未配置备用合同，请先在系统中添加备用合同'
-        elif not contract_reserve:
+        if not contract_reserve:
             error = '请填写备用编号'
+        elif len(contract_reserve) > 20:
+            error = '备用编号不能超过 20 个字符'
+        elif models.Contract.objects.filter(
+                contract_number__iexact=contract_reserve, is_delete=False).exists():
+            error = '该编号已被合同使用，请换一个'
+        else:
+            # 一个备用编号只对应一个批次；重复使用就直接复用该批次，
+            # 这样同一次备货分几次下计划能归到同一组。
+            # code 全库唯一（软删记录也占着），不带 is_delete 过滤查，命中软删的就恢复
+            reserve_batch = models.ReserveBatch.objects.filter(code=contract_reserve).first()
+            if reserve_batch is None:
+                reserve_batch = models.ReserveBatch.objects.create(code=contract_reserve)
+            elif reserve_batch.is_delete:
+                reserve_batch.is_delete = False
+                reserve_batch.save(update_fields=['is_delete', 'update_time'])
     else:
         contract = models.Contract.objects.filter(id=contract_id).first()
-        contract_reserve = ''
     effective_date = request.POST.get('effective_date') or ''
     delivery_date = request.POST.get('delivery_date') or ''
     product_ids = request.POST.getlist('product')
@@ -163,7 +154,7 @@ def plan_add(request):
     quantities = request.POST.getlist('quantity')
     units = request.POST.getlist('unit')
     configurations = request.POST.getlist('configuration')
-    if contract is None and not error:
+    if contract is None and reserve_batch is None and not error:
         error = '请选择有效的项目号'
     elif not effective_date or not delivery_date:
         error = '请选择生产生效日期和交货日期'
@@ -189,6 +180,7 @@ def plan_add(request):
                 break
             models.Plan.objects.create(
                 contract=contract,
+                reserve_batch=reserve_batch,
                 contract_reserve=contract_reserve,
                 productcategory_id=category_id,
                 product_id=product_id,
@@ -207,7 +199,6 @@ def plan_add(request):
         'categorys': categorys,
         'unit_choices': unit_choices,
         'contract_list': contract_list,
-        'placeholder_contract': placeholder_contract,
         'error': error,
         'form_data': request.POST,
     })
@@ -244,10 +235,6 @@ def plan_edit(request, nid):
     contract_list = models.Contract.objects.filter(
         Q(id__in=valid_contract_ids) & Q(payment_completed=False) & Q(date__gte=one_month_ago),
     ).order_by('-date')
-    placeholder_contract = models.Contract.objects.filter(
-        contract_number=models.TEMP_CONTRACT_NUMBER,
-    ).first()
-
     if request.method == "GET":
         form = PlanModelForm(instance=row_object)
         return render(request, 'plan/plan_edit.html', {
@@ -256,20 +243,44 @@ def plan_edit(request, nid):
             'form': form,
             'unit_choices': models.Plan.UNIT_CHOICES,
             'contract_list': contract_list,
-            'placeholder_contract': placeholder_contract,
         })
 
-    # POST: 处理合同变更
-    new_contract_id = request.POST.get('contract', '').strip()
-    if new_contract_id and new_contract_id != str(row_object.contract.id):
+    old_quantity = row_object.quantity
+    # POST: 处理合同变更（选了合同就把备用编号退居幕后，数据上仍保留批次）
+    new_contract_id = (request.POST.get('contract') or '').strip()
+    if new_contract_id and new_contract_id != str(row_object.contract_id or ''):
         new_contract = models.Contract.objects.filter(id=new_contract_id).first()
         if new_contract:
             row_object.contract = new_contract
-            row_object.save()
+            row_object.save(update_fields=['contract', 'update_time'])
 
     form = PlanModelForm(data=request.POST, instance=row_object)
     if form.is_valid():
-        form.save()
+        plan = form.save(commit=False)
+        # 计划量不能改到比已经发生的业务量还小，否则已派单/已发货会凭空超出计划
+        tasked = plan_status.tasked_quantity(row_object)
+        delivered = plan_status.delivered_quantity(row_object)
+        floor = max(tasked, delivered)
+        if floor and plan.quantity < floor:
+            return render(request, 'plan/plan_edit.html', {
+                'title': title,
+                'row_object': row_object,
+                'form': form,
+                'unit_choices': models.Plan.UNIT_CHOICES,
+                'contract_list': contract_list,
+                'error': '计划数量不能小于已派单数量 {} / 已发货数量 {}'.format(
+                    tasked, delivered),
+            })
+        plan.save()
+        if plan.quantity != old_quantity:
+            models.PlanQuantityLog.objects.create(
+                plan=plan,
+                old_quantity=old_quantity,
+                new_quantity=plan.quantity,
+                reason=(request.POST.get('quantity_reason') or '老系统编辑计划数量').strip(),
+                operator_id=request.info_dict_useid,
+            )
+        plan_status.refresh_plan_status(plan)
         return redirect('/plan/list/')
 
     return render(request, 'plan/plan_edit.html', {
@@ -278,7 +289,7 @@ def plan_edit(request, nid):
         'form': form,
         'unit_choices': models.Plan.UNIT_CHOICES,
         'contract_list': contract_list,
-        'placeholder_contract': placeholder_contract,
+        'error': '保存失败，请检查填写内容',
     })
 
 def plan_download_excel(request):

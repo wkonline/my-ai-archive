@@ -31,7 +31,8 @@ def upload_electrical_file(request):
                 form.save()
         return render(request, 'success.html', {'title': '文件上传成功', 'url_path': '/contract_file/list/'})
     else:
-        contracts = models.Plan.objects.filter(completed_status=2)
+        contracts = models.Plan.objects.filter(completed_status__in=(
+            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
         form = ElectricalFileForm()
     return render(request, 'upload/upload_electrical_file.html', {'form': form,'contracts': contracts})
 
@@ -50,7 +51,8 @@ def upload_mechanical_file(request):
         return render(request, 'success.html', {'title': '文件上传成功', 'url_path': '/contract_file/list/'})
     else:
         form = MechanicalFileForm()
-        contracts = models.Plan.objects.filter(completed_status=2)
+        contracts = models.Plan.objects.filter(completed_status__in=(
+            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
     return render(request, 'upload/upload_electrical_file.html', {'form': form,'contracts': contracts})
 
 def upload_bill_file(request):
@@ -68,7 +70,8 @@ def upload_bill_file(request):
         return render(request, 'success.html', {'title': '文件上传成功', 'url_path': '/contract_file/list/'})
     else:
         form = BillFileForm()
-        contracts = models.Plan.objects.filter(completed_status=2)
+        contracts = models.Plan.objects.filter(completed_status__in=(
+            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
     return render(request, 'upload/upload_electrical_file.html', {'form': form,'contracts': contracts})
 
 def edit_contract_file(request, nid):

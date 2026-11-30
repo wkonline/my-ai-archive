@@ -27,6 +27,9 @@
             </a>
         </div>
 
+        {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
         {% if form.non_field_errors %}
             <div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>
         {% endif %}
@@ -39,7 +42,7 @@
                     <div class="form-grid">
                         <div class="form-field">
                             <label>项目号</label>
-                            <select name="contract" id="id_contract" class="form-control" required>
+                            <select name="contract" id="id_contract" class="form-control">
                                 <option value="">请选择项目编号</option>
                                 {% for item in contract_list %}
                                     <option value="{{ item.id }}"
@@ -47,24 +50,22 @@
                                         {{ item.contract_number }}
                                     </option>
                                 {% endfor %}
-                                {% if placeholder_contract %}
-                                    <option value="{{ placeholder_contract.id }}"
-                                            {% if row_object.contract.id == placeholder_contract.id %}selected{% endif %}>
-                                        备用编号（无合同临时计划）
-                                    </option>
+                                {% if not row_object.contract %}
+                                    <option value="" selected>备用编号 {{ row_object.plan_number }}（无合同）</option>
                                 {% endif %}
                             </select>
                         </div>
                         <div class="form-field">
                             <label>客户名称</label>
                             <div class="readonly-box">
-                                {{ row_object.contract.customer.company_name }}
+                                {{ row_object.contract.customer.company_name|default:"临时备用计划" }}
                             </div>
                         </div>
                         <div class="form-field">
                             <label>备用编号</label>
-                            {{ form.contract_reserve }}
-                            <span style="color:red;">{{ form.contract_reserve.errors.0 }}</span>
+                            <div class="readonly-box">
+                                {{ row_object.reserve_batch.code|default:"—" }}
+                            </div>
                         </div>
                     </div>
                 </div>

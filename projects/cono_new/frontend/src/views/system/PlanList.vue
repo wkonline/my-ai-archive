@@ -34,8 +34,9 @@
           <span class="quick-label">快捷筛选：</span>
           <el-radio-group v-model="filters.status" @change="handleStatusChange">
             <el-radio-button :value="''">全部</el-radio-button>
-            <el-radio-button :value="1">待生产</el-radio-button>
+            <el-radio-button :value="1">待排产</el-radio-button>
             <el-radio-button :value="2">生产中</el-radio-button>
+            <el-radio-button :value="4">部分完成</el-radio-button>
             <el-radio-button :value="3">已完成</el-radio-button>
           </el-radio-group>
         </div>
@@ -43,18 +44,27 @@
     </el-card>
 
     <el-row :gutter="12" class="stats-row">
-      <el-col :xs="12" :sm="12" :md="6"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total_qty || 0 }}</div><div class="stat-label">{{ stats.year || new Date().getFullYear() }} 年度电源总数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="6"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#f56c6c">{{ stats.pending || 0 }}</div><div class="stat-label">待生产数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="6"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#e6a23c">{{ stats.in_production || 0 }}</div><div class="stat-label">生产中数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="6"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#67c23a">{{ stats.completed || 0 }}</div><div class="stat-label">已完成数量</div></el-card></el-col>
+      <el-col :xs="12" :sm="8" :md="4"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total_qty || 0 }}</div><div class="stat-label">{{ stats.year || new Date().getFullYear() }} 年度电源总数量</div></el-card></el-col>
+      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#f56c6c">{{ stats.pending || 0 }}</div><div class="stat-label">待排产数量</div></el-card></el-col>
+      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#e6a23c">{{ stats.in_production || 0 }}</div><div class="stat-label">生产中数量</div></el-card></el-col>
+      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#ff7d00">{{ stats.partial || 0 }}</div><div class="stat-label">部分完成（有差额待处理）</div></el-card></el-col>
+      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#67c23a">{{ stats.completed || 0 }}</div><div class="stat-label">已完成数量</div></el-card></el-col>
     </el-row>
 
     <template v-for="(group, gi) in groups" :key="gi">
       <el-card shadow="never" class="group-card">
         <template #header>
           <div class="group-head">
-            <span class="group-number"><el-icon><List /></el-icon> 项目编号：{{ group.contract_number }}</span>
-            <el-tag size="small" class="btn-tech-outline">{{ group.count }} 项产品</el-tag>
+            <span class="group-number">
+              <el-icon><List /></el-icon> 项目编号：{{ group.contract_number }}
+              <el-tag v-if="group.reserveBatch" size="small" type="warning" effect="plain">无合同·备用编号</el-tag>
+            </span>
+            <span class="group-actions">
+              <el-button v-if="group.reserveBatch" class="op-btn op-link" size="small" @click="openLinkContract(group)">
+                <el-icon><Link /></el-icon>&nbsp;关联合同
+              </el-button>
+              <el-tag size="small" class="btn-tech-outline">{{ group.count }} 项产品</el-tag>
+            </span>
           </div>
         </template>
         <el-table :data="group.rows" stripe border size="small" :span-method="spanMethod" :row-class-name="rowClassName">
@@ -72,9 +82,19 @@
           <el-table-column prop="unit_display" label="单位" width="60" align="center" />
           <el-table-column prop="completed_status" label="生产状态" width="100" align="center">
             <template #default="{ row }">
-              <span v-if="row.completed_status === 1" style="color:#f56c6c">待生产</span>
-              <span v-else-if="row.completed_status === 2" style="color:#e6a23c">生产中</span>
-              <span v-else style="color:#67c23a">已完成</span>
+              <template v-if="row._rowType === 'main'">
+                <span v-if="row.completed_status === 1" style="color:#f56c6c">待排产</span>
+                <span v-else-if="row.completed_status === 2" style="color:#e6a23c">生产中</span>
+                <span v-else-if="row.completed_status === 4" style="color:#ff7d00;font-weight:600">部分完成</span>
+                <span v-else style="color:#67c23a">已完成</span>
+              </template>
+            </template>
+          </el-table-column>
+          <el-table-column label="已派单/已发" width="110" align="center">
+            <template #default="{ row }">
+              <span v-if="row._rowType === 'main'" class="progress-cell">
+                {{ row.tasked_quantity ?? 0 }} / {{ row.delivered_quantity ?? 0 }}
+              </span>
             </template>
           </el-table-column>
           <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
@@ -92,6 +112,26 @@
       </el-card>
     </template>
 
+    <el-dialog v-model="linkDialog.visible" title="关联合同" width="460px">
+      <el-form label-width="90px">
+        <el-form-item label="备用编号">
+          <el-input :model-value="linkDialog.code" disabled />
+        </el-form-item>
+        <el-form-item label="合同编号" required>
+          <el-select v-model="linkDialog.contract" filterable placeholder="选择要关联的合同" style="width:100%">
+            <el-option v-for="c in contractOptions" :key="c.id" :label="c.contract_number" :value="c.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div class="link-tip">
+        关联后该批次下的所有计划都会挂到选中的合同上，备用编号作为审计线索保留。
+      </div>
+      <template #footer>
+        <el-button @click="linkDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="linkDialog.saving" @click="submitLinkContract">确认关联</el-button>
+      </template>
+    </el-dialog>
+
     <div class="pagination-row">
       <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
     </div>
@@ -102,13 +142,15 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useDictStore } from '../../stores/dictCache'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
 
 const router = useRouter()
+const dictStore = useDictStore()
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -126,12 +168,16 @@ const stats = ref({})
 const groups = computed(() => {
   const g = new Map()
   for (const row of list.value) {
-    const key = row.contract_reserve || row.contract || 'default'
+    // 合同优先：挂了正式合同就按合同分组，备用编号只在无合同时用
+    const key = row.contract ? `contract:${row.contract}` : `reserve:${row.reserve_batch || row.reserve_code || 'none'}`
     if (!g.has(key)) {
-      let contract_number = row.contract_number || row.contract_reserve || '备用编号'
-      let customer = row.customer_name || '临时备用计划'
-      if (row.contract_reserve) customer = '临时备用计划'
-      g.set(key, { contract_number, customer, rows: [], count: 0 })
+      g.set(key, {
+        contract_number: row.plan_number || row.reserve_code || '备用编号',
+        customer: row.contract ? (row.customer_name || '') : '临时备用计划',
+        reserveBatch: row.contract ? null : row.reserve_batch,
+        reserveCode: row.contract ? '' : row.reserve_code,
+        rows: [], count: 0,
+      })
     }
     const group = g.get(key)
     group.rows.push({ ...row, _rowType: 'main' })
@@ -218,10 +264,37 @@ const handleDelete = async (row) => {
   }
 }
 
+// 备用编号批次关联合同：整批一起挂，避免同批次里一部分有合同一部分没有
+const linkDialog = reactive({ visible: false, batchId: null, code: '', contract: null, saving: false })
+const contractOptions = computed(() => dictStore.contracts)
+
+const openLinkContract = async (group) => {
+  if (!requirePerm(['plan_edit'], '关联合同')) return
+  try { await dictStore.fetchAll() } catch {}
+  linkDialog.batchId = group.reserveBatch
+  linkDialog.code = group.reserveCode || group.contract_number
+  linkDialog.contract = null
+  linkDialog.visible = true
+}
+
+const submitLinkContract = async () => {
+  if (!linkDialog.contract) { ElMessage.warning('请选择要关联的合同'); return }
+  linkDialog.saving = true
+  try {
+    await request.post('/plan/link-contract/', { batch: linkDialog.batchId, contract: linkDialog.contract })
+    ElMessage.success('已关联合同，该批次计划状态已重新推导')
+    linkDialog.visible = false
+    fetchList()
+    fetchStats()
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '关联失败')
+  } finally { linkDialog.saving = false }
+}
+
 const spanMethod = ({ row, column }) => {
   if (row._rowType === 'config') {
     // 配置信息行从「产品名称」一直占到最后一列（操作列），整行铺满
-    if (column.label === '产品名称') return [1, 9]
+    if (column.label === '产品名称') return [1, 10]
     return [0, 0]
   }
   if (column.label === '序号') return [2, 1]
@@ -256,4 +329,7 @@ onMounted(() => {
 /* 配置信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
+.group-actions { display: inline-flex; align-items: center; gap: 8px; }
+.progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
+.link-tip { font-size: 12px; color: #909399; line-height: 1.6; }
 </style>

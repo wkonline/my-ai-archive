@@ -76,4 +76,6 @@ def home_status_class(value):
         return 'warning'
     if value == 3:
         return 'success'
+    if value == 4:
+        return 'partial'
     return 'danger'

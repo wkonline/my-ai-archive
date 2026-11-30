@@ -50,12 +50,10 @@
                                         {{ item.contract_number }}
                                     </option>
                                 {% endfor %}
-                                {% if placeholder_contract %}
-                                    <option value="reserve"
-                                            {% if form_data.contract == 'reserve' %}selected{% endif %}>
-                                        备用编号（无合同临时计划）
-                                    </option>
-                                {% endif %}
+                                <option value="reserve"
+                                        {% if form_data.contract == 'reserve' %}selected{% endif %}>
+                                    备用编号（无合同临时计划）
+                                </option>
                             </select>
                         </div>
                         <div class="base-field">

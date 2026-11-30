@@ -1,7 +1,9 @@
 """生产模块：生产计划/派任务单/资料上传/产品铭牌/发货信息"""
 import datetime
 from django.db import transaction
-from django.db.models import Sum, Count, Q
+from django.utils import timezone
+from django.db.models import Sum, Count, Q, OuterRef, Subquery, Value, IntegerField
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from io import BytesIO
 from rest_framework import filters
@@ -14,13 +16,16 @@ from api.core.serializers.common import (
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
 )
 from api.core.views.base import BaseModelViewSet
+from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
 
 
 def _delivered_quantity(plan):
-    return models.ProductDelivery.objects.filter(
-        contract=plan, is_delete=False,
-    ).aggregate(total=Sum('quantity'))['total'] or 0
+    return plan_status.delivered_quantity(plan)
+
+
+def _tasked_quantity(plan):
+    return plan_status.tasked_quantity(plan)
 
 
 def _parse_year(raw, today=None):
@@ -34,22 +39,11 @@ def _parse_year(raw, today=None):
 
 
 def _derive_plan_status(plan):
-    """按发货量与任务单推导计划应处的 (completed_status, completed)。
+    """按已派单量与已发量推导计划应处的 (completed_status, completed)。
 
-    只依据现存记录判断，无任何生产记录时返回 None 表示「无从判断」，
-    由各调用方按自己的业务约定决定，避免把不同场景揉进一条规则：
-    - 发货量达到计划量：已完成(3)
-    - 有发货或有任务单：生产中(2)
+    规则定义在 cono/tools/plan_status.py，老系统调用同一份实现。
     """
-    delivered = _delivered_quantity(plan)
-    if plan.quantity and delivered >= plan.quantity:
-        return 3, True
-    if delivered > 0:
-        return 2, False
-    if models.ProductionTask.objects.filter(
-            contract=plan, is_delete=False).exists():
-        return 2, False
-    return None
+    return plan_status.derive_plan_status(plan)
 
 
 def _apply_plan_status(plan, status, completed):
@@ -60,25 +54,20 @@ def _apply_plan_status(plan, status, completed):
 
 
 def _refresh_plan_delivery_status(plan):
-    """发货增删后刷新状态，与老系统 cono/views/delivery.py 保持一致。
-
-    发满计划量即已完成，否则回到生产中。发货记录被删除不代表生产没开始过，
-    所以无记录时也保持生产中，不能退回待生产。
-    """
+    """发货增删后刷新状态。"""
     if plan is None:
         return
-    _apply_plan_status(plan, *(_derive_plan_status(plan) or (2, False)))
+    _apply_plan_status(plan, *_derive_plan_status(plan))
 
 
 def _refresh_plan_task_status(plan):
     """派单/改单/删单后刷新生产状态。
 
     已完成的计划不回退：发货完结的记录不应因为删任务单被改回生产中。
-    任务单和发货都清空时退回待生产，与老系统派单逻辑一致。
     """
-    if plan is None or plan.completed_status == 3:
+    if plan is None or plan.completed_status == models.Plan.STATUS_COMPLETED:
         return
-    _apply_plan_status(plan, *(_derive_plan_status(plan) or (1, False)))
+    _apply_plan_status(plan, *_derive_plan_status(plan))
 
 
 def _truthy(value):
@@ -95,30 +84,58 @@ def _is_plan_completed(status):
 
 class PlanViewSet(BaseModelViewSet):
     queryset = models.Plan.objects.select_related(
-        'contract', 'contract__customer', 'productcategory', 'product', 'production_man').all()
+        'contract', 'contract__customer', 'reserve_batch',
+        'productcategory', 'product', 'production_man').all()
     serializer_class = PlanSerializer
     permission_codes = 'plan_list'
     filter_backends = [filters.SearchFilter]
-    search_fields = ['contract__contract_number', 'product__model', 'productcategory__name', 'contract_reserve']
+    search_fields = [
+        'contract__contract_number', 'reserve_batch__code',
+        'product__model', 'productcategory__name', 'contract_reserve',
+    ]
     action_permission_codes = {
         'pending_contracts': ['plan_list', 'task_list', 'task_add'],
         'pending_products': ['plan_list', 'task_list', 'task_add'],
+        'reserve_available': ['plan_add', 'plan_edit'],
+        'link_contract': ['plan_edit'],
     }
 
     def perform_create(self, serializer):
         # completed 是 completed_status 的冗余布尔值，老代码多处直接读它。
-        # 计划表单只提交 completed_status，不同步的话「已完成」的计划会带着
-        # completed=False 入库，统计口径就分叉了。
         serializer.save(completed=_is_plan_completed(
             serializer.validated_data.get('completed_status', 1)))
 
     def perform_update(self, serializer):
-        serializer.save(completed=_is_plan_completed(
-            serializer.validated_data.get(
-                'completed_status', serializer.instance.completed_status)))
+        old_quantity = serializer.instance.quantity
+        new_quantity = serializer.validated_data.get('quantity', old_quantity)
+        reason = ''
+        if new_quantity != old_quantity:
+            reason = (self.request.data.get('quantity_reason') or '').strip()
+            if not reason:
+                raise ValidationError({'quantity_reason': '修改计划数量必须填写变更原因'})
+        plan = serializer.save()
+        if reason:
+            models.PlanQuantityLog.objects.create(
+                plan=plan, old_quantity=old_quantity, new_quantity=new_quantity,
+                reason=reason, operator=self.request.user)
+        # 计划量变化会让计划在「部分完成 / 已完成」之间迁移，必须重算
+        _apply_plan_status(plan, *_derive_plan_status(plan))
 
     def get_queryset(self):
         qs = super().get_queryset()
+        # 列表直接展示「已派单 / 已发」缺口，用子查询一次算出来，避免逐行 N+1
+        tasked = models.ProductionTask.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        delivered = models.ProductDelivery.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        qs = qs.annotate(
+            tasked_total=Coalesce(Subquery(tasked, output_field=IntegerField()),
+                                  Value(0), output_field=IntegerField()),
+            delivered_total=Coalesce(Subquery(delivered, output_field=IntegerField()),
+                                     Value(0), output_field=IntegerField()),
+        )
         start_date = self.request.query_params.get('start_date')
         end_date = self.request.query_params.get('end_date')
         if start_date and end_date:
@@ -127,11 +144,11 @@ class PlanViewSet(BaseModelViewSet):
         if contract:
             qs = qs.filter(
                 Q(contract__contract_number__icontains=contract.strip()) |
-                Q(contract_reserve__icontains=contract.strip()))
+                Q(reserve_batch__code__icontains=contract.strip()))
         completed = self.request.query_params.get('completed')
         if completed:
             qs = qs.filter(completed=(completed == 'True'))
-        # 生产状态筛选：待生产(1)、生产中(2)、已完成(3)
+        # 生产状态筛选：待排产(1)、生产中(2)、部分完成(4)、已完成(3)
         production_status = self.request.query_params.get('completed_status')
         if production_status:
             try:
@@ -143,13 +160,14 @@ class PlanViewSet(BaseModelViewSet):
             qs = qs.filter(
                 Q(product__model__icontains=keyword.strip()) |
                 Q(productcategory__name__icontains=keyword.strip()) |
-                Q(contract__contract_number__icontains=keyword.strip()))
+                Q(contract__contract_number__icontains=keyword.strip()) |
+                Q(reserve_batch__code__icontains=keyword.strip()))
         # 默认按新增时间倒序，前端可通过 ?ordering= 覆盖
         ordering = self.request.query_params.get('ordering', '-id')
         return qs.order_by(ordering)
 
     def _unassigned_pending_plans(self):
-        """待生产且尚未派任务单的计划。
+        """待排产且尚未派任务单的计划。
 
         派过任务单的计划不再出现在新派单下拉里，判断依据是老系统同一套约定：
         任务单存在即视为已派工（软删除的不算）。
@@ -157,7 +175,7 @@ class PlanViewSet(BaseModelViewSet):
         assigned = models.ProductionTask.objects.filter(
             is_delete=False).values('contract_id')
         return models.Plan.objects.filter(
-            completed_status=1, is_delete=False,
+            completed_status=models.Plan.STATUS_PENDING, is_delete=False,
         ).exclude(id__in=assigned)
 
     @action(detail=False, methods=['get'], url_path='pending-contracts')
@@ -172,22 +190,23 @@ class PlanViewSet(BaseModelViewSet):
         if keyword:
             qs = qs.filter(
                 Q(contract__contract_number__icontains=keyword) |
-                Q(contract_reserve__icontains=keyword))
+                Q(reserve_batch__code__icontains=keyword))
 
         rows = qs.values(
             'contract_id', 'contract__contract_number',
-            'contract__customer__company_name', 'contract_reserve',
+            'contract__customer__company_name',
+            'reserve_batch_id', 'reserve_batch__code',
         ).annotate(plan_count=Count('id'))
 
         contracts, reserves = {}, {}
         for row in rows:
-            if (row['contract__contract_number'] or '') == models.TEMP_CONTRACT_NUMBER:
-                reserve = (row['contract_reserve'] or '').strip()
-                if not reserve:
+            if row['contract_id'] is None:
+                code = (row['reserve_batch__code'] or '').strip()
+                if not code:
                     continue
-                reserves[reserve] = {
-                    'value': 'reserve:' + reserve,
-                    'label': reserve,
+                reserves[row['reserve_batch_id']] = {
+                    'value': 'reserve:' + code,
+                    'label': code,
                     'is_temp': True,
                     'customer_name': '',
                     'plan_count': row['plan_count'],
@@ -212,7 +231,7 @@ class PlanViewSet(BaseModelViewSet):
         qs = self._unassigned_pending_plans().select_related('productcategory', 'product')
         reserve = (request.query_params.get('reserve') or '').strip()
         if reserve:
-            qs = qs.filter(contract_reserve=reserve)
+            qs = qs.filter(reserve_batch__code=reserve)
         else:
             contract_id = request.query_params.get('contract')
             if not contract_id:
@@ -228,27 +247,30 @@ class PlanViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
-        # 四张卡片是"本年度总览"，不能跟随列表筛选：
+        # 卡片是"本年度总览"，不能跟随列表筛选：
         # 走 self.get_queryset() 会把 completed_status/日期/关键词一起带上，
-        # 点"待生产"后四张卡片会同时塌缩成筛选结果，看起来像数据丢了。
+        # 点"待排产"后卡片会同时塌缩成筛选结果，看起来像数据丢了。
         # 用 super().get_queryset() 跳过本类的请求参数过滤，只保留软删除过滤。
         qs = super().get_queryset()
         year = _parse_year(request.query_params.get('year'))
         year_start = datetime.date(year, 1, 1)
         next_year = datetime.date(year + 1, 1, 1)
         year_qs = qs.filter(effective_date__gte=year_start, effective_date__lt=next_year)
-        # 四张卡片都按"电源台数"统计，统一用 Sum('quantity')。
+        # 卡片都按"电源台数"统计，统一用 Sum('quantity')。
         # 用 Count('id') 数的是计划行数，一行可能对应多台，卡片之间对不上总数。
+        P = models.Plan
         data = year_qs.aggregate(
             total_qty=Sum('quantity'),
-            in_production=Sum('quantity', filter=Q(completed_status=2)),
-            completed=Sum('quantity', filter=Q(completed_status=3)),
-            pending=Sum('quantity', filter=Q(completed_status=1)),
+            in_production=Sum('quantity', filter=Q(completed_status=P.STATUS_PRODUCING)),
+            partial=Sum('quantity', filter=Q(completed_status=P.STATUS_PARTIAL)),
+            completed=Sum('quantity', filter=Q(completed_status=P.STATUS_COMPLETED)),
+            pending=Sum('quantity', filter=Q(completed_status=P.STATUS_PENDING)),
         )
         return Response({
             'year': year,
             'total_qty': data['total_qty'] or 0,
             'in_production': data['in_production'] or 0,
+            'partial': data['partial'] or 0,
             'completed': data['completed'] or 0,
             'pending': data['pending'] or 0,
         })
@@ -260,7 +282,7 @@ class PlanViewSet(BaseModelViewSet):
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
         data = [{
-            '合同编号': item.contract.contract_number,
+            '合同编号': item.plan_number,
             '产品名称': item.productcategory.name if item.productcategory else '',
             '产品型号': item.product.model if item.product else '',
             '数量': item.quantity,
@@ -279,6 +301,106 @@ class PlanViewSet(BaseModelViewSet):
         filename = 'plan_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
         response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
         return response
+
+    @action(detail=False, methods=['get'], url_path='reserve-available')
+    def reserve_available(self, request):
+        """备用编号可用性检测。
+
+        备用编号与合同编号共用列表上的「项目编号」展示位，所以必须跨表查重：
+        取成 T-001 会出现两个 T-001 分组，用户无法分辨。
+        """
+        code = (request.query_params.get('code') or '').strip().upper()
+        exclude = request.query_params.get('exclude')
+        if not code:
+            return Response({'available': False, 'reason': '请填写备用编号'})
+        if len(code) > 20:
+            return Response({'available': False, 'reason': '备用编号不能超过 20 个字符'})
+
+        # code 全库唯一，软删批次也占着编号，查重不能带 is_delete 过滤
+        qs = models.ReserveBatch.objects.filter(code=code)
+        if exclude:
+            try:
+                qs = qs.exclude(pk=int(exclude))
+            except (TypeError, ValueError):
+                pass
+        batch = qs.first()
+        # 软删批次在保存时会被复用恢复（见 PlanSerializer._resolve_reserve_batch），
+        # 这里也要放行，否则界面提示「已被使用」而保存却成功。
+        if batch and not batch.is_delete:
+            return Response({
+                'available': False,
+                'reason': '该备用编号已被使用',
+                'batch': {
+                    'id': batch.id,
+                    'code': batch.code,
+                    'plan_rows': batch.plans.filter(is_delete=False).count(),
+                    'contract': batch.contract.contract_number if batch.contract else '',
+                },
+            })
+
+        if models.Contract.objects.filter(
+                contract_number__iexact=code, is_delete=False).exists():
+            return Response({
+                'available': False,
+                'reason': '该编号已被合同使用，请换一个',
+            })
+        return Response({'available': True, 'code': code})
+
+    @action(detail=False, methods=['post'], url_path='link-contract')
+    def link_contract(self, request):
+        """把备用编号批次整体关联到正式合同。
+
+        一备一合同：批次已关联过就拒绝，避免同一批货被分到两个合同下。
+        数量对不上只警告不拦截——现实里计划常按预估先下，合同是后到的。
+        """
+        batch_id = request.data.get('batch')
+        contract_id = request.data.get('contract')
+        if not batch_id or not contract_id:
+            raise ValidationError({'detail': '请提供备用编号批次与合同'})
+
+        with transaction.atomic():
+            batch = models.ReserveBatch.objects.select_for_update().filter(
+                pk=batch_id, is_delete=False).first()
+            if batch is None:
+                raise ValidationError({'detail': '备用编号不存在'})
+            if batch.contract_id:
+                raise ValidationError({
+                    'detail': '该备用编号已关联合同 {}，不能重复关联'.format(
+                        batch.contract.contract_number)})
+
+            contract = models.Contract.objects.filter(
+                pk=contract_id, is_delete=False).first()
+            if contract is None:
+                raise ValidationError({'detail': '合同不存在'})
+            if contract.payment_completed:
+                raise ValidationError({'detail': '该合同已付款完结，不能再关联新计划'})
+
+            plans = list(batch.plans.filter(is_delete=False))
+            if not plans:
+                raise ValidationError({'detail': '该备用编号下没有生产计划'})
+            # 无合同的计划本来就发不了货，真出现发货记录说明数据已异常
+            shipped = models.ProductDelivery.objects.filter(
+                contract__in=plans, is_delete=False).exists()
+            if shipped:
+                raise ValidationError({
+                    'detail': '该备用编号下的计划已有发货记录，不能改挂合同'})
+
+            models.Plan.objects.filter(pk__in=[p.id for p in plans]).update(
+                contract=contract, update_time=timezone.now())
+            batch.contract = contract
+            batch.linked_at = timezone.now()
+            batch.linked_by = request.user
+            batch.save(update_fields=['contract', 'linked_at', 'linked_by', 'update_time'])
+
+            for plan in plans:
+                plan.refresh_from_db()
+                _apply_plan_status(plan, *_derive_plan_status(plan))
+
+        return Response({
+            'linked': len(plans),
+            'batch': batch.code,
+            'contract': contract.contract_number,
+        })
 
 
 class ProductionTaskViewSet(BaseModelViewSet):

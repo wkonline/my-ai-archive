@@ -9,6 +9,7 @@ from io import BytesIO
 from cono.tools.form import DeliveryForm,UploadFileForm
 from cono.tools.pagination import Pagination
 from cono.tools.helper import save_receiver_as_contact
+from cono.tools.plan_status import refresh_plan_status
 
 def delivery_list(request):
     queryset = models.ProductDelivery.objects.filter(is_delete=False).order_by('-date')
@@ -44,7 +45,8 @@ def delivery_add(request):
         Exists(models.Contract.objects.filter(
             customer=OuterRef("pk"), payment_completed=False))).order_by('company_name')
     if request.method == "GET":
-        contracts = models.Plan.objects.filter(completed_status=2)
+        contracts = models.Plan.objects.filter(completed_status__in=(
+            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
         form= DeliveryForm()
         title = "新增发货单"
         context = {
@@ -82,11 +84,15 @@ def delivery_add(request):
         elif delivery_quantity > remaining_quantity:
             form.add_error(None, '发货数量不能大于剩余计划数量 {}'.format(remaining_quantity))
 
+    customer = None
     if plan and form.is_valid():
         customer = models.Customer.objects.filter(
             pk=request.POST.get('customer'),
-        ).first() or plan.contract.customer
+        ).first() or (plan.contract.customer if plan.contract else None)
+        if customer is None:
+            form.add_error(None, '请选择客户：该项目未关联合同，无法从合同带出客户')
 
+    if plan and customer and form.is_valid():
         instance = form.save(commit=False)
         instance.customer = customer
         instance.contract = plan
@@ -102,20 +108,13 @@ def delivery_add(request):
         if request.POST.get('save_as_contact'):
             save_receiver_as_contact(customer, receiver, receiver_phone)
 
-        delivered_quantity = models.ProductDelivery.objects.filter(
-            contract=plan,
-        ).aggregate(total=Sum('quantity'))['total'] or 0
-        if delivered_quantity >= plan.quantity:
-            plan.completed_status = 3
-            plan.completed = True
-        else:
-            plan.completed_status = 2
-            plan.completed = False
-        plan.save()
+        refresh_plan_status(plan)
         return redirect('/delivery/list/')
 
     title = "新增发货单"
-    contracts = models.Plan.objects.filter(completed_status=2)
+    # 部分完成的计划还要继续发货，必须留在候选里
+    contracts = models.Plan.objects.filter(completed_status__in=(
+        models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
     return render(request, 'delivery/delivery_add.html', {
         'form': form,
         'contracts': contracts,
@@ -151,16 +150,7 @@ def customer_info(request):
 
 def _refresh_plan_delivery_status(plan):
     """按累计发货数量刷新生产计划的完结状态。"""
-    delivered_quantity = models.ProductDelivery.objects.filter(
-        contract=plan,
-    ).aggregate(total=Sum('quantity'))['total'] or 0
-    if delivered_quantity >= plan.quantity:
-        plan.completed_status = 3
-        plan.completed = True
-    else:
-        plan.completed_status = 2
-        plan.completed = False
-    plan.save()
+    refresh_plan_status(plan)
 
 def delivery_delete(request):
     nid = request.GET.get('nid')
@@ -179,7 +169,8 @@ def delivery_edit(request, nid):
     customers = models.Customer.objects.filter(
         Exists(models.Contract.objects.filter(
             customer=OuterRef("pk"), payment_completed=False))).order_by('company_name')
-    contracts = models.Plan.objects.filter(completed_status=2)
+    contracts = models.Plan.objects.filter(completed_status__in=(
+        models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
     if request.method == "GET":
         form = DeliveryForm(instance=row_object)
         context = {
@@ -243,17 +234,7 @@ def delivery_edit(request, nid):
         if request.POST.get('save_as_contact'):
             save_receiver_as_contact(customer, receiver, receiver_phone)
 
-        total_delivered = (
-            models.ProductDelivery.objects.filter(contract=plan, is_delete=False)
-            .exclude(id=row_object.id).aggregate(total=Sum('quantity'))['total'] or 0
-        ) + delivery_quantity
-        if total_delivered >= plan.quantity:
-            plan.completed_status = 3
-            plan.completed = True
-        else:
-            plan.completed_status = 2
-            plan.completed = False
-        plan.save()
+        refresh_plan_status(plan)
         return redirect('/delivery/list/')
 
     context = {
@@ -273,7 +254,9 @@ def delivery_multi(request):
         if form.is_valid():
             uploaded_file = request.FILES['file']
             df = pd.read_excel(uploaded_file)
-            contract_dict = {s.contract.contract_number: s for s in models.Plan.objects.all()}
+            contract_dict = {
+                s.plan_number: s for s in models.Plan.objects.select_related(
+                    'contract', 'reserve_batch') if s.plan_number}
             productcategory_dict = {s.name: s for s in models.ProductCategory.objects.all()}
             product_dict = {s.model: s for s in models.Product.objects.all()}
             for index, row in df.iterrows():
@@ -303,7 +286,7 @@ def delivery_download_excel(request):
     data = [{
         '客户名称': delivery.customer.company_name,
         '发货日期': delivery.date,
-        '项目编号': delivery.contract.contract.contract_number if delivery.contract and delivery.contract.contract else '',
+        '项目编号': delivery.contract.plan_number if delivery.contract else '',
         '产品名称': delivery.productcategory,
         '产品型号': delivery.product,
         '数量': delivery.quantity,

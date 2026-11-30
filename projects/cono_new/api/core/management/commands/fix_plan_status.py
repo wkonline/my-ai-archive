@@ -34,14 +34,13 @@ class Command(BaseCommand):
         limit = options['limit']
 
         qs = models.Plan.objects.filter(is_delete=False).select_related(
-            'contract', 'product', 'productcategory').order_by('id')
+            'contract', 'reserve_batch', 'product', 'productcategory').order_by('id')
         if not include_completed:
-            qs = qs.exclude(completed_status=3)
+            qs = qs.exclude(completed_status=models.Plan.STATUS_COMPLETED)
 
         changes = []
         for plan in qs.iterator():
-            # 无任何任务单与发货记录时，计划本就该是待生产
-            status, completed = _derive_plan_status(plan) or (1, False)
+            status, completed = _derive_plan_status(plan)
             if (plan.completed_status, plan.completed) != (status, completed):
                 changes.append((plan, status, completed))
 
@@ -55,9 +54,7 @@ class Command(BaseCommand):
             total_plans, len(changes)))
         self.stdout.write('')
         for plan, status, completed in changes[:limit]:
-            number = plan.contract.contract_number if plan.contract else ''
-            if plan.is_temp_plan:
-                number = plan.contract_reserve or '临时计划'
+            number = plan.plan_number or '未命名计划'
             self.stdout.write('  计划#{id} {number} / {product}: {old} -> {new}{done}'.format(
                 id=plan.id, number=number,
                 product=plan.product.model if plan.product else '',

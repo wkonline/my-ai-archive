@@ -169,3 +169,27 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   `GET /api/site-title/`（`SiteTitleView`，`authentication_classes=[]`），只返回标题一个字段。
   路由守卫里 `to.path === '/login'` 时跳过 `settingStore.load()`，否则每次打开登录页都白打一个 401。
 - 老系统（8000）标题仍硬编码在 `cono/templates/layout.html` 等模板里，改这个字段不会影响老系统。
+
+## 生产计划：备用编号与状态推导
+
+- **状态不接受手改**。`cono/tools/plan_status.py` 是唯一推导入口（老系统 8000 与新 API 8001
+  共用同一张 `plan` 表，两端必须走同一套规则，否则同一计划在两处显示不同状态）：
+  发满计划量 → 已完成；有发货未发满 → 部分完成；只派了任务单 → 生产中；都没有 → 待排产。
+  判定顺序不能调换。
+- 状态编码沿用历史值：`1 待排产 / 2 生产中 / 4 部分完成 / 3 已完成`。**3 仍是已完成**，
+  4 是新增的部分完成；`STATUS_CHOICES` 的展示顺序由元组顺序决定，与数值大小无关。
+  改这些常量时不要按数值大小重排。
+- **无合同计划不再挂占位合同**。`Plan.contract` 可为空，改用 `ReserveBatch`（`reserve_batch` 表，
+  `code` 全库唯一）。`Plan.plan_number` 展示合同号，没有就展示备用编号。`is_temp_plan`
+  判断 `contract_id is None`，不要再去比对 `TEMP_CONTRACT_NUMBER`。
+- `Plan.contract_reserve` 是给老程序读的历史文本列，新代码只写不读（三期下线后删除）。
+- **软删批次仍占着 `code`**（unique 约束不带 `is_delete`）。查批次时不要加 `is_delete=False`
+  过滤，命中软删的就地恢复；`reserve-available` 也要放行软删编号，否则界面提示「已被使用」
+  而保存却成功。
+- 计划量可改，但有三条保护：不能小于「已派单量」与「已发货量」的较大值；改动必须填原因
+  （`PlanQuantityLog` 留痕）；派单量不能超过计划剩余可派量。老系统 `plan_edit` 与
+  API `PlanSerializer` 两处都要有，缺一处就能绕过。
+- 派单后只重算真正被派到的计划行，**不能按合同批量刷** `completed_status`——同一合同下
+  可能还有没派工的计划行。删除任务单/发货单同样走 `refresh_plan_status`，不要硬写状态值。
+- 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
+  `--include-completed` 连已完成的一起重算）。

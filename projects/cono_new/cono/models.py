@@ -485,12 +485,41 @@ class ReturnProduct(ModelBase):
     class Meta:
         db_table = 'return_product'
 
+#备用编号批次：无合同计划的临时身份，等正式合同到了再关联
+class ReserveBatch(ModelBase):
+    """ 备用编号批次
+
+    合同还没签下来时先按备用编号排产，一个备用编号对应一批计划行。
+    合同到位后把 contract 填上，批次下的计划行随之改挂正式合同，
+    code 保留不清空，作为「这批货当初按哪个编号备的」的审计线索。
+    """
+    # 备用编号，手工录入，全库唯一（含与合同编号跨表查重）
+    code = models.CharField(verbose_name="备用编号", max_length=20, unique=True)
+    # 关联的正式合同，未关联时为空
+    contract = models.ForeignKey(verbose_name="关联合同", to="Contract", on_delete=models.PROTECT,
+                                 blank=True, null=True, related_name='reserve_batches')
+    # 关联时间与关联人
+    linked_at = models.DateTimeField(verbose_name="关联时间", blank=True, null=True)
+    linked_by = models.ForeignKey(verbose_name="关联人", to="User", on_delete=models.PROTECT,
+                                  blank=True, null=True, related_name='linked_reserve_batches')
+
+    class Meta:
+        db_table = 'reserve_batch'
+        ordering = ['-id']
+
+    def __str__(self):
+        return str(self.code)
+
 #生产计划表
 class Plan(ModelBase):
     """ 生产计划表 """
-    #合同编号
-    contract = models.ForeignKey(verbose_name="合同编号", to="Contract", on_delete=models.PROTECT)
-    #备用编号
+    #合同编号：无合同时为空，改用 reserve_batch 标识
+    contract = models.ForeignKey(verbose_name="合同编号", to="Contract", on_delete=models.PROTECT,
+                                 blank=True, null=True, related_name='plans')
+    #备用编号批次
+    reserve_batch = models.ForeignKey(verbose_name="备用编号", to="ReserveBatch", on_delete=models.PROTECT,
+                                      blank=True, null=True, related_name='plans')
+    # 旧版备用编号文本列，仅供老程序（8000）读取，三期下线后删除
     contract_reserve = models.CharField(verbose_name="备用编号", max_length=20,blank=True, null=True)
     #产品名称
     productcategory = models.ForeignKey(verbose_name="产品名称", to="ProductCategory", on_delete=models.PROTECT)
@@ -513,11 +542,18 @@ class Plan(ModelBase):
     effective_date = models.DateField(verbose_name="生效日期")
     #交货日期
     delivery_date = models.DateField(verbose_name="交货日期")
-    #任务单状态
+    #任务单状态：由已派单量与已发量推导，不接受手改
+    # 编码沿用历史值（3 = 已完成）以免影响存量数据，4 是新增的「部分完成」。
+    # choices 的展示顺序取决于元组顺序，与数值大小无关。
+    STATUS_PENDING = 1
+    STATUS_PRODUCING = 2
+    STATUS_PARTIAL = 4
+    STATUS_COMPLETED = 3
     STATUS_CHOICES = (
-        (1, "待生产"),
-        (2, "生产中"),
-        (3, "已完成"),
+        (STATUS_PENDING, "待排产"),
+        (STATUS_PRODUCING, "生产中"),
+        (STATUS_PARTIAL, "部分完成"),
+        (STATUS_COMPLETED, "已完成"),
     )
     completed_status = models.IntegerField(verbose_name="任务单状态", choices=STATUS_CHOICES, default=1)
     #完结状态
@@ -528,13 +564,43 @@ class Plan(ModelBase):
         db_table = 'plan'
 
     @property
+    def plan_number(self):
+        """展示用编号：有合同显示合同号，否则显示备用编号。"""
+        if self.contract_id:
+            return self.contract.contract_number
+        if self.reserve_batch_id:
+            return self.reserve_batch.code
+        return ''
+
+    @property
     def is_temp_plan(self):
-        """无合同临时计划：挂在备用合同下的计划"""
-        return self.contract.contract_number == TEMP_CONTRACT_NUMBER
+        """无合同计划：结构判断，不再比对占位合同编号。"""
+        return self.contract_id is None
 
     def __str__(self):
         # 返回合同编号
-        return str(self.contract)
+        return str(self.contract or self.reserve_batch or '')
+
+#生产计划数量变更留痕
+class PlanQuantityLog(ModelBase):
+    """ 生产计划数量变更记录
+
+    计划量可改（客户取消一部分时把计划量调小，状态自然收敛到已完成），
+    但每次改动都要留痕，否则等于变相手改状态。
+    """
+    plan = models.ForeignKey(verbose_name="生产计划", to="Plan", on_delete=models.PROTECT,
+                             related_name='quantity_logs')
+    old_quantity = models.IntegerField(verbose_name="原数量")
+    new_quantity = models.IntegerField(verbose_name="新数量")
+    reason = models.CharField(verbose_name="变更原因", max_length=200)
+    operator = models.ForeignKey(verbose_name="操作人", to="User", on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = 'plan_quantity_log'
+        ordering = ['-id']
+
+    def __str__(self):
+        return '{} {} -> {}'.format(self.plan_id, self.old_quantity, self.new_quantity)
 
 #生产任务单
 class ProductionTask(ModelBase):

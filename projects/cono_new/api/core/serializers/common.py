@@ -1,5 +1,6 @@
 import re
 
+from django.db.models import Sum
 from rest_framework import serializers
 from api.core import models
 
@@ -426,19 +427,100 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('production_man',)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
     customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
+    reserve_code = serializers.CharField(source='reserve_batch.code', read_only=True)
+    # 只写字段：前端只拿到编号时由后端建/取批次，避免让界面先调一次建批次接口
+    reserve_code_input = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=20)
+    plan_number = serializers.CharField(read_only=True)
     productcategory_name = serializers.CharField(source='productcategory.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)
     unit_display = serializers.CharField(source='get_unit_display', read_only=True)
     completed_status_display = serializers.CharField(source='get_completed_status_display', read_only=True)
     is_temp_plan = serializers.SerializerMethodField()
+    # 已派单量与已发量，列表直接展示缺口，不用前端另算
+    tasked_quantity = serializers.SerializerMethodField()
+    delivered_quantity = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Plan
         fields = '__all__'
+        # 状态由数量推导，不接受客户端指定
+        read_only_fields = ('completed_status', 'completed')
 
     def get_is_temp_plan(self, obj):
         return obj.is_temp_plan
+
+    def get_tasked_quantity(self, obj):
+        # 列表走 get_queryset 的注解，详情单条查询没有注解时实时算
+        value = getattr(obj, 'tasked_total', None)
+        if value is not None:
+            return value
+        return models.ProductionTask.objects.filter(
+            contract=obj, is_delete=False,
+        ).aggregate(total=Sum('quantity'))['total'] or 0
+
+    def get_delivered_quantity(self, obj):
+        value = getattr(obj, 'delivered_total', None)
+        if value is not None:
+            return value
+        return models.ProductDelivery.objects.filter(
+            contract=obj, is_delete=False,
+        ).aggregate(total=Sum('quantity'))['total'] or 0
+
+    def validate(self, attrs):
+        # 保护①：计划量可以改，但不能改到比已经发生的业务量还小，
+        # 否则「已派单/已发货」会凭空超出计划量，状态推导随之失真。
+        instance = self.instance
+        if instance is not None and 'quantity' in attrs:
+            delivered = models.ProductDelivery.objects.filter(
+                contract=instance, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            tasked = models.ProductionTask.objects.filter(
+                contract=instance, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            floor = max(delivered, tasked)
+            if attrs['quantity'] < floor:
+                raise serializers.ValidationError({
+                    'quantity': '计划数量不能小于已派单数量 {} / 已发货数量 {}'.format(
+                        tasked, delivered)})
+
+        contract = attrs.get('contract', getattr(self.instance, 'contract', None))
+        batch = attrs.get('reserve_batch', getattr(self.instance, 'reserve_batch', None))
+        code = (attrs.get('reserve_code_input') or '').strip().upper()
+        if contract is None and batch is None and not code:
+            raise serializers.ValidationError({
+                'contract': '合同编号与备用编号必须填写一项'})
+        # 编号与合同号共用「项目编号」展示位，必须在校验阶段就拦住重号，
+        # 否则错误会拖到 create() 里抛，前端只能看到一个对不上的字段报错。
+        if code and models.Contract.objects.filter(
+                contract_number__iexact=code, is_delete=False).exists():
+            raise serializers.ValidationError(
+                {'reserve_code_input': '该编号已被合同使用，请换一个'})
+        return attrs
+
+    def _resolve_reserve_batch(self, attrs):
+        """按 reserve_code_input 建或取备用批次。"""
+        code = (attrs.pop('reserve_code_input', '') or '').strip().upper()
+        if not code:
+            return
+        # code 是全库唯一（软删记录也占着），所以不能带 is_delete 过滤查，
+        # 否则会漏掉软删批次再撞 UNIQUE 约束。
+        batch = models.ReserveBatch.objects.filter(code=code).first()
+        if batch is None:
+            batch = models.ReserveBatch.objects.create(code=code)
+        elif batch.is_delete:
+            batch.is_delete = False
+            batch.save(update_fields=['is_delete', 'update_time'])
+        attrs['reserve_batch'] = batch
+
+    def create(self, validated_data):
+        self._resolve_reserve_batch(validated_data)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        self._resolve_reserve_batch(validated_data)
+        return super().update(instance, validated_data)
 
 
 class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
@@ -456,11 +538,7 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
 
     def get_plan_number(self, obj):
         plan = obj.contract
-        if plan and plan.contract:
-            if plan.is_temp_plan:
-                return plan.contract_reserve or ''
-            return plan.contract.contract_number
-        return ''
+        return plan.plan_number if plan else ''
 
     def get_customer_name(self, obj):
         plan = obj.contract
@@ -490,12 +568,7 @@ class ContractFileSerializer(serializers.ModelSerializer):
 
     def get_plan_number(self, obj):
         plan = obj.contract
-        if plan:
-            if plan.contract_reserve:
-                return plan.contract_reserve
-            if plan.contract:
-                return plan.contract.contract_number
-        return ''
+        return plan.plan_number if plan else ''
 
     def get_productcategory_name(self, obj):
         plan = obj.contract
@@ -546,12 +619,7 @@ class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer
 
     def get_contract_number(self, obj):
         plan = obj.contract
-        if plan:
-            if plan.contract_reserve:
-                return plan.contract_reserve
-            if plan.contract:
-                return plan.contract.contract_number
-        return ''
+        return plan.plan_number if plan else ''
 
     def get_contract_id(self, obj):
         return obj.contract.contract_id if obj.contract else None

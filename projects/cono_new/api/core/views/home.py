@@ -1,7 +1,7 @@
 """首页聚合接口：一次性返回老版首页所需的指标、最近列表、图表数据。"""
 import datetime
 
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Q
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -93,11 +93,17 @@ class HomeView(APIView):
         # 待完工以 completed_status 为准：它是界面显示的状态，也是发货/派单流程
         # 唯一维护的字段。completed 布尔值只在发货流程里一并写入，计划表单改状态
         # 时不跟手，拿它计数会把「已完成」的计划算成待完工。
+        # 无合同计划（备用编号）也要算进来：contract 可空后，裸的
+        # contract__is_delete=False 会把 NULL 外键整批静默丢弃。
         pending_plan_qs = models.Plan.objects.filter(
             is_delete=False,
-            completed_status__in=(1, 2),
-            contract__is_delete=False,
-        ) if can_plan else models.Plan.objects.none()
+            completed_status__in=(
+                models.Plan.STATUS_PENDING,
+                models.Plan.STATUS_PRODUCING,
+                models.Plan.STATUS_PARTIAL,
+            ),
+        ).filter(Q(contract__isnull=True) | Q(contract__is_delete=False)) \
+            if can_plan else models.Plan.objects.none()
         pending_plans = pending_plan_qs.count()
         overdue_plans = pending_plan_qs.filter(delivery_date__lt=today).count()
         customer_count = models.Customer.objects.filter(
@@ -235,7 +241,7 @@ class HomeView(APIView):
             'upcoming_plans': [{
                 'id': p.id,
                 'contract_id': p.contract_id,
-                'contract_number': p.contract.contract_number if p.contract else '',
+                'contract_number': p.plan_number,
                 'productcategory_name': p.productcategory.name if p.productcategory else '',
                 'product_model': p.product.model if p.product else '',
                 'delivery_date': _fmt(p.delivery_date),
