@@ -118,7 +118,7 @@ function buildMenuGroups() {
     '生产计划':'生产交付','派任务单':'生产交付','资料上传':'生产交付','产品铭牌':'生产交付','发货信息':'生产交付',
     '售后服务':'售后服务','维修服务':'售后服务','售后返件':'售后服务','售后流转':'售后服务',
     '仓库管理':'基础资料','部门管理':'基础资料','用户管理':'基础资料','客户管理':'基础资料','产品分类':'基础资料','产品管理':'基础资料',
-    '数据备份':'系统管理','操作日志':'系统管理','公司信息':'系统管理','账号密码':'系统管理','权限管理':'系统管理',
+    '数据备份':'系统管理','操作日志':'系统管理','公司信息':'系统管理','系统设置':'系统管理','账号密码':'系统管理','权限管理':'系统管理',
   }
   menus.forEach(m => {
     const g = map[m.title] || '基础资料'
@@ -156,6 +156,7 @@ function buildPermGroups() {
     ['管理员', c => c.startsWith('admin_')],
     ['数据备份', c => c === 'backup_database' || c === 'restore_database'],
     ['公司信息', c => c.startsWith('company_')],
+    ['系统设置', c => c.startsWith('systemsetting_')],
     ['操作日志', c => c === 'get_log'],
     ['权限管理', c => c.startsWith('auth_') || c === 'upload_excel' || c.startsWith('search_') || c.startsWith('load_') || c === 'get_category_list' || c === 'get_contract_amount'],
     ['其他', c => true],

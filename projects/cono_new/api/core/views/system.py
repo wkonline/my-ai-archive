@@ -1,13 +1,14 @@
 """系统模块：公司信息/操作日志/账号密码/权限管理"""
 import re
 from pathlib import Path
-from rest_framework import filters
+from rest_framework import filters, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from api.core import models
 from api.core.serializers.common import (
     CompanySerializer, UserLogSerializer,
     AuthRoleSerializer, AccountVaultSerializer,
+    SystemSettingSerializer,
 )
 from api.core.views.base import BaseModelViewSet
 
@@ -20,6 +21,65 @@ class CompanyViewSet(BaseModelViewSet):
         'update': ['company_edit'],
         'partial_update': ['company_edit'],
     }
+
+
+class SystemSettingViewSet(BaseModelViewSet):
+    """系统设置。全局只有一行（pk=1），前端按单例使用。
+
+    不需要 add/delete：load() 会在读取时自动补出默认行，
+    所以这里只保留 list/retrieve 与 update。
+    """
+    queryset = models.SystemSetting.objects.all()
+    serializer_class = SystemSettingSerializer
+    permission_codes = 'systemsetting_show'
+    action_permission_codes = {
+        # 读取对全体登录用户开放：列表页要靠 page_size 决定分页，前端拿不到就会
+        # 退回 50 并显式传参，反而绕过管理员配置。分页条数本身不是敏感信息。
+        # 设置页的入口可见性由前端 MENU_PERM / 路由守卫的 systemsetting_show 控制。
+        'list': [],
+        'retrieve': [],
+        'update': ['systemsetting_edit'],
+        'partial_update': ['systemsetting_edit'],
+        'create': ['systemsetting_edit'],
+    }
+
+    def get_queryset(self):
+        # 读取时确保默认行存在，前端第一次打开设置页就能拿到对象而不是空列表
+        models.SystemSetting.load()
+        return super().get_queryset()
+
+    def create(self, request, *args, **kwargs):
+        # 单例：重复提交按更新处理，避免前端 POST 两次报主键冲突
+        obj = models.SystemSetting.load()
+        serializer = self.get_serializer(obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        self._save_and_invalidate(serializer)
+        return Response(serializer.data)
+
+    def _save_and_invalidate(self, serializer):
+        serializer.save()
+        # 分页大小有 TTL 缓存，改完必须立刻失效，否则要等 10 秒才生效
+        from api.core.views.base import invalidate_page_size_cache
+        invalidate_page_size_cache()
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', False)
+        obj = models.SystemSetting.load()
+        serializer = self.get_serializer(obj, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self._save_and_invalidate(serializer)
+        return Response(serializer.data)
+
+    def partial_update(self, request, *args, **kwargs):
+        kwargs['partial'] = True
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        # 单例配置不支持删除：删掉也会在下次读取时按默认值重建，
+        # 直接返回 405 比留下一个会「假删除」的接口清楚。
+        return Response(
+            {'detail': '系统设置不支持删除。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
 
 class UserLogViewSet(BaseModelViewSet):

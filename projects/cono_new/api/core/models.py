@@ -9,4 +9,5 @@ from cono.models import (
     Plan, ProductionTask, ContractFile, ProductLabel, ProductDelivery,
     MyCompany, Admin, UserLog, AuthRole, AuthUserProfile, TEMP_CONTRACT_NUMBER,
     ProductArchive, FlowOut, FlowReturn, SerialTransition, FlowStatusLog,
+    SystemSetting,
 )

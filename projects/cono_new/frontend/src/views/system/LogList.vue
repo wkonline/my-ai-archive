@@ -36,6 +36,7 @@ import { ref, onMounted, computed } from 'vue'
 import { Download, Search, List } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { download } from '../../utils/download'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const list = ref([])
 const total = ref(0)
@@ -47,7 +48,9 @@ const formatTime = (ts) => {
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 const page = ref(1)
-const page_size = ref(50)
+// 每页条数由「系统设置」统一配置，路由守卫已预加载，这里直接取
+const settingStore = useSystemSettingStore()
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const search = ref('')
 

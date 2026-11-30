@@ -1,3 +1,5 @@
+import time
+
 from django.db.models import ProtectedError
 from rest_framework import status
 from rest_framework.response import Response
@@ -7,10 +9,51 @@ from api.core.authentication import CoreUserJWTAuthentication
 from api.core.permissions import HasPermission
 
 
+# 系统设置里的每页条数缓存。列表页请求量大，而生产库在另一台机器上，
+# 每个分页请求都回表查一次设置会白白多一次跨机往返。
+# 保存设置时会主动失效（见 SystemSettingViewSet），TTL 只是兜底：
+# 多 worker 时只有处理保存请求的那个进程会失效，其余进程最多滞后 TTL 秒；
+# 直接改库或由老系统改库时也靠它生效。
+_PAGE_SIZE_CACHE = {'value': None, 'expire_at': 0.0}
+_PAGE_SIZE_TTL = 10.0
+
+
+def get_default_page_size():
+    """读取系统设置里的默认每页条数，异常时退回 50。
+
+    设置表还没迁移、数据库不可达等情况下不能让整个列表页 500，
+    所以这里吞掉异常用默认值。
+    """
+    now = time.monotonic()
+    if _PAGE_SIZE_CACHE['value'] is not None and now < _PAGE_SIZE_CACHE['expire_at']:
+        return _PAGE_SIZE_CACHE['value']
+    value = 50
+    try:
+        from api.core.models import SystemSetting
+        value = SystemSetting.load().page_size or 50
+    except Exception:
+        value = 50
+    _PAGE_SIZE_CACHE['value'] = value
+    _PAGE_SIZE_CACHE['expire_at'] = now + _PAGE_SIZE_TTL
+    return value
+
+
+def invalidate_page_size_cache():
+    """保存系统设置后立即失效，免得管理员改完还要等 TTL 到期。"""
+    _PAGE_SIZE_CACHE['value'] = None
+    _PAGE_SIZE_CACHE['expire_at'] = 0.0
+
+
 class StandardPagination(PageNumberPagination):
     page_size = 50
     page_size_query_param = 'page_size'
     max_page_size = 200
+
+    def get_page_size(self, request):
+        # 请求显式带了 page_size 就按请求来（字典缓存等需要一次拉大页）
+        if request.query_params.get(self.page_size_query_param):
+            return super().get_page_size(request)
+        return min(get_default_page_size(), self.max_page_size)
 
 
 # 表单里 remote 搜索下拉（客户、产品档案等）的最大返回条数。前端输入即查，这个值

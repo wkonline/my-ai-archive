@@ -179,6 +179,7 @@ import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import BaseChart from '../../components/BaseChart.vue'
 import { pickColors } from '../../components/chartColors'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
 const fileInputRef = ref(null)
@@ -186,7 +187,9 @@ const fileInputRef = ref(null)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
-const page_size = ref(50)
+// 每页条数由「系统设置」统一配置，路由守卫已预加载，这里直接取
+const settingStore = useSystemSettingStore()
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const stats = ref({ total_amount: 0, count: 0 })
 

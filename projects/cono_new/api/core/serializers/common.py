@@ -655,3 +655,20 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             return False
         return models.AnnouncementRead.objects.filter(
             announcement=obj, user=user).exists()
+
+
+class SystemSettingSerializer(serializers.ModelSerializer):
+    """系统设置。限制 page_size 取值范围，避免误填 0 或超大值拖垮列表页。"""
+
+    class Meta:
+        model = models.SystemSetting
+        fields = '__all__'
+
+    def validate_page_size(self, value):
+        if value < 1:
+            raise serializers.ValidationError('每页条数至少为 1')
+        # 与 StandardPagination.max_page_size 保持一致：超过上限的请求会被静默截断，
+        # 在这里拦住比让管理员以为设置生效却实际不生效要好
+        if value > 200:
+            raise serializers.ValidationError('每页条数最多 200 条')
+        return value

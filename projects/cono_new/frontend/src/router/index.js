@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useSystemSettingStore } from '../stores/systemSetting'
 
 const routes = [
   {
@@ -82,6 +83,7 @@ const routes = [
       { path: 'backup', name: 'Backup', component: () => import('../views/system/BackupView.vue'), meta: { title: '数据备份' } },
       { path: 'log', name: 'Log', component: () => import('../views/system/LogList.vue'), meta: { title: '操作日志' } },
       { path: 'company', name: 'Company', component: () => import('../views/system/CompanyView.vue'), meta: { title: '公司信息' } },
+      { path: 'system-setting', name: 'SystemSetting', component: () => import('../views/system/SystemSettingView.vue'), meta: { title: '系统设置' } },
       { path: 'account-vault', name: 'AccountVault', component: () => import('../views/system/VaultList.vue'), meta: { title: '账号密码' } },
       { path: 'account-vault/new', name: 'AccountVaultNew', component: () => import('../views/system/VaultForm.vue'), meta: { title: '新增账号密码' } },
       { path: 'account-vault/edit/:id', name: 'AccountVaultEdit', component: () => import('../views/system/VaultForm.vue'), meta: { title: '编辑账号密码' } },
@@ -130,6 +132,7 @@ const ROUTE_PERM = {
   '/backup': ['backup_database', 'restore_database'],
   '/log': ['get_log'],
   '/company': ['company_show'],
+  '/system-setting': ['systemsetting_show'],
   '/account-vault': ['account_vault_list'],
   '/auth/role': ['auth_role_list', 'auth_user_permission'],
   '/flow/archive': ['flow_archive_list'],
@@ -170,7 +173,7 @@ function actionPermRequired(path) {
 function allowed(codes, user, perms) {
   return (user?.role || '') === 'admin' || codes.some(c => perms.includes(c))
 }
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev')) {
     next()
     return
@@ -211,6 +214,11 @@ router.beforeEach((to, from, next) => {
       return
     }
   }
+  // 列表页的每页条数来自系统设置，先进页面再拉会导致首屏按旧值请求一次。
+  // 失败不影响导航，store 内部会退回兜底值。
+  try {
+    await useSystemSettingStore().load()
+  } catch { /* 忽略：设置拿不到时用兜底条数 */ }
   next()
 })
 

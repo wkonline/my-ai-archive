@@ -980,3 +980,34 @@ class AnnouncementRead(models.Model):
         # 同一用户对同一公告只留一条，重复标记已读用 get_or_create 兜住
         unique_together = (('announcement', 'user'),)
         ordering = ['-id']
+
+
+class SystemSetting(models.Model):
+    """ 系统设置（全局单行配置）
+
+    只存全局开关类参数。用固定主键 id=1 保证只有一行：
+    读取时 get_or_create，保存时 update_or_create，无需额外的单例逻辑。
+    分页大小放在这里而不是 settings.py，是为了让管理员在页面上改完立即生效，
+    不必改代码重启服务。
+    """
+    # 列表页默认每页条数
+    page_size = models.PositiveIntegerField(
+        verbose_name="列表每页条数", default=50,
+        help_text="新版各列表页默认显示的行数，可被单次请求的 page_size 参数覆盖")
+
+    class Meta:
+        db_table = 'system_setting'
+        verbose_name = '系统设置'
+        verbose_name_plural = verbose_name
+        # 分页要求查询集有序，否则 DRF 报 UnorderedObjectListWarning
+        ordering = ['id']
+
+    def save(self, *args, **kwargs):
+        # 强制单行：任何新建都落到 id=1
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

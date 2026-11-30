@@ -122,7 +122,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Download, Search, Refresh, Box, Edit, CircleCheck } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -130,12 +130,15 @@ import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import FlowTabs from './FlowTabs.vue'
 import { download } from '../../utils/download'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
-const page_size = ref(50)
+// 每页条数由「系统设置」统一配置，路由守卫已预加载，这里直接取
+const settingStore = useSystemSettingStore()
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const includeInactive = ref(false)
 const filters = reactive({ serial_number: '', product_model: '', customer_name: '', status: null })
