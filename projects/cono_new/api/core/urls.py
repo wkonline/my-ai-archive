@@ -26,7 +26,7 @@ from api.core.views.production import (
 from api.core.views import backup as views
 from api.core.views.system import (
     CompanyViewSet, UserLogViewSet, AuthRoleViewSet, AccountVaultViewSet,
-    SystemSettingViewSet,
+    SystemSettingViewSet, SiteTitleView,
 )
 from api.core.views.announcement import AnnouncementViewSet
 
@@ -64,6 +64,7 @@ urlpatterns = [
     path('auth/register/', RegisterView.as_view(), name='api_register'),
     path('auth/captcha/', CreateCaptchaView.as_view(), name='api_captcha'),
     path('auth/change-password/', ChangePasswordView.as_view(), name='api_change_password'),
+    path('site-title/', SiteTitleView.as_view(), name='api_site_title'),
     path('home/', HomeView.as_view(), name='api_home'),
     path('backup/list/', views.backup_list, name='backup_list'),
     path('backup/create/', views.backup_create, name='backup_create'),

@@ -72,9 +72,11 @@ import { User, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { hasValidToken } from '../../utils/token'
 import { legacyAppUrl } from '../../utils/legacyApp'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
 const userStore = useUserStore()
+const settingStore = useSystemSettingStore()
 const loading = ref(false)
 const showCaptcha = ref(true)
 
@@ -100,6 +102,8 @@ onMounted(() => {
     router.replace('/')
     return
   }
+  // 未登录时还没有 token，走公开接口取站点标题
+  settingStore.loadPublicTitle()
   fetchCaptcha()
 })
 

@@ -995,6 +995,11 @@ class SystemSetting(models.Model):
         verbose_name="列表每页条数", default=50,
         help_text="新版各列表页默认显示的行数，可被单次请求的 page_size 参数覆盖")
 
+    # 浏览器标签页标题。留空则前端退回内置默认值
+    site_title = models.CharField(
+        verbose_name="网站标题", max_length=60, blank=True, default='',
+        help_text="浏览器标签页显示的标题，留空则使用默认「科诺智能管理平台」")
+
     class Meta:
         db_table = 'system_setting'
         verbose_name = '系统设置'

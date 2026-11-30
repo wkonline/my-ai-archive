@@ -65,9 +65,11 @@ import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { copyText } from '../../utils/clipboard'
 import { useUserStore } from '../../stores/user'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
 const userStore = useUserStore()
+const settingStore = useSystemSettingStore()
 const isAdmin = computed(() => userStore.isAdmin)
 const list = ref([])
 const total = ref(0)
@@ -124,7 +126,7 @@ const handleReset = async (row) => {
 }
 
 const noticeText = () => [
-  `【科诺智能管理平台】`,
+  `【${settingStore.siteTitle}】`,
   `登录账号：${resetResult.value.username}`,
   `登录密码：${resetResult.value.password}`,
   `请登录后尽快修改密码。`,

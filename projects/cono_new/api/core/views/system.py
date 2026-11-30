@@ -2,8 +2,10 @@
 import re
 from pathlib import Path
 from rest_framework import filters, status
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from rest_framework.views import APIView
 from api.core import models
 from api.core.serializers.common import (
     CompanySerializer, UserLogSerializer,
@@ -80,6 +82,26 @@ class SystemSettingViewSet(BaseModelViewSet):
         return Response(
             {'detail': '系统设置不支持删除。'},
             status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class SiteTitleView(APIView):
+    """站点标题，供登录页等未登录场景读取。
+
+    登录页还没有 token，走不了 SystemSettingViewSet（需要认证），但标题必须
+    在登录页也正确，否则用户登录前看到的是写死的默认标题。这里只暴露标题
+    一个字段，不泄露其它配置。
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        title = ''
+        try:
+            title = models.SystemSetting.load().site_title or ''
+        except Exception:
+            # 表未迁移或数据库不可达时不能让登录页 500，退回前端默认标题
+            pass
+        return Response({'site_title': title})
 
 
 class UserLogViewSet(BaseModelViewSet):

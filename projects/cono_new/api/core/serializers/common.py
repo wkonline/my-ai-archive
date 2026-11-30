@@ -672,3 +672,10 @@ class SystemSettingSerializer(serializers.ModelSerializer):
         if value > 200:
             raise serializers.ValidationError('每页条数最多 200 条')
         return value
+
+    def validate_site_title(self, value):
+        value = (value or '').strip()
+        # 允许留空表示「用默认标题」，但不能只填空格——那会让标签页变成一片空白
+        if value and len(value) > 60:
+            raise serializers.ValidationError('网站标题最多 60 个字符')
+        return value

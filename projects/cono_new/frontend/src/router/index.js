@@ -216,9 +216,12 @@ router.beforeEach(async (to, from, next) => {
   }
   // 列表页的每页条数来自系统设置，先进页面再拉会导致首屏按旧值请求一次。
   // 失败不影响导航，store 内部会退回兜底值。
-  try {
-    await useSystemSettingStore().load()
-  } catch { /* 忽略：设置拿不到时用兜底条数 */ }
+  // 登录页没有 token，发 /system-setting/ 必然 401，交给页面自己走公开的标题接口。
+  if (to.path !== '/login') {
+    try {
+      await useSystemSettingStore().load()
+    } catch { /* 忽略：设置拿不到时用兜底条数 */ }
+  }
   next()
 })
 

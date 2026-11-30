@@ -147,3 +147,14 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 - 新版前端：`AnnouncementContent.vue`（正文链接识别）与 `AnnouncementAttachmentList.vue`（附件区，
   按扩展名配色）挂在 `AnnouncementBell.vue` 详情弹窗里；`AnnouncementList.vue` 管理页负责上传、
   插入链接、草稿/已发布附件列表。
+
+## 网站标题
+
+- 存在 `system_setting.site_title`（单行配置，pk=1），管理员在「系统设置」页修改，留空表示用默认
+  「科诺智能管理平台」。`max_length=60`，serializer 里 strip 后校验，纯空格归一化成空串。
+- 前端统一走 `stores/systemSetting.js` 的 `applySiteTitle()` 写 `document.title`，不要在页面里
+  各自拼标题。`DEFAULT_SITE_TITLE` 与 `index.html` 的 `<title>` 必须一致，否则首屏会闪一下旧标题。
+- **登录页读标题要绕开认证**：登录页没有 token，`/system-setting/` 必然 401。为此后端加了公开端点
+  `GET /api/site-title/`（`SiteTitleView`，`authentication_classes=[]`），只返回标题一个字段。
+  路由守卫里 `to.path === '/login'` 时跳过 `settingStore.load()`，否则每次打开登录页都白打一个 401。
+- 老系统（8000）标题仍硬编码在 `cono/templates/layout.html` 等模板里，改这个字段不会影响老系统。
