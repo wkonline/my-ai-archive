@@ -91,18 +91,3 @@ const handleDelete = async (row) => {
 
 onMounted(fetchList)
 </script>
-<style scoped>
-.toolbar-card { margin-bottom: 12px; }
-.toolbar-row { display: flex; align-items: center; gap: 8px; }
-.filter-tip {
-  display: flex; align-items: center; gap: 6px;
-  margin-top: 10px; padding-top: 10px;
-  border-top: 1px dashed var(--border, #e4e7ed);
-  font-size: 12px; color: var(--text-dim, #909399);
-}
-.filter-tip .el-icon { font-size: 13px; flex-shrink: 0; }
-.filter-tip .el-button { margin-left: auto; }
-.spacer { flex: 1; }
-.card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
-.pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
-</style>

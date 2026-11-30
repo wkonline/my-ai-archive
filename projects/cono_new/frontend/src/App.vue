@@ -106,6 +106,62 @@ useMobileTableTrim()
   box-shadow: 0 0 0 1px var(--navy-400) inset, 0 0 0 3px rgba(0,120,224,0.12) !important;
 }
 .el-input__inner { color: var(--text-main) !important; font-size: 13px !important; }
+
+/* 输入框右侧的搜索按钮。
+   Element 把 append 容器设成浅灰底 + 0 20px 内边距，按钮再靠 -20px 负边距浮上去，
+   于是浅灰条的四个圆角会从按钮边缘露出来。这里把容器内边距归零，让按钮自己铺满整块；
+   同时必须显式给文字颜色——容器是 color:inherit，
+   深蓝渐变底上继承到的灰字（#909399）对比度只有 1.95:1，几乎看不见。 */
+.el-input-group__append,
+.el-input-group__prepend {
+  padding: 0 !important;
+  background: var(--bg-subtle) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.el-input-group__append { border-radius: 0 var(--radius-md) var(--radius-md) 0 !important; }
+.el-input-group__prepend { border-radius: var(--radius-md) 0 0 var(--radius-md) !important; }
+.el-input-group__append .el-button,
+.el-input-group__prepend .el-button {
+  margin: 0 !important;
+  height: 100% !important;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0 !important;
+  padding: 0 14px !important;
+  /* 次要操作（无 type 的按钮）默认灰字透明底；主色按钮的规则在后面覆盖 */
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-sub) !important;
+  box-shadow: none !important;
+}
+.el-input-group__append .el-button:hover,
+.el-input-group__prepend .el-button:hover {
+  background: var(--navy-50) !important;
+  color: var(--navy-600) !important;
+  transform: none !important;
+}
+/* 主色按钮：必须显式写回渐变和白色文字。
+   上面那条 .el-input-group__append .el-button 同时带 !important 且选择器更具体，
+   会把 transparent 背景盖到主色按钮上，不补回来按钮就成了白字透明底。 */
+.el-input-group__append .el-button--primary,
+.el-input-group__prepend .el-button--primary {
+  background: linear-gradient(135deg, var(--navy-500), var(--navy-700)) !important;
+  color: var(--text-bright) !important;
+  box-shadow: var(--shadow-brand) !important;
+}
+.el-input-group__append .el-button--primary:hover,
+.el-input-group__prepend .el-button--primary:hover {
+  background: linear-gradient(135deg, var(--navy-400), var(--navy-600)) !important;
+  color: var(--text-bright) !important;
+  transform: none !important;
+}
+.el-input-group__append .el-button--primary .el-icon,
+.el-input-group__prepend .el-button--primary .el-icon {
+  color: inherit !important;
+}
+/* 分组框左右圆角：输入框与按钮拼成一条整体，中间不出现断口 */
+.el-input-group .el-input__wrapper {
+  border-radius: var(--radius-md) 0 0 var(--radius-md) !important;
+}
 .el-select__wrapper {
   border-radius: var(--radius-md) !important;
   box-shadow: 0 0 0 1px var(--border) inset !important;

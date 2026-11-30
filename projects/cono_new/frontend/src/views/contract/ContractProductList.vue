@@ -35,7 +35,7 @@
           @clear="onSearch"
         >
           <template #append>
-            <el-button @click="onSearch"><el-icon><Search /></el-icon></el-button>
+            <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon></el-button>
           </template>
         </el-input>
       </div>

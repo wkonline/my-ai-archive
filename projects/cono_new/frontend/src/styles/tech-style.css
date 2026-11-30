@@ -133,6 +133,23 @@ html, body, #app {
 }
 .toolbar-card, .filter-card { margin-bottom: 14px; }
 
+/* ── 列表页工具栏：左「新增」右「搜索」，下面一条可选的查询说明 ── */
+.toolbar-row { display: flex; align-items: center; gap: 8px; }
+.toolbar-row .spacer { flex: 1; }
+.filter-tip {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px; color: var(--text-dim);
+}
+.filter-tip .el-icon { font-size: 13px; flex-shrink: 0; }
+.filter-tip .el-button { margin-left: auto; }
+.card-title {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 600; color: var(--text-main);
+}
+.pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+
 .stat-card .stat-value {
   font-size: 26px; font-weight: 680; color: var(--text-main);
   font-variant-numeric: tabular-nums; letter-spacing: -0.4px; line-height: 1.15;

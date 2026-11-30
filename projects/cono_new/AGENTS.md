@@ -90,6 +90,17 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 - 表格截断依赖列上的 `show-overflow-tooltip`；`op-cell`（操作列）的 cell 也会带 `el-tooltip` 类但不会弹窗。
 - 验收脚本判定「换行/截断」时，`el-progress` 单元格会因行盒亚像素出现 `scrollHeight > clientHeight` 的误报，
   需结合文字实际渲染高度判断。
+- **输入框右侧搜索按钮（`el-input` 的 `#append`）必须显式给文字颜色**。Element 把 append
+  容器设成 `color: inherit`，而 `App.vue` 的 `.el-button--primary` 只覆盖了背景渐变没覆盖文字，
+  结果深蓝底上继承到灰色 `#909399`，对比度仅 1.95:1（WCAG 最低要求 3:1），图标几乎看不见。
+  append 容器还带 `0 20px` 内边距 + 按钮 `margin-left:-20px`，浅灰底会从按钮圆角处露出。
+  相关规则集中在 `App.vue` 的「输入框右侧的搜索按钮」注释块里。
+- 在 append 里写 `.el-button` 的通配规则时注意：它同时带 `!important` 且选择器比
+  `.el-button--primary` 更具体，会盖掉主色按钮的渐变。必须再单独写一条 `.el-button--primary`
+  把渐变和白色文字补回来，否则按钮变成白字透明底（比原问题更糟）。
+- 无 `type` 的 `el-button` 只输出 `el-button` 类，**没有** `el-button--default`。想匹配「次要按钮」
+  不能靠 `:not([class*="el-button--"])`——将来加个 `size="small"` 就失配。正确做法是先给
+  `.el-button` 写次要样式，再用 `.el-button--primary` 覆盖。
 
 ## 角色与权限
 

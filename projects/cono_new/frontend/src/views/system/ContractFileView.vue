@@ -6,7 +6,7 @@
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增资料</el-button>
         <span class="spacer"></span>
         <el-input v-model="search" placeholder="项目编号/产品型号" clearable style="width:240px" @keyup.enter="onSearch" @clear="onSearch">
-          <template #append><el-button @click="onSearch"><el-icon><Search /></el-icon></el-button></template>
+          <template #append><el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon></el-button></template>
         </el-input>
       </div>
     </el-card>
