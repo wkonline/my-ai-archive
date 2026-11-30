@@ -269,23 +269,50 @@ class PlanViewSet(BaseModelViewSet):
         year_start = datetime.date(year, 1, 1)
         next_year = datetime.date(year + 1, 1, 1)
         year_qs = qs.filter(effective_date__gte=year_start, effective_date__lt=next_year)
-        # 卡片都按"电源台数"统计，统一用 Sum('quantity')。
-        # 用 Count('id') 数的是计划行数，一行可能对应多台，卡片之间对不上总数。
+        # 卡片按"电源台数"统计，且四个数互不重叠、合计等于总量。
+        # 不能按状态把整条计划量塞进一张卡：计划 3 台派了 2 台后状态就是
+        # 「生产中」，3 台会全部算进生产中，没派的 1 台在任何卡片上都看不到。
+        # 这里按台数拆开：已发→已完成；已派未发→生产中；未派→待排产。
+        tasked = models.ProductionTask.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        delivered = models.ProductDelivery.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        rows = year_qs.annotate(
+            tasked_total=Coalesce(Subquery(tasked, output_field=IntegerField()),
+                                  Value(0), output_field=IntegerField()),
+            delivered_total=Coalesce(Subquery(delivered, output_field=IntegerField()),
+                                     Value(0), output_field=IntegerField()),
+        ).values('quantity', 'completed_status', 'tasked_total', 'delivered_total')
+
         P = models.Plan
-        data = year_qs.aggregate(
-            total_qty=Sum('quantity'),
-            in_production=Sum('quantity', filter=Q(completed_status=P.STATUS_PRODUCING)),
-            partial=Sum('quantity', filter=Q(completed_status=P.STATUS_PARTIAL)),
-            completed=Sum('quantity', filter=Q(completed_status=P.STATUS_COMPLETED)),
-            pending=Sum('quantity', filter=Q(completed_status=P.STATUS_PENDING)),
-        )
+        total_qty = pending = in_production = partial = completed = 0
+        for row in rows:
+            quantity = row['quantity'] or 0
+            # 历史数据里派单/发货可能超过计划量，逐段夹紧避免负数与重复计数
+            tasked_q = min(row['tasked_total'] or 0, quantity)
+            delivered_q = min(row['delivered_total'] or 0, quantity)
+            total_qty += quantity
+            status = row['completed_status']
+            if status == P.STATUS_COMPLETED:
+                completed += quantity
+            elif status == P.STATUS_PARTIAL:
+                # 已发部分算完成，未发满的差额留在「部分完成」等处理
+                completed += delivered_q
+                partial += quantity - delivered_q
+            else:
+                # 生产中与待排产都按派单量切分，未派的那部分归待排产
+                in_production += tasked_q
+                pending += quantity - tasked_q
+
         return Response({
             'year': year,
-            'total_qty': data['total_qty'] or 0,
-            'in_production': data['in_production'] or 0,
-            'partial': data['partial'] or 0,
-            'completed': data['completed'] or 0,
-            'pending': data['pending'] or 0,
+            'total_qty': total_qty,
+            'in_production': in_production,
+            'partial': partial,
+            'completed': completed,
+            'pending': pending,
         })
 
     @action(detail=False, methods=['get'], url_path='export')

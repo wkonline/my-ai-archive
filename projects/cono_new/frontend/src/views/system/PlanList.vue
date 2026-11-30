@@ -45,9 +45,9 @@
 
     <el-row :gutter="12" class="stats-row">
       <el-col :xs="12" :sm="8" :md="4"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total_qty || 0 }}</div><div class="stat-label">{{ stats.year || new Date().getFullYear() }} 年度电源总数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#f56c6c">{{ stats.pending || 0 }}</div><div class="stat-label">待排产数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#e6a23c">{{ stats.in_production || 0 }}</div><div class="stat-label">生产中数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#ff7d00">{{ stats.partial || 0 }}</div><div class="stat-label">部分完成（有差额待处理）</div></el-card></el-col>
+      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#f56c6c">{{ stats.pending || 0 }}</div><div class="stat-label">待排产数量（未派单）</div></el-card></el-col>
+      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#e6a23c">{{ stats.in_production || 0 }}</div><div class="stat-label">生产中数量（已派未发）</div></el-card></el-col>
+      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#ff7d00">{{ stats.partial || 0 }}</div><div class="stat-label">部分完成（已发未满）</div></el-card></el-col>
       <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#67c23a">{{ stats.completed || 0 }}</div><div class="stat-label">已完成数量</div></el-card></el-col>
     </el-row>
 
