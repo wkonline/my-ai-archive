@@ -90,9 +90,13 @@
 
 <!-- 列表 -->
     <el-card shadow="never">
+      <div v-if="isMobile" class="scroll-tip">
+        <el-icon><Sort /></el-icon>
+        左右滑动表格可查看其它列
+      </div>
       <el-table :data="list" stripe border v-loading="loading" @sort-change="onSortChange">
-        <el-table-column prop="order_number" label="序号" width="100" align="center" fixed />
-        <el-table-column prop="customer_name" label="客户名称" min-width="180" fixed show-overflow-tooltip />
+        <el-table-column prop="order_number" label="序号" :width="isMobile ? 52 : 100" align="center" fixed />
+        <el-table-column prop="customer_name" label="客户名称" :min-width="isMobile ? 140 : 180" fixed show-overflow-tooltip />
         <el-table-column prop="date" label="合同日期" width="105" sortable="custom" />
         <el-table-column prop="contract_number" label="合同编号" min-width="155">
           <template #default="{ row }">
@@ -130,7 +134,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="saler_name" label="业务经理" width="90" show-overflow-tooltip />
-        <el-table-column label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
+        <el-table-column v-if="!isMobile" label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <el-button class="op-btn op-detail" size="small" @click="openDetail(row)"><el-icon><View /></el-icon>&nbsp;详情</el-button>
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
@@ -155,10 +159,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, View, Edit, ArrowDown, ArrowUp, Goods, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, View, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
@@ -166,6 +170,13 @@ import BaseChart from '../../components/BaseChart.vue'
 import { pickColors } from '../../components/chartColors'
 
 const router = useRouter()
+
+// 手机端（≤768px）：隐藏操作列后，Element Plus 仍按 width=280 为该列留出滚动宽度，
+// 滑到最右是一段空白。用 v-if 真正移除该列，列宽才会重算。
+const isMobile = ref(false)
+const mobileQuery = window.matchMedia('(max-width: 768px)')
+const syncIsMobile = () => { isMobile.value = mobileQuery.matches }
+syncIsMobile()
 
 // ===== 数据 =====
 const list = ref([])
@@ -325,11 +336,24 @@ const exportContracts = async () => {
   await download('/contract/export/', params, 'contract_data.xlsx')
 }
 
-onMounted(() => { fetchList(); fetchStats(); fetchCharts() })
+onMounted(() => {
+  mobileQuery.addEventListener('change', syncIsMobile)
+  fetchList(); fetchStats(); fetchCharts()
+})
+
+onBeforeUnmount(() => {
+  mobileQuery.removeEventListener('change', syncIsMobile)
+})
 </script>
 
 <style scoped>
 .stats-row { margin-bottom: 12px; }
+.scroll-tip {
+  display: flex; align-items: center; gap: 4px;
+  margin-bottom: 8px; padding: 6px 10px;
+  font-size: 12px; color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light); border-radius: 4px;
+}
 .chart-row { margin-bottom: 12px; }
 .chart-card :deep(.el-card__header) { padding: 10px 14px; }
 .chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
