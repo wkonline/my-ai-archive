@@ -2,7 +2,8 @@
 import {
   Document, Money, List, Calendar, TrendCharts, Upload, Postcard, Van,
   Tools, Setting, RefreshLeft, Switch, Files, Goods, OfficeBuilding, Box,
-  User, InfoFilled, Key,
+  User, InfoFilled, Key, Tickets, Memo, Reading, Coin, Clock, Bell, Lock,
+  UserFilled,
 } from '@element-plus/icons-vue'
 
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
@@ -36,40 +37,71 @@ export const MENU_PERM = {
 }
 
 // 侧边栏菜单定义（标题与路由权限一一对应）
+// 分组名沿用后端 cono/tools/auth_profile.py 的 MENU_GROUPS，管理员在「权限管理」
+// 页勾选时看到的分栏与侧边栏一致。父级 path 用 group:xxx，不参与路由跳转，
+// 只作为 el-sub-menu 的 index，避免与子项 path 撞车。
+// menuTitle 是后端 CONO_MENU 里登记的名字，与显示名可能不同：
+// 角色按后端菜单标题授权，校验要用 menuTitle，显示才用 title。
 export const SIDEBAR_ITEMS = [
-  { path: '/contract', title: '合同管理', icon: Document },
-  { path: '/invoice', title: '发票登记', icon: List },
-  { path: '/collection', title: '回款登记', icon: Money },
-  { path: '/accounts', title: '应收应付', icon: TrendCharts },
-  { path: '/plan', title: '生产计划', icon: Calendar },
-  { path: '/contract-file', title: '资料上传', icon: Upload },
-  { path: '/task', title: '派任务单', icon: Calendar },
-  { path: '/product-label', title: '产品铭牌', icon: Postcard },
-  { path: '/delivery', title: '发货信息', icon: Van },
-  { path: '/service', title: '售后服务', icon: Tools },
-  { path: '/servicedetail', title: '维修服务', icon: Setting },
-  { path: '/return-product', title: '售后返件', icon: RefreshLeft },
-  { path: '/flow/archive', title: '售后流转', icon: Switch },
-  { path: '/product-category', title: '产品分类', icon: Files },
-  { path: '/product', title: '产品管理', icon: Goods, divider: true },
-  { path: '/department', title: '部门管理', icon: OfficeBuilding },
-  { path: '/warehouse', title: '仓库管理', icon: Box },
-  { path: '/customer', title: '客户管理', icon: User },
-  { path: '/company', title: '公司信息', icon: InfoFilled },
   {
-    path: '/system-setting',
+    path: 'group:business',
+    title: '业务单据',
+    icon: Tickets,
+    children: [
+      { path: '/contract', title: '合同管理', icon: Document },
+      { path: '/collection', title: '回款登记', icon: Money },
+      { path: '/invoice', title: '发票登记', icon: List },
+      { path: '/accounts', title: '应收应付', icon: TrendCharts },
+    ],
+  },
+  {
+    path: 'group:production',
+    title: '生产交付',
+    icon: Memo,
+    children: [
+      { path: '/plan', title: '生产计划', icon: Calendar },
+      { path: '/task', title: '派任务单', icon: Postcard },
+      { path: '/contract-file', title: '资料上传', icon: Upload },
+      { path: '/product-label', title: '产品铭牌', icon: Reading },
+      { path: '/delivery', title: '发货信息', icon: Van },
+    ],
+  },
+  {
+    path: 'group:service',
+    title: '售后服务',
+    icon: Tools,
+    children: [
+      { path: '/service', title: '售后服务', icon: Tools },
+      { path: '/servicedetail', title: '维修服务', icon: Setting },
+      { path: '/return-product', title: '售后返件', icon: RefreshLeft },
+      { path: '/flow/archive', title: '售后流转', icon: Switch },
+    ],
+  },
+  {
+    path: 'group:master',
+    title: '基础资料',
+    icon: Files,
+    children: [
+      { path: '/customer', title: '客户管理', icon: User },
+      { path: '/product', title: '产品管理', icon: Goods },
+      { path: '/product-category', title: '产品分类', icon: Files },
+      { path: '/warehouse', title: '仓库管理', icon: Box },
+      { path: '/department', title: '部门管理', icon: OfficeBuilding },
+      { path: '/company', title: '公司信息', icon: InfoFilled },
+    ],
+  },
+  {
+    path: 'group:system',
     title: '系统设置',
     icon: Setting,
     children: [
-      // menuTitle 是后端 CONO_MENU 里登记的名字，与显示名可能不同：
-      // 角色按后端菜单标题授权，校验要用 menuTitle，显示才用 title。
-      { path: '/system-setting', title: '基本设置', menuTitle: '系统设置' },
-      { path: '/log', title: '操作日志' },
-      { path: '/backup', title: '数据备份' },
-      { path: '/user', title: '用户管理' },
-      { path: '/auth/role', title: '权限管理' },
-      { path: '/announcement', title: '公告管理' },
+      { path: '/system-setting', title: '基本设置', menuTitle: '系统设置', icon: Setting },
+      { path: '/user', title: '用户管理', icon: UserFilled },
+      { path: '/auth/role', title: '权限管理', icon: Lock },
+      { path: '/announcement', title: '公告管理', icon: Bell },
+      { path: '/log', title: '操作日志', icon: Clock },
+      { path: '/backup', title: '数据备份', icon: Coin },
+      { path: '/account-vault', title: '账号密码', icon: Key },
     ],
   },
-  { path: '/account-vault', title: '账号密码', icon: Key },
 ]

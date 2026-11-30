@@ -47,23 +47,23 @@
               :prefix-icon="Search"
             />
           </div>
-          <el-menu ref="menuRef" :default-active="$route.path" router class="menu" collapse-width="224" @select="closeMobileMenu">
+          <el-menu ref="menuRef" :default-active="$route.path" router class="menu" collapse-width="224"
+            :unique-opened="!hasKeyword" @select="closeMobileMenu">
             <el-menu-item index="/" v-if="showHome">
               <el-icon><HomeFilled /></el-icon><span>首页</span>
             </el-menu-item>
             <template v-for="m in visibleMenus" :key="m.path">
-              <el-sub-menu v-if="m.children" :index="'sub:' + m.path">
+              <el-sub-menu v-if="m.children" :index="subIndex(m)">
                 <template #title>
                   <el-icon><component :is="m.icon" /></el-icon><span>{{ m.title }}</span>
                 </template>
                 <el-menu-item v-for="c in m.children" :key="c.path" :index="c.path">
-                  <span>{{ c.title }}</span>
+                  <el-icon v-if="c.icon"><component :is="c.icon" /></el-icon><span>{{ c.title }}</span>
                 </el-menu-item>
               </el-sub-menu>
               <el-menu-item v-else :index="m.path">
                 <el-icon><component :is="m.icon" /></el-icon><span>{{ m.title }}</span>
               </el-menu-item>
-              <el-divider v-if="m.divider && !menuKeyword.trim()" class="menu-divider" />
             </template>
             <div v-if="!visibleMenus.length && !showHome" class="menu-empty">没有匹配的栏目</div>
           </el-menu>
@@ -111,6 +111,24 @@ const allowedTitles = computed(() => {
 })
 
 const menuKeyword = ref('')
+const hasKeyword = computed(() => menuKeyword.value.trim().length > 0)
+
+// 父级 path 是 group:xxx，不参与路由；el-sub-menu 的 index 加前缀区分层级
+const subIndex = (m) => 'sub:' + m.path
+
+const menuAllowed = (m) => {
+  // 1) 权限码校验（后端已按角色权限过滤）
+  const required = menuPerm[m.path]
+  if (required && !(userStore.hasPerm(required[0]) || required.some(c => userStore.hasPerm(c)))) {
+    return false
+  }
+  // 2) 菜单栏目校验：角色勾选集合非空时，必须包含该菜单标题
+  const titles = allowedTitles.value
+  if (titles.size > 0) {
+    return titles.has(m.title)
+  }
+  return true
+}
 
 // 权限过滤与关键词过滤分两层：搜索只缩小展示范围，不能影响权限判断结果。
 // 分组菜单的父级不参与权限判断——只有「操作日志」权限的用户也应该能进入该分组，
@@ -146,31 +164,24 @@ const menuRef = ref(null)
 const groupOf = (p) => SIDEBAR_ITEMS.find(
   m => m.children && m.children.some(c => p === c.path || p.startsWith(c.path + '/')))
 
+const openGroup = (m) => nextTick(() => menuRef.value?.open(subIndex(m)))
+
 watch(() => route.path, () => {
   const m = groupOf(route.path)
-  if (!m) return
-  nextTick(() => menuRef.value?.open('sub:' + m.path))
+  if (m) openGroup(m)
 }, { immediate: true })
+
+// 搜索时把命中的分组全部展开，否则用户输完关键词还要再点一次才能看到结果
+watch(visibleMenus, (list) => {
+  if (!hasKeyword.value) return
+  list.filter(m => m.children).forEach(openGroup)
+})
 
 // 「首页」不是 SIDEBAR_ITEMS 成员，搜索时按同一规则决定是否显示
 const showHome = computed(() => {
   const kw = menuKeyword.value.trim().toLowerCase()
   return !kw || '首页'.includes(kw)
 })
-
-const menuAllowed = (m) => {
-  // 1) 权限码校验（后端已按角色权限过滤）
-  const required = menuPerm[m.path]
-  if (required && !(userStore.hasPerm(required[0]) || required.some(c => userStore.hasPerm(c)))) {
-    return false
-  }
-  // 2) 菜单栏目校验：角色勾选集合非空时，必须包含该菜单标题
-  const titles = allowedTitles.value
-  if (titles.size > 0) {
-    return titles.has(m.title)
-  }
-  return true
-}
 
 const initials = computed(() => {
   const name = user.value?.name || user.value?.username || 'U'
@@ -377,7 +388,6 @@ const handleCommand = (cmd) => {
 .menu .el-menu-item .el-icon { color: var(--text-dim); font-size: 16px; transition: color var(--dur) var(--ease); }
 .menu .el-menu-item:hover .el-icon { color: var(--navy-500); }
 .menu .el-menu-item.is-active .el-icon { color: var(--navy-600); }
-.menu-divider { margin: 8px 16px; border-color: var(--border) !important; }
 
 /* ── 二级菜单：父级标题与 el-menu-item 同高，子项缩进并降低视觉权重 ── */
 .menu :deep(.el-sub-menu__title) {
@@ -411,6 +421,12 @@ const handleCommand = (cmd) => {
   font-size: 13px;
   height: 38px;
   line-height: 38px;
+}
+/* 子项带图标后需要额外的左内边距，图标与文字间距保持一致 */
+.menu :deep(.el-sub-menu .el-menu-item .el-icon) {
+  margin-right: 6px;
+  font-size: 14px;
+  width: 14px;
 }
 
 /* ── 右侧主内容区：可滚动 ── */
