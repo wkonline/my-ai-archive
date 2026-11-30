@@ -2,7 +2,7 @@
 import {
   Document, Money, List, Calendar, TrendCharts, Upload, Postcard, Van,
   Tools, Setting, RefreshLeft, Switch, Files, Goods, OfficeBuilding, Box,
-  User, InfoFilled, Clock, FolderOpened, Key, Bell,
+  User, InfoFilled, Key,
 } from '@element-plus/icons-vue'
 
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
@@ -56,11 +56,20 @@ export const SIDEBAR_ITEMS = [
   { path: '/warehouse', title: '仓库管理', icon: Box },
   { path: '/customer', title: '客户管理', icon: User },
   { path: '/company', title: '公司信息', icon: InfoFilled },
-  { path: '/system-setting', title: '系统设置', icon: Setting },
-  { path: '/log', title: '操作日志', icon: Clock },
-  { path: '/backup', title: '数据备份', icon: FolderOpened },
+  {
+    path: '/system-setting',
+    title: '系统设置',
+    icon: Setting,
+    children: [
+      // menuTitle 是后端 CONO_MENU 里登记的名字，与显示名可能不同：
+      // 角色按后端菜单标题授权，校验要用 menuTitle，显示才用 title。
+      { path: '/system-setting', title: '基本设置', menuTitle: '系统设置' },
+      { path: '/log', title: '操作日志' },
+      { path: '/backup', title: '数据备份' },
+      { path: '/user', title: '用户管理' },
+      { path: '/auth/role', title: '权限管理' },
+      { path: '/announcement', title: '公告管理' },
+    ],
+  },
   { path: '/account-vault', title: '账号密码', icon: Key },
-  { path: '/user', title: '用户管理', icon: User },
-  { path: '/auth/role', title: '权限管理', icon: Setting },
-  { path: '/announcement', title: '公告管理', icon: Bell },
 ]

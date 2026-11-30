@@ -47,12 +47,20 @@
               :prefix-icon="Search"
             />
           </div>
-          <el-menu :default-active="$route.path" router class="menu" collapse-width="224" @select="closeMobileMenu">
+          <el-menu ref="menuRef" :default-active="$route.path" router class="menu" collapse-width="224" @select="closeMobileMenu">
             <el-menu-item index="/" v-if="showHome">
               <el-icon><HomeFilled /></el-icon><span>首页</span>
             </el-menu-item>
             <template v-for="m in visibleMenus" :key="m.path">
-              <el-menu-item :index="m.path">
+              <el-sub-menu v-if="m.children" :index="'sub:' + m.path">
+                <template #title>
+                  <el-icon><component :is="m.icon" /></el-icon><span>{{ m.title }}</span>
+                </template>
+                <el-menu-item v-for="c in m.children" :key="c.path" :index="c.path">
+                  <span>{{ c.title }}</span>
+                </el-menu-item>
+              </el-sub-menu>
+              <el-menu-item v-else :index="m.path">
                 <el-icon><component :is="m.icon" /></el-icon><span>{{ m.title }}</span>
               </el-menu-item>
               <el-divider v-if="m.divider && !menuKeyword.trim()" class="menu-divider" />
@@ -72,8 +80,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../../stores/user'
 import { legacyAppUrl } from '../../utils/legacyApp'
 import {
@@ -83,6 +91,7 @@ import AnnouncementBell from '../../components/AnnouncementBell.vue'
 import { SIDEBAR_ITEMS, MENU_PERM as menuPerm } from '../../config/menu'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 const user = computed(() => userStore.user)
 const mobileMenuOpen = ref(false)
@@ -102,15 +111,46 @@ const allowedTitles = computed(() => {
 })
 
 const menuKeyword = ref('')
-const menuMatches = (m) => {
-  const kw = menuKeyword.value.trim().toLowerCase()
-  if (!kw) return true
-  return m.title.toLowerCase().includes(kw)
+
+// 权限过滤与关键词过滤分两层：搜索只缩小展示范围，不能影响权限判断结果。
+// 分组菜单的父级不参与权限判断——只有「操作日志」权限的用户也应该能进入该分组，
+// 所以逐个子项校验，全部不可见时才隐藏整个分组。
+const filterMenu = (m) => {
+  if (!m.children) return menuAllowed(m) ? m : null
+  const children = m.children.filter(c => menuAllowed({ title: c.menuTitle || c.title, path: c.path }))
+  return children.length ? { ...m, children } : null
 }
 
-// 权限过滤与关键词过滤分两层：搜索只缩小展示范围，不能影响权限判断结果
-const permittedMenus = computed(() => SIDEBAR_ITEMS.filter(m => menuAllowed(m)))
-const visibleMenus = computed(() => permittedMenus.value.filter(m => menuMatches(m)))
+const permittedMenus = computed(() => SIDEBAR_ITEMS.map(filterMenu).filter(Boolean))
+
+const visibleMenus = computed(() => {
+  const kw = menuKeyword.value.trim().toLowerCase()
+  if (!kw) return permittedMenus.value
+  const out = []
+  for (const m of permittedMenus.value) {
+    if (!m.children) {
+      if (m.title.toLowerCase().includes(kw)) out.push(m)
+      continue
+    }
+    const children = m.children.filter(c => c.title.toLowerCase().includes(kw))
+    if (children.length) out.push({ ...m, children })
+    else if (m.title.toLowerCase().includes(kw)) out.push(m)
+  }
+  return out
+})
+
+// 进入分组内的页面时自动展开该分组，否则当前页在收起的分组里看不到选中态。
+// el-menu 的 default-openeds 只在初始化时读一次，路由切换不会重读，
+// 所以改用其暴露的 open() 主动展开。
+const menuRef = ref(null)
+const groupOf = (p) => SIDEBAR_ITEMS.find(
+  m => m.children && m.children.some(c => p === c.path || p.startsWith(c.path + '/')))
+
+watch(() => route.path, () => {
+  const m = groupOf(route.path)
+  if (!m) return
+  nextTick(() => menuRef.value?.open('sub:' + m.path))
+}, { immediate: true })
 
 // 「首页」不是 SIDEBAR_ITEMS 成员，搜索时按同一规则决定是否显示
 const showHome = computed(() => {
@@ -338,6 +378,40 @@ const handleCommand = (cmd) => {
 .menu .el-menu-item:hover .el-icon { color: var(--navy-500); }
 .menu .el-menu-item.is-active .el-icon { color: var(--navy-600); }
 .menu-divider { margin: 8px 16px; border-color: var(--border) !important; }
+
+/* ── 二级菜单：父级标题与 el-menu-item 同高，子项缩进并降低视觉权重 ── */
+.menu :deep(.el-sub-menu__title) {
+  height: 42px;
+  line-height: 42px;
+  margin: 3px 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-sub) !important;
+  font-size: 13.5px;
+  transition: all var(--dur) var(--ease);
+}
+.menu :deep(.el-sub-menu__title:hover) {
+  background: var(--navy-50) !important;
+  color: var(--navy-600) !important;
+}
+.menu :deep(.el-sub-menu__title .el-icon) {
+  color: var(--text-dim);
+  font-size: 16px;
+  transition: color var(--dur) var(--ease);
+}
+.menu :deep(.el-sub-menu__title:hover .el-icon) { color: var(--navy-500); }
+/* 分组内有当前页时，父级标题也高亮，便于定位 */
+.menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: var(--navy-700) !important;
+  font-weight: 600;
+}
+.menu :deep(.el-sub-menu.is-active > .el-sub-menu__title .el-icon) { color: var(--navy-600); }
+.menu :deep(.el-sub-menu .el-menu-item) {
+  min-width: 0;
+  padding-left: 46px !important;
+  font-size: 13px;
+  height: 38px;
+  line-height: 38px;
+}
 
 /* ── 右侧主内容区：可滚动 ── */
 .main {
