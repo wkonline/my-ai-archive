@@ -325,8 +325,9 @@ html, body, #app {
   .chart-card { height: auto !important; }
 
   /* 手机端定位为「只读浏览」：隐藏全部增删改下载入口。
-     用 display:none 而非 v-if，避免改动 60 个视图文件；操作列隐藏后
-     表格省出一整列宽度，横向滚动也随之减少。 */
+     操作列用 display:none 隐藏后，Element 仍按列宽计入表格总宽，
+     滑到最右会出现一段空白；真正收窄由 useMobileTableTrim 在运行时
+     把隐藏列宽度置 0 完成，这里只负责隐藏。 */
   .el-table .op-cell,
   .el-table-fixed-column--right.op-cell,
   .el-table__fixed-right,
@@ -335,6 +336,20 @@ html, body, #app {
   .btn-export,
   .btn-goods {
     display: none !important;
+  }
+
+  /* 横向滚动条常显：Element 的滚动条只在鼠标移入时出现，触屏没有
+     hover，用户看不出右侧还有列。只给确实溢出的表格加 .is-h-scrollable
+     （由 useMobileTableTrim 判断），避免无溢出时多出一条空滚动条。 */
+  .el-table.is-h-scrollable .el-scrollbar__bar.is-horizontal {
+    display: block !important;
+    opacity: 1 !important;
+    height: 8px;
+  }
+  .el-table.is-h-scrollable .el-scrollbar__bar.is-horizontal > div {
+    background-color: var(--navy-400, #7aa7d9) !important;
+    opacity: .85;
+    border-radius: 4px;
   }
 
   /* 手机端不展示版本切换入口：屏宽有限，顶栏只留公告与账号，

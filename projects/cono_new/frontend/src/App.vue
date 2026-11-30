@@ -6,6 +6,9 @@
 </template>
 
 <script setup>
+import { useMobileTableTrim } from './composables/useMobileTableTrim'
+
+useMobileTableTrim()
 </script>
 
 <style>
