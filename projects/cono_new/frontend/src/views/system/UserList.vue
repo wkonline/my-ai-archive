@@ -23,7 +23,7 @@
         <el-table-column prop="department_name" label="所属部门" min-width="115" />
         <el-table-column prop="role_display" label="角色" width="100" />
         <el-table-column prop="create_date" label="入职时间" width="105" align="center" />
-        <el-table-column label="操作" class-name="op-cell" width="310" fixed="right">
+        <el-table-column label="操作" class-name="op-cell" width="310" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }"><el-button v-if="isAdmin" class="op-btn op-perm" size="small" @click="openPermission(row)"><el-icon><Lock /></el-icon>&nbsp;权限</el-button>
             <el-button v-if="isAdmin" class="op-btn op-reset" size="small" @click="handleReset(row)"><el-icon><Key /></el-icon>&nbsp;重置密码</el-button>
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
