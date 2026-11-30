@@ -468,10 +468,12 @@ class ProductionTaskViewSet(BaseModelViewSet):
         data = []
         for t in qs:
             plan = t.contract
+            # 无合同计划（备用编号）的 contract 为空，不能直接取 .contract_number
             contract = plan.contract
             data.append({
-                '项目编号': '' if plan.is_temp_plan else contract.contract_number,
-                '客户名称': contract.customer.company_name if contract.customer else '',
+                '项目编号': plan.plan_number,
+                '客户名称': (contract.customer.company_name
+                             if contract and contract.customer else ''),
                 '产品名称': t.productcategory or '',
                 '产品型号': t.product or '',
                 '计划数量': plan.quantity,
@@ -827,7 +829,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             data.append({
                 '客户名称': d.customer.company_name if d.customer else '',
                 '发货日期': d.date,
-                '项目编号': d.contract.contract.contract_number if d.contract and d.contract.contract else (d.contract.contract_reserve or ''),
+                '项目编号': d.contract.plan_number if d.contract else '',
                 '产品名称': d.productcategory or '',
                 '产品型号': d.product or '',
                 '数量': d.quantity,

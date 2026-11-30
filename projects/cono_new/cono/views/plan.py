@@ -293,9 +293,10 @@ def plan_edit(request, nid):
     })
 
 def plan_download_excel(request):
-    items = models.Plan.objects.all()
+    items = models.Plan.objects.select_related('contract', 'reserve_batch').all()
     data = [{
-        '回款日期': item.contract,
+        # 无合同计划显示备用编号，直接取 contract 会导出成 None
+        '项目编号': item.plan_number,
         '产品名称': item.productcategory,
         '产品型号': item.product,
         '数量': item.quantity,
