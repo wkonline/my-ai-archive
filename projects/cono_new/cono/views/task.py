@@ -5,7 +5,7 @@ from cono.tools.pagination import Pagination
 from django.http import JsonResponse
 from cono.tools.form import TaskModelForm,TaskModelForm
 from cono.tools import plan_status
-from django.db.models import Q, Exists,OuterRef
+from django.db.models import Q, Exists, OuterRef, Sum
 import datetime
 from io import BytesIO
 
@@ -53,11 +53,25 @@ def task_list(request):
 
 RESERVE_PREFIX = 'reserve:'
 
+def _plans_with_remaining():
+    """还有剩余可派量的计划。
+
+    不能按状态筛：计划量 3、先派 2 台后状态就是「生产中」，按
+    completed_status=待排产 过滤会让该计划掉出候选，剩下 1 台永远派不出去。
+    """
+    tasked = dict(models.ProductionTask.objects.filter(
+        is_delete=False).values('contract_id').annotate(total=Sum('quantity')
+        ).values_list('contract_id', 'total'))
+    qs = models.Plan.objects.filter(is_delete=False).exclude(
+        completed_status=models.Plan.STATUS_COMPLETED)
+    ids = [p.id for p in qs.only('id', 'quantity')
+           if (p.quantity or 0) - (tasked.get(p.id) or 0) > 0]
+    return models.Plan.objects.filter(id__in=ids)
+
+
 def _reserve_plans():
     """可派工的临时计划（无合同）备用编号，按生效日期倒序。"""
-    rows = models.Plan.objects.filter(
-        completed_status=models.Plan.STATUS_PENDING,
-        is_delete=False,
+    rows = _plans_with_remaining().filter(
         contract__isnull=True,
         reserve_batch__isnull=False,
     ).select_related('reserve_batch').order_by('-effective_date')
@@ -69,8 +83,7 @@ def _reserve_plans():
 
 def task_add(request):
     now = datetime.datetime.now()
-    plan_contract_ids = models.Plan.objects.filter(
-        completed_status=models.Plan.STATUS_PENDING,
+    plan_contract_ids = _plans_with_remaining().filter(
         contract__isnull=False,
     ).values_list('contract_id', flat=True).distinct()
     contracts = models.Contract.objects.filter(

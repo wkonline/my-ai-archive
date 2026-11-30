@@ -555,6 +555,25 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     def get_configuration(self, obj):
         return obj.contract.configuration if obj.contract else ''
 
+    def validate(self, attrs):
+        # 派单量不能超过该计划行的剩余可派量，否则「已派单」会大于「计划量」，
+        # 状态推导会把计划直接判成已完成，剩余量也再没有机会派出去。
+        plan = attrs.get('contract') or getattr(self.instance, 'contract', None)
+        quantity = attrs.get('quantity', getattr(self.instance, 'quantity', 0))
+        if plan is None or not quantity:
+            return attrs
+
+        tasked = models.ProductionTask.objects.filter(
+            contract=plan, is_delete=False,
+        ).exclude(pk=getattr(self.instance, 'pk', None)
+                  ).aggregate(total=Sum('quantity'))['total'] or 0
+        remaining = (plan.quantity or 0) - tasked
+        if quantity > remaining:
+            raise serializers.ValidationError({
+                'quantity': '下单数量 {} 超过剩余可派数量 {}（计划 {}，已派 {}）'.format(
+                    quantity, max(remaining, 0), plan.quantity, tasked)})
+        return attrs
+
 
 class ContractFileSerializer(serializers.ModelSerializer):
     plan_number = serializers.SerializerMethodField()

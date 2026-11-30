@@ -2,7 +2,9 @@
 import datetime
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Sum, Count, Q, OuterRef, Subquery, Value, IntegerField
+from django.db.models import (
+    Sum, Count, Q, OuterRef, Subquery, Value, IntegerField, F,
+)
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from io import BytesIO
@@ -167,16 +169,23 @@ class PlanViewSet(BaseModelViewSet):
         return qs.order_by(ordering)
 
     def _unassigned_pending_plans(self):
-        """待排产且尚未派任务单的计划。
+        """还有剩余可派量的计划。
 
-        派过任务单的计划不再出现在新派单下拉里，判断依据是老系统同一套约定：
-        任务单存在即视为已派工（软删除的不算）。
+        不能按状态筛：计划量 3、先派 2 台后状态就变成「生产中」，若按
+        completed_status=待排产 过滤，这条计划会整个掉出候选，剩下的 1 台
+        永远派不出去。改为比较已派量与计划量，只要还差就继续可选。
+        已发满的计划（已完成）不再出现在派单候选里。
         """
-        assigned = models.ProductionTask.objects.filter(
-            is_delete=False).values('contract_id')
-        return models.Plan.objects.filter(
-            completed_status=models.Plan.STATUS_PENDING, is_delete=False,
-        ).exclude(id__in=assigned)
+        tasked = models.ProductionTask.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        qs = models.Plan.objects.filter(is_delete=False).exclude(
+            completed_status=models.Plan.STATUS_COMPLETED,
+        ).annotate(
+            tasked_total=Coalesce(Subquery(tasked, output_field=IntegerField()),
+                                  Value(0), output_field=IntegerField()),
+        )
+        return qs.filter(quantity__gt=models.F('tasked_total'))
 
     @action(detail=False, methods=['get'], url_path='pending-contracts')
     def pending_contracts(self, request):
@@ -243,6 +252,10 @@ class PlanViewSet(BaseModelViewSet):
             'productcategory': plan.productcategory.name if plan.productcategory else '',
             'product': plan.product.model if plan.product else '',
             'plan_quantity': plan.quantity,
+            # 已派过一部分的计划还要能继续派，前端默认下单量取剩余量而不是计划量，
+            # 否则一进来就填满，保存时必然超量
+            'tasked_quantity': plan.tasked_total,
+            'remaining_quantity': max((plan.quantity or 0) - plan.tasked_total, 0),
         } for plan in qs.order_by('id')]})
 
     @action(detail=False, methods=['get'])

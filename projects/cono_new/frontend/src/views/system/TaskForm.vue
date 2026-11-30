@@ -38,6 +38,9 @@
         <el-table-column label="计划数量" width="80" align="center">
           <template #default="{ row }">{{ row.plan_quantity ?? '-' }}</template>
         </el-table-column>
+        <el-table-column label="已派数量" width="80" align="center">
+          <template #default="{ row }">{{ row.tasked_quantity ?? 0 }}</template>
+        </el-table-column>
         <el-table-column label="下单数量" width="180">
           <template #default="{ row }">
             <el-input-number v-model="row.quantity" :min="1" style="width:100%" />
@@ -99,7 +102,9 @@ const loadProducts = async (value) => {
       productcategory: p.productcategory || '',
       product: p.product || '',
       plan_quantity: p.plan_quantity ?? null,
-      quantity: p.plan_quantity ?? 1,
+      tasked_quantity: p.tasked_quantity ?? 0,
+      // 已派过一部分的计划只剩余量可派，默认值取余量，填满计划量保存必然超量
+      quantity: p.remaining_quantity || 1,
     }))
   } catch {
     form.rows = []
