@@ -393,18 +393,21 @@ def canonical_menus():
 MENU_GROUP_ORDER = [
     '业务单据',
     '生产交付',
-    '基础资料',
     '售后服务',
-    '系统管理',
+    '基础资料',
+    '系统设置',
 ]
 
 
+# 与 frontend/src/config/menu.js 的 SIDEBAR_ITEMS 保持一致：管理员在权限管理页
+# 勾选栏目时看到的分组，应当和侧边栏的分组同名同序，否则两边对不上。
+# 值为完整菜单标题，按精确匹配分组（不是前缀匹配）。
 MENU_GROUPS = {
-    '业务单据': ['合同管理', '回款登记', '发票登记'],
-    '生产交付': ['生产计划', '派任务单', '产品铭牌', '发货信息', '资料上传'],
-    '基础资料': ['仓库管理', '部门管理', '用户管理', '客户管理', '产品分类', '产品管理'],
+    '业务单据': ['合同管理', '回款登记', '发票登记', '应收应付'],
+    '生产交付': ['生产计划', '派任务单', '资料上传', '产品铭牌', '发货信息'],
     '售后服务': ['售后服务', '维修服务', '售后返件', '售后流转'],
-    '系统管理': ['应收应付', '数据备份', '操作日志', '公司信息', '账号密码', '权限管理', '公告管理'],
+    '基础资料': ['客户管理', '产品管理', '产品分类', '仓库管理', '部门管理', '公司信息'],
+    '系统设置': ['系统设置', '用户管理', '权限管理', '公告管理', '操作日志', '数据备份', '账号密码'],
 }
 
 
@@ -424,9 +427,11 @@ def grouped_menus():
     grouped = OrderedDict((name, []) for name in MENU_GROUP_ORDER)
     for item in menus:
         title = item.get('title', '')
+        # 未登记分组的栏目落到「其他权限」，而不是被静默塞进某个业务组，
+        # 这样新增栏目忘了归类时一眼能看出来。
         group_name = '其他权限'
-        for name, prefixes in MENU_GROUPS.items():
-            if any(title.startswith(prefix) for prefix in prefixes):
+        for name, titles in MENU_GROUPS.items():
+            if title in titles:
                 group_name = name
                 break
         if group_name not in grouped:

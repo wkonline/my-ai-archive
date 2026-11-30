@@ -58,7 +58,9 @@
               </div>
               <el-row :gutter="6">
                 <el-col v-for="code in group.items" :key="code" :span="6">
-                  <el-checkbox v-model="permSet[code]" @change="updateGroupPermCount(group)">{{ permLabel(code) }}</el-checkbox>
+                  <el-checkbox v-model="permSet[code]" @change="updateGroupPermCount(group)">
+                    {{ group.labels[code] || permLabel(code) }}
+                  </el-checkbox>
                 </el-col>
               </el-row>
             </div>
@@ -86,7 +88,7 @@ const isEdit = computed(() => !!route.params.id)
 const isAdminRole = ref(false)
 const saving = ref(false)
 const activeTab = ref('menus')
-const options = ref({ role_names: {}, permission_groups: {}, menu_groups: {}, all_codes: [], permission_labels: {} })
+const options = ref({ role_names: {}, permission_groups: [], menu_groups: [], all_codes: [], permission_labels: {} })
 const form = reactive({ id: null, key: '', name: '', menus: [], permissions: [] })
 const permSet = reactive({})
 const menuGroupList = ref([])
@@ -101,76 +103,34 @@ const menuTitleSet = computed(() => {
 })
 
 function buildMenuGroups() {
-  const allMenus = new Map()
-  Object.values(options.value.menu_groups || {}).forEach(list => {
-    (list || []).forEach(m => { if (m && m.title && !allMenus.has(m.title)) allMenus.set(m.title, m) })
-  })
-  const menus = Array.from(allMenus.values())
-  const groups = [
-    { name: '销售合同', items: [] },
-    { name: '生产交付', items: [] },
-    { name: '售后服务', items: [] },
-    { name: '基础资料', items: [] },
-    { name: '系统管理', items: [] },
-  ]
-  const map = {
-    '合同管理':'销售合同','回款登记':'销售合同','发票登记':'销售合同','应收应付':'销售合同',
-    '生产计划':'生产交付','派任务单':'生产交付','资料上传':'生产交付','产品铭牌':'生产交付','发货信息':'生产交付',
-    '售后服务':'售后服务','维修服务':'售后服务','售后返件':'售后服务','售后流转':'售后服务',
-    '仓库管理':'基础资料','部门管理':'基础资料','用户管理':'基础资料','客户管理':'基础资料','产品分类':'基础资料','产品管理':'基础资料',
-    '数据备份':'系统管理','操作日志':'系统管理','公司信息':'系统管理','系统设置':'系统管理','账号密码':'系统管理','权限管理':'系统管理',
-  }
-  menus.forEach(m => {
-    const g = map[m.title] || '基础资料'
-    m._checked = menuTitleSet.value.has(m.title)
-    groups.find(x => x.name === g).items.push(m)
-  })
-  groups.forEach(g => { g._all = g.items.every(i => i._checked); g._checkedCount = g.items.filter(i=>i._checked).length })
-  menuGroupList.value = groups.filter(g => g.items.length)
+  // 后端已按侧边栏同款分组返回 [{name, items:[{title,url}]}]，这里只补勾选态
+  menuGroupList.value = (options.value.menu_groups || []).map(g => {
+    const items = (g.items || []).map(m => ({ ...m, _checked: menuTitleSet.value.has(m.title) }))
+    return {
+      name: g.name,
+      items,
+      _all: items.length > 0 && items.every(i => i._checked),
+      _checkedCount: items.filter(i => i._checked).length,
+    }
+  }).filter(g => g.items.length)
 }
 
 function buildPermGroups() {
-  const groups = []
-  const allCodes = options.value.all_codes || []
-  const prefixMap = [
-    ['部门管理', c => c.startsWith('department_')],
-    ['产品型号', c => c.startsWith('product_') && !c.startsWith('productlabel')],
-    ['产品分类', c => c.startsWith('productcategory_')],
-    ['仓库管理', c => c.startsWith('warehouse_')],
-    ['售后服务', c => c.startsWith('service') && !c.startsWith('servicedetail')],
-    ['维修服务', c => c.startsWith('servicedetail') || c.startsWith('get_servicedetail') || c.startsWith('get_product_model') || c.startsWith('get_productcategory_product')],
-    ['合同管理', c => c.startsWith('contract') || c === 'get_contract_amount'],
-    ['客户管理', c => c.startsWith('customer')],
-    ['用户管理', c => c.startsWith('user_')],
-    ['回款登记', c => c.startsWith('collection') || c.startsWith('get_collection')],
-    ['发票登记', c => c.startsWith('invoice') || c.startsWith('get_invoice')],
-    ['生产计划', c => c.startsWith('plan') || c === 'media' || c === 'print_plan'],
-    ['资料上传', c => c.includes('contract_file') || c === 'electrical_file' || c === 'mechanical_file' || c === 'bill_file'],
-    ['产品铭牌', c => c.startsWith('productlabel_')],
-    ['发货信息', c => c.startsWith('delivery')],
-    ['任务单', c => c.startsWith('task_')],
-    ['售后返件', c => c.startsWith('return_product') || c.startsWith('get_return_product')],
-    ['售后流转', c => c.startsWith('flow_archive_') || c.startsWith('flow_out_') || c.startsWith('flow_return_')],
-    ['账号密码', c => c.startsWith('account_vault')],
-    ['图表', c => c.startsWith('chart') || c === 'highcharts' || c === 'chart_list'],
-    ['管理员', c => c.startsWith('admin_')],
-    ['数据备份', c => c === 'backup_database' || c === 'restore_database'],
-    ['公司信息', c => c.startsWith('company_')],
-    ['系统设置', c => c.startsWith('systemsetting_')],
-    ['操作日志', c => c === 'get_log'],
-    ['权限管理', c => c.startsWith('auth_') || c === 'upload_excel' || c.startsWith('search_') || c.startsWith('load_') || c === 'get_category_list' || c === 'get_contract_amount'],
-    ['其他', c => true],
-  ]
-  allCodes.forEach(code => { permSet[code] = (form.permissions || []).includes(code) })
-  prefixMap.forEach(([name, test]) => {
-    const items = allCodes.filter(code => test(code))
-    if (items.length) groups.push({ name, items, _all: false, _checkedCount: 0 })
+  // 后端已按业务域分组返回 [{name, items:[{code,label}]}]，且每个码只归属一组
+  ;(options.value.all_codes || []).forEach(code => {
+    permSet[code] = (form.permissions || []).includes(code)
   })
-  groups.forEach(g => {
-    g._checkedCount = g.items.filter(c => permSet[c]).length
-    g._all = g._checkedCount === g.items.length
-  })
-  permGroupList.value = groups
+  permGroupList.value = (options.value.permission_groups || []).map(g => {
+    const items = (g.items || []).map(i => i.code)
+    const checked = items.filter(c => permSet[c]).length
+    return {
+      name: g.name,
+      items,
+      labels: Object.fromEntries((g.items || []).map(i => [i.code, i.label])),
+      _checkedCount: checked,
+      _all: items.length > 0 && checked === items.length,
+    }
+  }).filter(g => g.items.length)
 }
 
 function toggleGroupMenus(group) {
@@ -179,13 +139,12 @@ function toggleGroupMenus(group) {
 }
 function syncMenusFromFlags(group) {
   group._all = group.items.every(i => i._checked)
-  const titles = new Set()
-  menuGroupList.value.forEach(g => g.items.forEach(i => { if (i._checked) titles.add(i.title) }))
-  form.menus = Array.from(titles).map(t => menuTitleItem(t))
-}
-function menuTitleItem(title) {
-  for (const g of menuGroupList.value) { const m = g.items.find(i => i.title === title); if (m) return m }
-  return { title }
+  // 只提交 title/url：_checked 是纯前端勾选态，落库后会污染角色配置
+  const picked = new Map()
+  menuGroupList.value.forEach(g => g.items.forEach(i => {
+    if (i._checked) picked.set(i.title, { title: i.title, url: i.url || '' })
+  }))
+  form.menus = Array.from(picked.values())
 }
 function updateGroupPermCount(group) {
   group._checkedCount = group.items.filter(c => permSet[c]).length

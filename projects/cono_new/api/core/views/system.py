@@ -170,23 +170,22 @@ class AuthRoleViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='permission-options')
     def permission_options(self, request):
-        """返回老版 CONO_PERMISSION / CONO_MENU / 内置角色名，供前端勾选。"""
-        _ensure_default_roles()
-        from django.conf import settings
-        from cono.tools.auth_profile import ROLE_NAMES
+        """返回已分组的权限与栏目，供角色编辑页直接渲染。
 
-        # Build grouped permissions (reuse old CONO_PERMISSION structure)
-        cono_perm = getattr(settings, 'CONO_PERMISSION', {})
-        cono_menu = getattr(settings, 'CONO_MENU', {})
-        # Flatten all permission codes
-        all_codes = set()
-        for codes in cono_perm.values():
-            all_codes.update(codes)
+        分组规则统一由 cono.tools.auth_profile 提供，与老系统权限页共用同一套，
+        前端不再自行维护映射表（曾经前后端各写一套，分组名对不上）。
+        """
+        _ensure_default_roles()
+        from cono.tools.auth_profile import (
+            ROLE_NAMES, all_permission_codes,
+            grouped_menus, grouped_permission_items,
+        )
+
         return Response({
             'role_names': ROLE_NAMES,
-            'permission_groups': cono_perm,
-            'menu_groups': {k: v for k, v in cono_menu.items()},
-            'all_codes': sorted(all_codes),
+            'permission_groups': grouped_permission_items(),
+            'menu_groups': grouped_menus(),
+            'all_codes': all_permission_codes(),
             'permission_labels': _permission_labels(),
         })
 
