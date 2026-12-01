@@ -38,6 +38,100 @@ def _is_attachment_download(path):
         r'^/announcement/attachment/[0-9a-fA-F-]{36}/download/?$', path or ''))
 
 
+# 只记录会改数据的请求，避免浏览和轮询把日志表刷满。
+#
+# 为什么不按 HTTP 方法判断：老系统大量删除走 GET + ?nid=（如 contract_delete、
+# user_delete），一刀切只记 POST 会把删除记录全丢掉。
+# 为什么需要显式名单：url_name 的 *_add / *_edit 在 GET 时只是渲染空表单，
+# 打开页面并不写库，照记会让“新增”日志与实际操作完全对不上。
+_WRITE_URL_NAMES = frozenset({
+    # 基础资料
+    'department_add', 'department_edit', 'department_delete',
+    'user_add', 'user_edit', 'user_delete', 'user_reset',
+    'user_profile_edit', 'user_change_password',
+    'customer_add', 'customer_edit', 'customer_delete',
+    'warehouse_add', 'warehouse_edit', 'warehouse_delete',
+    'productcategory_add', 'productcategory_edit', 'productcategory_delete',
+    'productcategory_multi',
+    'product_add', 'product_edit', 'product_delete',
+    'productlabel_add', 'productlabel_edit', 'productlabel_delete',
+    'company_edit',
+    'account_vault_add', 'account_vault_edit', 'account_vault_delete',
+    'auth_role_add', 'auth_role_edit', 'auth_role_delete',
+    'auth_user_permission',
+    # 合同 / 计划 / 生产
+    'contract_create', 'contract_edit', 'contract_delete',
+    'contract_product_multi',
+    'plan_add', 'plan_edit', 'plan_delete',
+    'task_add', 'task_edit', 'task_delete',
+    'electrical_file', 'mechanical_file', 'bill_file',
+    'edit_contract_file', 'delete_contract_file',
+    # 售后 / 返件
+    'service_add', 'service_edit', 'service_delete',
+    'servicedetail_add', 'servicedetail_edit', 'servicedetail_delete',
+    'servicedetail_batch_add',
+    'return_product_add', 'return_product_edit', 'return_product_delete',
+    'return_product_batch_add',
+    # 发货 / 发票 / 回款
+    'delivery_add', 'delivery_edit', 'delivery_delete', 'delivery_multi',
+    'invoice_add', 'invoice_create', 'invoice_edit', 'invoice_delete',
+    'invoice_multi',
+    'collection_add', 'collection_edit', 'collection_delete',
+    # 公告（read/read_all 是铃铛轮询，不算操作）
+    'announcement_add', 'announcement_edit', 'announcement_delete',
+    'announcement_attachment_upload', 'announcement_attachment_delete',
+    # 数据库备份/还原
+    'backup_database', 'restore_database',
+})
+
+# 这些 url_name 的 GET 只渲染表单，真正写库在 POST
+_FORM_RENDER_ONLY_GET = frozenset({
+    'department_add', 'department_edit',
+    'user_add', 'user_edit', 'user_reset',
+    'user_profile_edit', 'user_change_password',
+    'customer_add', 'customer_edit',
+    'warehouse_add', 'warehouse_edit',
+    'productcategory_add', 'productcategory_edit', 'productcategory_multi',
+    'product_add', 'product_edit',
+    'productlabel_add', 'productlabel_edit',
+    'company_edit',
+    'account_vault_add', 'account_vault_edit',
+    'auth_role_add', 'auth_role_edit',
+    'auth_user_permission',
+    'contract_create', 'contract_edit',
+    'contract_product_multi',
+    'plan_add', 'plan_edit',
+    'task_add', 'task_edit',
+    'electrical_file', 'mechanical_file', 'bill_file',
+    'edit_contract_file',
+    'service_add', 'service_edit',
+    'servicedetail_add', 'servicedetail_edit', 'servicedetail_batch_add',
+    'return_product_add', 'return_product_edit', 'return_product_batch_add',
+    'delivery_add', 'delivery_edit', 'delivery_multi',
+    'invoice_add', 'invoice_create', 'invoice_edit', 'invoice_multi',
+    'collection_add', 'collection_edit',
+    'announcement_add', 'announcement_edit',
+    'announcement_attachment_upload',
+    'backup_database', 'restore_database',
+})
+
+_READ_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS'})
+
+
+def _is_write_request(request):
+    """是否为值得记录的业务操作。
+
+    在 process_response 里调用，此时 resolver_match 已解析、状态码已知。
+    """
+    match = getattr(request, 'resolver_match', None)
+    if match is None or match.url_name not in _WRITE_URL_NAMES:
+        return False
+    # 打开新增/编辑页只是渲染空表单，没有写库
+    if request.method in _READ_METHODS and match.url_name in _FORM_RENDER_ONLY_GET:
+        return False
+    return True
+
+
 class AuthMiddleware(MiddlewareMixin):
     def process_request(self, request):
         # 1.不用登录就可以访问处理
@@ -69,11 +163,34 @@ class AuthMiddleware(MiddlewareMixin):
             request.session['info'] = info_dict
             request.session.modified = True
         cleanup_expired_user_logs_daily()
-        models.UserLog.objects.create(user_id=request.info_dict_useid,
-                                      action=request.path,
-                                      ip=request.META.get('REMOTE_ADDR')
-                                      )
         return
+
+    def process_response(self, request, response):
+        """只记录真正改了数据的操作，浏览和轮询不写日志。
+
+        放在 process_response 而不是 process_request：只有到这里才知道
+        url_name 和最终状态码，可以跳过失败的请求，也不会把每个 GET 都记下来。
+
+        已知取舍：表单校验失败会重新渲染页面（200），与成功的 POST 无法只靠
+        状态码区分，因此也会留一条记录。用户确实点了提交，保留比丢掉更合理。
+        """
+        user_id = getattr(request, 'info_dict_useid', None)
+        if user_id is None:
+            return response
+        if response.status_code >= 400:
+            return response
+        if not _is_write_request(request):
+            return response
+        try:
+            models.UserLog.objects.create(
+                user_id=user_id,
+                action=request.path,
+                ip=request.META.get('REMOTE_ADDR'),
+            )
+        except Exception:
+            # 记日志失败不能影响已经成功的业务操作
+            pass
+        return response
 
     def process_view(self, request, view_func, args, kwargs):
         if _is_attachment_download(request.path_info):

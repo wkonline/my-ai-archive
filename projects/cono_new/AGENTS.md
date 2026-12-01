@@ -130,8 +130,8 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 ## 操作日志
 
 `cono_userlog` 是新旧系统共用的表，但两端**各写各的**：
-- 老系统：`cono/tools/middleware.py` 的 `AuthMiddleware` 在每个页面请求时写一条，
-  操作人取 session 里的 `info.id`（即 8000 端口登录的账号）。
+- 老系统：`cono/tools/middleware.py` 的 `AuthMiddleware`，在 `process_response`
+  里只记真正改了数据的操作，操作人取 session 里的 `info.id`（8000 端口登录的账号）。
 - 新系统：`api/core/middleware.py` 的 `OperationLogMiddleware` 只记
   POST/PUT/PATCH/DELETE 且状态码 <400 的请求，操作人取 JWT 认证出的 `request.user`。
 
@@ -143,6 +143,26 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 中间件必须排在 `MIDDLEWARE` 末尾：DRF 在视图里认证时才通过 `Request.user` 的
 setter 写回底层 `HttpRequest`，早于视图执行读不到。读 `request.__dict__['user']`
 而非 `getattr`，避免触发 Django 的惰性 user 代理（它会查 `auth.User` 会话）。
+
+### 老系统只记写操作（`_WRITE_URL_NAMES`）
+
+老系统原先在 `process_request` 里对**每个请求**写一条日志，包括公告铃铛每 60 秒
+一次的 `/ajax/announcement/list/` 轮询（`layout.html` 里 `setInterval`）。一台机器
+开着页面，24 小时就能刷 1440 条，日志页首屏全被它占满，看起来像「一直显示同一个人」。
+
+现在改为在 `process_response` 里按 `url_name` 白名单（`_WRITE_URL_NAMES`）记录，
+有两个不能想当然的地方：
+
+1. **不能按 HTTP 方法判断**。老系统大量删除走 `GET + ?nid=`（`contract_delete`、
+   `user_delete`、`plan_delete` 等），只记 POST 会把删除记录全丢掉。
+2. **`*_add` / `*_edit` 的 GET 不写库**，只是渲染空表单。这些在
+   `_FORM_RENDER_ONLY_GET` 里排除，否则每次打开新增页都会记一条「新增」。
+
+改路由时同步维护这两个集合，否则新功能不会进日志。校验办法：
+把 `get_resolver().url_patterns` 里的 `url_name` 与 `_WRITE_URL_NAMES` 求差集。
+
+已知取舍：表单校验失败会重新渲染（200），与成功的 POST 无法只靠状态码区分，
+也会留一条记录。用户确实点了提交，保留比丢掉更合理。
 
 ## 老系统本地调试
 
