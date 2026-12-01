@@ -127,6 +127,23 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 
 导出接口需要鉴权，前端下载必须带 token；后端各 `export` action 需调用 `filter_queryset`。
 
+## 操作日志
+
+`cono_userlog` 是新旧系统共用的表，但两端**各写各的**：
+- 老系统：`cono/tools/middleware.py` 的 `AuthMiddleware` 在每个页面请求时写一条，
+  操作人取 session 里的 `info.id`（即 8000 端口登录的账号）。
+- 新系统：`api/core/middleware.py` 的 `OperationLogMiddleware` 只记
+  POST/PUT/PATCH/DELETE 且状态码 <400 的请求，操作人取 JWT 认证出的 `request.user`。
+
+新系统曾完全不写日志（表里 91 种 action 全是老系统路径，`/api/` 前缀 0 条），
+结果是各管理员在 8001 上的操作一条都不留痕，日志页里只剩老系统那份，看起来像
+「所有管理员都显示成 admin」。判断这类问题先看 `action` 前缀：
+有 `/api/` 记录说明新系统在写，没有就是中间件没生效。
+
+中间件必须排在 `MIDDLEWARE` 末尾：DRF 在视图里认证时才通过 `Request.user` 的
+setter 写回底层 `HttpRequest`，早于视图执行读不到。读 `request.__dict__['user']`
+而非 `getattr`，避免触发 Django 的惰性 user 代理（它会查 `auth.User` 会话）。
+
 ## 老系统本地调试
 
 - `api/.venv` 没装 `whitenoise`/`mysqlclient`，直接用 `cono_new.settings` 会 `ModuleNotFoundError`。

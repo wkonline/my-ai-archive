@@ -49,6 +49,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # 操作日志放在最后：request.user 由 DRF 在视图里认证时写回底层 HttpRequest，
+    # 只有等视图执行完才拿得到，见 api/core/middleware.py
+    'api.core.middleware.OperationLogMiddleware',
 ]
 
 ROOT_URLCONF = 'cono_api.urls'

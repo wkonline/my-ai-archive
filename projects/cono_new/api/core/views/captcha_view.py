@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from django.conf import settings
 from api.core.views.captcha import create_captcha, verify_captcha, record_attempt, CAPTCHA_CHARS
+from api.core.http_utils import client_ip
 
 
 class CreateCaptchaView(APIView):
@@ -16,7 +17,7 @@ class CreateCaptchaView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        ip = _client_ip(request)
+        ip = client_ip(request)
         n = record_attempt(ip)
         if n == -1:
             return JsonResponse({'detail': '尝试次数过多，请稍后再试'}, status=429)
@@ -31,18 +32,6 @@ class CreateCaptchaView(APIView):
             'key': key,
             'image': f'data:image/png;base64,{b64}',
         })
-
-
-def _client_ip(request) -> str:
-    """取真实客户端 IP。
-
-    Nginx 与 API 都在 host 网络，REMOTE_ADDR 恒为 127.0.0.1；
-    若按它做限流，等于全站共用一个配额，所有人一起被 429。
-    """
-    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    if xff:
-        return xff.split(',')[0].strip()
-    return request.META.get('HTTP_X_REAL_IP') or request.META.get('REMOTE_ADDR', '')
 
 
 def _gen_image(code: str) -> Image.Image:
