@@ -1,4 +1,5 @@
 """系统模块：公司信息/操作日志/账号密码/权限管理"""
+import logging
 import re
 from pathlib import Path
 from rest_framework import filters, status
@@ -14,6 +15,8 @@ from api.core.serializers.common import (
 )
 from api.core.http_utils import client_ip
 from api.core.views.base import BaseModelViewSet
+
+logger = logging.getLogger(__name__)
 
 
 class CompanyViewSet(BaseModelViewSet):
@@ -132,17 +135,24 @@ class UserLogViewSet(BaseModelViewSet):
         页面内一次加载会打很多接口 GET，逐个记录会把日志刷满；改由前端路由
         只在新页面打开时上报一次，action 形如“查看 合同详情（/contract/1）”。
         """
-        path = str(request.data.get('path') or '').strip()
-        title = str(request.data.get('title') or '').strip()[:60]
-        if not path.startswith('/') or len(path) > 200:
+        data = request.data if isinstance(request.data, dict) else {}
+        path = str(data.get('path') or '').strip()
+        title = str(data.get('title') or '').strip()[:60]
+        # 180 是给「查看 」+ 括号留足余量，保证拼出来的 action 不超过 255 被硬截断
+        if not path.startswith('/') or len(path) > 180:
             return Response({'detail': '无效的页面路径'},
                             status=status.HTTP_400_BAD_REQUEST)
+
         action = '查看 {}（{}）'.format(title, path) if title else '查看 {}'.format(path)
-        models.UserLog.objects.create(
-            user_id=request.user.pk,
-            action=action[:255],
-            ip=client_ip(request),
-        )
+        try:
+            models.UserLog.objects.create(
+                user_id=request.user.pk,
+                action=action[:255],
+                ip=client_ip(request),
+            )
+        except Exception:
+            # 页面浏览是附带记录，写不进去不能影响用户继续用系统
+            logger.exception('failed to write page-view log (path=%s)', path)
         return Response({'status': True})
 
     @action(detail=False, methods=['get'], url_path='export')

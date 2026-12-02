@@ -1,0 +1,197 @@
+"""新版 API 操作日志中间件的回归测试。
+
+这条链路此前没有任何测试。它一旦坏掉，表现是「新系统上的操作一条都不进
+日志」，而失败被吞掉、页面一切正常，很难从现象反推原因。
+"""
+from unittest.mock import patch
+
+from django.test import TestCase
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from cono import models
+from api.core import middleware as log_middleware
+
+
+class OperationLogMiddlewareTests(TestCase):
+    def setUp(self):
+        department = models.Department.objects.create(title='日志测试部')
+        self.user = models.User.objects.create(
+            username='api_log_tester', password='x', role='admin',
+            id_number='110101199001010022', phone='13800000001',
+            address='测试地址', department=department,
+            create_date='2024-01-01')
+        self.department = department
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+    def tearDown(self):
+        # User 对 Department 是 PROTECT：先清掉接口建出来的部门与本人日志，
+        # 再删员工，最后才能删员工所属的部门。
+        models.Department.objects.filter(title='API日志测试部门').delete()
+        models.UserLog.objects.filter(user_id=self.user.id).delete()
+        self.user.delete()
+        models.Department.objects.filter(id=self.department.id).delete()
+
+    def _post_department(self, title='API日志测试部门'):
+        return self.client.post(
+            '/api/department/',
+            data={'title': title},
+            content_type='application/json',
+            **self.auth)
+
+    def test_write_request_is_logged(self):
+        before = models.UserLog.objects.count()
+
+        response = self._post_department()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(models.UserLog.objects.count() - before, 1)
+        log = models.UserLog.objects.order_by('-id').first()
+        self.assertEqual(log.user_id, self.user.id)
+        self.assertEqual(log.action, 'POST /api/department/')
+
+    def test_read_request_is_not_logged(self):
+        before = models.UserLog.objects.count()
+
+        response = self.client.get('/api/department/', **self.auth)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(models.UserLog.objects.count() - before, 0)
+
+    def test_failed_request_is_not_logged(self):
+        before = models.UserLog.objects.count()
+
+        # 缺 title，序列化校验失败返回 400
+        response = self.client.post(
+            '/api/department/', data={},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(models.UserLog.objects.count() - before, 0)
+
+    def test_login_endpoint_is_not_logged(self):
+        before = models.UserLog.objects.count()
+        self.client.post('/api/auth/login/', data={},
+                         content_type='application/json')
+        self.assertEqual(models.UserLog.objects.count() - before, 0)
+
+    def test_cleanup_failure_does_not_drop_the_log(self):
+        """清理失败不能连带把本次日志丢掉（旧写法两者同在一个 try 里）。"""
+        before = models.UserLog.objects.count()
+
+        with patch.object(log_middleware, 'cleanup_expired_user_logs_daily',
+                          side_effect=RuntimeError('boom')):
+            response = self._post_department()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(models.UserLog.objects.count() - before, 1)
+
+    def test_write_failure_is_logged_not_raised(self):
+        """写日志失败不能让已成功的业务操作变 500，但必须留下堆栈。"""
+        with patch.object(models.UserLog.objects, 'create',
+                          side_effect=RuntimeError('db down')):
+            with self.assertLogs('api.core.middleware', level='ERROR') as captured:
+                response = self._post_department()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(any('failed to write operation log' in m
+                            for m in captured.output))
+
+
+class PageViewLogTests(TestCase):
+    """前端路由上报的页面浏览日志。"""
+
+    def setUp(self):
+        self.department = models.Department.objects.create(title='页面日志测试部')
+        self.user = models.User.objects.create(
+            username='page_view_tester', password='x', role='admin',
+            id_number='110101199001010033', phone='13800000002',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+    def tearDown(self):
+        models.UserLog.objects.filter(user_id=self.user.id).delete()
+        self.user.delete()
+        models.Department.objects.filter(id=self.department.id).delete()
+
+    def _post(self, payload):
+        return self.client.post('/api/log/page-view/', data=payload,
+                                content_type='application/json', **self.auth)
+
+    def test_page_view_is_logged_once(self):
+        """上报一次只留一条，且不能被中间件再记一条 POST /api/log/page-view/。"""
+        before = models.UserLog.objects.count()
+
+        response = self._post({'path': '/contract', 'title': '合同管理'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(models.UserLog.objects.count() - before, 1)
+        log = models.UserLog.objects.order_by('-id').first()
+        self.assertEqual(log.action, '查看 合同管理（/contract）')
+        self.assertEqual(log.user_id, self.user.id)
+
+    def test_page_view_without_title(self):
+        response = self._post({'path': '/contract'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(models.UserLog.objects.order_by('-id').first().action,
+                         '查看 /contract')
+
+    def test_invalid_path_is_rejected(self):
+        for bad in ({'path': 'contract'}, {'path': ''}, {},
+                    {'path': '/' + 'a' * 200}):
+            before = models.UserLog.objects.count()
+            response = self._post(bad)
+            self.assertEqual(response.status_code, 400, bad)
+            self.assertEqual(models.UserLog.objects.count() - before, 0, bad)
+
+    def test_write_failure_does_not_break_page(self):
+        """页面浏览是附带记录，写库失败不能让接口 500。"""
+        with patch.object(models.UserLog.objects, 'create',
+                          side_effect=RuntimeError('db down')):
+            with self.assertLogs('api.core.views.system', level='ERROR'):
+                response = self._post({'path': '/contract'})
+        self.assertEqual(response.status_code, 200)
+
+
+class MiddlewareUserResolutionTests(TestCase):
+    """中间件读 request.user 的方式，决定未认证请求会不会拖垮成功请求。"""
+
+    def setUp(self):
+        self.department = models.Department.objects.create(title='用户解析测试部')
+        self.user = models.User.objects.create(
+            username='resolve_tester', password='x', role='admin',
+            id_number='110101199001010044', phone='13800000003',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+
+    def tearDown(self):
+        models.UserLog.objects.filter(user_id=self.user.id).delete()
+        self.user.delete()
+        models.Department.objects.filter(id=self.department.id).delete()
+
+    def test_lazy_user_failure_does_not_raise(self):
+        """未认证请求上的 SimpleLazyObject 一旦被解析（isinstance 就会触发）会去查
+        auth_user 表，数据库抖动时抛异常。中间件在视图成功返回后才执行，异常外泄
+        会让一次成功的业务操作变成 500，所以这里必须只记 warning、不抛。"""
+        from django.utils.functional import SimpleLazyObject
+
+        def factory():
+            raise RuntimeError('auth_user 不可达')
+
+        class FakeRequest:
+            method = 'POST'
+            path = '/api/anything/'
+            META = {}
+
+        request = FakeRequest()
+        request.user = SimpleLazyObject(factory)
+
+        class FakeResponse:
+            status_code = 200
+
+        # 不抛异常即通过
+        with self.assertLogs('api.core.middleware', level='WARNING'):
+            log_middleware.OperationLogMiddleware(
+                lambda r: FakeResponse())._record(request, FakeResponse())

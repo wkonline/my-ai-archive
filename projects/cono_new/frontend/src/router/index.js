@@ -229,8 +229,13 @@ router.beforeEach(async (to, from, next) => {
 // 打开列表/详情页记一条“查看”日志。只在新路径打开时上报：
 // 同页筛选、翻页（仅 query 变化）和登录页、日志页本身都不记。
 const VIEW_LOG_SKIP = new Set(['/login', '/log'])
-router.afterEach((to, from) => {
+router.afterEach((to, from, failure) => {
+  // 导航被中止（next(false)）时也会走到这里，此时用户并没有打开 to 页面，
+  // 记下来会凭空多出一条「查看 X」的假记录。
+  if (failure) return
   if (!to.path || VIEW_LOG_SKIP.has(to.path)) return
+  // 同一路径只是 query/hash 变化（筛选、翻页）不重复记。
+  // 首次进入时 from 是 START_LOCATION（matched 为空），此时即便路径同为 / 也要记。
   if (from.matched.length && to.path === from.path) return
   const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage
   if (!storage.getItem('access_token')) return

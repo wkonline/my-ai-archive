@@ -145,10 +145,24 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 有 `/api/` 记录说明新系统在写，没有就是中间件没生效。
 
 中间件必须排在 `MIDDLEWARE` 末尾：DRF 在视图里认证时才通过 `Request.user` 的
-setter 写回底层 `HttpRequest`，早于视图执行读不到。必须用
-`getattr(request, 'user', None)` 读取：DRF `Request` 内部把认证用户存在
-`_user`，直接读 `request.__dict__['user']` 永远拿不到（曾因此导致新版日志
-全部静默丢失）。
+setter 写回底层 `HttpRequest`，早于视图执行读不到。取 user 时用
+`request.__dict__['user']`，且**整段判断必须包在 try 里**：未认证的请求上
+Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
+`getattr` 乃至 `isinstance()` 都会触发它去查 `auth_user` 表——本项目账号在
+`cono.User` 里，这次查询无用，数据库抖动时还会抛异常。而 `_record` 在视图
+已成功返回之后才执行，异常一旦外泄就会把一次成功的业务操作变成 500。
+（实测：已认证请求上 `__dict__['user']` 拿到的就是 `cono.User`，pk 正确。）
+
+### 页面浏览也算一次操作（`POST /api/log/page-view/`）
+
+写操作之外，「打开列表/详情页」也记一条，action 形如
+`查看 合同详情（/contract/1）`。由前端路由 `afterEach` 上报，而不是在 API
+侧逐 GET 记录——SPA 打开一页会打好几个接口，逐请求记会把表刷爆。
+
+- 上报端点自己在 `SKIP_PATHS` 里，否则中间件会再记一条 `POST /api/log/page-view/`
+- 只按**路径**变化上报：同页筛选、翻页（仅 query 变化）不记
+- `/login`、`/log` 不记；导航被中止（`afterEach` 的 `failure` 非空）不记
+- 该 action 用 `action_permission_codes = {'page_view': []}` 放开，普通用户也能上报
 
 ### 老系统只记写操作（`_WRITE_URL_NAMES`）
 
