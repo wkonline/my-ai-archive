@@ -8,6 +8,7 @@ from cono.tools.form import UserModelForm, UserResetModelForm, ProfileEditModelF
 from cono.tools.encrypt import md5
 from cono.tools.auth_profile import default_role_key
 from cono.tools.password import verify_password
+from cono.tools.hard_delete import delete_or_error
 
 def user_list(request):
     """ 用户管理 """
@@ -64,8 +65,10 @@ def user_edit(request, nid):
 
 def user_delete(request):
     nid = request.GET.get('nid')
-    models.User.objects.filter(id=nid).update(is_delete=True)
-    return JsonResponse({'status': True})
+    # 删掉自己会让当前会话立刻失效，且没人能恢复这个账号，直接拒绝
+    if nid and str(nid) == str(request.info_dict_useid):
+        return JsonResponse({'status': False, 'error': '不能删除当前登录的账号'})
+    return delete_or_error(models.User, nid, '员工')
 
 def user_reset(request, nid):
     """ 重置密码 """

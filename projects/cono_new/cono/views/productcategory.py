@@ -5,6 +5,7 @@ from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from django import forms
 from cono.tools.form import ProductCategoryModelForm,UploadFileForm
+from cono.tools.hard_delete import delete_or_error
 
 def productcategory_list(request):
     title = "产品类别列表"
@@ -27,8 +28,7 @@ def productcategory_add(request):
 def productcategory_delete(request):
     """ 删除产品分类 """
     nid = request.GET.get('nid')
-    models.ProductCategory.objects.filter(id=nid).update(is_delete=True)
-    return JsonResponse({'status': True})
+    return delete_or_error(models.ProductCategory, nid, '产品分类')
 def productcategory_edit(request, nid):
     """ 修改产品分类 """
     row_object = models.ProductCategory.objects.filter(id=nid).first()

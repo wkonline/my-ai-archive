@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from django.http import JsonResponse
 from cono.tools.form import DepartmentModelForm
+from cono.tools.hard_delete import delete_or_error
 
 
 
@@ -39,8 +40,7 @@ def department_add(request):
 def department_delete(request):
     """ 删除部门 """
     nid = request.GET.get('nid')
-    models.Department.objects.filter(id=nid).update(is_delete=True)
-    return JsonResponse({'status': True})
+    return delete_or_error(models.Department, nid, '部门')
 
 
 def department_edit(request, nid):

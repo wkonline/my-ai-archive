@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from django.http import JsonResponse
 from cono.tools.form import ProductModelForm
+from cono.tools.hard_delete import delete_or_error
 from django.db.models import Q
 from cono.tools import form
 from cono.tools.pagination import Pagination
@@ -43,8 +44,7 @@ def search_warehouses(request):
     return JsonResponse([])
 def product_delete(request):
     nid=request.GET.get('nid')
-    models.Product.objects.filter(id=nid).update(is_delete=True)
-    return JsonResponse({'status': True})
+    return delete_or_error(models.Product, nid, '产品')
 def product_edit(request, nid):
     row_object = models.Product.objects.filter(id=nid).first()
     if request.method == "GET":

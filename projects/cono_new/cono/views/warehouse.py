@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from cono.tools.form import WarehouseModelForm
+from cono.tools.hard_delete import delete_or_error
 
 
 
@@ -24,8 +25,7 @@ def warehouse_add(request):
 
 def warehouse_delete(request):
     nid = request.GET.get('nid')
-    models.Warehouse.objects.filter(id=nid).update(is_delete=True)
-    return JsonResponse({'status': True})
+    return delete_or_error(models.Warehouse, nid, '仓库')
 
 
 def warehouse_edit(request, nid):

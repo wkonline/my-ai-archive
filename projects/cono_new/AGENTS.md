@@ -196,6 +196,36 @@ setter 写回底层 `HttpRequest`，早于视图执行读不到。读 `request._
   按扩展名配色）挂在 `AnnouncementBell.vue` 详情弹窗里；`AnnouncementList.vue` 管理页负责上传、
   插入链接、草稿/已发布附件列表。
 
+## 删除：软删还是硬删
+
+模型分两类，删除方式不同：
+
+- **继承 `ModelBase`** 的（Contract、Customer、Plan、Service、Invoice…）有
+  `is_delete` 字段，删除是软删：`update(is_delete=True)`，查询要带 `is_delete=False`。
+- **直接继承 `models.Model`** 的（Department、User、Warehouse、ProductCategory、
+  Product）**没有** `is_delete` 列，删除是物理删除。
+
+后 5 个模型历史上照抄了软删写法 `update(is_delete=True)`，字段不存在，请求必然
+500，删除功能一直是坏的（`0011`/`0012` 那次迁移往返只给 11 个模型补了字段，
+这 5 个从来没补过）。现在它们统一走 `cono/tools/hard_delete.py` 的
+`delete_or_error()`：
+
+```python
+def warehouse_delete(request):
+    nid = request.GET.get('nid')
+    return delete_or_error(models.Warehouse, nid, '仓库')
+```
+
+`delete_or_error` 做三件事：物理删除、把 `ProtectedError` 转成
+`{'status': False, 'error': '该仓库已被产品引用，无法删除。'}`、nid 缺失或记录
+不存在时给可读原因。**不要**给它加 `is_delete` 分支。
+
+这 5 个模型全部被 PROTECT 外键引用（仓库→产品、部门→员工、分类→产品、产品→计划），
+所以大多数时候删不掉，这是预期行为，提示由 `_MODEL_LABELS` 翻成中文。
+
+老系统删除一律走 `GET + ?nid=`，前端 `delete.html` 的 `confirmDelete` 读
+`data.status`，失败时 `alert(data.error)`。新加删除接口请沿用这个返回约定。
+
 ## 网站标题
 
 - 存在 `system_setting.site_title`（单行配置，pk=1），管理员在「系统设置」页修改，留空表示用默认
