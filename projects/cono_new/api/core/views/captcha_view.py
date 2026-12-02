@@ -11,6 +11,21 @@ from django.conf import settings
 from api.core.views.captcha import create_captcha, verify_captcha, record_attempt, CAPTCHA_CHARS
 from api.core.http_utils import client_ip
 
+FONT_NAME = 'Monaco.ttf'
+
+
+def _find_font():
+    """从本文件向上逐级查找 Monaco.ttf，找不到返回 None。
+
+    不依赖 settings.BASE_DIR 的目录名：老逻辑靠「BASE_DIR 是否以 api 结尾」
+    猜层级，部署路径一变（NAS 上可能是 /volume1/api 之类）就静默退回默认字体。
+    """
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / FONT_NAME
+        if candidate.is_file():
+            return candidate
+    return None
+
 
 class CreateCaptchaView(APIView):
     """生成验证码并返回 base64 图片"""
@@ -47,10 +62,12 @@ def _gen_image(code: str) -> Image.Image:
     for _ in range(40):
         px, py = random.randint(0, W-1), random.randint(0, H-1)
         draw.point((px, py), fill='#a0b8d0')
-    # 文字：用项目根目录的 Monaco.ttf（随 Docker COPY . . 进入容器）
-    font_path = Path(settings.BASE_DIR) / 'Monaco.ttf' if not str(settings.BASE_DIR).endswith('api') else Path(settings.BASE_DIR).parent / 'Monaco.ttf'
+    # 文字：Monaco.ttf 在项目根目录（随 Docker COPY . . 进入容器）。
+    # 不靠 BASE_DIR 目录名判断层级——部署到 NAS 时路径可能变化，
+    # 这里从本文件向上逐级找，找不到再用默认字体。
+    font_path = _find_font()
     try:
-        font = ImageFont.truetype(str(font_path), 24)
+        font = ImageFont.truetype(str(font_path), 24) if font_path else ImageFont.load_default()
     except Exception:
         font = ImageFont.load_default()
     color = '#0078e0'

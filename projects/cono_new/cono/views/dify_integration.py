@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 
 from django.http import JsonResponse
 from django.db.models import Q
@@ -8,13 +9,24 @@ from django.views.decorators.csrf import csrf_exempt
 from cono import models
 
 
-SEARCH_TOKEN = os.environ.get('DIFY_SEARCH_TOKEN', 'cono-dify-search-2026')
+def _search_token():
+    """每次请求读取环境变量，便于部署时更换而不必重启，也方便测试覆盖。
+
+    未配置时返回空串，_authorized 一律拒绝：这个接口不需要登录态就能查
+    合同、回款、发票，留一个默认口令等于把业务数据公开。
+    """
+    return os.environ.get('DIFY_SEARCH_TOKEN', '').strip()
 
 
 def _authorized(request):
+    token = _search_token()
+    if not token:
+        return False
     header = request.headers.get('Authorization', '')
-    token = request.headers.get('X-Dify-Token', '')
-    return header == 'Bearer ' + SEARCH_TOKEN or token == SEARCH_TOKEN
+    supplied = request.headers.get('X-Dify-Token', '')
+    candidates = (supplied, header[len('Bearer '):] if header.startswith('Bearer ') else '')
+    # 常量时间比较，避免按字符逐位试探出令牌
+    return any(secrets.compare_digest(c, token) for c in candidates if c)
 
 
 def _clean_row(row):
@@ -69,6 +81,8 @@ def _match_terms(fields, terms):
 def search(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'method not allowed'}, status=405)
+    if not _search_token():
+        return JsonResponse({'error': 'dify search disabled: DIFY_SEARCH_TOKEN not configured'}, status=503)
     if not _authorized(request):
         return JsonResponse({'error': 'unauthorized'}, status=403)
     try:
