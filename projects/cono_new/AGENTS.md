@@ -134,6 +134,10 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   里只记真正改了数据的操作，操作人取 session 里的 `info.id`（8000 端口登录的账号）。
 - 新系统：`api/core/middleware.py` 的 `OperationLogMiddleware` 只记
   POST/PUT/PATCH/DELETE 且状态码 <400 的请求，操作人取 JWT 认证出的 `request.user`。
+  页面访问（打开列表/详情页）由前端路由 `afterEach` 上报
+  `POST /api/log/page-view/`，记成「查看 XX（/path）」；该端点本身在
+  `SKIP_PATHS` 里，避免再记一条 `POST /api/log/page-view/`。只按路径变化上报，
+  同页筛选/翻页不记，`/login`、`/log` 也不记。
 
 新系统曾完全不写日志（表里 91 种 action 全是老系统路径，`/api/` 前缀 0 条），
 结果是各管理员在 8001 上的操作一条都不留痕，日志页里只剩老系统那份，看起来像
@@ -141,8 +145,10 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 有 `/api/` 记录说明新系统在写，没有就是中间件没生效。
 
 中间件必须排在 `MIDDLEWARE` 末尾：DRF 在视图里认证时才通过 `Request.user` 的
-setter 写回底层 `HttpRequest`，早于视图执行读不到。读 `request.__dict__['user']`
-而非 `getattr`，避免触发 Django 的惰性 user 代理（它会查 `auth.User` 会话）。
+setter 写回底层 `HttpRequest`，早于视图执行读不到。必须用
+`getattr(request, 'user', None)` 读取：DRF `Request` 内部把认证用户存在
+`_user`，直接读 `request.__dict__['user']` 永远拿不到（曾因此导致新版日志
+全部静默丢失）。
 
 ### 老系统只记写操作（`_WRITE_URL_NAMES`）
 

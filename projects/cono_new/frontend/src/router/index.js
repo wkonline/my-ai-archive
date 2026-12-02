@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useSystemSettingStore } from '../stores/systemSetting'
+import request from '../api/request'
 
 const routes = [
   {
@@ -223,6 +224,20 @@ router.beforeEach(async (to, from, next) => {
     } catch { /* 忽略：设置拿不到时用兜底条数 */ }
   }
   next()
+})
+
+// 打开列表/详情页记一条“查看”日志。只在新路径打开时上报：
+// 同页筛选、翻页（仅 query 变化）和登录页、日志页本身都不记。
+const VIEW_LOG_SKIP = new Set(['/login', '/log'])
+router.afterEach((to, from) => {
+  if (!to.path || VIEW_LOG_SKIP.has(to.path)) return
+  if (from.matched.length && to.path === from.path) return
+  const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage
+  if (!storage.getItem('access_token')) return
+  request.post('/log/page-view/', {
+    path: to.path,
+    title: to.meta?.title || '',
+  }).catch(() => { /* 记日志失败不影响页面 */ })
 })
 
 export default router

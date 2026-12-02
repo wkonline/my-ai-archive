@@ -16,11 +16,14 @@ from cono.tools.user_log_cleanup import cleanup_expired_user_logs_daily
 
 from api.core.http_utils import client_ip
 
-# 这些端点的调用者是登录流程本身，还不代表一次业务操作
+# 这些端点由流程本身调用，不单独记一条：
+# - 登录/刷新/验证码：还不是业务操作
+# - page-view：由前端路由上报，本身已经记了一条“查看页面”
 SKIP_PATHS = frozenset({
     '/api/auth/login/',
     '/api/auth/refresh/',
     '/api/auth/captcha/',
+    '/api/log/page-view/',
 })
 
 LOGGED_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
@@ -31,8 +34,7 @@ class OperationLogMiddleware:
 
     必须放在中间件列表末尾：request.user 由 DRF 在视图里认证时通过
     Request.user 的 setter 写回底层 HttpRequest，只有等视图跑完才读得到。
-    直接读 __dict__ 而不用 getattr，避免触发 Django 那个惰性 user 代理
-    （它会去查 auth.User 会话，而本项目的账号在 cono.User 里）。
+    getattr(request, "user", None) 对 DRF Request 与 Django HttpRequest 均有效。
     """
 
     def __init__(self, get_response):
@@ -51,7 +53,7 @@ class OperationLogMiddleware:
         if response.status_code >= 400:
             return
 
-        user = request.__dict__.get('user')
+        user = getattr(request, 'user', None)
         if not getattr(user, 'pk', None) or not isinstance(user, models.User):
             return
 

@@ -12,6 +12,7 @@ from api.core.serializers.common import (
     AuthRoleSerializer, AccountVaultSerializer,
     SystemSettingSerializer,
 )
+from api.core.http_utils import client_ip
 from api.core.views.base import BaseModelViewSet
 
 
@@ -112,7 +113,7 @@ class UserLogViewSet(BaseModelViewSet):
     search_fields = ['user__username', 'action']
     ordering = ['-timestamp']
     # 只有“我的日志”对普通用户开放，不能看别人的日志
-    action_permission_codes = {'mine': []}
+    action_permission_codes = {'mine': [], 'page_view': []}
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -123,6 +124,26 @@ class UserLogViewSet(BaseModelViewSet):
         """当前登录用户自己的最近操作（个人中心“我的资料”页用）"""
         qs = self.get_queryset().filter(user=request.user)[:10]
         return Response(self.get_serializer(qs, many=True).data)
+
+    @action(detail=False, methods=['post'], url_path='page-view')
+    def page_view(self, request):
+        """记录前端页面访问（打开列表/详情页）。
+
+        页面内一次加载会打很多接口 GET，逐个记录会把日志刷满；改由前端路由
+        只在新页面打开时上报一次，action 形如“查看 合同详情（/contract/1）”。
+        """
+        path = str(request.data.get('path') or '').strip()
+        title = str(request.data.get('title') or '').strip()[:60]
+        if not path.startswith('/') or len(path) > 200:
+            return Response({'detail': '无效的页面路径'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        action = '查看 {}（{}）'.format(title, path) if title else '查看 {}'.format(path)
+        models.UserLog.objects.create(
+            user_id=request.user.pk,
+            action=action[:255],
+            ip=client_ip(request),
+        )
+        return Response({'status': True})
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
