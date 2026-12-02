@@ -4,6 +4,8 @@ from cono import models
 from django.http import JsonResponse
 from cono.tools.pagination import Pagination
 from cono.tools.form import ServiceModelForm,UploadFileForm
+from cono.tools.numbering import NUMBER_RETRIES, build_service_number
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Count
 import datetime
 import json
@@ -93,10 +95,7 @@ def service_list(request):
     return render(request, 'service/service_list.html', context)
 
 def _next_service_number():
-
-    last = models.Service.objects.order_by('-id').first()
-    next_id = (last.id if last else 0) + 1
-    return "CN2025WX{:03d}".format(next_id)
+    return build_service_number()
 
 def service_add(request):
     title = "新增售后"
@@ -112,9 +111,18 @@ def service_add(request):
     form = ServiceModelForm(data=request.POST)
     if form.is_valid():
         instance = form.save(commit=False)
-        instance.service_number=request.POST.get('service_number')
-        instance.repairman_id=request.info_dict_useid
-        instance.save()
+        instance.service_number = request.POST.get('service_number') or _next_service_number()
+        instance.repairman_id = request.info_dict_useid
+        # 两个人同时开单会拿到同一个预填编号，撞到唯一约束就换号重试
+        for attempt in range(NUMBER_RETRIES):
+            try:
+                with transaction.atomic():
+                    instance.save()
+                break
+            except IntegrityError:
+                if attempt == NUMBER_RETRIES - 1:
+                    raise
+                instance.service_number = _next_service_number()
         return redirect("/service/list/")
     return render(request, 'service/service_add.html', {
         "form": form,

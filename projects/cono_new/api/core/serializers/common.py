@@ -391,6 +391,23 @@ class ServiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = models.Service
         fields = '__all__'
+        # 唯一性改由 validate_service_number 与数据库约束共同保证：
+        # DRF 自动生成的 UniqueValidator 在校验阶段就把重复号判成 400，
+        # 服务端自动生成编号时一旦并发撞号，视图里的 IntegrityError 重试
+        # 就永远执行不到。这里关掉自动校验，把并发兜底留给数据库。
+        extra_kwargs = {'service_number': {'required': False, 'validators': []}}
+
+    def validate_service_number(self, value):
+        """手填编号时给出明确提示；服务端生成走 save() 不经过这里。"""
+        value = (value or '').strip()
+        if not value:
+            return value
+        qs = models.Service.objects.filter(service_number=value)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('该维修编号已存在')
+        return value
 
 
 class ServiceDetailSerializer(OperatorFieldsMixin, serializers.ModelSerializer):

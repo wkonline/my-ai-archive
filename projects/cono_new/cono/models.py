@@ -408,8 +408,8 @@ class Service(ModelBase):
     productcategory = models.ForeignKey(verbose_name="产品名称", to="ProductCategory", on_delete=models.PROTECT)
     # 产品型号
     product = models.ForeignKey(verbose_name="产品型号", to="Product", on_delete=models.PROTECT)
-    #维修编号
-    service_number = models.CharField(verbose_name="维修编号", max_length=20)
+    #维修编号（唯一：并发开单时靠数据库兜底，应用层重试）
+    service_number = models.CharField(verbose_name="维修编号", max_length=20, unique=True)
     #产品编号（与售后流转的产品档案序列号是同一个号，长度对齐 ProductArchive.serial_number）
     product_number = models.CharField(verbose_name="产品编号", max_length=64, blank=True, null=True)
     WARRANTY_CHOICES = (
@@ -844,8 +844,8 @@ class ProductArchive(ModelBase):
 
 class FlowOut(ModelBase):
     """ 售后流转 - 寄给客户登记 """
-    # 流转编号 CN2026LZ112301，应用层校验唯一
-    flow_number = models.CharField(verbose_name="流转编号", max_length=32, db_index=True)
+    # 流转编号 CN2026LZ112301（唯一：并发开单时靠数据库兜底，应用层重试）
+    flow_number = models.CharField(verbose_name="流转编号", max_length=32, unique=True)
     archive = models.ForeignKey(verbose_name="产品档案", to="ProductArchive", on_delete=models.PROTECT)
     customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT)
     # 地址、联系人、电话均为快照：客户档案后续改动不影响历史单据

@@ -8,6 +8,7 @@ import datetime
 from django.db.models import Q
 
 from api.core import models
+from cono.tools.numbering import build_service_number
 
 FLOW_DESCRIPTION_PREFIX = '从售后流转过来'
 
@@ -21,20 +22,6 @@ def write_status_log(archive, from_status, to_status, operator, remark=''):
         date=datetime.date.today(),
         remark=remark,
     )
-
-
-def build_service_number():
-    """CN2025WX{流水}，沿用老版格式。
-
-    按 id 递增探测第一个空号，不用 Max(service_number)：
-    流水过 999 后字符串比较会退回旧号。
-    """
-    last = models.Service.objects.order_by('-id').first()
-    seq = (last.id if last else 0) + 1
-    while models.Service.objects.filter(
-            service_number='CN2025WX{:03d}'.format(seq)).exists():
-        seq += 1
-    return 'CN2025WX{:03d}'.format(seq)
 
 
 def create_service_for_return(flow_return, archive, operator, remark=None):

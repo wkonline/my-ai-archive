@@ -9,7 +9,7 @@
 import datetime
 from io import BytesIO
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from rest_framework import filters, status
@@ -57,6 +57,28 @@ def _build_flow_number(day):
             flow_number='{}{:02d}'.format(prefix, seq)).exists():
         seq += 1
     return '{}{:02d}'.format(prefix, seq)
+
+
+FLOW_NUMBER_RETRIES = 5
+
+
+def save_flow_out_with_number(serializer, day=None):
+    """保存寄出单，撞到编号重复就换一个号重试。
+
+    _build_flow_number 是「先查空号再写入」，两个人同时提交会探测到同一个号；
+    flow_number 上的唯一约束会把后到的那个拦下来，这里接着换成新号重试，
+    用户无感知。整段用保存点包住，避免 IntegrityError 弄脏外层事务。
+    """
+    day = day or datetime.date.today()
+    for attempt in range(FLOW_NUMBER_RETRIES):
+        try:
+            with transaction.atomic():
+                return serializer.save(flow_number=_build_flow_number(day))
+        except IntegrityError:
+            if attempt == FLOW_NUMBER_RETRIES - 1:
+                raise
+            serializer.instance = None
+    raise IntegrityError('无法生成唯一的流转编号')
 
 
 class ProductArchiveViewSet(BaseModelViewSet):
@@ -241,7 +263,7 @@ class FlowOutViewSet(BaseModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        flow = serializer.save()
+        flow = save_flow_out_with_number(serializer)
         archive = flow.archive
         from_status = archive.status
         archive.status = 2
@@ -347,7 +369,7 @@ class FlowReturnViewSet(BaseModelViewSet):
     queryset = models.FlowReturn.objects.select_related(
         'flow_out', 'flow_out__customer', 'flow_out__archive',
         'flow_out__archive__product', 'flow_out__archive__productcategory',
-        'new_archive').all()
+        'new_archive', 'service').all()
     serializer_class = FlowReturnSerializer
     permission_codes = 'flow_return_list'
     action_permission_codes = {

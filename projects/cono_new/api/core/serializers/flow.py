@@ -76,7 +76,9 @@ class FlowOutSerializer(serializers.ModelSerializer):
         value = (value or '').strip()
         if not value:
             raise serializers.ValidationError('流转编号不能为空')
-        qs = models.FlowOut.objects.filter(flow_number=value, is_delete=False)
+        # 不排除软删除的单据：数据库唯一约束对它们同样生效，
+        # 这里跟着放宽会让用户填进去再撞 IntegrityError。
+        qs = models.FlowOut.objects.filter(flow_number=value)
         if self.instance is not None:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

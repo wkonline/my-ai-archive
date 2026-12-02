@@ -1,6 +1,7 @@
 """售后体系：售后服务/维修服务/售后返件"""
 import datetime
 from io import BytesIO
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Count, Sum, Exists, OuterRef
 from django.http import HttpResponse
 from rest_framework import filters
@@ -9,6 +10,8 @@ from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
 from api.core.flow_bridge import complete_archive_repair, reopen_archive_repair
+from cono.tools.numbering import NUMBER_RETRIES as SERVICE_NUMBER_RETRIES
+from cono.tools.numbering import build_service_number
 from api.core.serializers.common import (
     ServiceSerializer, ServiceDetailSerializer, ReturnProductSerializer,
 )
@@ -115,9 +118,7 @@ class ServiceViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='next-number')
     def next_number(self, request):
-        last = models.Service.objects.order_by('-id').first()
-        next_id = (last.id if last else 0) + 1
-        return Response({'service_number': 'CN2025WX{:03d}'.format(next_id)})
+        return Response({'service_number': build_service_number()})
 
     @action(detail=False, methods=['get'], url_path='customers')
     def customers(self, request):
@@ -134,17 +135,30 @@ class ServiceViewSet(BaseModelViewSet):
         return Response([{'id': c.id, 'company_name': c.company_name} for c in customers])
 
     def create(self, request, *args, **kwargs):
-        data = request.data
-        if not data.get('service_number'):
-            last = models.Service.objects.order_by('-id').first()
-            next_id = (last.id if last else 0) + 1
-            data['service_number'] = 'CN2025WX{:03d}'.format(next_id)
         try:
-            user = request.user
-            data['repairman'] = user.id
+            request.data['repairman'] = request.user.id
         except Exception:
             pass
-        return super().create(request, *args, **kwargs)
+        if request.data.get('service_number'):
+            return super().create(request, *args, **kwargs)
+        # 没带编号时由服务端生成。生成号在校验之后才注入（perform_create），
+        # 否则 validate_service_number 会把它当成「手填重复号」拦成 400，
+        # 并发撞号时的换号重试也就永远走不到。
+        for attempt in range(SERVICE_NUMBER_RETRIES):
+            try:
+                with transaction.atomic():
+                    return super().create(request, *args, **kwargs)
+            except IntegrityError:
+                if attempt == SERVICE_NUMBER_RETRIES - 1:
+                    raise
+        raise IntegrityError('无法生成唯一的维修编号')
+
+    def perform_create(self, serializer):
+        # 请求没带编号时补一个；带了的已在 validate_service_number 校验过。
+        if not serializer.validated_data.get('service_number'):
+            serializer.save(service_number=build_service_number())
+        else:
+            serializer.save()
 
 
 class ServiceDetailViewSet(BaseModelViewSet):
