@@ -66,7 +66,7 @@
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="服务类型" width="95">
+          <el-table-column label="服务类型" min-width="200">
             <template #default="{ row }">
               <el-select v-model="row.contract_type">
                 <el-option label="销售服务" value="sale" />
@@ -343,6 +343,12 @@ const handleSave = async () => {
     const validRows = productRows.value.filter(r => r.category && r.product)
     if (!validRows.length) {
       ElMessage.warning('请至少添加一条有效的产品明细')
+      return
+    }
+    const validAmount = validRows.reduce(
+      (s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0)
+    if (validAmount <= 0) {
+      ElMessage.warning('合同金额不能为 0，请填写产品单价')
       return
     }
     saving.value = true

@@ -4,6 +4,7 @@
 日志」，而失败被吞掉、页面一切正常，很难从现象反推原因。
 """
 from unittest.mock import patch
+from decimal import Decimal
 
 from django.test import TestCase
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -195,3 +196,59 @@ class MiddlewareUserResolutionTests(TestCase):
         with self.assertLogs('api.core.middleware', level='WARNING'):
             log_middleware.OperationLogMiddleware(
                 lambda r: FakeResponse())._record(request, FakeResponse())
+
+
+class ContractAmountValidationTests(TestCase):
+    """新增合同金额为 0 时必须拒绝，避免忘填单价后生成零金额合同。"""
+
+    def setUp(self):
+        self.department = models.Department.objects.create(title='合同金额测试部')
+        self.user = models.User.objects.create(
+            username='contract_tester', password='x', role='admin',
+            id_number='110101199001010055', phone='13800000004',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+        self.warehouse = models.Warehouse.objects.create(
+            name='合同测试仓库', address='测试地址')
+        self.category = models.ProductCategory.objects.create(name='合同测试产品')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='CONTRACT-TEST-1',
+            warehouse=self.warehouse)
+        self.customer = models.Customer.objects.create(
+            company_name='合同测试客户', saler=self.user)
+
+    def _post_contract(self, price):
+        return self.client.post(
+            '/api/contract/',
+            data={
+                'date': '2024-01-01',
+                'customer': self.customer.id,
+                'contract_number': 'CONTRACT-TEST-{}'.format(price),
+                'products': [{
+                    'category': self.category.id,
+                    'product': self.product.id,
+                    'contract_type': 'sale',
+                    'quantity': 1,
+                    'price': price,
+                }],
+            },
+            content_type='application/json',
+            **self.auth)
+
+    def test_zero_amount_contract_is_rejected(self):
+        response = self._post_contract('0')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('合同金额不能为 0', response.json()['detail'])
+        self.assertFalse(models.Contract.objects.filter(
+            contract_number='CONTRACT-TEST-0').exists())
+
+    def test_positive_amount_contract_is_accepted(self):
+        response = self._post_contract('100.00')
+
+        self.assertEqual(response.status_code, 201)
+        contract = models.Contract.objects.get(
+            contract_number='CONTRACT-TEST-100.00')
+        self.assertEqual(contract.total_price, Decimal('100.00'))

@@ -396,6 +396,8 @@ class ContractViewSet(BaseModelViewSet):
             })
             quantity += qty
             total_price += amount
+        if total_price <= 0:
+            raise ValueError('合同金额不能为 0，请填写产品单价')
         return rows, quantity, total_price
 
     def create(self, request, *args, **kwargs):
