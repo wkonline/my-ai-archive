@@ -8,7 +8,7 @@ cono_new/
 ├── manage.py        # 老版入口
 ├── local_test_settings.py  # 老版本地设置（去 whitenoise + SQLite）
 ├── api/             # 新版后端（DRF）
-│   ├── .venv/       # 独立虚拟环境（不入库，dev.sh 首次运行自动创建）
+│   ├── .venv/       # 独立虚拟环境（不入库，start.sh 首次运行自动创建）
 │   ├── cono_api/    # settings/urls/wsgi
 │   ├── core/        # 模型/序列化器/视图
 │   └── manage.py
@@ -16,8 +16,9 @@ cono_new/
 │   ├── src/         # 源码
 │   ├── dist/        # 构建产物（不入库）
 │   └── package.json
-└── deploy/          # 部署与本地启动
-    ├── dev.sh               # 本地一键启动 8000/8001/5173
+├── start.sh         # 本地一键启停 8000/8001/5173
+└── deploy/          # 部署
+    ├── dev.sh               # 兼容入口，转发给 ../start.sh
     ├── sync.sh              # NAS 部署：old | new | vue | all
     ├── nginx-new.conf
     └── docker-compose.new.yml
@@ -25,8 +26,12 @@ cono_new/
 
 ## 本地启动
 ```bash
-./deploy/dev.sh              # 一键启动三个服务（已在运行的会跳过）
-USE_SQLITE=1 ./deploy/dev.sh # 生产库不可达时用本地 SQLite
+./start.sh                   # 一键启动三个服务（已在运行的会跳过）
+USE_SQLITE=1 ./start.sh      # 生产库不可达时用本地 SQLite
+./start.sh restart           # 全部重启
+./start.sh stop              # 全部停止
+./start.sh status            # 查看状态
+./start.sh log api           # 跟踪某个服务日志
 ```
 首次运行会自动创建 `api/.venv` 并安装 Python 与前端依赖（需要联网，约 3-5 分钟）。
 之后重复执行会跳过已运行的端口。
@@ -37,7 +42,7 @@ USE_SQLITE=1 ./deploy/dev.sh # 生产库不可达时用本地 SQLite
 
 ### 密码盐必须与生产一致
 老密码哈希是 `md5(盐 + 明文)`：老系统取 `SECRET_KEY`，新 API 取 `LEGACY_SECRET_KEY`，
-生产容器 `cono_web` 用的是 `nas-cono-deploy-key-2026`。`dev.sh` 已默认导出这两个变量；
+生产容器 `cono_web` 用的是 `nas-cono-deploy-key-2026`。脚本在显式设置 `DJANGO_SECRET_KEY` 时会同步导出 `LEGACY_SECRET_KEY`；
 手动启动时必须自己设置，否则连生产库登录会一律提示“用户名或密码错误”。
 
 等价的手动方式：
@@ -75,7 +80,7 @@ PRUNE=0   ./deploy/sync.sh old    # 保留远端多余文件
 ```
 
 ## 测试账号
-`USE_SQLITE=1 ./deploy/dev.sh` 会建本地测试账号 **admin / admin123**。
+`USE_SQLITE=1 ./start.sh` 会建本地测试账号 **admin / admin123**。
 连生产库时用生产账号，密码与 192.168.1.201 的 cono 库一致。
 
 ## 说明

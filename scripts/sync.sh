@@ -1,20 +1,15 @@
 #!/bin/bash
-# 三个方向的同步统一入口
+# 同步与本地开发的统一入口
 #
-#   ./scripts/sync.sh pull         git  → 本地（拉取远程更新）
-#   ./scripts/sync.sh push         本地 → git （提交并推送）
-#   ./scripts/sync.sh nas [目标]   本地 → NAS（部署，目标见下）
-#   ./scripts/sync.sh all          依次 pull → push → nas
-#   ./scripts/sync.sh status       查看本地 / 远程 / NAS 状态
-#
-# nas 目标：old 老版系统(8000)、new 新版系统(8001)、vue 只同步前端产物、
-#           all 两者都部署（默认）
-#
-# 环境变量（仅对 nas 生效）：
-#   DRY_RUN=1   只打印将要从 NAS 删除的文件，不实际删除
-#   PRUNE=0     不删除 NAS 上的多余文件
+#   ./scripts/sync.sh pull        git → 本地（拉取远程更新）
+#   ./scripts/sync.sh push        本地 → git （提交并推送）
+#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | all，默认 all）
+#   ./scripts/sync.sh all         依次 pull → push → nas
+#   ./scripts/sync.sh status      查看本地 / 远程状态
+#   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
 #
 # 不带参数运行时进入交互菜单，供 Sync.command 双击使用。
+# 完整说明见 ./scripts/sync.sh help
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -144,6 +139,13 @@ do_status() {
     git_ log --oneline -3
 }
 
+# ── 本地开发 ─────────────────────────────────────────────────
+do_dev() {
+    local script="$ROOT/projects/cono_new/start.sh"
+    [ -x "$script" ] || die "找不到 $script"
+    "$script" "$@"
+}
+
 # ── 全套 ─────────────────────────────────────────────────────
 do_all() {
     do_pull
@@ -154,7 +156,23 @@ do_all() {
 }
 
 usage() {
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+用法: ./scripts/sync.sh <命令>
+
+  pull            git → 本地（只快进，分叉时拒绝）
+  push            本地 → git（提交 + 变基 + 推送）
+  nas [目标]      本地 → NAS，目标：old | new | vue | all（默认 all）
+  all [目标]      依次 pull → push → nas
+  status          查看本地 / 远程 / NAS 状态
+  dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
+                  （start | restart | stop | status | log）
+
+  不带参数进入交互菜单。
+
+环境变量（仅 nas 生效）：
+  DRY_RUN=1       只打印将要从 NAS 删除的文件，不实际删除
+  PRUNE=0         不删除 NAS 上的多余文件
+EOF
 }
 
 menu() {
@@ -167,9 +185,10 @@ menu() {
     echo "  3) 本地部署到 NAS"
     echo "  4) 全套（拉取 → 推送 → 部署）"
     echo "  5) 查看状态"
+    echo "  6) 启动本地开发服务"
     echo "  0) 退出"
     echo ""
-    printf "请选择 [0-5]: "
+    printf "请选择 [0-6]: "
     read -r choice
     echo ""
     case "$choice" in
@@ -178,6 +197,7 @@ menu() {
         3) do_nas all ;;
         4) do_all all ;;
         5) do_status ;;
+        6) do_dev start ;;
         0) exit 0 ;;
         *) die "无效选择：$choice" ;;
     esac
@@ -191,6 +211,7 @@ case "${1:-}" in
     nas)    shift; do_nas "${1:-all}" ;;
     all)    shift; do_all "${1:-all}" ;;
     status) do_status ;;
+    dev)    shift; do_dev "$@" ;;
     help|-h|--help) usage ;;
     "")     menu ;;
     *)      usage; exit 1 ;;

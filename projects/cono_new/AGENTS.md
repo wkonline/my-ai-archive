@@ -10,14 +10,17 @@ cono_new/
 ├── api/                          # 新版 API（DRF，8001/8002）
 ├── frontend/                     # 新版前端（Vue3，5173 / Nginx 8001）
 ├── deploy/
-│   ├── dev.sh                    # 本地一键启动 8000/8001/5173
+│   ├── dev.sh                    # 本地启动的兼容入口（转发给 ../start.sh）
 │   ├── sync.sh                   # NAS 部署：old | new | vue | all（由 scripts/sync.sh nas 调用）
 │   ├── nginx-new.conf
 │   └── docker-compose.new.yml
+├── start.sh                      # 本地一键启停 8000/8001/5173（唯一实现）
 └── local_test_settings.py        # 老系统本地设置（去 whitenoise，可选 SQLite）
 ```
 
-- 本地启动：`./deploy/dev.sh`（不可达生产库时加 `USE_SQLITE=1`）。
+- 本地启动：`./start.sh`（不可达生产库时加 `USE_SQLITE=1`）。
+  支持 `start | restart | stop | status | log [old|api|web|all]`。
+  `deploy/dev.sh` 只是转发到 `start.sh` 的兼容入口，两者行为完全一致。
   `api/.venv` 与 `frontend/node_modules` 都不入库，首次运行脚本会自动创建并安装依赖。
   `USE_SQLITE=1` 会自动 migrate 并建测试账号 `admin / admin123`。
 
@@ -28,7 +31,8 @@ cono_new/
 ./scripts/sync.sh push      # 本地 → git（提交 + 自动变基 + 推送）
 ./scripts/sync.sh nas all   # 本地 → NAS（默认 all）
 ./scripts/sync.sh all       # pull → push → nas
-./scripts/sync.sh status    # 本地 / 远程 / NAS 状态
+./scripts/sync.sh status    # 本地 / 远程状态
+./scripts/sync.sh dev       # 本地开发服务（透传 start.sh 的参数）
 ```
 `nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | all`。
 不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径。

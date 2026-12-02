@@ -9,7 +9,7 @@
 #
 # 盐的来源按可信度依次尝试：
 #   1. 端口上运行中进程的环境变量（真实生效值）
-#   2. dev.sh 启动时记录的指纹文件
+#   2. start.sh / dev.sh 启动时记录的指纹文件
 #   3. settings.py 推算（明确标注为非真实值）
 #
 # 注意：macOS 自带 bash 3.2 在变量名紧跟中文标点时会误解析，因此所有变量
@@ -23,7 +23,7 @@ PROD='nas-cono-deploy-key-2026'
 STATE_DIR="${TMPDIR:-/tmp}/cono-dev-state"
 
 if [ ! -x "${PY}" ]; then
-    echo "找不到 ${PY}，请先运行 ./deploy/dev.sh 初始化环境"
+    echo "找不到 ${PY}，请先运行 ./start.sh 初始化环境"
     exit 1
 fi
 
@@ -74,13 +74,13 @@ report_port_salt() {
     fi
 
     if [ -f "${statefile}" ]; then
-        echo "   $(cat "${statefile}")   <- dev.sh 启动时使用的盐"
-        echo "   来源: dev.sh 记录的指纹（进程存在但读不到其环境变量）"
+        echo "   $(cat "${statefile}")   <- start.sh 启动时使用的盐"
+        echo "   来源: start.sh 记录的指纹（进程存在但读不到其环境变量）"
         return
     fi
 
     if [ -n "${pid}" ]; then
-        echo "   （端口 ${port} 有进程 PID ${pid}，但读不到其环境变量，也无 dev.sh 记录）"
+        echo "   （端口 ${port} 有进程 PID ${pid}，但读不到其环境变量，也无 start.sh 记录）"
     else
         echo "   （端口 ${port} 没有进程在监听，以下为按 settings.py 推算，非真实值）"
     fi

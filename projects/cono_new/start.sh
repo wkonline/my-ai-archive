@@ -150,6 +150,16 @@ config_fp() {
     printf '%s|%s|%s' "${DJANGO_SECRET_KEY:-}" "${LEGACY_SECRET_KEY:-}" "$db_key" | cksum | cut -d' ' -f1
 }
 
+# 把盐值指纹（md5 前 8 位）写进状态目录，供 check_login.sh 在无法读取进程
+# 环境变量时比对。check_login.sh 依赖这两个文件，缺了会退化成按 settings 推算。
+write_salt_fingerprints() {
+    for spec in "8000:${DJANGO_SECRET_KEY:-}" "8001:${LEGACY_SECRET_KEY:-}"; do
+        printf '%s' "${spec#*:}" \
+            | "$PY" -c 'import hashlib,sys;print(hashlib.md5(sys.stdin.read().encode()).hexdigest()[:8])' \
+            > "$STATE_DIR/${spec%%:*}.fp8" 2>/dev/null || true
+    done
+}
+
 # 返回 0 表示需要（重新）启动，1 表示已在运行且配置未变
 need_start() {
     local port="$1" name="$2" fp="$STATE_DIR/$1.fp"
@@ -168,6 +178,7 @@ start_all() {
     prepare_db
     mkdir -p "$STATE_DIR"
     CONFIG_FP="$(config_fp)"
+    write_salt_fingerprints
 
     echo "==> 启动服务"
 
