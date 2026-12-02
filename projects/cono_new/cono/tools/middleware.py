@@ -46,7 +46,9 @@ def _is_attachment_download(path):
 # 打开页面并不写库，照记会让“新增”日志与实际操作完全对不上。
 _WRITE_URL_NAMES = frozenset({
     # 基础资料
-    'department_add', 'department_edit', 'department_delete',
+    # department_list 也收 POST：部门列表页的「新增」走 AJAX 提交到这个地址，
+    # 只写 add 会漏掉这条最常见的建部门路径。
+    'department_list', 'department_add', 'department_edit', 'department_delete',
     'user_add', 'user_edit', 'user_delete', 'user_reset',
     'user_profile_edit', 'user_change_password',
     'customer_add', 'customer_edit', 'customer_delete',
@@ -86,6 +88,8 @@ _WRITE_URL_NAMES = frozenset({
 
 # 这些 url_name 的 GET 只渲染表单，真正写库在 POST
 _FORM_RENDER_ONLY_GET = frozenset({
+    # 列表页的 GET 只是查数据展示，新增走同地址的 AJAX POST
+    'department_list',
     'department_add', 'department_edit',
     'user_add', 'user_edit', 'user_reset',
     'user_profile_edit', 'user_change_password',

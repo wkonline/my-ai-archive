@@ -157,9 +157,16 @@ setter 写回底层 `HttpRequest`，早于视图执行读不到。读 `request._
    `user_delete`、`plan_delete` 等），只记 POST 会把删除记录全丢掉。
 2. **`*_add` / `*_edit` 的 GET 不写库**，只是渲染空表单。这些在
    `_FORM_RENDER_ONLY_GET` 里排除，否则每次打开新增页都会记一条「新增」。
+3. **列表页也可能收 POST**。有的页面把新增做成内联 AJAX 提交到自己的列表地址
+   （`department_list` 就是：`department_list.html` 里的新增表单 POST 到
+   `/department/list/`），只登记 `*_add` 会让这条最常见的建部门路径一条日志都没有。
+   处理这类路由时，白名单和 `_FORM_RENDER_ONLY_GET` 要**同时**加上它：
+   只加前者，打开列表页也会记一条；只加后者，操作永远不记。
 
 改路由时同步维护这两个集合，否则新功能不会进日志。校验办法：
-把 `get_resolver().url_patterns` 里的 `url_name` 与 `_WRITE_URL_NAMES` 求差集。
+把 `get_resolver().url_patterns` 里的 `url_name` 与 `_WRITE_URL_NAMES` 求差集，
+并确认「视图里出现 `request.method == 'POST'` 且写库」的路由都在白名单内。
+`cono/tests.py` 的 `WriteWhitelistConsistencyTests` 会在两个集合不自洽时失败。
 
 已知取舍：表单校验失败会重新渲染（200），与成功的 POST 无法只靠状态码区分，
 也会留一条记录。用户确实点了提交，保留比丢掉更合理。
