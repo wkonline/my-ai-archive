@@ -3,7 +3,7 @@ from django.urls import path, re_path
 from django.views.static import serve
 from cono.views import contract,index,department,user,customer,collection,\
     warehouse,product,productcategory,upload,service,category,servicedetail,\
-    account,plan,upload_file,productlabel,delivery,invoice,admin,chart,return_product,task,database,ajax_data,company,log
+    account,plan,upload_file,productlabel,delivery,invoice,chart,return_product,task,database,ajax_data,company,log
 from cono.views import auth_manage
 from cono.views import account_vault
 from cono.views import dify_integration

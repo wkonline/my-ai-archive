@@ -115,7 +115,6 @@ PERMISSION_GROUPS = {
         'check_contract_number',
         'get_contract_amount',
         'upload_excel',
-        'admin_',
         'print_plan',
     ],
 }

@@ -312,8 +312,6 @@ CONO_PERMISSION = {
         'account_vault_list','account_vault_add','account_vault_edit','account_vault_delete','account_vault_password',
         #图表展示
         'chart_line','chart_bar','chart_bar2','chart_pie','chart_list','highcharts',
-        #管理员管理
-        'admin_list','admin_add','admin_edit','admin_reset',
         #售后维修返件
         'return_product_list','return_product_add','return_product_batch_add','return_product_edit','return_product_delete','return_product_download_excel',
         'get_return_product_services','get_return_product_model','get_productcategory_product',
@@ -399,8 +397,6 @@ CONO_PERMISSION = {
         # 'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts','invoice_create','invoice_multi',#发票登记
         # #图表展示
         # 'chart_line','chart_bar','chart_pie','chart_list','highcharts',
-        # #管理员管理
-        # 'admin_list','admin_add','admin_edit','admin_reset',
         #售后维修返件
         'return_product_list','return_product_download_excel',
         'get_return_product_services','get_return_product_model','get_productcategory_product',

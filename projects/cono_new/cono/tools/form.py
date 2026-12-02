@@ -283,7 +283,7 @@ class UserResetModelForm(BootStrapModelForm):
         md5_pwd = md5(pwd)
 
         # 去数据库校验当前密码和新输入的密码是否一致
-        exists = models.Admin.objects.filter(id=self.instance.pk, password=md5_pwd).exists()
+        exists = models.User.objects.filter(id=self.instance.pk, password=md5_pwd).exists()
         if exists:
             raise ValidationError("不能与以前的密码相同")
 

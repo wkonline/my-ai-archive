@@ -8,7 +8,7 @@ from cono.models import (
     Collection, Invoice, Service, ServiceDetail, ReturnProduct,
     Plan, ReserveBatch, PlanQuantityLog, ProductionTask, ContractFile,
     ProductLabel, ProductDelivery,
-    MyCompany, Admin, UserLog, AuthRole, AuthUserProfile, TEMP_CONTRACT_NUMBER,
+    MyCompany, UserLog, AuthRole, AuthUserProfile, TEMP_CONTRACT_NUMBER,
     ProductArchive, FlowOut, FlowReturn, SerialTransition, FlowStatusLog,
     SystemSetting,
 )

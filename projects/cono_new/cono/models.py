@@ -702,15 +702,6 @@ class ProductDelivery(ModelBase):
         db_table = 'product_delivery'
 
 
-class Admin(models.Model):
-    """ 管理员 """
-    username = models.CharField(verbose_name="用户名", max_length=32)
-    password = models.CharField(verbose_name="密码", max_length=64)
-
-    def __str__(self):
-        return self.username
-
-
 class MyCompany(models.Model):
     """ 公司信息 """
     # 公司名称

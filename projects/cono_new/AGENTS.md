@@ -226,6 +226,23 @@ def warehouse_delete(request):
 老系统删除一律走 `GET + ?nid=`，前端 `delete.html` 的 `confirmDelete` 读
 `data.status`，失败时 `alert(data.error)`。新加删除接口请沿用这个返回约定。
 
+## 只有一套账号：`User`
+
+鉴权全链路只认 `cono.User`——登录（`account.login`）、中间件、权限表、
+新 API 的 `request.user` 都是它。角色区分靠 `User.role`（`admin`/`saler`/…），
+不是靠单独的表。
+
+历史上还有过一张 `Admin` 表（老教程遗留的第二套账号体系），它**从未接入登录**：
+`admin` 视图模块的路由一直没在 `urls.py` 注册，前端也没有任何入口，表里长期 0 条
+记录。即使补上路由，从那张表建的账号也登不进来，只会让人误以为「创建了管理员却
+无法登录」。已连同 `cono/views/admin.py`、`admin_list.html`、`admin_*` 权限码一起
+删除（`0058_delete_admin`）。**不要再引入任何独立的账号表**，需要新角色就加
+`User.ROLE_CHOICES` 与 `CONO_PERMISSION`。
+
+`0058` 除删表外还做了一次数据清理：`sync_admin_role()` 与 settings 对齐时只做并集，
+不会减去已失效权限码，库里 `AuthRole.permissions` 残留的 `admin_*` 必须显式删掉。
+以后下线任何权限码，都要照这样补一条 `RunPython` 去清理存量数据。
+
 ## 网站标题
 
 - 存在 `system_setting.site_title`（单行配置，pk=1），管理员在「系统设置」页修改，留空表示用默认
