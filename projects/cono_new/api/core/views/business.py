@@ -1169,7 +1169,6 @@ class InvoiceViewSet(BaseModelViewSet):
         contract_dict = {s.contract_number: s for s in models.Contract.objects.all()}
         customer_dict = {s.company_name.strip(): s for s in models.Customer.objects.all()}
         existing_invoice_numbers = set(models.Invoice.objects.values_list('invoice_number', flat=True))
-        default_man = models.User.objects.order_by('id').first()
 
         success = 0
         errors = []
@@ -1236,7 +1235,7 @@ class InvoiceViewSet(BaseModelViewSet):
                             contract=contract,
                             invoice_number=number,
                             amount=amount_val,
-                            invoice_man=default_man,
+                            invoice_man=request.user,
                         )
                         inv.save()
                         seen_invoice_numbers.add(number)

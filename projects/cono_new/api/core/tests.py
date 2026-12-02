@@ -252,3 +252,55 @@ class ContractAmountValidationTests(TestCase):
         contract = models.Contract.objects.get(
             contract_number='CONTRACT-TEST-100.00')
         self.assertEqual(contract.total_price, Decimal('100.00'))
+
+
+class InvoiceBatchImportTests(TestCase):
+    """批量导入发票时，开票人应为当前登录用户，而不是 id 最小的默认用户。"""
+
+    def setUp(self):
+        self.department = models.Department.objects.create(title='发票导入测试部')
+        self.default_user = models.User.objects.create(
+            username='default_invoice_man', password='x', role='upkeeper',
+            id_number='110101199001010066', phone='13800000005',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        self.user = models.User.objects.create(
+            username='invoice_importer', password='x', role='admin',
+            id_number='110101199001010077', phone='13800000006',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+        self.customer = models.Customer.objects.create(
+            company_name='发票导入客户', saler=self.user)
+        self.contract = models.Contract.objects.create(
+            order_number=1, date='2024-01-01', customer=self.customer,
+            contract_number='INVOICE-IMPORT-1', quantity=1,
+            total_price=Decimal('100.00'))
+
+    def test_import_uses_current_user_as_invoice_man(self):
+        import pandas as pd
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        frame = pd.DataFrame([{
+            '发票号码': 'INV-IMPORT-1',
+            '订单单号': 'INVOICE-IMPORT-1',
+            '购货单位': '发票导入客户',
+            '日期': '2024-01-02',
+            '开票金额': 50,
+        }])
+        buffer = BytesIO()
+        frame.to_excel(buffer, index=False, engine='openpyxl')
+        upload = SimpleUploadedFile(
+            'invoice.xlsx', buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        response = self.client.post(
+            '/api/invoice/import/', data={'file': upload}, **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['success'], 1)
+        invoice = models.Invoice.objects.get(invoice_number='INV-IMPORT-1')
+        self.assertEqual(invoice.invoice_man_id, self.user.id)
+        self.assertNotEqual(invoice.invoice_man_id, self.default_user.id)
