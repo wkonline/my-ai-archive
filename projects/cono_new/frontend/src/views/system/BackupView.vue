@@ -42,7 +42,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { FolderOpened, Refresh } from '@element-plus/icons-vue'
 import request from '../../api/request'
@@ -107,20 +107,31 @@ const doRestore = async (row) => {
     }
     restorePercent.value = 30
     let tries = 0
+    // 轮询上限：卡在 running（后端重启、job 丢失）时不能无限轮询下去
+    const maxTries = 150
+    const stopPoll = () => {
+      if (pollTimer) clearInterval(pollTimer)
+      pollTimer = null
+    }
     pollTimer = setInterval(async () => {
       tries += 1
+      if (tries > maxTries) {
+        stopPoll()
+        restoreRunning.value = false
+        restorePercent.value = 100
+        restoreMsg.value = '恢复耗时过长，已停止等待，请稍后刷新查看结果'
+        return
+      }
       try {
         const st = await request.get('/backup/restore/status/', { params: { job_id: jobId } })
         if (st.status === 'success') {
-          clearInterval(pollTimer)
-          pollTimer = null
+          stopPoll()
           restoreRunning.value = false
           restorePercent.value = 100
           restoreMsg.value = '恢复完成，已覆盖当前数据'
           ElMessage.success('恢复成功')
         } else if (st.status === 'error') {
-          clearInterval(pollTimer)
-          pollTimer = null
+          stopPoll()
           restoreRunning.value = false
           restorePercent.value = 100
           restoreMsg.value = '恢复失败：' + (st.detail || '未知错误')
@@ -130,8 +141,7 @@ const doRestore = async (row) => {
         }
       } catch (e) {
         if (tries > 60) {
-          clearInterval(pollTimer)
-          pollTimer = null
+          stopPoll()
           restoreRunning.value = false
           restoreMsg.value = '无法获取恢复状态，请稍后重试'
         }
@@ -162,6 +172,11 @@ const doDelete = async (row) => {
 }
 
 onMounted(loadBackups)
+// 恢复过程中离开页面必须停掉轮询，否则定时器永久存活、每 2 秒继续发请求
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
+})
 </script>
 
 <style scoped>

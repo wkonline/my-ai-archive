@@ -44,7 +44,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.title', read_only=True)
     gender_display = serializers.CharField(source='get_gender_display', read_only=True)
-    role_display = serializers.CharField(read_only=True)
+    role_display = serializers.SerializerMethodField()
     # 角色来源改为 auth_role 表，模型上的 ROLE_CHOICES 只是老系统遗留的默认值，
     # 这里显式声明避免 DRF 按固定选项拒绝自定义角色。
     role = serializers.CharField(required=False, max_length=models.User._meta.get_field('role').max_length)
@@ -71,6 +71,18 @@ class UserSerializer(serializers.ModelSerializer):
         if not models.AuthRole.objects.filter(key=value).exists():
             raise serializers.ValidationError('角色不存在')
         return value
+
+    def get_role_display(self, obj):
+        """角色中文名：优先用 auth_role 表里配置的名称，兼容自定义角色。
+
+        列表场景由 ViewSet 通过 context['role_names'] 注入一次性映射，
+        否则每个用户都会单独查一次 auth_role（32 用户 = 32 次多余查询）。
+        """
+        names = self.context.get('role_names')
+        if names is None:
+            from cono.tools.auth_profile import role_name_map
+            names = role_name_map()
+        return names.get(obj.role, obj.role)
 
     def _is_admin(self):
         request = self.context.get('request')

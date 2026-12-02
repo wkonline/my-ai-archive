@@ -39,6 +39,20 @@ def role_display_name(role_key):
     return ROLE_NAMES.get(role_key, role_key)
 
 
+def role_name_map():
+    """一次取回全部「角色 key -> 显示名」，供列表序列化复用。
+
+    逐个用户调用 role_display_name 会为每人查一次 auth_role，用户列表因此
+    变成 N+1。角色表只有几行，整表读进内存更划算。
+    """
+    names = dict(ROLE_NAMES)
+    rows = _try(lambda: list(models.AuthRole.objects.values_list('key', 'name')))
+    for key, name in rows or []:
+        if name:
+            names[key] = name
+    return names
+
+
 def default_role_key():
     """新注册/新建用户的默认角色：内置的 upkeeper（售后服务）。
 

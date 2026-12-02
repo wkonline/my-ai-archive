@@ -308,3 +308,32 @@ def warehouse_delete(request):
   可能还有没派工的计划行。删除任务单/发货单同样走 `refresh_plan_status`，不要硬写状态值。
 - 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
   `--include-completed` 连已完成的一起重算）。
+
+## 单号生成与并发（2026-11）
+
+- **编号生成统一入口** `cono/tools/numbering.py`：老系统（8000）、新 API（8001）、
+  `flow_bridge` 三处共用，不要在视图里各写一份。历史上 `flow_bridge.py` 与
+  `cono/views/service.py` 各有一份硬编码 `CN2025WX` 的实现，已合并。
+- 编号带年份（`CN{年}WX{流水}`），跨年自动换前缀；查询用 `startswith` 限定当年。
+  不能用 `Max(number)`：流水过 999 后字符串比较会退回旧号，必须按 id 递增逐个探测空号。
+- **唯一约束靠数据库**：`flow_number` 与 `service_number` 都是 `unique=True`。应用层
+  「先查空号再写入」在并发下必然撞号，靠 `IntegrityError` 捕获后换号重试
+  （`NUMBER_RETRIES=5`）。
+- **陷阱：DRF 的 `UniqueValidator` 会让重试变成死代码**。它在校验阶段就把重复号判成
+  400，根本走不到 `create()` 里的 `IntegrityError`。因此 `ServiceSerializer` 用
+  `extra_kwargs={'service_number': {'validators': []}}` 关掉自动校验，改为
+  `validate_service_number`（只校验用户手填的值）+ 数据库约束兜底。
+  同理，**服务端生成的编号必须在 `perform_create` 里注入**，不能在 `create()` 里
+  先塞进 `request.data`，否则同样会被校验器拦下。
+- **软删除记录仍占着唯一索引**（unique 约束不带 `is_delete`）。生成器与
+  `validate_flow_number` 都不能加 `is_delete=False` 过滤，否则会生成「看起来可用、
+  实际冲突」的号，重试 5 次全部失败。
+- 迁移 `0059` 加唯一索引前会先查历史重复号，报错时列出具体单号。生产库若报此错，
+  先清理重复数据再重跑迁移。
+
+## 列表接口的 N+1
+
+- `UserSerializer.role_display` 曾经是模型属性，每个用户查一次 `auth_role`，
+  用户列表因此 N+1。改为 `SerializerMethodField` + `UserViewSet.get_serializer_context()`
+  注入 `role_names`（`cono/tools/auth_profile.py: role_name_map()` 整表取一次）。
+  用户列表从 68 次查询降到 4 次，且与行数无关。新增列表页时留意同类「每行查一次字典表」。

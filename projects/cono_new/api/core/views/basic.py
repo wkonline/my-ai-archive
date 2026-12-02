@@ -14,7 +14,7 @@ from api.core.serializers.common import (
 )
 from api.core.views.base import BaseModelViewSet
 from api.core.permissions import permission_catalog
-from cono.tools.auth_profile import canonical_menus
+from cono.tools.auth_profile import canonical_menus, role_name_map
 from cono.tools.password import generate_password, hash_password
 
 
@@ -27,7 +27,7 @@ class DepartmentViewSet(BaseModelViewSet):
 
 
 class UserViewSet(BaseModelViewSet):
-    queryset = models.User.objects.all()
+    queryset = models.User.objects.select_related('department').all()
     serializer_class = UserSerializer
     permission_codes = 'user_list'
     filter_backends = [filters.SearchFilter]
@@ -41,6 +41,12 @@ class UserViewSet(BaseModelViewSet):
         # 对 password 的 ADMIN_ONLY 立场一致）。真正的校验在 reset_password 里。
         'reset_password': [],
     }
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        # 角色显示名整表取一次，否则列表里每个用户都会查一次 auth_role
+        ctx['role_names'] = role_name_map()
+        return ctx
 
     @action(detail=False, methods=['get'], url_path='options')
     def options(self, request):

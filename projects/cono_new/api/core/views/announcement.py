@@ -44,7 +44,7 @@ class AnnouncementViewSet(BaseModelViewSet):
         return bool(MANAGE_PERMS & (get_effective_permissions(user) or set()))
 
     def get_queryset(self):
-        qs = super().get_queryset().prefetch_related('attachments')
+        qs = super().get_queryset().select_related('publisher').prefetch_related('attachments')
         # 公告管理页要能看到已下架的，普通用户只看已发布的。
         # 用权限判断而不是只认参数，避免普通用户传 include_inactive 绕过。
         if self.request.query_params.get('include_inactive') in ('1', 'true', 'True') and self._can_manage():
