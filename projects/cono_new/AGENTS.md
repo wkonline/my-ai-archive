@@ -347,8 +347,6 @@ def warehouse_delete(request):
   或 `ios/ConoAftersales/**` 会触发，tag `ios-native-v*` 也会触发。
 - 安装：iPhone Safari 下载 IPA → 分享 → TrollStore 安装。
 - 底部导航固定五项：**业务 / 生产 / 售后 / 统计 / 我的**（`MainTabView.swift`）。
-- 业务、生产、售后的子栏目在页面顶部用横向胶囊标签切换（`HubTabBar.swift`），
-  不再进入二级菜单列表。切换时子页面仍保留自己的导航标题、搜索和工具栏。
 - 业务模块（`BusinessHubView.swift`）：
   - 合同管理：`ContractListView` / `ContractRecordView` / `ContractFormView`，
     接口 `contract/`、`contract/stats/`、`contract-product/`、`contract/export/`。
@@ -356,13 +354,8 @@ def warehouse_delete(request):
     `collection/customers/`、`collection/contracts/`、`collection/export/`。
   - 发票登记：`InvoiceListView` / `InvoiceFormView`，接口 `invoice/`、
     `invoice/customers/`、`invoice/contracts/`。
-- 售后模块（`ServiceHubView.swift`）顶部有四个子栏目：售后服务、维修记录、
-  售后返件、售后流转。售后流转（`FlowHubView.swift`）内部再分产品档案、
-  寄出登记、返回登记三个顶部标签。
-- 售后流转接口：`flow-archive/`、`flow-archive/available/`、
-  `flow-archive/<id>/logs|transitions|stock|toggle-active/`、
-  `flow-out/`、`flow-out/next-number/`、`flow-out/pending/`、
-  `flow-return/`。权限码为 `flow_archive_*`、`flow_out_*`、`flow_return_*`。
+- 售后模块（`ServiceHubView.swift`）合并原来的售后服务、维修记录、售后返件；
+  这三个页面已去掉自己的 `NavigationView`，由 Hub 提供外层导航。
 - 统计（`StatisticsView.swift`）读取 `home/` 的 `charts` 与 `metrics`：
   企业年度业绩柱状图、客户销售占比；需要 `chart_*` 权限才有数据。
 - 金额字段：DRF Decimal 默认序列化为字符串，`BusinessModels.swift` 的
@@ -371,5 +364,5 @@ def warehouse_delete(request):
   （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
   避免依赖售后权限接口。
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
-- 版本：1.5.0（Build 6），Release `ios-native-v5`；升级时同步 `project.yml` 的
+- 版本：1.4.1（Build 5），Release `ios-native-v4.1`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。
