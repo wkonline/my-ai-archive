@@ -140,7 +140,7 @@
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
             <el-button v-if="row.attachment" class="op-btn op-download" size="small" @click="downloadAttachment(row)">
-              <el-icon><Download /></el-icon>&nbsp;下载
+              <el-icon><Download /></el-icon>&nbsp;文件
             </el-button>
           </template>
         </el-table-column>
@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-/* 操作列按钮：详情/编辑/下载 默认 12px */
+/* 操作列按钮：详情/编辑/文件 默认 12px */
 .op-btn {
   display: inline-flex;
   align-items: center;
