@@ -133,22 +133,22 @@ struct DeliveryFormView: View {
                     } else {
                         ForEach($items) { $item in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\($item.productcategory.wrappedValue) · \($item.product.wrappedValue)")
+                                Text("\($item.wrappedValue.productcategory) · \($item.wrappedValue.product)")
                                     .font(.subheadline)
                                     .fontWeight(.medium)
                                 HStack(spacing: 10) {
-                                    Text("计划 \($item.planQuantity.wrappedValue)")
-                                    Text("已发 \($item.delivered.wrappedValue)")
-                                    Text("剩余 \($item.remaining.wrappedValue)")
-                                    Text($item.unit.wrappedValue)
+                                    Text("计划 \($item.wrappedValue.planQuantity)")
+                                    Text("已发 \($item.wrappedValue.delivered)")
+                                    Text("剩余 \($item.wrappedValue.remaining)")
+                                    Text($item.wrappedValue.unit)
                                 }
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
 
                                 Stepper(
-                                    "本次发货 \($item.send.wrappedValue)",
+                                    "本次发货 \($item.wrappedValue.send)",
                                     value: $item.send,
-                                    in: 0...max($item.maxSend.wrappedValue, 0)
+                                    in: 0...max($item.wrappedValue.maxSend, 0)
                                 )
                                 .font(.subheadline)
                             }

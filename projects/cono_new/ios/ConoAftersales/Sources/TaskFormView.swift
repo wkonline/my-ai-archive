@@ -95,13 +95,13 @@ struct TaskFormView: View {
                     } else {
                         ForEach($rows) { $row in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\($row.productcategory.wrappedValue) · \($row.product.wrappedValue)")
+                                Text("\($row.wrappedValue.productcategory) · \($row.wrappedValue.product)")
                                     .font(.subheadline)
                                     .fontWeight(.medium)
                                 HStack(spacing: 10) {
-                                    Text("计划 \($row.planQuantity.wrappedValue ?? 0)")
-                                    Text("已派 \($row.taskedQuantity.wrappedValue ?? 0)")
-                                    Text("剩余 \($row.remaining.wrappedValue)")
+                                    Text("计划 \($row.wrappedValue.planQuantity ?? 0)")
+                                    Text("已派 \($row.wrappedValue.taskedQuantity ?? 0)")
+                                    Text("剩余 \($row.wrappedValue.remaining)")
                                 }
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
@@ -227,7 +227,7 @@ struct TaskFormView: View {
     }
 
     private func save() async {
-        guard let selectedProjectValue else {
+        guard selectedProjectValue != nil else {
             errorMessage = "请选择项目编号。"
             return
         }
