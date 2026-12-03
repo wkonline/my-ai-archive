@@ -32,9 +32,38 @@ struct NextNumberResponse: Decodable {
     let serviceNumber: String
 }
 
+struct CustomerContact: Codable, Identifiable, Hashable {
+    let id: Int?
+    let name: String
+    let phone: String?
+    let title: String?
+    let isPrimary: Bool?
+    let remark: String?
+}
+
 struct Customer: Codable, Identifiable, Hashable {
     let id: Int
     let companyName: String
+    let address: String?
+    let phone: String?
+    let contactPerson: String?
+    let contacts: [CustomerContact]?
+
+    init(
+        id: Int,
+        companyName: String,
+        address: String? = nil,
+        phone: String? = nil,
+        contactPerson: String? = nil,
+        contacts: [CustomerContact]? = nil
+    ) {
+        self.id = id
+        self.companyName = companyName
+        self.address = address
+        self.phone = phone
+        self.contactPerson = contactPerson
+        self.contacts = contacts
+    }
 }
 
 struct ProductCategory: Codable, Identifiable, Hashable {
