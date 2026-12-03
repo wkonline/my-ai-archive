@@ -337,3 +337,32 @@ def warehouse_delete(request):
   用户列表因此 N+1。改为 `SerializerMethodField` + `UserViewSet.get_serializer_context()`
   注入 `role_names`（`cono/tools/auth_profile.py: role_name_map()` 整表取一次）。
   用户列表从 68 次查询降到 4 次，且与行数无关。新增列表页时留意同类「每行查一次字典表」。
+
+## iOS 原生客户端（`ios/ConoAftersales`）
+
+- 纯 SwiftUI 原生应用，不是 WebView 壳；XcodeGen 生成工程（`project.yml`）。
+  最低 iOS 15.0，Bundle ID `com.cono.aftersales`，显示名「科诺」。
+- 云端构建：`.github/workflows/cono-ios-native.yml` 产出**无签名 IPA**；
+  `.github/workflows/cono-ios-smoke.yml` 在模拟器启动并截图。推送到 `main`
+  或 `ios/ConoAftersales/**` 会触发，tag `ios-native-v*` 也会触发。
+- 安装：iPhone Safari 下载 IPA → 分享 → TrollStore 安装。
+- 底部导航固定五项：**业务 / 生产 / 售后 / 统计 / 我的**（`MainTabView.swift`）。
+- 业务模块（`BusinessHubView.swift`）：
+  - 合同管理：`ContractListView` / `ContractRecordView` / `ContractFormView`，
+    接口 `contract/`、`contract/stats/`、`contract-product/`、`contract/export/`。
+  - 回款登记：`CollectionListView` / `CollectionFormView`，接口 `collection/`、
+    `collection/customers/`、`collection/contracts/`、`collection/export/`。
+  - 发票登记：`InvoiceListView` / `InvoiceFormView`，接口 `invoice/`、
+    `invoice/customers/`、`invoice/contracts/`。
+- 售后模块（`ServiceHubView.swift`）合并原来的售后服务、维修记录、售后返件；
+  这三个页面已去掉自己的 `NavigationView`，由 Hub 提供外层导航。
+- 统计（`StatisticsView.swift`）读取 `home/` 的 `charts` 与 `metrics`：
+  企业年度业绩柱状图、客户销售占比；需要 `chart_*` 权限才有数据。
+- 金额字段：DRF Decimal 默认序列化为字符串，`BusinessModels.swift` 的
+  `decodeFlexibleDouble` 同时接受数字和字符串；新增金额模型不要直接 `Double` 解码。
+- 客户选择器 `CustomerPickerSource` 支持 `.business`（全量客户）、`.collection`
+  （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
+  避免依赖售后权限接口。
+- 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
+- 版本：1.4（Build 4），Release `ios-native-v4`；升级时同步 `project.yml` 的
+  `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。
