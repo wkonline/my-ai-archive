@@ -149,7 +149,11 @@ struct LoginView: View {
             .frame(height: 46)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(.secondarySystemBackground))
+                    .fill(Color(.systemBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color(.separator).opacity(0.6), lineWidth: 0.5)
             )
     }
 
