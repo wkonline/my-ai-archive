@@ -104,6 +104,15 @@
           <span class="summary-amount">合同金额合计 <strong>¥{{ summaryAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</strong></span>
         </div>
 
+        <el-alert
+          v-if="hasSelectedProduct && summaryAmount <= 0"
+          title="合同金额不能为 0，请填写产品单价"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="amount-warning"
+        />
+
         <el-form-item label="附件" style="margin-top:14px">
           <div class="attachment-area">
             <el-upload
@@ -193,6 +202,9 @@ const summaryQuantity = computed(() =>
 )
 const summaryAmount = computed(() =>
   productRows.value.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+)
+const hasSelectedProduct = computed(() =>
+  productRows.value.some(r => r.category && r.product)
 )
 
 const productsByCategory = (categoryId) => {
@@ -421,6 +433,7 @@ onMounted(loadData)
 }
 .summary-strip strong { color: #0078e0; font-size: 14px; }
 .summary-amount strong { color: #f56c6c; font-size: 16px; }
+.amount-warning { margin-top: 10px; }
 .attachment-area { width: 100%; }
 .attachment-area .upload-dragger {
   width: 100%;
