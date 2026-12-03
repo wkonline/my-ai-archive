@@ -290,7 +290,7 @@ struct ArchiveFilterView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .leading) {
                     Button("重置") {
                         serialNumber = ""
                         productModel = ""

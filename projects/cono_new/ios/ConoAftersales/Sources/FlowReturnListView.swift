@@ -234,7 +234,7 @@ struct FlowReturnFilterView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .leading) {
                     Button("重置") {
                         useDateRange = false
                         flowNumber = ""
