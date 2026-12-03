@@ -8,7 +8,7 @@ struct ConoAftersalesApp: App {
         WindowGroup {
             Group {
                 if auth.isLoggedIn {
-                    ServiceListView()
+                    MainTabView()
                 } else {
                     LoginView()
                 }

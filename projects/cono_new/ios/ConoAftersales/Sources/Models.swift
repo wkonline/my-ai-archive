@@ -117,6 +117,187 @@ struct ServiceFilters: Equatable {
     var isActive: Bool {
         startDate != nil || endDate != nil || !customerName.isEmpty || !keyword.isEmpty
     }
+
+    var queryItems: [URLQueryItem] {
+        var items: [URLQueryItem] = []
+        if let startDate, let endDate {
+            items.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: startDate)))
+            items.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: endDate)))
+        }
+        if !customerName.isEmpty {
+            items.append(URLQueryItem(name: "customer_name", value: customerName))
+        }
+        if !keyword.isEmpty {
+            items.append(URLQueryItem(name: "keyword", value: keyword))
+        }
+        return items
+    }
+}
+
+struct ReturnProductFilters: Equatable {
+    var startDate: Date?
+    var endDate: Date?
+    var customerName: String = ""
+    var serviceNumber: String = ""
+
+    var isActive: Bool {
+        startDate != nil || endDate != nil || !customerName.isEmpty || !serviceNumber.isEmpty
+    }
+
+    var queryItems: [URLQueryItem] {
+        var items: [URLQueryItem] = []
+        if let startDate, let endDate {
+            items.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: startDate)))
+            items.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: endDate)))
+        }
+        if !customerName.isEmpty {
+            items.append(URLQueryItem(name: "customer_name", value: customerName))
+        }
+        if !serviceNumber.isEmpty {
+            items.append(URLQueryItem(name: "service_number", value: serviceNumber))
+        }
+        return items
+    }
+}
+
+struct ServiceDetailRecord: Decodable, Identifiable {
+    let id: Int
+    let customer: Int?
+    let service: Int?
+    let productcategory: Int?
+    let product: Int?
+    let repairman: Int?
+    let faultText: String
+    let faultReason: String
+    let repairMethod: String
+    let repairDate: String
+    let customerName: String?
+    let serviceNumber: String?
+    let productcategoryName: String?
+    let productModel: String?
+    let repairmanName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, customer, service, productcategory, product, repairman
+        case faultText = "fault_text"
+        case faultReason = "fault_reason"
+        case repairMethod = "repair_method"
+        case repairDate = "repair_date"
+        case customerName = "customer_name"
+        case serviceNumber = "service_number"
+        case productcategoryName = "productcategory_name"
+        case productModel = "product_model"
+        case repairmanName = "repairman_name"
+    }
+}
+
+struct ServiceDetailPayload: Encodable {
+    let customer: Int
+    let service: Int
+    let productcategory: Int?
+    let product: Int?
+    let faultText: String
+    let faultReason: String
+    let repairMethod: String
+    let repairDate: String
+
+    enum CodingKeys: String, CodingKey {
+        case customer, service, productcategory, product
+        case faultText = "fault_text"
+        case faultReason = "fault_reason"
+        case repairMethod = "repair_method"
+        case repairDate = "repair_date"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(customer, forKey: .customer)
+        try container.encode(service, forKey: .service)
+        if let productcategory {
+            try container.encode(productcategory, forKey: .productcategory)
+        }
+        if let product {
+            try container.encode(product, forKey: .product)
+        }
+        try container.encode(faultText, forKey: .faultText)
+        try container.encode(faultReason, forKey: .faultReason)
+        try container.encode(repairMethod, forKey: .repairMethod)
+        try container.encode(repairDate, forKey: .repairDate)
+    }
+}
+
+struct ReturnProductRecord: Decodable, Identifiable {
+    let id: Int
+    let customer: Int?
+    let service: Int?
+    let date: String
+    let user: Int?
+    let customerName: String?
+    let serviceNumber: String?
+    let userName: String?
+    let productcategoryName: String?
+    let productModel: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, customer, service, date, user
+        case customerName = "customer_name"
+        case serviceNumber = "service_number"
+        case userName = "user_name"
+        case productcategoryName = "productcategory_name"
+        case productModel = "product_model"
+    }
+}
+
+struct ReturnProductPayload: Encodable {
+    let customer: Int
+    let service: Int
+    let date: String
+}
+
+struct ServiceOption: Decodable, Identifiable, Hashable {
+    let id: Int
+    let serviceNumber: String
+    let productcategoryID: Int?
+    let productID: Int?
+    let productcategoryName: String?
+    let productModel: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case serviceNumber = "service_number"
+        case productcategoryID = "productcategory_id"
+        case productID = "product_id"
+        case productcategoryName = "productcategory__name"
+        case productModel = "product__model"
+    }
+
+    var displayLabel: String {
+        [serviceNumber, productcategoryName, productModel]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " / ")
+    }
+}
+
+struct YearValues: Decodable {
+    let year: Int
+    let values: [Int]
+}
+
+struct ServiceCharts: Decodable {
+    let chartMonths: [String]
+    let chartMonthValues: [Int]
+    let chartThreeYears: [YearValues]
+    let chartCustomerLabels: [String]
+    let chartCustomerValues: [Int]
+}
+
+struct ServiceDetailCharts: Decodable {
+    let chartMonths: [String]
+    let chartMonthValues: [Int]
+    let chartThreeYears: [YearValues]
+    let chartRepairmanLabels: [String]
+    let chartRepairmanValues: [Int]
 }
 
 enum DateOnly {

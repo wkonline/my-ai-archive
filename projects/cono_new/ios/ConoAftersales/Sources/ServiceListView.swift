@@ -8,6 +8,10 @@ struct ServiceListView: View {
     @State private var showForm = false
     @State private var showSettings = false
     @State private var searchTask: Task<Void, Never>?
+    @State private var exportURL: URL?
+    @State private var showShare = false
+    @State private var isExporting = false
+    @State private var exportError: String?
 
     var body: some View {
         NavigationView {
@@ -122,6 +126,22 @@ struct ServiceListView: View {
                                 Image(systemName: "plus")
                             }
                         }
+
+                        if auth.can("service_download_excel") {
+                            Menu {
+                                Button {
+                                    export()
+                                } label: {
+                                    Label("导出 Excel", systemImage: "square.and.arrow.up")
+                                }
+                            } label: {
+                                if isExporting {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "ellipsis.circle")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -141,13 +161,23 @@ struct ServiceListView: View {
                     Task { await store.load() }
                 }
             }
+            .sheet(isPresented: $showShare) {
+                if let exportURL {
+                    ShareSheet(items: [exportURL])
+                }
+            }
             .alert("提示", isPresented: Binding(
-                get: { store.errorMessage != nil },
-                set: { if !$0 { store.errorMessage = nil } }
+                get: { store.errorMessage != nil || exportError != nil },
+                set: {
+                    if !$0 {
+                        store.errorMessage = nil
+                        exportError = nil
+                    }
+                }
             )) {
                 Button("好", role: .cancel) {}
             } message: {
-                Text(store.errorMessage ?? "")
+                Text(store.errorMessage ?? exportError ?? "")
             }
             .onAppear {
                 if store.services.isEmpty {
@@ -156,5 +186,21 @@ struct ServiceListView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func export() {
+        guard !isExporting else { return }
+        isExporting = true
+        Task {
+            do {
+                let data = try await APIClient.shared.exportServices(filters: store.filters)
+                let filename = FileExport.excelFilename(prefix: "service_data")
+                exportURL = try FileExport.write(data, filename: filename)
+                showShare = true
+            } catch {
+                exportError = error.localizedDescription
+            }
+            isExporting = false
+        }
     }
 }

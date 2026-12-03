@@ -1,14 +1,46 @@
 import SwiftUI
 
+enum CustomerPickerSource {
+    case all
+    case serviceDetail
+    case returnProduct
+
+    var title: String {
+        switch self {
+        case .all: return "选择客户"
+        case .serviceDetail: return "选择待维修客户"
+        case .returnProduct: return "选择待返件客户"
+        }
+    }
+
+    func search(_ query: String) async throws -> [Customer] {
+        switch self {
+        case .all:
+            return try await APIClient.shared.customers(query: query)
+        case .serviceDetail:
+            return try await APIClient.shared.serviceDetailCustomers(query: query)
+        case .returnProduct:
+            return try await APIClient.shared.returnProductCustomers(query: query)
+        }
+    }
+}
+
 struct CustomerPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var selected: Customer?
+
+    let source: CustomerPickerSource
 
     @State private var query = ""
     @State private var customers: [Customer] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchTask: Task<Void, Never>?
+
+    init(selected: Binding<Customer?>, source: CustomerPickerSource = .all) {
+        _selected = selected
+        self.source = source
+    }
 
     var body: some View {
         NavigationView {
@@ -55,7 +87,7 @@ struct CustomerPickerView: View {
                     }
                 }
             }
-            .navigationTitle("选择客户")
+            .navigationTitle(source.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -73,7 +105,7 @@ struct CustomerPickerView: View {
         guard !isLoading else { return }
         isLoading = true
         do {
-            customers = try await APIClient.shared.customers(query: query)
+            customers = try await source.search(query)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

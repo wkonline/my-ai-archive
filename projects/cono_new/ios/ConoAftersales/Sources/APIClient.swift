@@ -40,6 +40,12 @@ final class APIClient {
         return decoder
     }()
 
+    private let rawDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .useDefaultKeys
+        return decoder
+    }()
+
     private let encoder = JSONEncoder()
 
     private func baseURL() throws -> URL {
@@ -197,6 +203,20 @@ final class APIClient {
         }
     }
 
+    private func rawExecute<T: Decodable>(
+        path: String,
+        method: String = "GET",
+        query: [URLQueryItem] = [],
+        body: Data? = nil
+    ) async throws -> T {
+        let data = try await dataRequest(path: path, method: method, query: query, body: body)
+        do {
+            return try rawDecoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding(error.localizedDescription)
+        }
+    }
+
     private func errorMessage(from data: Data, status: Int) -> String {
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let detail = object["detail"] as? String, !detail.isEmpty {
@@ -252,16 +272,7 @@ final class APIClient {
             URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "page_size", value: String(pageSize))
         ]
-        if let start = filters.startDate, let end = filters.endDate {
-            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: start)))
-            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: end)))
-        }
-        if !filters.customerName.isEmpty {
-            query.append(URLQueryItem(name: "customer_name", value: filters.customerName))
-        }
-        if !filters.keyword.isEmpty {
-            query.append(URLQueryItem(name: "keyword", value: filters.keyword))
-        }
+        query.append(contentsOf: filters.queryItems)
         return try await execute(path: "service/", query: query)
     }
 
@@ -314,4 +325,108 @@ final class APIClient {
         )
         return response.results
     }
+    func serviceDetails(filters: ServiceFilters, page: Int, pageSize: Int) async throws -> Paginated<ServiceDetailRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "servicedetail/", query: query)
+    }
+
+    func serviceDetail(id: Int) async throws -> ServiceDetailRecord {
+        try await rawExecute(path: "servicedetail/\(id)/")
+    }
+
+    func createServiceDetail(_ payload: ServiceDetailPayload) async throws -> ServiceDetailRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "servicedetail/", method: "POST", body: body)
+    }
+
+    func updateServiceDetail(id: Int, payload: ServiceDetailPayload) async throws -> ServiceDetailRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "servicedetail/\(id)/", method: "PATCH", body: body)
+    }
+
+    func deleteServiceDetail(id: Int) async throws {
+        _ = try await dataRequest(path: "servicedetail/\(id)/", method: "DELETE")
+    }
+
+    func serviceDetailCustomers(query: String = "") async throws -> [Customer] {
+        var items: [URLQueryItem] = []
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "q", value: query))
+        }
+        return try await execute(path: "servicedetail/customers/", query: items)
+    }
+
+    func serviceDetailServices(customerID: Int) async throws -> [ServiceOption] {
+        try await rawExecute(
+            path: "servicedetail/services/",
+            query: [URLQueryItem(name: "customer_id", value: String(customerID))]
+        )
+    }
+
+    func serviceDetailCharts() async throws -> ServiceDetailCharts {
+        try await execute(path: "servicedetail/charts/")
+    }
+
+    func exportServiceDetails(filters: ServiceFilters) async throws -> Data {
+        try await dataRequest(path: "servicedetail/export/", query: filters.queryItems)
+    }
+
+    func returnProducts(filters: ReturnProductFilters, page: Int, pageSize: Int) async throws -> Paginated<ReturnProductRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "return-product/", query: query)
+    }
+
+    func returnProduct(id: Int) async throws -> ReturnProductRecord {
+        try await rawExecute(path: "return-product/\(id)/")
+    }
+
+    func createReturnProduct(_ payload: ReturnProductPayload) async throws -> ReturnProductRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "return-product/", method: "POST", body: body)
+    }
+
+    func updateReturnProduct(id: Int, payload: ReturnProductPayload) async throws -> ReturnProductRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "return-product/\(id)/", method: "PATCH", body: body)
+    }
+
+    func deleteReturnProduct(id: Int) async throws {
+        _ = try await dataRequest(path: "return-product/\(id)/", method: "DELETE")
+    }
+
+    func returnProductCustomers(query: String = "") async throws -> [Customer] {
+        var items: [URLQueryItem] = []
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "q", value: query))
+        }
+        return try await execute(path: "return-product/customers/", query: items)
+    }
+
+    func returnProductServices(customerID: Int) async throws -> [ServiceOption] {
+        try await rawExecute(
+            path: "return-product/services/",
+            query: [URLQueryItem(name: "customer_id", value: String(customerID))]
+        )
+    }
+
+    func exportReturnProducts(filters: ReturnProductFilters) async throws -> Data {
+        try await dataRequest(path: "return-product/export/", query: filters.queryItems)
+    }
+
+    func serviceCharts() async throws -> ServiceCharts {
+        try await execute(path: "service/charts/")
+    }
+
+    func exportServices(filters: ServiceFilters) async throws -> Data {
+        try await dataRequest(path: "service/export/", query: filters.queryItems)
+    }
+
 }
