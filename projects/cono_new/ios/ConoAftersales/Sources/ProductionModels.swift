@@ -38,6 +38,57 @@ struct PlanRecord: Decodable, Identifiable {
     let deliveredQuantity: Int?
     let isTempPlan: Bool?
 
+    enum CodingKeys: String, CodingKey {
+        case id
+        case contract
+        case reserveBatch = "reserve_batch"
+        case reserveCode = "reserve_code"
+        case planNumber = "plan_number"
+        case customerName = "customer_name"
+        case productcategory
+        case product
+        case productcategoryName = "productcategory_name"
+        case productModel = "product_model"
+        case quantity
+        case unit
+        case unitDisplay = "unit_display"
+        case configuration
+        case effectiveDate = "effective_date"
+        case deliveryDate = "delivery_date"
+        case completedStatus = "completed_status"
+        case completedStatusDisplay = "completed_status_display"
+        case productionManName = "production_man_name"
+        case taskedQuantity = "tasked_quantity"
+        case deliveredQuantity = "delivered_quantity"
+        case isTempPlan = "is_temp_plan"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        contract = try? container.decode(Int.self, forKey: .contract)
+        reserveBatch = try? container.decode(Int.self, forKey: .reserveBatch)
+        reserveCode = try? container.decode(String.self, forKey: .reserveCode)
+        planNumber = try? container.decode(String.self, forKey: .planNumber)
+        customerName = try? container.decode(String.self, forKey: .customerName)
+        productcategory = try? container.decode(Int.self, forKey: .productcategory)
+        product = try? container.decode(Int.self, forKey: .product)
+        productcategoryName = try? container.decode(String.self, forKey: .productcategoryName)
+        productModel = try? container.decode(String.self, forKey: .productModel)
+        quantity = (try? container.decodeFlexibleInt(forKey: .quantity)) ?? 0
+        unit = (try? container.decodeFlexibleInt(forKey: .unit)) ?? 1
+        unitDisplay = try? container.decode(String.self, forKey: .unitDisplay)
+        configuration = try? container.decode(String.self, forKey: .configuration)
+        effectiveDate = (try? container.decode(String.self, forKey: .effectiveDate)) ?? ""
+        deliveryDate = (try? container.decode(String.self, forKey: .deliveryDate)) ?? ""
+        completedStatus = (try? container.decodeFlexibleInt(forKey: .completedStatus)) ?? 1
+        completedStatusDisplay = try? container.decode(String.self, forKey: .completedStatusDisplay)
+        productionManName = try? container.decode(String.self, forKey: .productionManName)
+        taskedQuantity = container.decodeFlexibleIntIfPresent(forKey: .taskedQuantity)
+        deliveredQuantity = container.decodeFlexibleIntIfPresent(forKey: .deliveredQuantity)
+        isTempPlan = try? container.decode(Bool.self, forKey: .isTempPlan)
+    }
+
     var statusText: String {
         completedStatusDisplay ?? PlanStatus.text(for: completedStatus)
     }

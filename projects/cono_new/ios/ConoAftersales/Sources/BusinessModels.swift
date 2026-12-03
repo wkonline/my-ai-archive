@@ -24,6 +24,30 @@ extension KeyedDecodingContainer {
         guard contains(key), (try? decodeNil(forKey: key)) == false else { return nil }
         return try? decodeFlexibleDouble(forKey: key)
     }
+
+    func decodeFlexibleInt(forKey key: Key) throws -> Int {
+        if let value = try? decode(Int.self, forKey: key) {
+            return value
+        }
+        if let value = try? decode(String.self, forKey: key), let intValue = Int(value) {
+            return intValue
+        }
+        if let value = try? decode(Double.self, forKey: key) {
+            return Int(value)
+        }
+        throw DecodingError.typeMismatch(
+            Int.self,
+            DecodingError.Context(
+                codingPath: codingPath + [key],
+                debugDescription: "Expected an integer or numeric string"
+            )
+        )
+    }
+
+    func decodeFlexibleIntIfPresent(forKey key: Key) -> Int? {
+        guard contains(key), (try? decodeNil(forKey: key)) == false else { return nil }
+        return try? decodeFlexibleInt(forKey: key)
+    }
 }
 
 struct ContractRecord: Decodable, Identifiable {

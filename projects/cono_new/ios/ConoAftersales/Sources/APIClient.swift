@@ -20,8 +20,8 @@ enum APIError: LocalizedError {
             return "登录已过期，请重新登录。"
         case let .http(_, message):
             return message
-        case .decoding:
-            return "服务器返回的数据格式不正确。"
+        case let .decoding(message):
+            return message.isEmpty ? "服务器返回的数据格式不正确。" : "服务器返回的数据格式不正确：\(message)"
         case let .network(message):
             return "网络连接失败：\(message)"
         case let .message(message):
@@ -199,7 +199,7 @@ final class APIClient {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
-            throw APIError.decoding(error.localizedDescription)
+            throw APIError.decoding(decodingDescription(error))
         }
     }
 
@@ -213,8 +213,31 @@ final class APIClient {
         do {
             return try rawDecoder.decode(T.self, from: data)
         } catch {
-            throw APIError.decoding(error.localizedDescription)
+            throw APIError.decoding(decodingDescription(error))
         }
+    }
+
+    private func decodingDescription(_ error: Error) -> String {
+        guard let decoding = error as? DecodingError else {
+            return error.localizedDescription
+        }
+        switch decoding {
+        case let .keyNotFound(key, context):
+            return "缺少字段 \(key.stringValue)（\(codingPath(context.codingPath))）"
+        case let .typeMismatch(_, context):
+            return "字段类型不匹配（\(codingPath(context.codingPath))）"
+        case let .valueNotFound(_, context):
+            return "字段值为空（\(codingPath(context.codingPath))）"
+        case let .dataCorrupted(context):
+            return "数据损坏（\(codingPath(context.codingPath))）"
+        @unknown default:
+            return error.localizedDescription
+        }
+    }
+
+    private func codingPath(_ path: [CodingKey]) -> String {
+        let joined = path.map(\.stringValue).joined(separator: ".")
+        return joined.isEmpty ? "根对象" : joined
     }
 
     private func errorMessage(from data: Data, status: Int) -> String {
