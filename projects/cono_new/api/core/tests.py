@@ -348,3 +348,29 @@ class ContractProductSearchTests(TestCase):
         data = response.json()
         self.assertEqual(data['count'], 1)
         self.assertEqual(data['results'][0]['customer_name'], '合同真实客户')
+
+
+class ContractListOrderingTests(TestCase):
+    def setUp(self):
+        self.department = models.Department.objects.create(title='合同排序测试部')
+        self.user = models.User.objects.create(
+            username='contract_order_tester', password='x', role='admin',
+            id_number='110101199001010099', phone='13800000008',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+        self.customer = models.Customer.objects.create(
+            company_name='合同排序测试客户', saler=self.user)
+        for number in (2, 10, 5):
+            models.Contract.objects.create(
+                order_number=number, date='2024-01-01', customer=self.customer,
+                contract_number='ORDER-TEST-{}'.format(number), quantity=1,
+                total_price=Decimal('100.00'))
+
+    def test_default_order_is_order_number_desc(self):
+        response = self.client.get('/api/contract/', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        order_numbers = [row['order_number'] for row in response.json()['results']]
+        self.assertEqual(order_numbers, [10, 5, 2])

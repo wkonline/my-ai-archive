@@ -71,7 +71,7 @@ class ContractViewSet(BaseModelViewSet):
                 qs = qs.annotate(
                     _col_total=Coalesce(Subquery(col_sum, output_field=money_field), Value(Decimal('0'), output_field=money_field), output_field=money_field),
                 ).filter(_inv_total=0, _col_total__lt=F('total_price'))
-        return qs.order_by('-id')
+        return qs.order_by('-order_number', '-id')
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
