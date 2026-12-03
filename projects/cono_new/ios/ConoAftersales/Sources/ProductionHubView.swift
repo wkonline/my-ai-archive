@@ -2,59 +2,88 @@ import SwiftUI
 
 struct ProductionHubView: View {
     @EnvironmentObject private var auth: AuthStore
-    @State private var selection = ""
-
-    private var tabs: [HubTab] {
-        var items: [HubTab] = []
-        if auth.can("plan_list") {
-            items.append(HubTab(id: "plan", title: "生产计划", icon: "calendar"))
-        }
-        if auth.can("task_list") {
-            items.append(HubTab(id: "task", title: "派任务单", icon: "paperplane"))
-        }
-        if auth.can("delivery_list") {
-            items.append(HubTab(id: "delivery", title: "发货信息", icon: "shippingbox"))
-        }
-        return items
-    }
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 0) {
-                HubTabBar(selection: $selection, tabs: tabs)
-                Divider()
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            List {
+                Section("生产交付") {
+                    if auth.can("plan_list") {
+                        NavigationLink {
+                            PlanListView()
+                        } label: {
+                            ProductionModuleRow(
+                                icon: "calendar",
+                                color: .blue,
+                                title: "生产计划",
+                                subtitle: "计划数量、交期、生产状态"
+                            )
+                        }
+                    }
+
+                    if auth.can("task_list") {
+                        NavigationLink {
+                            TaskListView()
+                        } label: {
+                            ProductionModuleRow(
+                                icon: "paperplane",
+                                color: .orange,
+                                title: "派任务单",
+                                subtitle: "按项目派单、负责人、下单数量"
+                            )
+                        }
+                    }
+
+                    if auth.can("delivery_list") {
+                        NavigationLink {
+                            DeliveryListView()
+                        } label: {
+                            ProductionModuleRow(
+                                icon: "shippingbox",
+                                color: .green,
+                                title: "发货信息",
+                                subtitle: "登记发货、收货信息、发货流水"
+                            )
+                        }
+                    }
+                }
+
+                if !auth.can("plan_list") && !auth.can("task_list") && !auth.can("delivery_list") {
+                    Text("当前账号没有生产交付模块的权限。")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
             }
-            .navigationTitle(selectedTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear { ensureSelection() }
-            .onChange(of: tabs) { _ in ensureSelection() }
+            .listStyle(.insetGrouped)
+            .navigationTitle("生产交付")
         }
         .navigationViewStyle(.stack)
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        switch selection {
-        case "plan":
-            PlanListView()
-        case "task":
-            TaskListView()
-        case "delivery":
-            DeliveryListView()
-        default:
-            EmptyHubView(message: "当前账号没有生产交付模块的权限。")
+private struct ProductionModuleRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(color.opacity(0.12))
+                    .frame(width: 42, height: 42)
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundColor(color)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
-    }
-
-    private var selectedTitle: String {
-        tabs.first(where: { $0.id == selection })?.title ?? "生产"
-    }
-
-    private func ensureSelection() {
-        if !tabs.contains(where: { $0.id == selection }) {
-            selection = tabs.first?.id ?? ""
-        }
+        .padding(.vertical, 4)
     }
 }
