@@ -151,6 +151,11 @@ struct PlanFormView: View {
                 Section("日期") {
                     DatePicker("生效日期", selection: $effectiveDate, displayedComponents: .date)
                     DatePicker("交货日期", selection: $deliveryDate, in: effectiveDate..., displayedComponents: .date)
+                        .onChange(of: effectiveDate) { newValue in
+                            if deliveryDate < newValue {
+                                deliveryDate = newValue
+                            }
+                        }
                 }
 
                 Section("详细配置") {
