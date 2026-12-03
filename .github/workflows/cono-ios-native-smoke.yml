@@ -23,6 +23,18 @@ jobs:
         working-directory: projects/cono_new/ios/ConoAftersales
         run: xcodegen generate
 
+      - name: Pick or create iPhone simulator
+        run: |
+          set -e
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((dev["udid"] for runtime in d["devices"].values() for dev in runtime if dev.get("isAvailable") and dev["name"].startswith("iPhone")), ""))')
+          if [ -z "$DEVICE_ID" ]; then
+            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(r["identifier"] for r in d["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-"), ""))')
+            DEVICE_TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((t["identifier"] for t in d["devicetypes"] if t["identifier"].startswith("com.apple.CoreSimulator.SimDeviceType.iPhone")), ""))')
+            DEVICE_ID=$(xcrun simctl create "ConoSmoke" "$DEVICE_TYPE" "$RUNTIME")
+          fi
+          test -n "$DEVICE_ID"
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+
       - name: Build for simulator
         working-directory: projects/cono_new/ios/ConoAftersales
         run: |
@@ -32,7 +44,7 @@ jobs:
             -scheme ConoAftersales \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
             -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -42,14 +54,13 @@ jobs:
         working-directory: projects/cono_new/ios/ConoAftersales
         run: |
           set -e
-          DEVICE="iPhone 16"
-          xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl install "$DEVICE" build-sim/Build/Products/Debug-iphonesimulator/ConoAftersales.app
-          xcrun simctl launch "$DEVICE" com.cono.aftersales
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" build-sim/Build/Products/Debug-iphonesimulator/ConoAftersales.app
+          xcrun simctl launch "$DEVICE_ID" com.cono.aftersales
           sleep 6
-          xcrun simctl io "$DEVICE" screenshot login.png
-          xcrun simctl spawn "$DEVICE" launchctl list | grep com.cono.aftersales || true
+          xcrun simctl io "$DEVICE_ID" screenshot login.png
+          xcrun simctl spawn "$DEVICE_ID" launchctl list | grep com.cono.aftersales || true
 
       - name: Upload screenshot
         uses: actions/upload-artifact@v4
