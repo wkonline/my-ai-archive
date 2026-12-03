@@ -12,6 +12,13 @@ struct MainTabView: View {
                     }
             }
 
+            if auth.can("plan_list") || auth.can("task_list") || auth.can("delivery_list") {
+                ProductionHubView()
+                    .tabItem {
+                        Label("生产", systemImage: "hammer")
+                    }
+            }
+
             if auth.can("servicedetail_list") {
                 ServiceDetailListView()
                     .tabItem {
@@ -23,13 +30,6 @@ struct MainTabView: View {
                 ReturnProductListView()
                     .tabItem {
                         Label("返件", systemImage: "shippingbox")
-                    }
-            }
-
-            if auth.can("service_list") || auth.can("servicedetail_list") {
-                ChartsView()
-                    .tabItem {
-                        Label("统计", systemImage: "chart.bar")
                     }
             }
 

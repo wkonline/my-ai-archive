@@ -429,4 +429,148 @@ final class APIClient {
         try await dataRequest(path: "service/export/", query: filters.queryItems)
     }
 
+    func customerOptions(query: String = "", pageSize: Int = 200) async throws -> [Customer] {
+        var items = [URLQueryItem(name: "page_size", value: String(pageSize))]
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "keyword", value: query))
+        }
+        let response: Paginated<Customer> = try await execute(path: "customer/", query: items)
+        return response.results
+    }
+
+    func contracts(customerID: Int? = nil, pageSize: Int = 200) async throws -> [ContractOption] {
+        var items = [URLQueryItem(name: "page_size", value: String(pageSize))]
+        if let customerID {
+            items.append(URLQueryItem(name: "customer", value: String(customerID)))
+        }
+        let response: Paginated<ContractOption> = try await rawExecute(path: "contract/", query: items)
+        return response.results
+    }
+
+    func plans(filters: PlanFilters, page: Int, pageSize: Int) async throws -> Paginated<PlanRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "plan/", query: query)
+    }
+
+    func plan(id: Int) async throws -> PlanRecord {
+        try await rawExecute(path: "plan/\(id)/")
+    }
+
+    func createPlan(_ payload: PlanPayload) async throws -> PlanRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "plan/", method: "POST", body: body)
+    }
+
+    func updatePlan(id: Int, payload: PlanPayload) async throws -> PlanRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "plan/\(id)/", method: "PATCH", body: body)
+    }
+
+    func deletePlan(id: Int) async throws {
+        _ = try await dataRequest(path: "plan/\(id)/", method: "DELETE")
+    }
+
+    func exportPlans(filters: PlanFilters) async throws -> Data {
+        try await dataRequest(path: "plan/export/", query: filters.queryItems)
+    }
+
+    func pendingContracts(keyword: String = "") async throws -> [PendingContract] {
+        var query: [URLQueryItem] = []
+        if !keyword.isEmpty {
+            query.append(URLQueryItem(name: "keyword", value: keyword))
+        }
+        let response: PendingContractResponse = try await rawExecute(
+            path: "plan/pending-contracts/",
+            query: query
+        )
+        return response.results
+    }
+
+    func pendingProducts(projectValue: String) async throws -> [PendingProduct] {
+        let query: [URLQueryItem]
+        if projectValue.hasPrefix("reserve:") {
+            query = [URLQueryItem(name: "reserve", value: String(projectValue.dropFirst("reserve:".count)))]
+        } else {
+            query = [URLQueryItem(name: "contract", value: projectValue)]
+        }
+        let response: PendingProductResponse = try await rawExecute(
+            path: "plan/pending-products/",
+            query: query
+        )
+        return response.results
+    }
+
+    func tasks(filters: TaskFilters, page: Int, pageSize: Int) async throws -> Paginated<TaskRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "task/", query: query)
+    }
+
+    func task(id: Int) async throws -> TaskRecord {
+        try await rawExecute(path: "task/\(id)/")
+    }
+
+    func createTask(_ payload: TaskPayload) async throws -> TaskRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "task/", method: "POST", body: body)
+    }
+
+    func updateTask(id: Int, payload: TaskPayload) async throws -> TaskRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "task/\(id)/", method: "PATCH", body: body)
+    }
+
+    func deleteTask(id: Int) async throws {
+        _ = try await dataRequest(path: "task/\(id)/", method: "DELETE")
+    }
+
+    func exportTasks(filters: TaskFilters) async throws -> Data {
+        try await dataRequest(path: "task/export/", query: filters.queryItems)
+    }
+
+    func deliveries(filters: DeliveryFilters, page: Int, pageSize: Int) async throws -> Paginated<DeliveryRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "delivery/", query: query)
+    }
+
+    func delivery(id: Int) async throws -> DeliveryRecord {
+        try await rawExecute(path: "delivery/\(id)/")
+    }
+
+    func deleteDelivery(id: Int) async throws {
+        _ = try await dataRequest(path: "delivery/\(id)/", method: "DELETE")
+    }
+
+    func deliveryContractItems(contractID: Int) async throws -> DeliveryContractData {
+        try await rawExecute(
+            path: "delivery/contract-items/",
+            query: [URLQueryItem(name: "contract", value: String(contractID))]
+        )
+    }
+
+    func createDeliveryBatch(_ payload: DeliveryBatchPayload) async throws {
+        let body = try encoder.encode(payload)
+        _ = try await dataRequest(path: "delivery/batch-create/", method: "POST", body: body)
+    }
+
+    func updateDelivery(id: Int, payload: DeliveryPayload) async throws -> DeliveryRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "delivery/\(id)/", method: "PUT", body: body)
+    }
+
+    func exportDeliveries(filters: DeliveryFilters) async throws -> Data {
+        try await dataRequest(path: "delivery/export/", query: filters.queryItems)
+    }
+
 }
