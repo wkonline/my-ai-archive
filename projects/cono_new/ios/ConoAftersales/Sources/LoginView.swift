@@ -109,7 +109,7 @@ struct LoginView: View {
                         showSettings = true
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "server.rack")
+                            Image(systemName: "gear")
                             Text(serverRoot)
                                 .lineLimit(1)
                         }
@@ -145,6 +145,7 @@ struct LoginView: View {
     private func field<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         content()
             .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 46)
             .background(
                 RoundedRectangle(cornerRadius: 10)

@@ -1,0 +1,59 @@
+name: Smoke Test Cono Native iOS
+
+on:
+  push:
+    paths:
+      - 'projects/cono_new/ios/ConoAftersales/**'
+      - '.github/workflows/cono-ios-native-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: projects/cono_new/ios/ConoAftersales
+        run: xcodegen generate
+
+      - name: Build for simulator
+        working-directory: projects/cono_new/ios/ConoAftersales
+        run: |
+          set -e
+          xcodebuild \
+            -project ConoAftersales.xcodeproj \
+            -scheme ConoAftersales \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Launch in simulator and screenshot
+        working-directory: projects/cono_new/ios/ConoAftersales
+        run: |
+          set -e
+          DEVICE="iPhone 16"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build-sim/Build/Products/Debug-iphonesimulator/ConoAftersales.app
+          xcrun simctl launch "$DEVICE" com.cono.aftersales
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot login.png
+          xcrun simctl spawn "$DEVICE" launchctl list | grep com.cono.aftersales || true
+
+      - name: Upload screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConoAftersales-login
+          path: projects/cono_new/ios/ConoAftersales/login.png
+          if-no-files-found: error

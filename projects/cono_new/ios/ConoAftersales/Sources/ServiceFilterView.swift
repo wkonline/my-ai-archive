@@ -33,9 +33,19 @@ struct ServiceFilterView: View {
                     TextField("客户名称", text: $draft.customerName)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
-                    TextField("维修编号 / 产品型号 / 产品编号", text: $draft.keyword)
+                    TextField("型号 / 产品名称", text: $draft.keyword)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
+                }
+
+                Section {
+                    Button("清空筛选") {
+                        let empty = ServiceFilters()
+                        draft = empty
+                        useDate = false
+                        onApply(empty)
+                        dismiss()
+                    }
                 }
             }
             .navigationTitle("筛选")
@@ -46,13 +56,6 @@ struct ServiceFilterView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("应用") { apply() }
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("清空筛选") {
-                        draft = ServiceFilters()
-                        useDate = false
-                        apply()
-                    }
                 }
             }
         }

@@ -64,7 +64,7 @@ struct ServiceListView: View {
             .searchable(
                 text: $store.filters.keyword,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "维修编号 / 型号 / 产品编号"
+                prompt: "型号 / 产品名称"
             )
             .onSubmit(of: .search) {
                 Task { await store.load() }
@@ -87,12 +87,12 @@ struct ServiceListView: View {
                         Button {
                             showSettings = true
                         } label: {
-                            Label("服务器设置", systemImage: "server.rack")
+                            Label("服务器设置", systemImage: "gear")
                         }
                         Button(role: .destructive) {
                             auth.logout()
                         } label: {
-                            Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right")
+                            Label("退出登录", systemImage: "power")
                         }
                     } label: {
                         Image(systemName: "person.crop.circle")
@@ -138,7 +138,7 @@ struct ServiceListView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView {
-                    auth.logout()
+                    Task { await store.load() }
                 }
             }
             .alert("提示", isPresented: Binding(
