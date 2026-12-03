@@ -364,5 +364,5 @@ def warehouse_delete(request):
   （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
   避免依赖售后权限接口。
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
-- 版本：1.4（Build 4），Release `ios-native-v4`；升级时同步 `project.yml` 的
+- 版本：1.4.1（Build 5），Release `ios-native-v4.1`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。
