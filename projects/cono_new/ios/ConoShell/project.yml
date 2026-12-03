@@ -1,0 +1,32 @@
+name: ConoShell
+options:
+  bundleIdPrefix: com.cono
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    SWIFT_VERSION: 5.0
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: 1.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  ConoShell:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cono.aftersales
+        PRODUCT_NAME: ConoShell
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+schemes:
+  ConoShell:
+    build:
+      targets:
+        ConoShell: all
+    run:
+      config: Release
