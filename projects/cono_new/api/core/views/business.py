@@ -551,6 +551,7 @@ class ContractProductViewSet(BaseModelViewSet):
             kw = keyword.strip()
             qs = qs.filter(
                 Q(customer__company_name__icontains=kw) |
+                Q(contract__customer__company_name__icontains=kw) |
                 Q(contract__contract_number__icontains=kw) |
                 Q(category__name__icontains=kw) |
                 Q(product__model__icontains=kw)
@@ -645,6 +646,9 @@ class ContractProductViewSet(BaseModelViewSet):
                         if not customer or not contract or not category or not product:
                             errors.append('第{}行：客户/合同/产品/型号未找到'.format(index + 2))
                             continue
+                        if customer.id != contract.customer_id:
+                            errors.append('第{}行：购货单位与合同客户不一致'.format(index + 2))
+                            continue
                         try:
                             qty = int(row.get('数量') or 0)
                         except (TypeError, ValueError):
@@ -659,7 +663,7 @@ class ContractProductViewSet(BaseModelViewSet):
                             amount = Decimal('0.00')
                         cp = models.Contract_Product(
                             contract=contract,
-                            customer=customer,
+                            customer=contract.customer,
                             category=category,
                             product=product,
                             contract_type='sale',

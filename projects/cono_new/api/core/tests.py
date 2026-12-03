@@ -304,3 +304,47 @@ class InvoiceBatchImportTests(TestCase):
         invoice = models.Invoice.objects.get(invoice_number='INV-IMPORT-1')
         self.assertEqual(invoice.invoice_man_id, self.user.id)
         self.assertNotEqual(invoice.invoice_man_id, self.default_user.id)
+
+
+class ContractProductSearchTests(TestCase):
+    """历史导入的产品明细 customer 可能是默认用户 id=1 的客户，
+    搜索/展示必须以合同所属客户为准。"""
+
+    def setUp(self):
+        self.department = models.Department.objects.create(title='合同产品测试部')
+        self.user = models.User.objects.create(
+            username='contract_product_tester', password='x', role='admin',
+            id_number='110101199001010088', phone='13800000007',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+        self.warehouse = models.Warehouse.objects.create(
+            name='合同产品测试仓库', address='测试地址')
+        self.category = models.ProductCategory.objects.create(name='合同产品测试分类')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='CONTRACT-PRODUCT-TEST-1',
+            warehouse=self.warehouse)
+        self.default_customer = models.Customer.objects.create(
+            company_name='默认客户', saler=self.user)
+        self.contract_customer = models.Customer.objects.create(
+            company_name='合同真实客户', saler=self.user)
+        self.contract = models.Contract.objects.create(
+            order_number=1, date='2024-01-01', customer=self.contract_customer,
+            contract_number='CONTRACT-PRODUCT-SEARCH-1', quantity=1,
+            total_price=Decimal('100.00'))
+        # 模拟老版导入：明细 customer 落到默认客户，与合同客户不一致
+        models.Contract_Product.objects.create(
+            contract=self.contract, customer=self.default_customer,
+            category=self.category, product=self.product,
+            contract_type='sale', quantity=1, price=Decimal('100.00'),
+            total_price=Decimal('100.00'))
+
+    def test_search_by_contract_customer_name(self):
+        response = self.client.get(
+            '/api/contract-product/', {'keyword': '合同真实客户'}, **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['count'], 1)
+        self.assertEqual(data['results'][0]['customer_name'], '合同真实客户')

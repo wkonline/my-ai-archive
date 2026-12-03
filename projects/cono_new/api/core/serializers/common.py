@@ -269,7 +269,7 @@ class ContractSerializer(serializers.ModelSerializer):
 class ContractProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
-    customer_name = serializers.CharField(source='customer.company_name', read_only=True)
+    customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
     contract_date = serializers.DateField(source='contract.date', read_only=True)
     contract_order_number = serializers.IntegerField(source='contract.order_number', read_only=True)
