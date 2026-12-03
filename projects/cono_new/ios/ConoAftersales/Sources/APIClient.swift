@@ -573,4 +573,150 @@ final class APIClient {
         try await dataRequest(path: "delivery/export/", query: filters.queryItems)
     }
 
+    func contractRecords(filters: ContractFilters, page: Int, pageSize: Int) async throws -> Paginated<ContractRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "contract/", query: query)
+    }
+
+    func contract(id: Int) async throws -> ContractRecord {
+        try await rawExecute(path: "contract/\(id)/")
+    }
+
+    func contractStats() async throws -> ContractStats {
+        try await rawExecute(path: "contract/stats/")
+    }
+
+    func contractProducts(contractID: Int) async throws -> [ContractProductRecord] {
+        let response: Paginated<ContractProductRecord> = try await rawExecute(
+            path: "contract-product/",
+            query: [
+                URLQueryItem(name: "contract", value: String(contractID)),
+                URLQueryItem(name: "page_size", value: "200")
+            ]
+        )
+        return response.results
+    }
+
+    func createContract(_ payload: ContractPayload) async throws -> ContractRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "contract/", method: "POST", body: body)
+    }
+
+    func updateContract(id: Int, payload: ContractPayload) async throws -> ContractRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "contract/\(id)/", method: "PUT", body: body)
+    }
+
+    func deleteContract(id: Int) async throws {
+        _ = try await dataRequest(path: "contract/\(id)/", method: "DELETE")
+    }
+
+    func exportContracts(filters: ContractFilters) async throws -> Data {
+        try await dataRequest(path: "contract/export/", query: filters.queryItems)
+    }
+
+    func allProducts() async throws -> [Product] {
+        let response: Paginated<Product> = try await execute(
+            path: "product/",
+            query: [URLQueryItem(name: "page_size", value: "200")]
+        )
+        return response.results
+    }
+
+    func collections(filters: CollectionFilters, page: Int, pageSize: Int) async throws -> Paginated<CollectionRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "collection/", query: query)
+    }
+
+    func collection(id: Int) async throws -> CollectionRecord {
+        try await rawExecute(path: "collection/\(id)/")
+    }
+
+    func collectionCustomers(query: String = "") async throws -> [Customer] {
+        var items: [URLQueryItem] = []
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "q", value: query))
+        }
+        return try await execute(path: "collection/customers/", query: items)
+    }
+
+    func collectionContracts(customerID: Int) async throws -> [CollectionContractOption] {
+        try await rawExecute(
+            path: "collection/contracts/",
+            query: [URLQueryItem(name: "customer_id", value: String(customerID))]
+        )
+    }
+
+    func createCollection(_ payload: CollectionPayload) async throws -> CollectionRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "collection/", method: "POST", body: body)
+    }
+
+    func updateCollection(id: Int, payload: CollectionPayload) async throws -> CollectionRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "collection/\(id)/", method: "PUT", body: body)
+    }
+
+    func deleteCollection(id: Int) async throws {
+        _ = try await dataRequest(path: "collection/\(id)/", method: "DELETE")
+    }
+
+    func exportCollections(filters: CollectionFilters) async throws -> Data {
+        try await dataRequest(path: "collection/export/", query: filters.queryItems)
+    }
+
+    func invoices(filters: InvoiceFilters, page: Int, pageSize: Int) async throws -> Paginated<InvoiceRecord> {
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "page_size", value: String(pageSize))
+        ]
+        query.append(contentsOf: filters.queryItems)
+        return try await rawExecute(path: "invoice/", query: query)
+    }
+
+    func invoice(id: Int) async throws -> InvoiceRecord {
+        try await rawExecute(path: "invoice/\(id)/")
+    }
+
+    func invoiceCustomers(query: String = "") async throws -> [Customer] {
+        var items: [URLQueryItem] = []
+        if !query.isEmpty {
+            items.append(URLQueryItem(name: "q", value: query))
+        }
+        return try await execute(path: "invoice/customers/", query: items)
+    }
+
+    func invoiceContracts(customerID: Int) async throws -> [InvoiceContractOption] {
+        try await rawExecute(
+            path: "invoice/contracts/",
+            query: [URLQueryItem(name: "customer_id", value: String(customerID))]
+        )
+    }
+
+    func createInvoice(_ payload: InvoicePayload) async throws -> InvoiceRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "invoice/", method: "POST", body: body)
+    }
+
+    func updateInvoice(id: Int, payload: InvoicePayload) async throws -> InvoiceRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "invoice/\(id)/", method: "PUT", body: body)
+    }
+
+    func deleteInvoice(id: Int) async throws {
+        _ = try await dataRequest(path: "invoice/\(id)/", method: "DELETE")
+    }
+
+    func homeDashboard() async throws -> HomeDashboard {
+        try await rawExecute(path: "home/")
+    }
+
 }

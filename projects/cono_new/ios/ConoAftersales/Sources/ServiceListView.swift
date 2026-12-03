@@ -14,7 +14,7 @@ struct ServiceListView: View {
     @State private var exportError: String?
 
     var body: some View {
-        NavigationView {
+        Group {
             List {
                 if store.isLoading && store.services.isEmpty {
                     HStack {
@@ -185,7 +185,6 @@ struct ServiceListView: View {
                 }
             }
         }
-        .navigationViewStyle(.stack)
     }
 
     private func export() {

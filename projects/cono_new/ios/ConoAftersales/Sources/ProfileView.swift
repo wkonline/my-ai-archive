@@ -59,7 +59,7 @@ struct ProfileView: View {
                     HStack {
                         Text("App")
                         Spacer()
-                        Text("科诺售后")
+                        Text("科诺")
                             .foregroundColor(.secondary)
                     }
                     HStack {

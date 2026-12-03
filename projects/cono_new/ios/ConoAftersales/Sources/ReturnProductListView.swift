@@ -13,7 +13,7 @@ struct ReturnProductListView: View {
     @State private var exportError: String?
 
     var body: some View {
-        NavigationView {
+        Group {
             List {
                 if store.isLoading && store.records.isEmpty {
                     HStack {
@@ -162,7 +162,6 @@ struct ReturnProductListView: View {
                 }
             }
         }
-        .navigationViewStyle(.stack)
     }
 
     private func export() {

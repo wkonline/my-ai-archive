@@ -5,6 +5,9 @@ enum CustomerPickerSource {
     case serviceDetail
     case returnProduct
     case delivery
+    case collection
+    case invoice
+    case business
 
     var title: String {
         switch self {
@@ -12,6 +15,9 @@ enum CustomerPickerSource {
         case .serviceDetail: return "选择待维修客户"
         case .returnProduct: return "选择待返件客户"
         case .delivery: return "选择发货客户"
+        case .collection: return "选择回款客户"
+        case .invoice: return "选择开票客户"
+        case .business: return "选择客户"
         }
     }
 
@@ -24,6 +30,12 @@ enum CustomerPickerSource {
         case .returnProduct:
             return try await APIClient.shared.returnProductCustomers(query: query)
         case .delivery:
+            return try await APIClient.shared.customerOptions(query: query)
+        case .collection:
+            return try await APIClient.shared.collectionCustomers(query: query)
+        case .invoice:
+            return try await APIClient.shared.invoiceCustomers(query: query)
+        case .business:
             return try await APIClient.shared.customerOptions(query: query)
         }
     }

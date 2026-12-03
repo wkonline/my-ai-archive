@@ -30,7 +30,7 @@ struct LoginView: View {
                                 .font(.system(size: 32, weight: .semibold))
                                 .foregroundColor(.white)
                         }
-                        Text("科诺售后")
+                        Text("科诺")
                             .font(.system(size: 28, weight: .bold))
                         Text("售后服务管理")
                             .font(.subheadline)
