@@ -1,0 +1,136 @@
+import SwiftUI
+
+struct FlowOutFormView: View {
+    let onSaved: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    @StateObject private var archives = ArchivePickerSource()
+    @StateObject private var customers = CustomerPickerSource.flowOut()
+    @State private var selectedArchive: Int?
+    @State private var customerAddress = ""
+    @State private var contactName = ""
+    @State private var contactPhone = ""
+    @State private var shipDate: Date = Date()
+    @State private var expressCompany = ""
+    @State private var expressNumber = ""
+    @State private var expectedReturnDate: Date?
+    @State private var situation = ""
+    @State private var errorMessage: String?
+    @State private var nextNumber = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("产品档案") {
+                    if archives.isLoading {
+                        ProgressView()
+                    } else if archives.items.isEmpty {
+                        Text("暂无可用档案（公司库存且启用的）")
+                            .foregroundColor(.secondary)
+                    } else {
+                        Picker("选择档案", selection: $selectedArchive) {
+                            Text("请选择").tag(nil as Int?)
+                            ForEach(archives.items) { a in
+                                Text("\(a.serialNumber) — \(a.productModel ?? "")").tag(a.id as Int?)
+                            }
+                        }
+                    }
+                }
+
+                Section("客户信息") {
+                    Picker("客户", selection: $customers.selectedID) {
+                        Text("请选择").tag(nil as Int?)
+                        ForEach(customers.items) { c in
+                            Text(c.companyName).tag(c.id as Int?)
+                        }
+                    }
+                    TextField("客户地址", text: $customerAddress)
+                    TextField("联系人", text: $contactName)
+                        .autocapitalization(.none)
+                    TextField("联系电话", text: $contactPhone)
+                        .keyboardType(.phonePad)
+                }
+
+                Section("物流信息") {
+                    DatePicker("寄出日期", selection: $shipDate, displayedComponents: .date)
+                    TextField("快递公司", text: $expressCompany)
+                    TextField("快递单号", text: $expressNumber)
+                    if let ert = expectedReturnDate {
+                        DatePicker("预计返回", selection: Binding(get: { ert }, set: { expectedReturnDate = $0 }), displayedComponents: .date)
+                    } else {
+                        Button("设置预计返回日期") { expectedReturnDate = Calendar.current.date(byAdding: .day, value: 7, to: shipDate) }
+                    }
+                }
+
+                Section("情况描述") {
+                    TextField("寄板缘由", text: $situation)
+                        .lineLimit(3...6)
+                }
+
+                if !nextNumber.isEmpty {
+                    Section("自动生成的编号") {
+                        Text(nextNumber)
+                            .font(.monospaced)
+                    }
+                }
+            }
+            .navigationTitle("新建寄出登记")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() } }
+            }
+            .alert("错误", isPresented: .constant(errorMessage != nil)) {
+                Button("好", role: .cancel) { errorMessage = nil }
+            } message: { Text(errorMessage ?? "") }
+            .onAppear { loadNextNumber() }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func loadNextNumber() {
+        Task {
+            do {
+                nextNumber = try await APIClient.shared.nextFlowOutNumber(shipDate: shipDate)
+            } catch {}
+        }
+    }
+
+    private func save() async {
+        guard let archiveID = selectedArchive else { errorMessage = "请选择产品档案"; return }
+        guard let customerID = customers.selectedID else { errorMessage = "请选择客户"; return }
+
+        errorMessage = nil
+        do {
+            let payload = FlowOutPayload(
+                archive: archiveID,
+                customer: customerID,
+                customerAddress: customerAddress.trimmingCharacters(in: .whitespaces).isEmpty ? nil : customerAddress,
+                contactName: contactName.trimmingCharacters(in: .whitespaces).isEmpty ? nil : contactName,
+                contactPhone: contactPhone.trimmingCharacters(in: .whitespaces).isEmpty ? nil : contactPhone,
+                shipDate: DateOnly.string(from: shipDate),
+                expressCompany: expressCompany.trimmingCharacters(in: .whitespaces).isEmpty ? nil : expressCompany,
+                expressNumber: expressNumber.trimmingCharacters(in: .whitespaces).isEmpty ? nil : expressNumber,
+                expectedReturnDate: expectedReturnDate.map { DateOnly.string(from: $0) },
+                situation: situation.trimmingCharacters(in: .whitespaces).isEmpty ? nil : situation
+            )
+            try await APIClient.shared.createFlowOut(payload: payload)
+            await onSaved()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private class ArchivePickerSource: ObservableObject {
+    @Published var items: [ProductArchiveRecord] = []
+    @Published var isLoading = true
+
+    init() { Task { await load() } }
+
+    func load() async {
+        defer { isLoading = false }
+        do { items = try await APIClient.shared.availableArchives() } catch { print("Archive load error: \(error)") }
+    }
+}

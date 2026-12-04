@@ -17,3 +17,4 @@ api/.venv/
 .vscode/
 .DS_Store
 ._*
+ios/**/*.xcodeproj/

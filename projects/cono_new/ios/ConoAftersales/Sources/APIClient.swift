@@ -742,4 +742,110 @@ final class APIClient {
         try await rawExecute(path: "home/")
     }
 
+
+    // MARK: - 售后流转：产品档案
+
+    func productArchives(filters: FlowFilters, page: Int, pageSize: Int) async throws -> Paginated<ProductArchiveRecord> {
+        var query = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: String(pageSize))]
+        if let s = filters.status { query.append(URLQueryItem(name: "status", value: "\(s)")) }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "serial_number", value: filters.keyword)) }
+        return try await rawExecute(path: "flow-archive/", query: query)
+    }
+
+    func createProductArchive(payload: ProductArchivePayload) async throws -> ProductArchiveRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "flow-archive/", method: "POST", body: body)
+    }
+
+    func updateProductArchive(id: Int, payload: ProductArchivePayload) async throws -> ProductArchiveRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "flow-archive/\(id)/", method: "PATCH", body: body)
+    }
+
+    func toggleArchiveActive(id: Int) async throws {
+        _ = try await dataRequest(path: "flow-archive/\(id)/toggle-active/", method: "POST")
+    }
+
+    func archiveLogs(archiveId: Int) async throws -> [FlowStatusLogRecord] {
+        struct Wrapper: Decodable { let results: [FlowStatusLogRecord] }
+        let w: Wrapper = try await rawExecute(path: "flow-archive/\(archiveId)/logs/")
+        return w.results
+    }
+
+    func availableArchives() async throws -> [ProductArchiveRecord] {
+        struct Resp: Decodable { let results: [ProductArchiveRecord] }
+        let r: Resp = try await rawExecute(path: "flow-archive/available/")
+        return r.results
+    }
+
+    func exportProductArchives(filters: FlowFilters) async throws -> Data {
+        var query = [URLQueryItem(name: "page_size", value: "200")]
+        if let sd = filters.startDate, let ed = filters.endDate {
+            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
+            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
+        }
+        return try await dataRequest(path: "flow-archive/export/", query: query)
+    }
+
+    // MARK: - 售后流转：寄出登记
+
+    func flowOuts(filters: FlowFilters, page: Int, pageSize: Int) async throws -> Paginated<FlowOutRecord> {
+        var query = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: String(pageSize))]
+        if let s = filters.status { query.append(URLQueryItem(name: "status", value: "\(s)")) }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "keyword", value: filters.keyword)) }
+        return try await rawExecute(path: "flow-out/", query: query)
+    }
+
+    func nextFlowOutNumber(shipDate: Date? = nil) async throws -> String {
+        var query: [URLQueryItem] = []
+        if let d = shipDate { query.append(URLQueryItem(name: "ship_date", value: DateOnly.string(from: d))) }
+        struct R: Decodable { let flowNumber: String }
+        let r: R = try await rawExecute(path: "flow-out/next-number/", query: query)
+        return r.flowNumber
+    }
+
+    func createFlowOut(payload: FlowOutPayload) async throws -> FlowOutRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "flow-out/", method: "POST", body: body)
+    }
+
+    func deleteFlowOut(id: Int) async throws {
+        _ = try await dataRequest(path: "flow-out/\(id)/", method: "DELETE")
+    }
+
+    func exportFlowOuts(filters: FlowFilters) async throws -> Data {
+        var query = [URLQueryItem(name: "page_size", value: "200")]
+        if let sd = filters.startDate, let ed = filters.endDate {
+            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
+            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
+        }
+        return try await dataRequest(path: "flow-out/export/", query: query)
+    }
+
+    // MARK: - 售后流转：返回登记
+
+    func flowReturns(filters: FlowFilters, page: Int, pageSize: Int) async throws -> Paginated<FlowReturnRecord> {
+        var query = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: String(pageSize))]
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "keyword", value: filters.keyword)) }
+        return try await rawExecute(path: "flow-return/", query: query)
+    }
+
+    func createFlowReturn(payload: FlowReturnPayload) async throws -> FlowReturnRecord {
+        let body = try encoder.encode(payload)
+        return try await rawExecute(path: "flow-return/", method: "POST", body: body)
+    }
+
+    func deleteFlowReturn(id: Int) async throws {
+        _ = try await dataRequest(path: "flow-return/\(id)/", method: "DELETE")
+    }
+
+    func exportFlowReturns(filters: FlowFilters) async throws -> Data {
+        var query = [URLQueryItem(name: "page_size", value: "200")]
+        if let sd = filters.startDate, let ed = filters.endDate {
+            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
+            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
+        }
+        return try await dataRequest(path: "flow-return/export/", query: query)
+    }
+
 }

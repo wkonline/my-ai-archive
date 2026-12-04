@@ -47,7 +47,49 @@ struct ServiceHubView: View {
                     }
                 }
 
-                if !auth.can("service_list") && !auth.can("servicedetail_list") && !auth.can("return_product_list") {
+                Section("售后流转") {
+                    if auth.can("flow_archive_list") {
+                        NavigationLink {
+                            FlowArchiveListView()
+                        } label: {
+                            BusinessModuleRow(
+                                icon: "cube.box",
+                                color: .purple,
+                                title: "产品档案",
+                                subtitle: "序列号台账、当前状态与所在位置"
+                            )
+                        }
+                    }
+
+                    if auth.can("flow_out_list") {
+                        NavigationLink {
+                            FlowOutListView()
+                        } label: {
+                            BusinessModuleRow(
+                                icon: "paperplane",
+                                color: .teal,
+                                title: "寄出登记",
+                                subtitle: "产品寄给客户、物流与预计返回"
+                            )
+                        }
+                    }
+
+                    if auth.can("flow_return_list") {
+                        NavigationLink {
+                            FlowReturnListView()
+                        } label: {
+                            BusinessModuleRow(
+                                icon: "arrow.uturn.backward",
+                                color: .indigo,
+                                title: "返回登记",
+                                subtitle: "客户退回、换板判定与送修分流"
+                            )
+                        }
+                    }
+                }
+
+                let hasAnyPermission = auth.can("service_list") || auth.can("servicedetail_list") || auth.can("return_product_list") || auth.can("flow_archive_list") || auth.can("flow_out_list") || auth.can("flow_return_list")
+                if !hasAnyPermission {
                     Text("当前账号没有售后模块的权限。")
                         .font(.subheadline)
                         .foregroundColor(.secondary)

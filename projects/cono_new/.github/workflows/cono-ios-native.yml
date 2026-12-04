@@ -1,0 +1,69 @@
+name: Cono iOS Native Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/ConoAftersales/**'
+      - '.github/workflows/cono-ios-native.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build IPA
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/ConoAftersales
+        run: xcodegen generate
+
+      - name: Build and Archive
+        working-directory: ios/ConoAftersales
+        run: |
+          xcodebuild archive \
+            -project ConoAftersales.xcodeproj \
+            -scheme ConoAftersales \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -archivePath build/ConoAftersales.xcarchive \
+            ONLY_ACTIVE_ARCH=YES
+
+      - name: Export IPA
+        working-directory: ios/ConoAftersales
+        run: |
+          cat > export_options.plist << 'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>method</key>
+              <string>development</string>
+              <key>uploadBitcode</key>
+              <false/>
+              <key>compileBitcode</key>
+              <false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/ConoAftersales.xcarchive \
+            -exportPath build/IPA \
+            -exportOptionsPlist export_options.plist
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConoAftersales
+          path: build/IPA/ConoAftersales.ipa
+          retention-days: 14
