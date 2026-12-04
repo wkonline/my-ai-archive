@@ -31,6 +31,14 @@ struct ProductArchiveRecord: Decodable, Identifiable, Hashable {
              supersededBySerial = "superseded_by_serial", isActive = "is_active",
              productcategoryName = "productcategory_name", productModel = "product_model"
     }
+
+    var activeActionTitle: String {
+        isActive ? "停用" : "启用"
+    }
+
+    var activeActionIcon: String {
+        isActive ? "eye.slash" : "eye"
+    }
 }
 
 struct ProductArchivePayload: Encodable {

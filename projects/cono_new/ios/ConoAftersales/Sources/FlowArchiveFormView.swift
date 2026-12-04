@@ -97,7 +97,11 @@ struct FlowArchiveFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        Task { await save() }
+                    }
+                }
             }
             .alert("错误", isPresented: .constant(errorMessage != nil)) {
                 Button("好", role: .cancel) { errorMessage = nil }
@@ -166,9 +170,9 @@ struct FlowArchiveFormView: View {
                 customer: selectedCustomer?.id
             )
             if let target = editTarget {
-                try await APIClient.shared.updateProductArchive(id: target.id, payload: payload)
+                _ = try await APIClient.shared.updateProductArchive(id: target.id, payload: payload)
             } else {
-                try await APIClient.shared.createProductArchive(payload: payload)
+                _ = try await APIClient.shared.createProductArchive(payload: payload)
             }
             await onSaved()
             dismiss()

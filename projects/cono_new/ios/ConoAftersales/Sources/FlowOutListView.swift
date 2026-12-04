@@ -14,41 +14,7 @@ struct FlowOutListView: View {
 
     var body: some View {
         Group {
-            List {
-                if store.isLoading && store.records.isEmpty {
-                    HStack { Spacer(); ProgressView("加载中…"); Spacer() }
-                        .padding(.vertical, 30)
-                } else if store.records.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "paperplane")
-                            .font(.system(size: 34))
-                            .foregroundColor(.secondary)
-                        Text(store.filters.isActive ? "没有符合条件的记录" : "暂无寄出登记")
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 50)
-                } else {
-                    Section {
-                        ForEach(store.records) { record in
-                            FlowOutRowView(record: record)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: auth.can("flow_out_delete")) {
-                                    if auth.can("flow_out_delete") {
-                                        Button(role: .destructive) { Task { await delete(record) } }
-                                            label: { Label("删除", systemImage: "trash") }
-                                    }
-                                }
-                                .onAppear { Task { await store.loadMoreIfNeeded(current: record) } }
-                        }
-                    } header: { EmptyView() } footer: {
-                        if store.isLoading && !store.records.isEmpty {
-                            HStack { Spacer(); ProgressView(); Spacer() }
-                        } else if !store.hasMore && !store.records.isEmpty {
-                            Text("共 \(store.total) 条").frame(maxWidth: .infinity)
-                        }
-                    }
-                }
-            }
+            List { listContent }
             .listStyle(.insetGrouped)
             .navigationTitle("寄出登记")
             .searchable(text: $store.filters.keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: "流转编号 / 序列号 / 客户")
@@ -65,21 +31,7 @@ struct FlowOutListView: View {
                     } label: { Image(systemName: "person.crop.circle") }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    HStack(spacing: 16) {
-                        Button { showFilters = true } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: "line.3.horizontal.decrease.circle")
-                                if store.filters.isActive { Circle().fill(Color.red).frame(width: 7, height: 7).offset(x: 2, y: -2) }
-                            }
-                        }
-                        if auth.can("flow_out_add") {
-                            Button { showForm = true } label: { Image(systemName: "plus") }
-                        }
-                        if auth.can("flow_out_download_excel") {
-                            Menu { Button { export() } label: { Label("导出 Excel", systemImage: "square.and.arrow.up") } }
-                            label: { isExporting ? ProgressView() : Image(systemName: "ellipsis.circle") }
-                        }
-                    }
+                    trailingActions
                 }
             }
             .sheet(isPresented: $showFilters) {
@@ -99,9 +51,109 @@ struct FlowOutListView: View {
         }
     }
 
+    @ViewBuilder
+    private var listContent: some View {
+        if store.isLoading && store.records.isEmpty {
+            loadingState
+        } else if store.records.isEmpty {
+            emptyState
+        } else {
+            recordsSection
+        }
+    }
+
+    private var loadingState: some View {
+        HStack {
+            Spacer()
+            ProgressView("加载中…")
+            Spacer()
+        }
+        .padding(.vertical, 30)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "paperplane")
+                .font(.system(size: 34))
+                .foregroundColor(.secondary)
+            Text(store.filters.isActive ? "没有符合条件的记录" : "暂无寄出登记")
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 50)
+    }
+
+    private var recordsSection: some View {
+        Section {
+            ForEach(store.records) { record in
+                recordRow(record)
+            }
+        } header: {
+            EmptyView()
+        } footer: {
+            listFooter
+        }
+    }
+
+    private func recordRow(_ record: FlowOutRecord) -> some View {
+        FlowOutRowView(record: record)
+            .swipeActions(edge: .trailing, allowsFullSwipe: auth.can("flow_out_delete")) {
+                if auth.can("flow_out_delete") {
+                    deleteButton(for: record)
+                }
+            }
+            .onAppear {
+                Task { await store.loadMoreIfNeeded(current: record) }
+            }
+    }
+
+    private func deleteButton(for record: FlowOutRecord) -> some View {
+        Button(role: .destructive) {
+            Task { await delete(record) }
+        } label: {
+            Image(systemName: "trash")
+        }
+    }
+
+    private var trailingActions: some View {
+        HStack(spacing: 16) {
+            Button { showFilters = true } label: {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+            }
+            if auth.can("flow_out_add") {
+                Button { showForm = true } label: {
+                    Image(systemName: "plus")
+                }
+            }
+            if auth.can("flow_out_download_excel") {
+                Menu {
+                    Button { export() } label: {
+                        Label("导出 Excel", systemImage: "square.and.arrow.up")
+                    }
+                } label: {
+                    isExporting ? AnyView(ProgressView()) : AnyView(Image(systemName: "ellipsis.circle"))
+                }
+            }
+        }
+    }
+
     private func delete(_ record: FlowOutRecord) async {
         do { try await APIClient.shared.deleteFlowOut(id: record.id); await store.load() }
         catch { store.errorMessage = error.localizedDescription }
+    }
+
+    @ViewBuilder
+    private var listFooter: some View {
+        if store.isLoading && !store.records.isEmpty {
+            HStack {
+                Spacer()
+                ProgressView()
+                Spacer()
+            }
+        } else if !store.hasMore && !store.records.isEmpty {
+            Text("共 \(store.total) 条")
+                .frame(maxWidth: .infinity)
+        }
     }
 
     private func export() {

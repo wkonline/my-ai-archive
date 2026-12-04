@@ -85,7 +85,11 @@ struct FlowOutFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        Task { await save() }
+                    }
+                }
             }
             .alert("错误", isPresented: .constant(errorMessage != nil)) {
                 Button("好", role: .cancel) { errorMessage = nil }
@@ -132,7 +136,7 @@ struct FlowOutFormView: View {
                 expectedReturnDate: expectedReturnDate.map { DateOnly.string(from: $0) },
                 situation: situation.trimmingCharacters(in: .whitespaces).isEmpty ? nil : situation
             )
-            try await APIClient.shared.createFlowOut(payload: payload)
+            _ = try await APIClient.shared.createFlowOut(payload: payload)
             await onSaved()
             dismiss()
         } catch {

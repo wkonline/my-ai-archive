@@ -18,3 +18,5 @@ api/.venv/
 .DS_Store
 ._*
 ios/**/*.xcodeproj/
+ios/**/build-local/
+ios/**/dist/
