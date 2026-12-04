@@ -5,7 +5,7 @@ struct FlowOutFormView: View {
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var archives = ArchivePickerSource()
-    @StateObject private var customers = CustomerPickerSource.flowOut()
+    @StateObject private var customers = CustomerPickerSource.business()
     @State private var selectedArchive: Int?
     @State private var customerAddress = ""
     @State private var contactName = ""

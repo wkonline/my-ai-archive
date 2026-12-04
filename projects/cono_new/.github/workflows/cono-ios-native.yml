@@ -36,8 +36,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            -archivePath build/ConoAftersales.xcarchive \
-            ONLY_ACTIVE_ARCH=YES
+            -archivePath build/ConoAftersales.xcarchive
 
       - name: Export IPA
         working-directory: ios/ConoAftersales
