@@ -77,7 +77,7 @@ struct FlowOutFormView: View {
                 if !nextNumber.isEmpty {
                     Section("自动生成的编号") {
                         Text(nextNumber)
-                            .font(.monospaced)
+                            .font(.system(.body, design: .monospaced))
                     }
                 }
             }

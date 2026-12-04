@@ -214,7 +214,7 @@ struct FlowFilters: Equatable {
     }
 }
 
-enum ArchiveStatusFilter: Int, CaseIterable, Identifiable {
+enum ArchiveStatusFilter: Int, CaseIterable, Identifiable, Hashable {
     case all = 0, inStock = 1, inCustomer = 2, underRepair = 3, keptByCustomer = 4
 
     var id: Int { rawValue }

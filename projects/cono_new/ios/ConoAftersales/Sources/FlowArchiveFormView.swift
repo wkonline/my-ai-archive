@@ -83,7 +83,7 @@ struct FlowArchiveFormView: View {
 
                 Section("状态") {
                     Picker("当前状态", selection: $status) {
-                        ForEach(ArchiveStatusFilter.allCases) { f in
+                        ForEach(ArchiveStatusFilter.allCases.filter { $0 != .all }) { f in
                             Text(f.title).tag(f)
                         }
                     }
@@ -147,6 +147,7 @@ struct FlowArchiveFormView: View {
         guard product != 0 else { errorMessage = "请选择产品型号"; return }
         guard !serialNumber.trimmingCharacters(in: .whitespaces).isEmpty else { errorMessage = "请输入序列号"; return }
         guard handler != 0 else { errorMessage = "无法获取当前登录用户，请重新登录后重试"; return }
+        guard status != .all else { errorMessage = "请选择有效的当前状态"; return }
         if [2, 4].contains(status.rawValue), selectedCustomer == nil {
             errorMessage = "该状态需要选择客户"
             return
