@@ -767,23 +767,17 @@ final class APIClient {
     }
 
     func archiveLogs(archiveId: Int) async throws -> [FlowStatusLogRecord] {
-        struct Wrapper: Decodable { let results: [FlowStatusLogRecord] }
-        let w: Wrapper = try await rawExecute(path: "flow-archive/\(archiveId)/logs/")
-        return w.results
+        try await rawExecute(path: "flow-archive/\(archiveId)/logs/")
     }
 
-    func availableArchives() async throws -> [ProductArchiveRecord] {
-        struct Resp: Decodable { let results: [ProductArchiveRecord] }
-        let r: Resp = try await rawExecute(path: "flow-archive/available/")
-        return r.results
+    func availableArchives() async throws -> [FlowArchiveOption] {
+        try await rawExecute(path: "flow-archive/available/")
     }
 
     func exportProductArchives(filters: FlowFilters) async throws -> Data {
         var query = [URLQueryItem(name: "page_size", value: "200")]
-        if let sd = filters.startDate, let ed = filters.endDate {
-            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
-            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
-        }
+        if let status = filters.status { query.append(URLQueryItem(name: "status", value: "\(status)")) }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "serial_number", value: filters.keyword)) }
         return try await dataRequest(path: "flow-archive/export/", query: query)
     }
 
@@ -792,14 +786,24 @@ final class APIClient {
     func flowOuts(filters: FlowFilters, page: Int, pageSize: Int) async throws -> Paginated<FlowOutRecord> {
         var query = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: String(pageSize))]
         if let s = filters.status { query.append(URLQueryItem(name: "status", value: "\(s)")) }
-        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "keyword", value: filters.keyword)) }
+        if let sd = filters.startDate, let ed = filters.endDate {
+            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
+            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
+        }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "search", value: filters.keyword)) }
         return try await rawExecute(path: "flow-out/", query: query)
     }
 
     func nextFlowOutNumber(shipDate: Date? = nil) async throws -> String {
         var query: [URLQueryItem] = []
         if let d = shipDate { query.append(URLQueryItem(name: "ship_date", value: DateOnly.string(from: d))) }
-        struct R: Decodable { let flowNumber: String }
+        struct R: Decodable {
+            let flowNumber: String
+
+            enum CodingKeys: String, CodingKey {
+                case flowNumber = "flow_number"
+            }
+        }
         let r: R = try await rawExecute(path: "flow-out/next-number/", query: query)
         return r.flowNumber
     }
@@ -809,16 +813,22 @@ final class APIClient {
         return try await rawExecute(path: "flow-out/", method: "POST", body: body)
     }
 
+    func pendingFlowOuts() async throws -> [FlowPendingOption] {
+        try await rawExecute(path: "flow-out/pending/")
+    }
+
     func deleteFlowOut(id: Int) async throws {
         _ = try await dataRequest(path: "flow-out/\(id)/", method: "DELETE")
     }
 
     func exportFlowOuts(filters: FlowFilters) async throws -> Data {
         var query = [URLQueryItem(name: "page_size", value: "200")]
+        if let status = filters.status { query.append(URLQueryItem(name: "status", value: "\(status)")) }
         if let sd = filters.startDate, let ed = filters.endDate {
             query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
             query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
         }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "search", value: filters.keyword)) }
         return try await dataRequest(path: "flow-out/export/", query: query)
     }
 
@@ -826,7 +836,11 @@ final class APIClient {
 
     func flowReturns(filters: FlowFilters, page: Int, pageSize: Int) async throws -> Paginated<FlowReturnRecord> {
         var query = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: String(pageSize))]
-        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "keyword", value: filters.keyword)) }
+        if let sd = filters.startDate, let ed = filters.endDate {
+            query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
+            query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
+        }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "search", value: filters.keyword)) }
         return try await rawExecute(path: "flow-return/", query: query)
     }
 
@@ -845,6 +859,7 @@ final class APIClient {
             query.append(URLQueryItem(name: "start_date", value: DateOnly.string(from: sd)))
             query.append(URLQueryItem(name: "end_date", value: DateOnly.string(from: ed)))
         }
+        if !filters.keyword.isEmpty { query.append(URLQueryItem(name: "search", value: filters.keyword)) }
         return try await dataRequest(path: "flow-return/export/", query: query)
     }
 

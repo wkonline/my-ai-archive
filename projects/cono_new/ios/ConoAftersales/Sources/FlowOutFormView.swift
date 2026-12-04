@@ -5,8 +5,9 @@ struct FlowOutFormView: View {
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var archives = ArchivePickerSource()
-    @StateObject private var customers = CustomerPickerSource.business()
     @State private var selectedArchive: Int?
+    @State private var selectedCustomer: Customer?
+    @State private var showCustomerPicker = false
     @State private var customerAddress = ""
     @State private var contactName = ""
     @State private var contactPhone = ""
@@ -38,10 +39,15 @@ struct FlowOutFormView: View {
                 }
 
                 Section("客户信息") {
-                    Picker("客户", selection: $customers.selectedID) {
-                        Text("请选择").tag(nil as Int?)
-                        ForEach(customers.items) { c in
-                            Text(c.companyName).tag(c.id as Int?)
+                    Button {
+                        showCustomerPicker = true
+                    } label: {
+                        HStack {
+                            Text("客户")
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Text(selectedCustomer?.companyName ?? "请选择")
+                                .foregroundColor(selectedCustomer == nil ? .secondary : .primary)
                         }
                     }
                     TextField("客户地址", text: $customerAddress)
@@ -64,7 +70,7 @@ struct FlowOutFormView: View {
 
                 Section("情况描述") {
                     TextField("寄板缘由", text: $situation)
-                        .lineLimit(3...6)
+                        .lineLimit(4)
                 }
 
                 if !nextNumber.isEmpty {
@@ -83,6 +89,15 @@ struct FlowOutFormView: View {
             .alert("错误", isPresented: .constant(errorMessage != nil)) {
                 Button("好", role: .cancel) { errorMessage = nil }
             } message: { Text(errorMessage ?? "") }
+            .sheet(isPresented: $showCustomerPicker) {
+                CustomerPickerView(
+                    selected: Binding(
+                        get: { selectedCustomer },
+                        set: { selectedCustomer = $0 }
+                    ),
+                    source: .business
+                )
+            }
             .onAppear { loadNextNumber() }
         }
         .navigationViewStyle(.stack)
@@ -98,7 +113,7 @@ struct FlowOutFormView: View {
 
     private func save() async {
         guard let archiveID = selectedArchive else { errorMessage = "请选择产品档案"; return }
-        guard let customerID = customers.selectedID else { errorMessage = "请选择客户"; return }
+        guard let customerID = selectedCustomer?.id else { errorMessage = "请选择客户"; return }
 
         errorMessage = nil
         do {
@@ -123,8 +138,9 @@ struct FlowOutFormView: View {
     }
 }
 
-private class ArchivePickerSource: ObservableObject {
-    @Published var items: [ProductArchiveRecord] = []
+@MainActor
+private final class ArchivePickerSource: ObservableObject {
+    @Published var items: [FlowArchiveOption] = []
     @Published var isLoading = true
 
     init() { Task { await load() } }

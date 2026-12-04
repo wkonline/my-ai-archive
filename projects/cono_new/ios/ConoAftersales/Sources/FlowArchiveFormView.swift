@@ -7,6 +7,7 @@ struct FlowArchiveFormView: View {
     let mode: Mode
     let onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var auth: AuthStore
 
     @State private var categories: [ProductCategory] = []
     @State private var products: [Product] = []
@@ -23,11 +24,23 @@ struct FlowArchiveFormView: View {
     init(mode: Mode, onSaved: @escaping () async -> Void) {
         self.mode = mode
         self.onSaved = onSaved
-        _stockDate = State(initialValue: mode == .edit ? (DateOnly.date(from: mode.editInstance.stockDate) ?? Date()) : Date())
+        switch mode {
+        case .create:
+            _stockDate = State(initialValue: Date())
+        case .edit(let record):
+            _stockDate = State(initialValue: DateOnly.date(from: record.stockDate) ?? Date())
+        }
     }
 
-    var isEditing: Bool { mode == .edit }
-    var editTarget: ProductArchiveRecord? { mode == .edit ? mode.editInstance : nil }
+    var isEditing: Bool {
+        if case .edit = mode { return true }
+        return false
+    }
+
+    var editTarget: ProductArchiveRecord? {
+        if case .edit(let record) = mode { return record }
+        return nil
+    }
 
     var body: some View {
         NavigationView {
@@ -59,7 +72,12 @@ struct FlowArchiveFormView: View {
                 }
 
                 Section("经手与日期") {
-                    // 经手人自动设为当前登录用户
+                    HStack {
+                        Text("经手人")
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Text(auth.user?.username ?? "-")
+                    }
                     DatePicker("入库日期", selection: $stockDate, displayedComponents: .date)
                 }
 
@@ -112,7 +130,7 @@ struct FlowArchiveFormView: View {
                 status = ArchiveStatusFilter(rawValue: target.status) ?? .inStock
                 selectedCustomer = target.customer.map { Customer(id: $0, companyName: target.customerName ?? "") }
             } else {
-                handler = 0
+                handler = auth.user?.id ?? 0
                 status = .inStock
                 selectedCustomer = nil
             }
@@ -128,6 +146,7 @@ struct FlowArchiveFormView: View {
         guard productcategory != 0 else { errorMessage = "请选择产品名称"; return }
         guard product != 0 else { errorMessage = "请选择产品型号"; return }
         guard !serialNumber.trimmingCharacters(in: .whitespaces).isEmpty else { errorMessage = "请输入序列号"; return }
+        guard handler != 0 else { errorMessage = "无法获取当前登录用户，请重新登录后重试"; return }
         if [2, 4].contains(status.rawValue), selectedCustomer == nil {
             errorMessage = "该状态需要选择客户"
             return
@@ -142,7 +161,8 @@ struct FlowArchiveFormView: View {
                 handler: handler,
                 stockDate: DateOnly.string(from: stockDate),
                 status: status.rawValue,
-                customer: selectedCustomer?.id ?? 0
+                locationType: [2, 4].contains(status.rawValue) ? 2 : 1,
+                customer: selectedCustomer?.id
             )
             if let target = editTarget {
                 try await APIClient.shared.updateProductArchive(id: target.id, payload: payload)
@@ -154,12 +174,5 @@ struct FlowArchiveFormView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-}
-
-private extension FlowArchiveFormView.Mode {
-    var editInstance: ProductArchiveRecord {
-        guard case .edit(let r) = self else { fatalError() }
-        return r
     }
 }

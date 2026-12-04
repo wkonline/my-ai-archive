@@ -11,13 +11,19 @@ struct FlowFilterView: View {
     @State private var statusFilter: ArchiveStatusFilter = .all
 
     let onApply: (FlowFilters) -> Void
+    let showsStatus: Bool
 
-    init(filters: FlowFilters, onApply: @escaping (FlowFilters) -> Void) {
+    init(
+        filters: FlowFilters,
+        showsStatus: Bool = true,
+        onApply: @escaping (FlowFilters) -> Void
+    ) {
         _draft = State(initialValue: filters)
         _useStart = State(initialValue: filters.startDate != nil)
         _useEnd = State(initialValue: filters.endDate != nil)
         _startDate = State(initialValue: filters.startDate ?? Calendar.current.date(byAdding: .month, value: -3, to: Date()) ?? Date())
         _endDate = State(initialValue: filters.endDate ?? Date())
+        self.showsStatus = showsStatus
         self.onApply = onApply
     }
 
@@ -31,13 +37,19 @@ struct FlowFilterView: View {
                     }
                     Toggle("结束日期", isOn: $useEnd)
                     if useEnd {
-                        DatePicker("结束", selection: $endDate, in: useStart ? startDate...Date() : ...Date(), displayedComponents: .date)
+                        if useStart {
+                            DatePicker("结束", selection: $endDate, in: startDate...Date(), displayedComponents: .date)
+                        } else {
+                            DatePicker("结束", selection: $endDate, in: ...Date(), displayedComponents: .date)
+                        }
                     }
                 }
 
-                Section("状态筛选") {
-                    Picker("状态", selection: $statusFilter) {
-                        ForEach(ArchiveStatusFilter.allCases) { f in Text(f.title).tag(f) }
+                if showsStatus {
+                    Section("状态筛选") {
+                        Picker("状态", selection: $statusFilter) {
+                            ForEach(ArchiveStatusFilter.allCases) { f in Text(f.title).tag(f) }
+                        }
                     }
                 }
 

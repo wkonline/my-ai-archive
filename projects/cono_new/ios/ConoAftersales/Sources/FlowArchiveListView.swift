@@ -140,7 +140,6 @@ struct FlowArchiveListView: View {
         }
     }
 }
-
 // MARK: - Row View
 
 struct FlowArchiveRowView: View {
@@ -202,21 +201,63 @@ struct FlowArchiveDetailView: View {
         ScrollView {
             Form {
                 Section("基本信息") {
-                    LabeledContent("序列号", value: archive.serialNumber)
-                    LabeledContent("产品名称", value: archive.productcategoryName ?? "-")
-                    LabeledContent("产品型号", value: archive.productModel ?? "-")
-                    LabeledContent("经手人", value: archive.handlerName ?? "-")
-                    LabeledContent("入库日期", value: archive.stockDate)
+                    HStack {
+                        Text("序列号").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.serialNumber)
+                    }
+                    HStack {
+                        Text("产品名称").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.productcategoryName ?? "-")
+                    }
+                    HStack {
+                        Text("产品型号").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.productModel ?? "-")
+                    }
+                    HStack {
+                        Text("经手人").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.handlerName ?? "-")
+                    }
+                    HStack {
+                        Text("入库日期").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.stockDate)
+                    }
                 }
                 Section("状态") {
-                    LabeledContent("当前状态", value: archive.statusDisplay ?? "-")
-                    LabeledContent("所在位置", value: archive.locationTypeDisplay ?? "-")
-                    if let name = archive.customerName { LabeledContent("客户", value: name) }
-                    LabeledContent("启用", value: archive.isActive ? "是" : "否")
+                    HStack {
+                        Text("当前状态").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.statusDisplay ?? "-")
+                    }
+                    HStack {
+                        Text("所在位置").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.locationTypeDisplay ?? "-")
+                    }
+                    if let name = archive.customerName {
+                        HStack {
+                            Text("客户").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(name)
+                        }
+                    }
+                    HStack {
+                        Text("启用").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(archive.isActive ? "是" : "否")
+                    }
                 }
                 if let superseded = archive.supersededBySerial, !superseded.isEmpty {
                     Section("换板信息") {
-                        LabeledContent("接替档案", value: superseded)
+                        HStack {
+                            Text("接替档案").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(superseded)
+                        }
                     }
                 }
             }
@@ -249,7 +290,15 @@ struct FlowArchiveLogView: View {
             if isLoading {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if logs.isEmpty {
-                ContentUnavailableView("暂无日志", systemImage: "doc.text", description: Text(""))
+                VStack(spacing: 10) {
+                    Image(systemName: "doc.text")
+                        .font(.system(size: 30))
+                        .foregroundColor(.secondary)
+                    Text("暂无日志")
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
             } else {
                 ForEach(logs) { log in
                     LogRowView(log: log)
@@ -276,21 +325,9 @@ struct LogRowView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(log.remark ?? "")
                 .font(.subheadline)
-            Text("\(log.operatorName ?? "") · \(log.createdAt ?? "")")
+            Text("\(log.operatorName ?? "") · \(log.createTime ?? "")")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
-    }
-}
-
-struct FlowStatusLogRecord: Decodable, Identifiable {
-    let id: Int
-    let archiveSerial: String?
-    let operatorName: String?
-    let remark: String?
-    let createdAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, archiveSerial = "archive_serial", operatorName = "operator_name", remark, createdAt = "created_at"
     }
 }

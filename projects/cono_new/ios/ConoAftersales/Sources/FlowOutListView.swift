@@ -83,7 +83,10 @@ struct FlowOutListView: View {
                 }
             }
             .sheet(isPresented: $showFilters) {
-                FlowFilterView(filters: store.filters, onApply: { filters in store.filters = filters; Task { await store.load() } })
+                FlowFilterView(filters: store.filters, showsStatus: false, onApply: { filters in
+                    store.filters = filters
+                    Task { await store.load() }
+                })
             }
             .sheet(isPresented: $showForm) {
                 FlowOutFormView(onSaved: { Task { await store.load() } })

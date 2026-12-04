@@ -40,11 +40,27 @@ struct ProductArchivePayload: Encodable {
     let handler: Int
     let stockDate: String
     let status: Int
+    let locationType: Int
     let customer: Int?
 
     enum CodingKeys: String, CodingKey {
         case productcategory, product, serialNumber = "serial_number",
-             handler, stockDate = "stock_date", status, customer
+             handler, stockDate = "stock_date", status,
+             locationType = "location_type", customer
+    }
+}
+
+struct FlowArchiveOption: Decodable, Identifiable, Hashable {
+    let id: Int
+    let serialNumber: String
+    let productModel: String?
+    let productcategoryName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case serialNumber = "serial_number"
+        case productModel = "product_model"
+        case productcategoryName = "productcategory_name"
     }
 }
 
@@ -53,7 +69,6 @@ struct ProductArchivePayload: Encodable {
 struct FlowOutRecord: Decodable, Identifiable, Hashable {
     let id: Int
     let flowNumber: String
-    let archiveId: Int
     let archiveSerial: String?
     let productcategoryName: String?
     let productModel: String?
@@ -72,8 +87,8 @@ struct FlowOutRecord: Decodable, Identifiable, Hashable {
     let returned: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, flowNumber = "flow_number", archiveId = "archive_id",
-             archiveSerial = "archive_serial", productcategoryName = "productcategory_name",
+        case id, flowNumber = "flow_number", archiveSerial = "archive_serial",
+             productcategoryName = "productcategory_name",
              productModel = "product_model", customer, customerName = "customer_name",
              customerAddress = "customer_address", contactName = "contact_name",
              contactPhone = "contact_phone", shipDate = "ship_date",
@@ -104,11 +119,29 @@ struct FlowOutPayload: Encodable {
     }
 }
 
+struct FlowPendingOption: Decodable, Identifiable, Hashable {
+    let id: Int
+    let flowNumber: String
+    let customerName: String?
+    let serialNumber: String
+    let productModel: String?
+    let productcategoryName: String?
+    let shipDate: String
+    let expressNumber: String?
+    let situation: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, flowNumber = "flow_number", customerName = "customer_name",
+             serialNumber = "serial_number", productModel = "product_model",
+             productcategoryName = "productcategory_name", shipDate = "ship_date",
+             expressNumber = "express_number", situation
+    }
+}
+
 // MARK: - 返回登记
 
 struct FlowReturnRecord: Decodable, Identifiable, Hashable {
     let id: Int
-    let flowOutId: Int
     let flowNumber: String?
     let snapshotSerial: String
     let snapshotModel: String?
@@ -123,8 +156,8 @@ struct FlowReturnRecord: Decodable, Identifiable, Hashable {
     let productcategoryName: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, flowOutId = "flow_out_id", flowNumber = "flow_number",
-             snapshotSerial = "snapshot_serial", snapshotModel = "snapshot_model",
+        case id, flowNumber = "flow_number", snapshotSerial = "snapshot_serial",
+             snapshotModel = "snapshot_model",
              actualReturnDate = "actual_return_date", isBoardSwapped = "is_board_swapped",
              newArchiveSerial = "new_archive_serial", resultStatus = "result_status",
              resultStatusDisplay = "result_status_display", serviceNumber = "service_number",
@@ -191,6 +224,19 @@ enum ArchiveStatusFilter: Int, CaseIterable, Identifiable {
         case .underRepair: return "维修中"
         case .keptByCustomer: return "客户留用"
         }
+    }
+}
+
+struct FlowStatusLogRecord: Decodable, Identifiable {
+    let id: Int
+    let archiveSerial: String?
+    let operatorName: String?
+    let remark: String?
+    let createTime: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, archiveSerial = "archive_serial", operatorName = "operator_name",
+             remark, createTime = "create_time"
     }
 }
 

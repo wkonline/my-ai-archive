@@ -5,6 +5,7 @@ struct FlowReturnListView: View {
     @StateObject private var store = FlowReturnListStore()
 
     @State private var showFilters = false
+    @State private var showForm = false
     @State private var searchTask: Task<Void, Never>?
     @State private var exportURL: URL?
     @State private var showShare = false
@@ -79,11 +80,23 @@ struct FlowReturnListView: View {
                             Menu { Button { export() } label: { Label("导出 Excel", systemImage: "square.and.arrow.up") } }
                             label: { isExporting ? ProgressView() : Image(systemName: "ellipsis.circle") }
                         }
+
+                        if auth.can("flow_return_add") {
+                            Button { showForm = true } label: { Image(systemName: "plus") }
+                        }
                     }
                 }
             }
             .sheet(isPresented: $showFilters) {
-                FlowFilterView(filters: store.filters, onApply: { filters in store.filters = filters; Task { await store.load() } })
+                FlowFilterView(filters: store.filters, showsStatus: false, onApply: { filters in
+                    store.filters = filters
+                    Task { await store.load() }
+                })
+            }
+            .sheet(isPresented: $showForm) {
+                FlowReturnFormView {
+                    Task { await store.load() }
+                }
             }
             .sheet(isPresented: $showShare) { if let url = exportURL { ShareSheet(items: [url]) } }
             .alert("提示", isPresented: Binding(get: { store.errorMessage != nil || exportError != nil }, set: { if !$0 { store.errorMessage = nil; exportError = nil } })) {
@@ -165,20 +178,64 @@ struct FlowReturnDetailView: View {
         ScrollView {
             Form {
                 Section("返回信息") {
-                    LabeledContent("流转编号", value: record.flowNumber ?? "-")
-                    LabeledContent("返回序列号", value: record.snapshotSerial)
-                    if record.snapshotModel != nil { LabeledContent("型号快照", value: record.snapshotModel!) }
-                    LabeledContent("返回日期", value: record.actualReturnDate)
-                    LabeledContent("是否换板", value: record.isBoardSwapped ? "是" : "否")
-                    if let newSerial = record.newArchiveSerial, !newSerial.isEmpty {
-                        LabeledContent("新序列号", value: newSerial)
+                    HStack {
+                        Text("流转编号").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.flowNumber ?? "-")
                     }
-                    LabeledContent("返回后状态", value: record.resultStatusDisplay ?? "-")
-                    if let sn = record.serviceNumber { LabeledContent("关联售后单", value: sn) }
+                    HStack {
+                        Text("返回序列号").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.snapshotSerial)
+                    }
+                    if let model = record.snapshotModel {
+                        HStack {
+                            Text("型号快照").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(model)
+                        }
+                    }
+                    HStack {
+                        Text("返回日期").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.actualReturnDate)
+                    }
+                    HStack {
+                        Text("是否换板").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.isBoardSwapped ? "是" : "否")
+                    }
+                    if let newSerial = record.newArchiveSerial, !newSerial.isEmpty {
+                        HStack {
+                            Text("新序列号").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(newSerial)
+                        }
+                    }
+                    HStack {
+                        Text("返回后状态").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.resultStatusDisplay ?? "-")
+                    }
+                    if let sn = record.serviceNumber {
+                        HStack {
+                            Text("关联售后单").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(sn)
+                        }
+                    }
                 }
                 Section("原寄出信息") {
-                    LabeledContent("客户", value: record.customerName ?? "-")
-                    LabeledContent("原序列号", value: record.archiveSerial ?? "-")
+                    HStack {
+                        Text("客户").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.customerName ?? "-")
+                    }
+                    HStack {
+                        Text("原序列号").foregroundStyle(.secondary)
+                        Spacer()
+                        Text(record.archiveSerial ?? "-")
+                    }
                 }
             }
             .navigationTitle("返回详情")
