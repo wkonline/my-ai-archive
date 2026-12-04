@@ -99,6 +99,7 @@ struct FlowOutRecord: Decodable, Identifiable, Hashable {
 }
 
 struct FlowOutPayload: Encodable {
+    let flowNumber: String
     let archive: Int
     let customer: Int
     let customerAddress: String?
@@ -111,7 +112,8 @@ struct FlowOutPayload: Encodable {
     let situation: String?
 
     enum CodingKeys: String, CodingKey {
-        case archive, customer, customerAddress = "customer_address",
+        case flowNumber = "flow_number", archive, customer,
+             customerAddress = "customer_address",
              contactName = "contact_name", contactPhone = "contact_phone",
              shipDate = "ship_date", expressCompany = "express_company",
              expressNumber = "express_number", expectedReturnDate = "expected_return_date",

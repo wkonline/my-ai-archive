@@ -59,6 +59,7 @@ struct FlowOutFormView: View {
 
                 Section("物流信息") {
                     DatePicker("寄出日期", selection: $shipDate, displayedComponents: .date)
+                        .onChange(of: shipDate) { _ in loadNextNumber() }
                     TextField("快递公司", text: $expressCompany)
                     TextField("快递单号", text: $expressNumber)
                     if let ert = expectedReturnDate {
@@ -114,10 +115,12 @@ struct FlowOutFormView: View {
     private func save() async {
         guard let archiveID = selectedArchive else { errorMessage = "请选择产品档案"; return }
         guard let customerID = selectedCustomer?.id else { errorMessage = "请选择客户"; return }
+        guard !nextNumber.isEmpty else { errorMessage = "无法生成流转编号，请检查网络后重试"; return }
 
         errorMessage = nil
         do {
             let payload = FlowOutPayload(
+                flowNumber: nextNumber,
                 archive: archiveID,
                 customer: customerID,
                 customerAddress: customerAddress.trimmingCharacters(in: .whitespaces).isEmpty ? nil : customerAddress,
