@@ -44,6 +44,13 @@ struct FlowArchiveListView: View {
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: auth.can("flow_archive_edit")) {
                                 if auth.can("flow_archive_edit") {
+                                    Button {
+                                        editingRecord = archive
+                                    } label: {
+                                        Label("编辑", systemImage: "square.and.pencil")
+                                    }
+                                    .tint(.blue)
+
                                     Button(role: .destructive) {
                                         Task { await toggleActive(archive) }
                                     } label: {
@@ -282,31 +289,41 @@ struct FlowArchiveDetailView: View {
 
 struct FlowArchiveLogView: View {
     let archiveId: Int
+    @Environment(\.dismiss) private var dismiss
     @State private var logs: [FlowStatusLogRecord] = []
     @State private var isLoading = true
 
     var body: some View {
-        List {
-            if isLoading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-            } else if logs.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "doc.text")
-                        .font(.system(size: 30))
-                        .foregroundColor(.secondary)
-                    Text("暂无日志")
-                        .foregroundColor(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
-            } else {
-                ForEach(logs) { log in
-                    LogRowView(log: log)
+        NavigationView {
+            List {
+                if isLoading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if logs.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "doc.text")
+                            .font(.system(size: 30))
+                            .foregroundColor(.secondary)
+                        Text("暂无日志")
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                } else {
+                    ForEach(logs) { log in
+                        LogRowView(log: log)
+                    }
                 }
             }
+            .navigationTitle("操作日志")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+            .onAppear { Task { await loadLogs() } }
         }
-        .navigationTitle("操作日志")
-        .onAppear { Task { await loadLogs() } }
+        .navigationViewStyle(.stack)
     }
 
     private func loadLogs() async {
