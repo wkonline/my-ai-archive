@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - 'projects/cono_new/ios/ConoAftersales/**'
-      - '.github/workflows/cono-ios-native.yml'
+      - 'projects/cono_new/.github/workflows/cono-ios-native.yml'
   workflow_dispatch:
 
 permissions:

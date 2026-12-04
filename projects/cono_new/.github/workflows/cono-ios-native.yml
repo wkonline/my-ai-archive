@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'ios/ConoAftersales/**'
-      - '.github/workflows/cono-ios-native.yml'
+      - 'projects/cono_new/ios/ConoAftersales/**'
+      - 'projects/cono_new/.github/workflows/cono-ios-native.yml'
   release:
     types: [published]
   workflow_dispatch:
