@@ -2,58 +2,40 @@ import SwiftUI
 
 struct BusinessHubView: View {
     @EnvironmentObject private var auth: AuthStore
+    @State private var selection = "contract"
+
+    private var tabs: [ModuleTabItem] {
+        var result: [ModuleTabItem] = []
+        if auth.can("contract_list") { result.append(.init(id: "contract", title: "合同", icon: "doc.text", color: .blue)) }
+        if auth.can("collection_list") { result.append(.init(id: "collection", title: "回款", icon: "yensign.circle", color: .green)) }
+        if auth.can("invoice_list") { result.append(.init(id: "invoice", title: "发票", icon: "doc.plaintext", color: .orange)) }
+        return result
+    }
 
     var body: some View {
         NavigationView {
-            List {
-                Section("业务单据") {
-                    if auth.can("contract_list") {
-                        NavigationLink {
-                            ContractListView()
-                        } label: {
-                            BusinessModuleRow(
-                                icon: "doc.text",
-                                color: .blue,
-                                title: "合同管理",
-                                subtitle: "合同金额、回款与开票进度"
-                            )
+            VStack(spacing: 0) {
+                if !tabs.isEmpty {
+                    ModuleTabBar(items: tabs, selection: $selection)
+                    Group {
+                        switch selection {
+                        case "collection": CollectionListView()
+                        case "invoice": InvoiceListView()
+                        default: ContractListView()
                         }
                     }
-
-                    if auth.can("collection_list") {
-                        NavigationLink {
-                            CollectionListView()
-                        } label: {
-                            BusinessModuleRow(
-                                icon: "yensign.circle",
-                                color: .green,
-                                title: "回款登记",
-                                subtitle: "按客户和合同登记回款"
-                            )
-                        }
-                    }
-
-                    if auth.can("invoice_list") {
-                        NavigationLink {
-                            InvoiceListView()
-                        } label: {
-                            BusinessModuleRow(
-                                icon: "doc.plaintext",
-                                color: .orange,
-                                title: "发票登记",
-                                subtitle: "开票金额、发票号与开票人"
-                            )
-                        }
-                    }
-                }
-
-                if !auth.can("contract_list") && !auth.can("collection_list") && !auth.can("invoice_list") {
+                } else {
                     Text("当前账号没有业务单据模块的权限。")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .listStyle(.insetGrouped)
+            .onAppear {
+                if !tabs.contains(where: { $0.id == selection }) {
+                    selection = tabs.first?.id ?? ""
+                }
+            }
             .navigationTitle("业务")
         }
         .navigationViewStyle(.stack)

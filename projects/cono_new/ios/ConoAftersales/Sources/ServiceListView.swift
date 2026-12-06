@@ -6,7 +6,6 @@ struct ServiceListView: View {
 
     @State private var showFilters = false
     @State private var showForm = false
-    @State private var showSettings = false
     @State private var searchTask: Task<Void, Never>?
     @State private var exportURL: URL?
     @State private var showShare = false
@@ -86,23 +85,6 @@ struct ServiceListView: View {
                 await store.load()
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Menu {
-                        Button {
-                            showSettings = true
-                        } label: {
-                            Label("服务器设置", systemImage: "gear")
-                        }
-                        Button(role: .destructive) {
-                            auth.logout()
-                        } label: {
-                            Label("退出登录", systemImage: "power")
-                        }
-                    } label: {
-                        Image(systemName: "person.crop.circle")
-                    }
-                }
-
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 16) {
                         Button {
@@ -153,11 +135,6 @@ struct ServiceListView: View {
             }
             .sheet(isPresented: $showForm) {
                 ServiceFormView(mode: .create) {
-                    Task { await store.load() }
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView {
                     Task { await store.load() }
                 }
             }

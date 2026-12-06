@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>logFormatVersion</key>
+	<integer>13</integer>
+	<key>logs</key>
+	<dict>
+		<key>1542469C-4072-4A74-A020-7DF39B32C073</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>1542469C-4072-4A74-A020-7DF39B32C073.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>S</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>0</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>0</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>ConoChat project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>ConoChat</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>timeStartedRecording</key>
+			<real>818066758.70364594</real>
+			<key>timeStoppedRecording</key>
+			<real>818066760.19163597</real>
+			<key>title</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>uniqueIdentifier</key>
+			<string>1542469C-4072-4A74-A020-7DF39B32C073</string>
+		</dict>
+		<key>2477F88F-3288-4000-AE15-66A977BC8B41</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>2477F88F-3288-4000-AE15-66A977BC8B41.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>W</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>0</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>1</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>ConoChat project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>ConoChat</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>timeStartedRecording</key>
+			<real>818066886.34672296</real>
+			<key>timeStoppedRecording</key>
+			<real>818066886.74857998</real>
+			<key>title</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>uniqueIdentifier</key>
+			<string>2477F88F-3288-4000-AE15-66A977BC8B41</string>
+		</dict>
+		<key>A902349D-B9B1-43ED-8271-CFD8A3E07B7F</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>A902349D-B9B1-43ED-8271-CFD8A3E07B7F.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>W</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>0</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>1</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>ConoChat project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>ConoChat</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>timeStartedRecording</key>
+			<real>818066473.47790599</real>
+			<key>timeStoppedRecording</key>
+			<real>818066475.09441996</real>
+			<key>title</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>uniqueIdentifier</key>
+			<string>A902349D-B9B1-43ED-8271-CFD8A3E07B7F</string>
+		</dict>
+		<key>B40B01C0-9984-45B3-8E09-93F279DBC88F</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>B40B01C0-9984-45B3-8E09-93F279DBC88F.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>E</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>2</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>0</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>ConoChat project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>ConoChat</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>timeStartedRecording</key>
+			<real>818066464.37347102</real>
+			<key>timeStoppedRecording</key>
+			<real>818066467.19918597</real>
+			<key>title</key>
+			<string>Building project ConoChat with scheme ConoChat and configuration Release</string>
+			<key>uniqueIdentifier</key>
+			<string>B40B01C0-9984-45B3-8E09-93F279DBC88F</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

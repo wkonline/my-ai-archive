@@ -2,58 +2,40 @@ import SwiftUI
 
 struct ProductionHubView: View {
     @EnvironmentObject private var auth: AuthStore
+    @State private var selection = "plan"
+
+    private var tabs: [ModuleTabItem] {
+        var result: [ModuleTabItem] = []
+        if auth.can("plan_list") { result.append(.init(id: "plan", title: "生产计划", icon: "calendar", color: .blue)) }
+        if auth.can("task_list") { result.append(.init(id: "task", title: "任务单", icon: "paperplane", color: .orange)) }
+        if auth.can("delivery_list") { result.append(.init(id: "delivery", title: "发货", icon: "shippingbox", color: .green)) }
+        return result
+    }
 
     var body: some View {
         NavigationView {
-            List {
-                Section("生产交付") {
-                    if auth.can("plan_list") {
-                        NavigationLink {
-                            PlanListView()
-                        } label: {
-                            ProductionModuleRow(
-                                icon: "calendar",
-                                color: .blue,
-                                title: "生产计划",
-                                subtitle: "计划数量、交期、生产状态"
-                            )
+            VStack(spacing: 0) {
+                if !tabs.isEmpty {
+                    ModuleTabBar(items: tabs, selection: $selection)
+                    Group {
+                        switch selection {
+                        case "task": TaskListView()
+                        case "delivery": DeliveryListView()
+                        default: PlanListView()
                         }
                     }
-
-                    if auth.can("task_list") {
-                        NavigationLink {
-                            TaskListView()
-                        } label: {
-                            ProductionModuleRow(
-                                icon: "paperplane",
-                                color: .orange,
-                                title: "派任务单",
-                                subtitle: "按项目派单、负责人、下单数量"
-                            )
-                        }
-                    }
-
-                    if auth.can("delivery_list") {
-                        NavigationLink {
-                            DeliveryListView()
-                        } label: {
-                            ProductionModuleRow(
-                                icon: "shippingbox",
-                                color: .green,
-                                title: "发货信息",
-                                subtitle: "登记发货、收货信息、发货流水"
-                            )
-                        }
-                    }
-                }
-
-                if !auth.can("plan_list") && !auth.can("task_list") && !auth.can("delivery_list") {
+                } else {
                     Text("当前账号没有生产交付模块的权限。")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .listStyle(.insetGrouped)
+            .onAppear {
+                if !tabs.contains(where: { $0.id == selection }) {
+                    selection = tabs.first?.id ?? ""
+                }
+            }
             .navigationTitle("生产交付")
         }
         .navigationViewStyle(.stack)

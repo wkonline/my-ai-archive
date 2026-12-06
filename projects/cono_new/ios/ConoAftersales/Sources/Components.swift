@@ -1,5 +1,55 @@
 import SwiftUI
 
+struct ModuleTabItem: Identifiable {
+    let id: String
+    let title: String
+    let icon: String
+    let color: Color
+}
+
+/// A compact, scrollable secondary navigation bar used inside each main tab.
+struct ModuleTabBar: View {
+    let items: [ModuleTabItem]
+    @Binding var selection: String
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(items) { item in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                selection = item.id
+                            }
+                        } label: {
+                            Label(item.title, systemImage: item.icon)
+                                .font(.subheadline.weight(selection == item.id ? .semibold : .medium))
+                                .foregroundColor(selection == item.id ? .white : item.color)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 9)
+                                .background(selection == item.id ? item.color : item.color.opacity(0.1))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+            .onChange(of: selection) { value in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(value, anchor: .center)
+                }
+            }
+        }
+        .background(Color(.systemBackground))
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+    }
+}
+
 struct StatusBadge: View {
     let text: String
     let color: Color

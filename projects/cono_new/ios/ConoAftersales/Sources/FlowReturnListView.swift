@@ -25,11 +25,6 @@ struct FlowReturnListView: View {
             }
             .refreshable { await store.load() }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Menu {
-                        Button(role: .destructive) { auth.logout() } label: { Label("退出登录", systemImage: "power") }
-                    } label: { Image(systemName: "person.crop.circle") }
-                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     trailingActions
                 }
