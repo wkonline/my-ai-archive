@@ -14,6 +14,7 @@ namespace ConoAftersales;
 public sealed partial class MainWindow : Window
 {
     private const string DefaultUrl = "http://192.168.1.202:8001";
+    private bool _hasLoaded;
 
     public MainWindow()
     {
@@ -82,7 +83,10 @@ public sealed partial class MainWindow : Window
 
     private void OnNavigationStarting(WebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
-        LoadingPanel.Visibility = Visibility.Visible;
+        if (!_hasLoaded)
+        {
+            LoadingPanel.Visibility = Visibility.Visible;
+        }
         ErrorPanel.Visibility = Visibility.Collapsed;
     }
 
@@ -91,6 +95,7 @@ public sealed partial class MainWindow : Window
         LoadingPanel.Visibility = Visibility.Collapsed;
         if (args.IsSuccess)
         {
+            _hasLoaded = true;
             ErrorPanel.Visibility = Visibility.Collapsed;
         }
         else
