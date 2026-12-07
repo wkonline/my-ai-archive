@@ -42,6 +42,14 @@ final class AuthStore: ObservableObject {
         return permissions.contains(code)
     }
 
+    func canAny(_ codes: [String]) -> Bool {
+        guard let user else { return false }
+        if user.role == "admin" {
+            return true
+        }
+        return codes.contains { permissions.contains($0) }
+    }
+
     func login(username: String, password: String, captchaKey: String, captchaCode: String) async {
         errorMessage = nil
         do {

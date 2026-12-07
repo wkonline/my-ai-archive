@@ -48,10 +48,33 @@ struct ProfileView: View {
                 }
 
                 Section("账号") {
+                    NavigationLink("修改资料") {
+                        ProfileEditView()
+                    }
+                    NavigationLink("修改密码") {
+                        PasswordChangeView()
+                    }
                     Button(role: .destructive) {
                         auth.logout()
                     } label: {
                         Text("退出登录")
+                    }
+                }
+
+                ForEach(AdminCategory.allCases) { category in
+                    let modules = AdminModule.allCases.filter {
+                        $0.category == category && $0.isVisible(auth)
+                    }
+                    if !modules.isEmpty {
+                        Section(category.rawValue) {
+                            ForEach(modules) { module in
+                                NavigationLink {
+                                    AdminListView(module: module)
+                                } label: {
+                                    Label(module.title, systemImage: module.icon)
+                                }
+                            }
+                        }
                     }
                 }
 

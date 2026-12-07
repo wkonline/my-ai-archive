@@ -366,5 +366,11 @@ def warehouse_delete(request):
   （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
   避免依赖售后权限接口。
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
-- 版本：1.5.1（Build 7），Release `ios-native-v5.1`；升级时同步 `project.yml` 的
+- 我的页面新增「更多功能」：客户、产品分类、产品、仓库、产品铭牌、资料上传、
+  合同产品、部门、用户、权限、公告、操作日志、账号密码、应收应付、公司信息、
+  系统设置、数据备份；通用实现见 `AdminModels.swift` / `AdminStore.swift` /
+  `AdminListView.swift`，按 `permissionCodes` 控制入口。
+- 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile-options/`、
+  `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
+- 版本：1.6.0（Build 8），Release `ios-native-v6`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。

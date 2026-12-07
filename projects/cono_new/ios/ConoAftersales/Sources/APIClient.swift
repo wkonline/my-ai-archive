@@ -863,4 +863,19 @@ final class APIClient {
         return try await dataRequest(path: "flow-return/export/", query: query)
     }
 
+    func adminJSON(path: String, query: [URLQueryItem] = []) async throws -> Any {
+        let data = try await dataRequest(path: path, query: query)
+        do {
+            return try JSONSerialization.jsonObject(with: data, options: [])
+        } catch {
+            throw APIError.decoding(error.localizedDescription)
+        }
+    }
+
+    func adminSend(path: String, method: String, payload: [String: Any]) async throws -> Any {
+        let body = try JSONSerialization.data(withJSONObject: payload, options: [])
+        let data = try await dataRequest(path: path, method: method, body: body)
+        if data.isEmpty { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data, options: [])) ?? [:]
+    }
 }
