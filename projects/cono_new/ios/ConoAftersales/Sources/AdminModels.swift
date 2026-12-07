@@ -115,6 +115,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    @MainActor
     func isVisible(_ auth: AuthStore) -> Bool {
         permissionCodes.isEmpty || permissionCodes.contains { auth.can($0) }
     }
