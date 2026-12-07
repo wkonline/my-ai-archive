@@ -418,11 +418,13 @@ def warehouse_delete(request):
 
 ## Windows 客户端（`windows/ConoAftersales`）
 
-- 原生 **WinUI 3**（Windows App SDK 1.8.x）+ .NET 8，目标 `net8.0-windows10.0.19041.0`，
-  非打包（`WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`），版本 1.7.0，与 iOS 对齐。
-- 结构：`Services/`（`ApiClient`、`TokenStore`、`SettingsStore`、`NavigationService`、`AppInfo`）、
-  `Models/`、`Modules/ModuleCatalog.cs`、`Views/`（登录 / 壳 / 首页 / 我的 / 模块列表 / 模块表单 /
-  公司 / 系统设置 / 备份 / 资料 / 密码 / 统计）。
+- **WinUI 3 + WebView2 桌面壳**（Windows App SDK 1.8.x）+ .NET 8，目标 `net8.0-windows10.0.19041.0`，
+  非打包（`WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`），版本 1.7.0（文件版本 1.7.0.24），
+  与 iOS 对齐。`MainWindow` 加载 NAS 前端 `http://192.168.1.202:8001`，不再走原生页面。
+- 结构：`MainWindow`（WebView2 壳：加载中/失败重试、站内新窗口留在应用内、外链走系统浏览器）、
+  `Services/`、`Models/`、`Modules/ModuleCatalog.cs`；`Views/` 下的原生页面保留但当前壳不再使用。
+- WebView2 使用默认用户数据目录，登录态会保留；
+  Inno Setup 会检测 WebView2 运行时，缺失时提示打开微软下载页。
 - 构建：`.github/workflows/cono-windows.yml` 在 `windows-latest` 上
   `dotnet publish -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true`，
   再用 Inno Setup 打包成 `projects/cono_new/windows/dist/ConoAftersales-Setup-1.7.0.exe`，

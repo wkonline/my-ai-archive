@@ -44,12 +44,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ConoAftersales",
-                "WebView2");
-            var environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
-            await WebView.EnsureCoreWebView2Async(environment);
+            await WebView.EnsureCoreWebView2Async();
             WebView.CoreWebView2.Navigate(DefaultUrl);
         }
         catch (Exception ex)
