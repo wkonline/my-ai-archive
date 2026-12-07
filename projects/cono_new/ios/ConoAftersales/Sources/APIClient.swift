@@ -70,7 +70,10 @@ final class APIClient {
     }
 
     private func makeURL(path: String, query: [URLQueryItem]) throws -> URL {
-        var url = try baseURL().appendingPathComponent(path)
+        // URLSession drops Authorization on redirects (even same-origin), and Django's
+        // APPEND_SLASH 301s paths without a trailing slash, so normalize it here.
+        let normalizedPath = path.hasSuffix("/") ? path : path + "/"
+        var url = try baseURL().appendingPathComponent(normalizedPath)
         if !query.isEmpty {
             var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
             components?.queryItems = query

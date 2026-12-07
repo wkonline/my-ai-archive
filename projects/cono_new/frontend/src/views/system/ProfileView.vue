@@ -144,7 +144,7 @@ const goPage = (path) => router.push(path)
 
 const fetchProfile = async () => {
   try {
-    const data = await request.get('/user/me')
+    const data = await request.get('/user/me/')
     if (data) {
       localStorage.setItem('user_info', JSON.stringify(data))
     }

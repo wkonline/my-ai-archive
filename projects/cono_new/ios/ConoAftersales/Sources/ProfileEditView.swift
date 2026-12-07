@@ -80,7 +80,7 @@ struct ProfileEditView: View {
         isLoading = true
         defer { isLoading = false }
 
-        if let json = try? await APIClient.shared.adminJSON(path: "user/me"),
+        if let json = try? await APIClient.shared.adminJSON(path: "user/me/"),
            let me = json as? [String: Any] {
             username = me["username"] as? String ?? ""
             gender = me["gender"] as? Int ?? 0

@@ -69,7 +69,7 @@ const rules = {
 const fetchData = async () => {
   // 选项走 /user/profile-options/：本人操作，不要求部门管理权限
   const [me, options] = await Promise.all([
-    request.get('/user/me').catch(() => null),
+    request.get('/user/me/').catch(() => null),
     request.get('/user/profile-options/').catch(() => null),
   ])
   departments.value = options?.departments || []
@@ -103,7 +103,7 @@ const handleSave = async () => {
       department: Number(form.department) || undefined,
     })
     ElMessage.success('个人资料修改成功')
-    const fresh = await request.get('/user/me')
+    const fresh = await request.get('/user/me/')
     if (fresh) localStorage.setItem('user_info', JSON.stringify(fresh))
     router.push('/user/me')
   } catch (e) {

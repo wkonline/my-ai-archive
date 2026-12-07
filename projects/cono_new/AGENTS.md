@@ -391,10 +391,13 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
-- 版本：1.6.10（Build 18），Release `ios-native-v6.10`；升级时同步 `project.yml` 的
+- 版本：1.6.11（Build 19），Release `ios-native-v6.11`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.6.10 的 IPA SHA256：`ce8a43c1fca45c708726350a1700ba0b596ed1106d6e694588ea59f1d9ebfc8e`。
-- 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.6.10」。
+- 1.6.11 的 IPA SHA256：构建后填入。
+- 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.6.11」。
+- 所有 API 路径必须带结尾 `/`：Django 的 `APPEND_SLASH` 会把 `/user/me` 301 到 `/user/me/`，
+  而 `URLSession` 在重定向时会丢掉 `Authorization` 头，导致 401 → 全局登出（「我的 → 修改资料」
+  会直接跳回登录页）。`APIClient.makeURL` 已统一补 `/`，新增路径也不要省略。
 
 ## Android 客户端（`android/ConoAftersales`）
 
