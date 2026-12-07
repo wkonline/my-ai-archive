@@ -414,12 +414,13 @@ def warehouse_delete(request):
   cd projects/cono_new/android/ConoAftersales
   JAVA_HOME=/path/to/jdk17 ANDROID_HOME=/path/to/android-sdk ./gradlew :app:assembleRelease
   ```
-- 签名：release 复用 debug keystore（`signingConfig = signingConfigs.getByName("debug")`），
-  CI 用 `actions/cache` 缓存 `~/.android/debug.keystore`，保证后续版本同一签名；
-  缓存丢失会导致签名变化，需要卸载重装。
+- 签名：release 复用 debug keystore（`signingConfig = signingConfigs.getByName("debug")`）。
+  CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
+  `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
+  同一签名；缓存丢失会导致签名变化，需要卸载重装。
 - 版本：1.0.0（versionCode 1），Release `android-v1.0.0`，资产
-  `ConoAftersales-1.0.0-build1.apk`（4,751,433 B，SHA256
-  `52c60008d84a240f5ef7ba6a0f097d14b07f21f959466b1f92e843885555a521`）。
+  `ConoAftersales-1.0.0-build1.apk`（4,751,669 B，SHA256
+  `66fe548b4ee4af1692eb2a96980d208812ca1b0b69de0f3348b436b44fc5bec6`）。
   升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
   workflow 里的 APK 文件名。
 - 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
