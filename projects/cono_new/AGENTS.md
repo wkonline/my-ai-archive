@@ -343,9 +343,12 @@ def warehouse_delete(request):
 - 纯 SwiftUI 原生应用，不是 WebView 壳；XcodeGen 生成工程（`project.yml`）。
   最低 iOS 15.0，Bundle ID `com.cono.aftersales`，显示名「科诺」。
 - 云端构建：`.github/workflows/cono-ios-native.yml` 产出**无签名 IPA**；
-  `.github/workflows/cono-ios-smoke.yml` 在模拟器启动并截图。推送到 `main`
+  `.github/workflows/cono-ios-native-smoke.yml` 在模拟器启动并截图。推送到 `main`
   或 `ios/ConoAftersales/**` 会触发，tag `ios-native-v*` 也会触发。
-- 安装：iPhone Safari 下载 IPA → 分享 → TrollStore 安装。
+- 安装：iPhone Safari 下载 IPA → 分享 → TrollStore 安装。可用安装包有两处：
+  GitHub Release 的 `ConoAftersales.ipa`，以及仓库内
+  `ios/build/ConoAftersales-<版本>-build<构建号>.ipa`（随 Release 一起更新，
+  避免仓库里留旧包导致装回老版本）。
 - 底部导航固定五项：**业务 / 生产 / 售后 / 统计 / 我的**（`MainTabView.swift`）。
 - 业务模块（`BusinessHubView.swift`）：
   - 合同管理：`ContractListView` / `ContractRecordView` / `ContractFormView`，
@@ -383,4 +386,5 @@ def warehouse_delete(request):
 - 基础资料补公司信息、客户联系人；组织与权限补用户身份证号/入职时间、角色权限数/菜单数。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，源图会统一缩放为 1024×1024 RGB，并填平圆角外的白边，避免 Xcode 忽略非 1024 尺寸或白角露出。
 - 版本：1.6.5（Build 13），Release `ios-native-v6.5`；升级时同步 `project.yml` 的
-  `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。
+  `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
+- 1.6.5 的 IPA SHA256：`61cfd1efc681a4534c407f4eb6787177408dfe30b1f65721522ea005217aa94d`。
