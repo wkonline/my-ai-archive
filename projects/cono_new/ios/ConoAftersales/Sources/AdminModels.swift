@@ -7,6 +7,15 @@ enum AdminCategory: String, CaseIterable, Identifiable {
     case system = "系统设置"
 
     var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .business: return "briefcase"
+        case .production: return "hammer"
+        case .basic: return "square.grid.2x2"
+        case .system: return "gearshape.2"
+        }
+    }
 }
 
 struct AdminColumn {
@@ -320,6 +329,12 @@ struct AdminRecord: Identifiable {
 
     func string(_ key: String) -> String {
         AdminValueFormatter.string(values[key])
+    }
+
+    var apiID: String? {
+        if let id = values["id"] { return String(describing: id) }
+        if let key = values["key"] as? String { return key }
+        return nil
     }
 }
 

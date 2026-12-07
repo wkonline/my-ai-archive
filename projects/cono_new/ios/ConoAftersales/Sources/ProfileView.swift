@@ -9,90 +9,108 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationView {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.blue.opacity(0.12))
-                                .frame(width: 52, height: 52)
-                            Text(initial)
-                                .font(.title3)
-                                .fontWeight(.semibold)
-                                .foregroundColor(.blue)
+            ScrollView {
+                VStack(spacing: 16) {
+                    ProfileHeaderCard(
+                        name: displayName,
+                        role: auth.user?.roleDisplay ?? auth.user?.role ?? "",
+                        department: "",
+                        server: serverRoot
+                    )
+
+                    SectionCard("账号", icon: "person.crop.circle") {
+                        VStack(spacing: 0) {
+                            NavigationLink {
+                                ProfileEditView()
+                            } label: {
+                                ModuleLinkRow(title: "修改资料", icon: "square.and.pencil", tint: .blue)
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().padding(.leading, 46)
+
+                            NavigationLink {
+                                PasswordChangeView()
+                            } label: {
+                                ModuleLinkRow(title: "修改密码", icon: "lock.rotation", tint: .orange)
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().padding(.leading, 46)
+
+                            Button {
+                                editingServer = serverRoot
+                                showSettings = true
+                            } label: {
+                                ModuleLinkRow(title: "服务器地址", icon: "network", tint: .gray)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(auth.user?.name ?? auth.user?.username ?? "未登录")
-                                .font(.headline)
-                            Text(auth.user?.roleDisplay ?? auth.user?.role ?? "")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                    }
+
+                    ForEach(AdminCategory.allCases) { category in
+                        let modules = AdminModule.allCases.filter {
+                            $0 != .contractProduct && $0.category == category && $0.isVisible(auth)
                         }
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Section("服务器") {
-                    HStack {
-                        Text("地址")
-                        Spacer()
-                        Text(serverRoot)
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                    }
-                    Button("修改服务器地址") {
-                        editingServer = serverRoot
-                        showSettings = true
-                    }
-                }
-
-                Section("账号") {
-                    NavigationLink("修改资料") {
-                        ProfileEditView()
-                    }
-                    NavigationLink("修改密码") {
-                        PasswordChangeView()
-                    }
-                    Button(role: .destructive) {
-                        auth.logout()
-                    } label: {
-                        Text("退出登录")
-                    }
-                }
-
-                ForEach(AdminCategory.allCases) { category in
-                    let modules = AdminModule.allCases.filter {
-                        $0 != .contractProduct && $0.category == category && $0.isVisible(auth)
-                    }
-                    if !modules.isEmpty {
-                        Section(category.rawValue) {
-                            ForEach(modules) { module in
-                                NavigationLink {
-                                    AdminListView(module: module)
-                                } label: {
-                                    Label(module.title, systemImage: module.icon)
+                        if !modules.isEmpty {
+                            SectionCard(category.rawValue, icon: category.icon) {
+                                LazyVGrid(
+                                    columns: [
+                                        GridItem(.flexible(), spacing: 12),
+                                        GridItem(.flexible(), spacing: 12)
+                                    ],
+                                    spacing: 12
+                                ) {
+                                    ForEach(modules) { module in
+                                        NavigationLink {
+                                            AdminListView(module: module)
+                                        } label: {
+                                            ModuleTile(module: module)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                Section("关于") {
-                    HStack {
-                        Text("App")
-                        Spacer()
-                        Text("科诺")
-                            .foregroundColor(.secondary)
+                    SectionCard("关于", icon: "info.circle") {
+                        VStack(spacing: 10) {
+                            HStack {
+                                Text("App")
+                                Spacer()
+                                Text("科诺")
+                                    .foregroundColor(.secondary)
+                            }
+                            Divider()
+                            HStack {
+                                Text("版本")
+                                Spacer()
+                                Text(version)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .font(.subheadline)
                     }
-                    HStack {
-                        Text("版本")
-                        Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
-                            .foregroundColor(.secondary)
+
+                    Button(role: .destructive) {
+                        auth.logout()
+                    } label: {
+                        HStack {
+                            Spacer()
+                            Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                        }
+                        .padding(.vertical, 14)
+                        .background(Color(.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
             }
+            .background(AppTheme.page.ignoresSafeArea())
             .navigationTitle("我的")
             .sheet(isPresented: $showSettings) {
                 SettingsView {
@@ -105,8 +123,11 @@ struct ProfileView: View {
         .navigationViewStyle(.stack)
     }
 
-    private var initial: String {
-        let name = auth.user?.name ?? auth.user?.username ?? "U"
-        return String(name.prefix(1))
+    private var displayName: String {
+        auth.user?.name ?? auth.user?.username ?? "未登录"
+    }
+
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 }

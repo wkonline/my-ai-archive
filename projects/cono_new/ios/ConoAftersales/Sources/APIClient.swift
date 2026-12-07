@@ -879,6 +879,23 @@ final class APIClient {
         }
     }
 
+    func adminList(path: String, pageSize: Int = 200) async throws -> [[String: Any]] {
+        let json = try await adminJSON(
+            path: path,
+            query: [URLQueryItem(name: "page_size", value: String(pageSize))]
+        )
+        if let list = json as? [[String: Any]] { return list }
+        if let dict = json as? [String: Any],
+           let results = dict["results"] as? [[String: Any]] {
+            return results
+        }
+        return []
+    }
+
+    func adminDelete(path: String) async throws {
+        _ = try await dataRequest(path: path, method: "DELETE")
+    }
+
     func adminSend(path: String, method: String, payload: [String: Any]) async throws -> Any {
         let body = try JSONSerialization.data(withJSONObject: payload, options: [])
         let data = try await dataRequest(path: path, method: method, body: body)

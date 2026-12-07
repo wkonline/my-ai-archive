@@ -28,5 +28,6 @@ struct MainTabView: View {
                     Label("我的", systemImage: "person.crop.circle")
                 }
         }
+        .tint(AppTheme.accent)
     }
 }
