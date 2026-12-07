@@ -375,5 +375,6 @@ def warehouse_delete(request):
 - 统计页顶部取消客户数；新增「业务员销售占比」本年度 TOP5 卡片，数据来自
   `home/` 的 `charts.saler_pie_labels` / `saler_pie_values`。
 - 「合同产品展示」已从我的页面移到业务顶部标签，与合同、回款、发票同级。
-- 版本：1.6.1（Build 9），Release `ios-native-v6.1`；升级时同步 `project.yml` 的
+- 业务员销售占比使用 SwiftUI `Canvas` 绘制真实饼图，再配 TOP5 图例与金额。
+- 版本：1.6.2（Build 10），Release `ios-native-v6.2`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。

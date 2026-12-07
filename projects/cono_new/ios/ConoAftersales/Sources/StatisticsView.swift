@@ -195,6 +195,12 @@ struct StatisticsView: View {
         let labels = charts.salerPieLabels ?? []
         let values = charts.salerPieValues ?? []
         let total = values.reduce(0, +)
+        let slices = labels.enumerated().map { index, label in
+            SharePieSlice(
+                value: index < values.count ? values[index] : 0,
+                color: palette[index % palette.count]
+            )
+        }
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
@@ -214,6 +220,10 @@ struct StatisticsView: View {
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
+                SharePieChart(slices: slices, total: total)
+                    .frame(height: 170)
+                    .padding(.vertical, 4)
+
                 VStack(spacing: 10) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
                         let value = index < values.count ? values[index] : 0
@@ -273,6 +283,42 @@ struct StatisticsView: View {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+}
+
+private struct SharePieSlice {
+    let value: Double
+    let color: Color
+}
+
+private struct SharePieChart: View {
+    let slices: [SharePieSlice]
+    let total: Double
+
+    var body: some View {
+        Canvas { context, size in
+            guard total > 0 else { return }
+            let radius = min(size.width, size.height) / 2
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            var startDegrees = -90.0
+
+            for slice in slices where slice.value > 0 {
+                let sweep = slice.value / total * 360
+                var path = Path()
+                path.move(to: center)
+                path.addArc(
+                    center: center,
+                    radius: radius,
+                    startAngle: .degrees(startDegrees),
+                    endAngle: .degrees(startDegrees + sweep),
+                    clockwise: false
+                )
+                path.closeSubpath()
+                context.fill(path, with: .color(slice.color))
+                startDegrees += sweep
+            }
+        }
+        .accessibilityLabel("销售占比饼状图")
     }
 }
 
