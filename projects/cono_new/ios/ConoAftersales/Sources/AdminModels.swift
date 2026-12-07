@@ -1,9 +1,9 @@
 import Foundation
 
 enum AdminCategory: String, CaseIterable, Identifiable {
+    case basic = "基础资料"
     case business = "业务单据"
     case production = "生产交付"
-    case basic = "基础资料"
     case system = "系统设置"
 
     var id: String { rawValue }
