@@ -391,9 +391,10 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
-- 版本：1.6.9（Build 17），Release `ios-native-v6.9`；升级时同步 `project.yml` 的
+- 版本：1.6.10（Build 18），Release `ios-native-v6.10`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.6.9 的 IPA SHA256：`3b0d90a25cf2771bdbf39c50db7878369ce4b21eaf0f8d05fc41f3df2af4282f`。
+- 1.6.10 的 IPA SHA256：`ce8a43c1fca45c708726350a1700ba0b596ed1106d6e694588ea59f1d9ebfc8e`。
+- 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.6.10」。
 
 ## Android 客户端（`android/ConoAftersales`）
 
@@ -412,6 +413,9 @@ def warehouse_delete(request):
   `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；
   API 26+ 用 `mipmap-anydpi-v26/ic_launcher.xml` 自适应图标（蓝底 + 白 logo）。
   换 Logo 后重新生成即可，源图仍要求 1024×1024。
+- 桌面显示名带版本号：`app/build.gradle.kts` 的
+  `manifestPlaceholders["appName"] = "科诺 $versionName"`，`AndroidManifest.xml`
+  用 `android:label="${appName}"`；工具栏标题仍是「科诺」。
 - 构建：`.github/workflows/cono-android.yml` 在 `ubuntu-latest` 上用 JDK 17 +
   预装 Android SDK 跑 `./gradlew :app:assembleRelease`，产物
   `app/build/outputs/apk/release/app-release.apk`，上传 artifact
@@ -424,9 +428,9 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.0.1（versionCode 2），Release `android-v1.0.1`，资产
-  `ConoAftersales-1.0.1-build2.apk`（4,751,613 B，SHA256
-  `eaef11df95bf7f7b8fcd9a373faf4be280f49a81091ce858e54504eae3ffaae2`）。
+- 版本：1.0.2（versionCode 3），Release `android-v1.0.2`，资产
+  `ConoAftersales-1.0.2-build3.apk`（4,751,629 B，SHA256
+  `ab041744c221657628cbfb78100aa08b775414f9acc75906795c5eb62500a731`）。
   升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
   workflow 里的 APK 文件名。
 - 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
