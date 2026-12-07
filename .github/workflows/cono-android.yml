@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'projects/cono_new/android/**'
+      - '!projects/cono_new/android/build/**'
       - '.github/workflows/cono-android.yml'
   workflow_dispatch:
 

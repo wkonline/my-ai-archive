@@ -433,5 +433,8 @@ def warehouse_delete(request):
   `ab041744c221657628cbfb78100aa08b775414f9acc75906795c5eb62500a731`）。
   升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
   workflow 里的 APK 文件名。
+- 安装包有两处：GitHub Release 的 `ConoAftersales-1.0.2-build3.apk`，以及仓库内
+  `android/build/ConoAftersales-<版本>-build<构建号>.apk`（随 Release 更新，只留最新包，
+  避免仓库里留旧包导致装回旧版本，和 iOS 的 `ios/build` 一致）。
 - 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
   （`AppLayout.vue` ≤768px 的抽屉侧栏）直接生效。若以后要原生页面，按模块逐步替换。
