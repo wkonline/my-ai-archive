@@ -374,10 +374,12 @@ def warehouse_delete(request):
   `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
 - 统计页顶部取消客户数；新增「业务员销售占比」本年度 TOP5 卡片，数据来自
   `home/` 的 `charts.saler_pie_labels` / `saler_pie_values`。
-- 「合同产品展示」已从我的页面移到业务顶部标签，与合同管理、合同产品、回款管理、发票管理同级。
-- 业务员销售占比使用 SwiftUI `Canvas` 绘制真实饼图，再配 TOP5 图例与金额。
+- 「合同产品展示」已从我的页面移到业务顶部标签，与合同管理、回款管理、发票管理同级。
+- 业务员销售占比使用 SwiftUI `Canvas` 绘制真实饼图，再配图例与金额。
 - 合同产品列表只展示合同号、客户名称、产品名称、产品型号、数量、单价、金额。
 - 业务顶部标签为合同管理、合同产品、回款管理、发票管理；合同管理不再显示统计卡片。
-- 业务员销售饼图标题使用后端 `year`，显示为「YYYY年度业务员销售业绩占比」。
-- 版本：1.6.3（Build 11），Release `ios-native-v6.3`；升级时同步 `project.yml` 的
+- 生产顶部标签为生产计划、派任务单、发货管理。
+- 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
+- 基础资料补公司信息、客户联系人；组织与权限补用户身份证号/入职时间、角色权限数/菜单数。
+- 版本：1.6.4（Build 12），Release `ios-native-v6.4`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。

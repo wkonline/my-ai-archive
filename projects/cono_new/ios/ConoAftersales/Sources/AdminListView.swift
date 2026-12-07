@@ -82,7 +82,7 @@ struct AdminListView: View {
                 .lineLimit(1)
 
             let subtitle = module.columns.dropFirst().compactMap { column -> String? in
-                let value = record.string(column.key)
+                let value = displayValue(record, column: column)
                 guard value != "-" else { return nil }
                 return "\(column.title)：\(value)"
             }.joined(separator: "  ")
@@ -95,6 +95,17 @@ struct AdminListView: View {
             }
         }
         .padding(.vertical, 3)
+    }
+
+    private func displayValue(_ record: AdminRecord, column: AdminColumn) -> String {
+        let raw = record.values[column.key]
+        if column.key == "permissions", let list = raw as? [Any] {
+            return "\(list.count) 项"
+        }
+        if column.key == "menus", let list = raw as? [Any] {
+            return "\(list.count) 个栏目"
+        }
+        return AdminValueFormatter.string(raw)
     }
 
     private func primaryText(_ record: AdminRecord) -> String {

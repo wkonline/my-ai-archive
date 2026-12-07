@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StatisticsView: View {
     @State private var dashboard: HomeDashboard?
+    @State private var contractCharts: ContractCharts?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -42,7 +43,7 @@ struct StatisticsView: View {
 
                         annualCard(dashboard.charts)
                         customerShareCard(dashboard.charts)
-                        salerShareCard(dashboard.charts, year: dashboard.year)
+                        salerShareCard(contractCharts, fallbackYear: dashboard.year)
                     } else {
                         Text(errorMessage ?? "暂无统计数据")
                             .foregroundColor(.secondary)
@@ -191,14 +192,15 @@ struct StatisticsView: View {
     }
 
     @ViewBuilder
-    private func salerShareCard(_ charts: HomeCharts, year: Int?) -> some View {
-        let displayYear = year ?? Calendar.current.component(.year, from: Date())
-        let labels = charts.salerPieLabels ?? []
-        let values = charts.salerPieValues ?? []
+    private func salerShareCard(_ charts: ContractCharts?, fallbackYear: Int?) -> some View {
+        let displayYear = charts?.year ?? fallbackYear ?? Calendar.current.component(.year, from: Date())
+        let points = charts?.salesman ?? []
+        let labels = points.map(\.name)
+        let values = points.map(\.value)
         let total = values.reduce(0, +)
-        let slices = labels.enumerated().map { index, label in
+        let slices = values.enumerated().map { index, value in
             SharePieSlice(
-                value: index < values.count ? values[index] : 0,
+                value: value,
                 color: palette[index % palette.count]
             )
         }
@@ -211,7 +213,7 @@ struct StatisticsView: View {
                     .font(.headline)
                     .lineLimit(2)
                 Spacer()
-                Text("TOP5")
+                Text("占比")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -280,6 +282,7 @@ struct StatisticsView: View {
         isLoading = true
         do {
             dashboard = try await APIClient.shared.homeDashboard()
+            contractCharts = try? await APIClient.shared.contractCharts()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

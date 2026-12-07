@@ -613,6 +613,10 @@ final class APIClient {
         try await rawExecute(path: "contract/stats/")
     }
 
+    func contractCharts() async throws -> ContractCharts {
+        try await rawExecute(path: "contract/charts/")
+    }
+
     func contractProducts(contractID: Int) async throws -> [ContractProductRecord] {
         let response: Paginated<ContractProductRecord> = try await rawExecute(
             path: "contract-product/",

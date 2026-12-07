@@ -82,13 +82,13 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
     var category: AdminCategory {
         switch self {
         case .customer, .productCategory, .product, .warehouse, .productLabel,
-             .contractFile, .contractProduct:
+             .contractFile, .contractProduct, .company:
             return .basic
         case .department, .user, .role:
             return .organization
         case .announcement, .log, .accountVault:
             return .office
-        case .accounts, .company, .systemSetting, .backup:
+        case .accounts, .systemSetting, .backup:
             return .system
         }
     }
@@ -175,6 +175,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         switch self {
         case .customer:
             return [.init(key: "company_name", title: "客户名称"),
+                    .init(key: "contacts", title: "联系人"),
                     .init(key: "phone", title: "电话"),
                     .init(key: "address", title: "地址"),
                     .init(key: "saler_name", title: "业务经理")]
@@ -213,13 +214,16 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .user:
             return [.init(key: "username", title: "姓名"),
                     .init(key: "gender_display", title: "性别"),
+                    .init(key: "id_number", title: "身份证号"),
                     .init(key: "phone", title: "手机"),
                     .init(key: "department_name", title: "所属部门"),
-                    .init(key: "role_display", title: "角色")]
+                    .init(key: "role_display", title: "角色"),
+                    .init(key: "create_date", title: "入职时间")]
         case .role:
             return [.init(key: "key", title: "角色标识"),
                     .init(key: "name", title: "角色名称"),
-                    .init(key: "builtin", title: "内置")]
+                    .init(key: "permissions", title: "权限数"),
+                    .init(key: "menus", title: "菜单数")]
         case .announcement:
             return [.init(key: "kind_display", title: "类型"),
                     .init(key: "title", title: "标题"),

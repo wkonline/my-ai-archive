@@ -496,6 +496,16 @@ struct InvoiceFilters: Equatable {
     }
 }
 
+struct ContractCharts: Decodable {
+    let year: Int?
+    let salesman: [ChartPoint]?
+}
+
+struct ChartPoint: Decodable {
+    let name: String
+    let value: Double
+}
+
 struct HomeDashboard: Decodable {
     let charts: HomeCharts
     let metrics: HomeMetrics?
