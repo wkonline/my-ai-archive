@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">科诺</string>
+    <string name="settings">服务器设置</string>
+    <string name="server_url">服务器地址</string>
+    <string name="save_reload">保存并重新加载</string>
+    <string name="cancel">取消</string>
+    <string name="reload">刷新</string>
+    <string name="hint_url">http://192.168.1.202:8001/</string>
+    <string name="lan_hint">手机需要和服务器在同一局域网。保存后会自动重新加载。</string>
+</resources>
