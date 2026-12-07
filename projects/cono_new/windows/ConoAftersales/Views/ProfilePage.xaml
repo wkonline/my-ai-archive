@@ -1,0 +1,81 @@
+<Page
+    x:Class="ConoAftersales.Views.ProfilePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:ConoAftersales.Models">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="28" Spacing="20" MaxWidth="1100" HorizontalAlignment="Left">
+            <Border Padding="22"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="16">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="NameText" FontSize="26" FontWeight="Bold" />
+                    <TextBlock x:Name="RoleText" FontSize="13" Foreground="Gray" />
+                    <TextBlock x:Name="ServerText" FontSize="12" Foreground="Gray" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="账号" FontSize="18" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Content="修改资料" Click="EditProfile_Click" />
+                    <Button Content="修改密码" Click="ChangePassword_Click" />
+                    <Button Content="服务器设置" Click="Server_Click" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="基础资料" FontSize="18" FontWeight="SemiBold" />
+                <GridView x:Name="BasicGrid" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Module_ItemClick">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="models:ModuleDefinition">
+                            <Border Width="220" Height="96" Padding="14"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="12">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="22"
+                                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{x:Bind Title}" FontSize="15" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="系统设置" FontSize="18" FontWeight="SemiBold" />
+                <GridView x:Name="SystemGrid" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Module_ItemClick">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="models:ModuleDefinition">
+                            <Border Width="220" Height="96" Padding="14"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="12">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="22"
+                                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{x:Bind Title}" FontSize="15" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </StackPanel>
+
+            <Button Content="退出登录" Foreground="#C42B1C" Click="Logout_Click" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

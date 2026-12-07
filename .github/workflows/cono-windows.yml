@@ -1,0 +1,50 @@
+name: Build Cono Windows
+
+on:
+  push:
+    paths:
+      - 'projects/cono_new/windows/**'
+      - '.github/workflows/cono-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: projects/cono_new/windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore ConoAftersales/ConoAftersales.csproj
+
+      - name: Publish
+        run: >
+          dotnet publish ConoAftersales/ConoAftersales.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:WindowsAppSDKSelfContained=true
+          -p:PublishSingleFile=false
+          -o ConoAftersales/bin/publish
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "installer\ConoAftersales.iss"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConoAftersales-windows
+          path: projects/cono_new/windows/dist/ConoAftersales-Setup-*.exe
+          if-no-files-found: error
