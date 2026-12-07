@@ -354,15 +354,17 @@ def warehouse_delete(request):
     `collection/customers/`、`collection/contracts/`、`collection/export/`。
   - 发票登记：`InvoiceListView` / `InvoiceFormView`，接口 `invoice/`、
     `invoice/customers/`、`invoice/contracts/`。
-- 售后模块（`ServiceHubView.swift`）合并原来的售后服务、维修记录、售后返件；
-  这三个页面已去掉自己的 `NavigationView`，由 Hub 提供外层导航。
+- 售后模块（`ServiceHubView.swift`）顶部标签切换售后服务、维修记录、售后返件，
+  以及售后流转的产品档案、寄出登记、返回登记；各页面去掉自己的
+  `NavigationView`，由 Hub 提供外层导航。
 - 统计（`StatisticsView.swift`）读取 `home/` 的 `charts` 与 `metrics`：
-  企业年度业绩柱状图、客户销售占比；需要 `chart_*` 权限才有数据。
+  顶部四项为本年度合同额、本季度回款金额、本月发货件数、客户数；下方为
+  企业年度业绩柱状图、客户销售占比；图表需要 `chart_*` 权限才有数据。
 - 金额字段：DRF Decimal 默认序列化为字符串，`BusinessModels.swift` 的
   `decodeFlexibleDouble` 同时接受数字和字符串；新增金额模型不要直接 `Double` 解码。
 - 客户选择器 `CustomerPickerSource` 支持 `.business`（全量客户）、`.collection`
   （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
   避免依赖售后权限接口。
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
-- 版本：1.4.1（Build 5），Release `ios-native-v4.1`；升级时同步 `project.yml` 的
+- 版本：1.5.1（Build 7），Release `ios-native-v5.1`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。

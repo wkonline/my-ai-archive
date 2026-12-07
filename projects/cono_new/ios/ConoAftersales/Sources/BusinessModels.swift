@@ -518,11 +518,15 @@ struct HomeCharts: Decodable {
 struct HomeMetrics: Decodable {
     let yearContractAmount: Double
     let yearContractCount: Int
+    let quarterCollectionAmount: Double
+    let monthDeliveryQty: Int
     let customerCount: Int
 
     enum CodingKeys: String, CodingKey {
         case yearContractAmount = "year_contract_amount"
         case yearContractCount = "year_contract_count"
+        case quarterCollectionAmount = "quarter_collection_amount"
+        case monthDeliveryQty = "month_delivery_qty"
         case customerCount = "customer_count"
     }
 }

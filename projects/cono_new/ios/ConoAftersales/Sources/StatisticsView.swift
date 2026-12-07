@@ -18,21 +18,29 @@ struct StatisticsView: View {
                             .padding(.vertical, 60)
                     } else if let dashboard {
                         if let metrics = dashboard.metrics {
-                            HStack(spacing: 10) {
+                            LazyVGrid(
+                                columns: [GridItem(.flexible()), GridItem(.flexible())],
+                                spacing: 10
+                            ) {
                                 MetricTile(
                                     title: "本年度合同额",
                                     value: "¥\(Money.compact(metrics.yearContractAmount))",
                                     color: .blue
                                 )
                                 MetricTile(
-                                    title: "本年度合同",
-                                    value: "\(metrics.yearContractCount) 份",
-                                    color: .indigo
+                                    title: "本季度回款金额",
+                                    value: "¥\(Money.compact(metrics.quarterCollectionAmount))",
+                                    color: .green
+                                )
+                                MetricTile(
+                                    title: "本月发货件数",
+                                    value: "\(metrics.monthDeliveryQty) 件",
+                                    color: .orange
                                 )
                                 MetricTile(
                                     title: "客户数",
                                     value: "\(metrics.customerCount)",
-                                    color: .green
+                                    color: .indigo
                                 )
                             }
                         }
