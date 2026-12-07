@@ -11,7 +11,9 @@ struct AdminListView: View {
 
     var body: some View {
         Group {
-            if module == .accounts {
+            if module == .company {
+                CompanyInfoView()
+            } else if module == .accounts {
                 AccountsView()
             } else {
                 content

@@ -1,10 +1,10 @@
 import Foundation
 
 enum AdminCategory: String, CaseIterable, Identifiable {
+    case business = "业务单据"
+    case production = "生产交付"
     case basic = "基础资料"
-    case organization = "组织与权限"
-    case office = "办公"
-    case system = "系统"
+    case system = "系统设置"
 
     var id: String { rawValue }
 }
@@ -16,22 +16,22 @@ struct AdminColumn {
 
 enum AdminModule: String, CaseIterable, Identifiable, Equatable {
     case customer
-    case productCategory
     case product
+    case productCategory
     case warehouse
-    case productLabel
-    case contractFile
-    case contractProduct
     case department
+    case company
+    case contractFile
+    case productLabel
+    case contractProduct
+    case accounts
+    case systemSetting
     case user
     case role
     case announcement
     case log
-    case accountVault
-    case accounts
-    case company
-    case systemSetting
     case backup
+    case accountVault
 
     var id: String { rawValue }
 
@@ -52,7 +52,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .accountVault: return "账号密码"
         case .accounts: return "应收应付"
         case .company: return "公司信息"
-        case .systemSetting: return "系统设置"
+        case .systemSetting: return "基本设置"
         case .backup: return "数据备份"
         }
     }
@@ -81,14 +81,13 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
 
     var category: AdminCategory {
         switch self {
-        case .customer, .productCategory, .product, .warehouse, .productLabel,
-             .contractFile, .contractProduct, .company:
+        case .customer, .product, .productCategory, .warehouse, .department, .company:
             return .basic
-        case .department, .user, .role:
-            return .organization
-        case .announcement, .log, .accountVault:
-            return .office
-        case .accounts, .systemSetting, .backup:
+        case .contractFile, .productLabel:
+            return .production
+        case .contractProduct, .accounts:
+            return .business
+        case .systemSetting, .user, .role, .announcement, .log, .backup, .accountVault:
             return .system
         }
     }
@@ -259,7 +258,8 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
     var detailKeys: [String]? {
         switch self {
         case .customer:
-            return ["company_name", "phone", "address", "saler_name", "region", "remark", "contacts"]
+            return ["company_name", "phone", "address", "saler_name", "region", "remark",
+                    "tax_number", "bank_name", "bank_account", "bank_code", "contacts"]
         case .productCategory:
             return ["name", "description"]
         case .product:
@@ -372,6 +372,10 @@ enum AdminFieldLabels {
         "address": "地址",
         "region": "区域",
         "remark": "备注",
+        "tax_number": "税号",
+        "bank_name": "开户行",
+        "bank_account": "账号",
+        "bank_code": "开户行号",
         "saler_name": "业务经理",
         "saler": "业务员",
         "contacts": "联系人",
