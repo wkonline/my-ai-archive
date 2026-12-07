@@ -1,0 +1,148 @@
+package com.cono.aftersales.data
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class PageResult(val records: List<AdminRecord>, val total: Int)
+
+@Singleton
+class ConoRepository @Inject constructor(
+    private val api: ApiClient,
+    val session: SessionStore,
+) {
+    suspend fun captcha(): CaptchaResponse = api.captcha()
+
+    suspend fun login(
+        username: String,
+        password: String,
+        captchaKey: String,
+        captchaCode: String,
+    ): LoginResponse = api.login(username, password, captchaKey, captchaCode)
+
+    suspend fun list(module: ModuleDefinition, page: Int, search: String): PageResult {
+        val endpoint = module.endpoint ?: return PageResult(emptyList(), 0)
+        val response = api.page(endpoint, page, 20, module.searchKey, search)
+        return PageResult(response.results.map { AdminRecord.fromJson(it) }, response.count)
+    }
+
+    suspend fun record(module: ModuleDefinition, id: String): AdminRecord {
+        val endpoint = module.endpoint ?: error("该模块不支持详情")
+        return AdminRecord.fromJson(api.get("$endpoint$id/"))
+    }
+
+    suspend fun create(module: ModuleDefinition, payload: JsonObject): JsonElement {
+        val endpoint = module.endpoint ?: error("该模块不支持新增")
+        return api.post(endpoint, payload)
+    }
+
+    suspend fun update(module: ModuleDefinition, id: String, payload: JsonObject): JsonElement {
+        val endpoint = module.endpoint ?: error("该模块不支持编辑")
+        return api.patch("$endpoint$id/", payload)
+    }
+
+    suspend fun delete(module: ModuleDefinition, id: String) {
+        val endpoint = module.endpoint ?: error("该模块不支持删除")
+        api.delete("$endpoint$id/")
+    }
+
+    suspend fun options(source: OptionSource): List<OptionItem> {
+        val path = when (source) {
+            OptionSource.Users -> "user/options/"
+            OptionSource.Departments -> "department/"
+            OptionSource.Roles -> "auth-role/"
+            OptionSource.Categories -> "productcategory/"
+            OptionSource.Warehouses -> "warehouse/"
+            OptionSource.Customers -> "customer/"
+            OptionSource.Products -> "product/"
+            OptionSource.Contracts -> "contract/"
+            OptionSource.Services -> "service/"
+            OptionSource.Plans -> "plan/"
+            OptionSource.Static -> return emptyList()
+        }
+        val element = api.get(path, query = mapOf("page_size" to "500"))
+        val array = when (element) {
+            is JsonArray -> element
+            is JsonObject -> element["results"] as? JsonArray ?: JsonArray(emptyList())
+            else -> JsonArray(emptyList())
+        }
+        return array.mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull
+                ?: obj["key"]?.jsonPrimitive?.contentOrNull
+                ?: return@mapNotNull null
+            val label = obj["username"]?.jsonPrimitive?.contentOrNull
+                ?: obj["name"]?.jsonPrimitive?.contentOrNull
+                ?: obj["title"]?.jsonPrimitive?.contentOrNull
+                ?: obj["company_name"]?.jsonPrimitive?.contentOrNull
+                ?: obj["model"]?.jsonPrimitive?.contentOrNull
+                ?: obj["contract_number"]?.jsonPrimitive?.contentOrNull
+                ?: obj["service_number"]?.jsonPrimitive?.contentOrNull
+                ?: obj["plan_number"]?.jsonPrimitive?.contentOrNull
+                ?: id
+            OptionItem(id, label)
+        }
+    }
+
+    suspend fun home(): JsonElement = api.get("home/")
+
+    suspend fun contractCharts(): JsonElement = api.get("contract/charts/")
+
+    suspend fun accounts(keyword: String): JsonElement =
+        api.get("contract/ar/", query = if (keyword.isBlank()) emptyMap() else mapOf("customer_name" to keyword))
+
+    suspend fun profileOptions(): JsonElement = api.get("user/profile-options/")
+
+    suspend fun me(): JsonElement = api.get("user/me/")
+
+    suspend fun updateProfile(payload: JsonObject): JsonElement = api.post("user/profile/", payload)
+
+    suspend fun changePassword(old: String, new: String): JsonElement =
+        api.post("auth/change-password/", buildJsonObject {
+            put("old_password", old)
+            put("new_password", new)
+        })
+
+    suspend fun resetPassword(userId: String): JsonElement =
+        api.post("user/$userId/reset-password/", JsonObject(emptyMap()))
+
+    suspend fun userPermission(userId: String): JsonElement = api.get("user/$userId/permission/")
+
+    suspend fun saveUserPermission(userId: String, payload: JsonObject): JsonElement =
+        api.post("user/$userId/permission/", payload)
+
+    suspend fun rolePermissionOptions(): JsonElement = api.get("auth-role/permission-options/")
+
+    suspend fun role(roleId: String): JsonElement = api.get("auth-role/$roleId/")
+
+    suspend fun saveRole(roleId: String, payload: JsonObject): JsonElement =
+        api.put("auth-role/$roleId/", payload)
+
+    suspend fun company(): JsonElement = api.get("company/")
+
+    suspend fun saveCompany(payload: JsonObject): JsonElement = api.post("company/", payload)
+
+    suspend fun systemSetting(): JsonElement = api.get("system-setting/")
+
+    suspend fun saveSystemSetting(payload: JsonObject): JsonElement =
+        api.patch("system-setting/1/", payload)
+
+    suspend fun backups(): JsonElement = api.get("backup/list/")
+
+    suspend fun createBackup(): JsonElement = api.post("backup/create/")
+
+    suspend fun deleteBackup(name: String): JsonElement =
+        api.delete("backup/delete/", buildJsonObject { put("name", name) })
+
+    suspend fun restoreBackup(name: String): JsonElement =
+        api.post("backup/restore/", buildJsonObject { put("name", name) })
+
+    suspend fun restoreStatus(jobId: String): JsonElement =
+        api.get("backup/restore/status/", query = mapOf("job_id" to jobId))
+}

@@ -429,24 +429,26 @@ def warehouse_delete(request):
 
 ## Android 客户端（`android/ConoAftersales`）
 
-- Kotlin 单 Activity 的 **WebView 壳**，加载现有网页系统，界面与网页版一致；
-  默认地址 `http://192.168.1.202:8001/`，右上角齿轮可改，存在
-  `SharedPreferences("cono_shell").server_url`。包名 `com.cono.aftersales`，
-  显示名「科诺」，最低 Android 7.0（API 24），targetSdk 35。
-- 已适配：顶部返回/刷新、系统返回键优先网页后退、下拉刷新、进度条、
-  文件上传（`onShowFileChooser` + `ActivityResultContracts.StartActivityForResult`）、
-  下载（`DownloadManager` 存到「下载」）、外部链接交给系统浏览器、
-  Cookie/第三方 Cookie、局域网 HTTP 明文（`res/xml/network_security_config.xml`
-  与 `android:usesCleartextTraffic="true"`）。
-- 下拉刷新和右上角「刷新」会先 `webView.clearCache(true)` 再重载，
-  避免 WebView 缓存旧前端；如果刷新后仍是旧页面，先确认服务器上的前端已更新。
+- **原生 Kotlin + Jetpack Compose（Material3）**，已从 WebView 壳重写；Hilt 依赖注入，
+  Vico 2.0.2 图表，Coil 图片，DataStore + EncryptedSharedPreferences 会话。
+  包名 `com.cono.aftersales`，显示名固定「科诺」，最低 Android 7.0（API 24），targetSdk 35。
+- 结构：`ConoApp.kt`（`@HiltAndroidApp`）→ `MainActivity.kt`（`@AndroidEntryPoint`）→
+  `ui/AppNav.kt` 的 `ConoNavHost`；底部导航「工作台 / 业务 / 售后 / 统计 / 我的」。
+  `ui/MainShell.kt` 放底部导航和分类入口；`ui/ModuleScreens.kt` 按
+  `modules/ModuleCatalog.kt` 的字段定义生成通用列表/详情/表单；
+  `ui/ProfileScreens.kt` 放「我的」、修改资料、修改密码、服务器地址；
+  `ui/AdminScreens.kt` 放公司信息、基本设置、数据备份、用户/角色权限、应收应付。
+- 数据层：`data/Models.kt`、`data/SessionStore.kt`、`data/ApiClient.kt`
+  （OkHttp + JWT，`/api` 前缀，401 自动刷新）、`data/Repositories.kt`。
+- 顶部视觉：所有二级页 `ui/Common.kt` 的 `PageScaffold` 用蓝色渐变
+  `ConoGradient`（`ui/Theme.kt`）做 TopAppBar；工作台/统计/我的页头也是同一渐变，
+  登录页用浅蓝竖向渐变。
 - 图标：`res/mipmap-*` 的 `ic_launcher.png` / `ic_launcher_round.png` 和
   `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；
   API 26+ 用 `mipmap-anydpi-v26/ic_launcher.xml` 自适应图标（蓝底 + 白 logo）。
   换 Logo 后重新生成即可，源图仍要求 1024×1024。
-- 桌面显示名带版本号：`app/build.gradle.kts` 的
-  `manifestPlaceholders["appName"] = "科诺 $versionName"`，`AndroidManifest.xml`
-  用 `android:label="${appName}"`；工具栏标题仍是「科诺」。
+- 桌面显示名固定「科诺」，不带版本号：`AndroidManifest.xml` 用
+  `android:label="@string/app_name"`，`strings.xml` 的 `app_name` 为「科诺」。
 - 构建：`.github/workflows/cono-android.yml` 在 `ubuntu-latest` 上用 JDK 17 +
   预装 Android SDK 跑 `./gradlew :app:assembleRelease`，产物
   `app/build/outputs/apk/release/app-release.apk`，上传 artifact
@@ -459,13 +461,13 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.0.2（versionCode 3），Release `android-v1.0.2`，资产
-  `ConoAftersales-1.0.2-build3.apk`（4,751,629 B，SHA256
-  `ab041744c221657628cbfb78100aa08b775414f9acc75906795c5eb62500a731`）。
-  升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
-  workflow 里的 APK 文件名。
-- 安装包有两处：GitHub Release 的 `ConoAftersales-1.0.2-build3.apk`，以及仓库内
-  `android/build/ConoAftersales-<版本>-build<构建号>.apk`（随 Release 更新，只留最新包，
-  避免仓库里留旧包导致装回旧版本，和 iOS 的 `ios/build` 一致）。
-- 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
-  （`AppLayout.vue` ≤768px 的抽屉侧栏）直接生效。若以后要原生页面，按模块逐步替换。
+- 版本：1.7.0（versionCode 4），与 iOS 1.7.0 功能对齐。升版本时改
+  `app/build.gradle.kts` 的 `versionCode` / `versionName`。
+- 依赖注意：Kotlin **2.1.0** + Compose compiler 2.1.0 + KSP `2.1.0-1.0.29`；
+  Vico 必须用 **2.0.2**（2.4/2.5 用 Kotlin 2.3 编译，2.0.21 编译器读不了；
+  且 2.5 要求 compileSdk 37）。`androidx.core` 用 `resolutionStrategy` 固定 1.15.0，
+  避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
+- 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
+  （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
+  `ios/build` 一致）。当前 1.7.0 build 4：`ConoAftersales-1.7.0-build4.apk`，
+  16 MB，SHA256 `636d605cc0083fe675d938a5208cfd9f7e697e4cce79edac313551a0100515d6`。
