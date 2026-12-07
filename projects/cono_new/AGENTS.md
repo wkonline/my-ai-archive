@@ -385,7 +385,8 @@ def warehouse_delete(request):
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
 - 基础资料补公司信息、客户联系人；组织与权限补用户身份证号/入职时间、角色权限数/菜单数。
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
-- AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024 RGB**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。换图时先缩放到 1024×1024，并确认四角是满幅底色（不是白角）。
-- 版本：1.6.7（Build 15），Release `ios-native-v6.7`；升级时同步 `project.yml` 的
+- AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
+- 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
+- 版本：1.6.8（Build 16），Release `ios-native-v6.8`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.6.7 的 IPA SHA256：`b3ee96eb7854c6a1294fd17ef125ef64c21687af9d8f04dad477b01147824310`。
+- 1.6.8 的 IPA SHA256：`5c65685ea3860c06b31772c012481e18e7642569748b820f45db702871f94bfe`。
