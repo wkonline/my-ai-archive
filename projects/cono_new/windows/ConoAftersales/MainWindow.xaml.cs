@@ -48,7 +48,7 @@ public sealed partial class MainWindow : Window
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "ConoAftersales",
                 "WebView2");
-            var environment = await CoreWebView2Environment.CreateAsync(null, userData);
+            var environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
             await WebView.EnsureCoreWebView2Async(environment);
             WebView.CoreWebView2.Navigate(DefaultUrl);
         }
