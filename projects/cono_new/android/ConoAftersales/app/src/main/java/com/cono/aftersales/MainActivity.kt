@@ -173,9 +173,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
+        val restored = savedInstanceState?.let { webView.restoreState(it) }
+        if (restored == null) {
             webView.loadUrl(serverUrl)
         }
     }
@@ -268,7 +267,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        if (::webView.isInitialized) webView.saveState(outState)
     }
 
     override fun onDestroy() {
