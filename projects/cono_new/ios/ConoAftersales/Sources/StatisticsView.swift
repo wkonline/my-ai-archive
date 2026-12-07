@@ -37,16 +37,12 @@ struct StatisticsView: View {
                                     value: "\(metrics.monthDeliveryQty) 件",
                                     color: .orange
                                 )
-                                MetricTile(
-                                    title: "客户数",
-                                    value: "\(metrics.customerCount)",
-                                    color: .indigo
-                                )
                             }
                         }
 
                         annualCard(dashboard.charts)
                         customerShareCard(dashboard.charts)
+                        salerShareCard(dashboard.charts)
                     } else {
                         Text(errorMessage ?? "暂无统计数据")
                             .foregroundColor(.secondary)
@@ -147,6 +143,80 @@ struct StatisticsView: View {
                 VStack(spacing: 10) {
                     ForEach(Array(charts.pieLabels.enumerated()), id: \.offset) { index, label in
                         let value = index < charts.pieValues.count ? charts.pieValues[index] : 0
+                        let ratio = total > 0 ? value / total : 0
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(palette[index % palette.count])
+                                .frame(width: 9, height: 9)
+                            Text(label)
+                                .font(.subheadline)
+                                .lineLimit(1)
+                            Spacer()
+                            Text(String(format: "%.1f%%", ratio * 100))
+                                .font(.caption)
+                                .fontWeight(.medium)
+                                .foregroundColor(palette[index % palette.count])
+                            Text("¥\(Money.compact(value))")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .frame(width: 62, alignment: .trailing)
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.gray.opacity(0.12))
+                                Capsule()
+                                    .fill(palette[index % palette.count])
+                                    .frame(width: max(3, geo.size.width * ratio))
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                }
+                HStack {
+                    Text("本年度合计")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text("¥\(Money.string(total, decimals: true))")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                }
+                .padding(.top, 4)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+
+    @ViewBuilder
+    private func salerShareCard(_ charts: HomeCharts) -> some View {
+        let labels = charts.salerPieLabels ?? []
+        let values = charts.salerPieValues ?? []
+        let total = values.reduce(0, +)
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "person.2.circle")
+                    .foregroundColor(.purple)
+                Text("业务员销售占比")
+                    .font(.headline)
+                Spacer()
+                Text("本年度 TOP5")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            if labels.isEmpty || values.isEmpty || total <= 0 {
+                Text("暂无可用的业务员销售数据。")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                        let value = index < values.count ? values[index] : 0
                         let ratio = total > 0 ? value / total : 0
                         HStack(spacing: 10) {
                             Circle()

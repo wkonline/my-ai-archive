@@ -506,12 +506,16 @@ struct HomeCharts: Decodable {
     let yearValues: [Double]
     let pieLabels: [String]
     let pieValues: [Double]
+    let salerPieLabels: [String]?
+    let salerPieValues: [Double]?
 
     enum CodingKeys: String, CodingKey {
         case yearLabels = "year_labels"
         case yearValues = "year_values"
         case pieLabels = "pie_labels"
         case pieValues = "pie_values"
+        case salerPieLabels = "saler_pie_labels"
+        case salerPieValues = "saler_pie_values"
     }
 }
 

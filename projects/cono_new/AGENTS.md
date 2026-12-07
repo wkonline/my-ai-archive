@@ -372,5 +372,8 @@ def warehouse_delete(request):
   `AdminListView.swift`，按 `permissionCodes` 控制入口。
 - 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile-options/`、
   `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
-- 版本：1.6.0（Build 8），Release `ios-native-v6`；升级时同步 `project.yml` 的
+- 统计页顶部取消客户数；新增「业务员销售占比」本年度 TOP5 卡片，数据来自
+  `home/` 的 `charts.saler_pie_labels` / `saler_pie_values`。
+- 「合同产品展示」已从我的页面移到业务顶部标签，与合同、回款、发票同级。
+- 版本：1.6.1（Build 9），Release `ios-native-v6.1`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 和 Release 说明中的 SHA256。

@@ -174,9 +174,26 @@ class HomeView(APIView):
             if total_amount - top_amount > 0:
                 pie_labels.append('其他')
                 pie_values.append(round(total_amount - top_amount, 2))
+
+            saler_sales = models.Contract.objects.filter(
+                is_delete=False,
+                date__gte=year_start, date__lt=next_year,
+            ).values('customer__saler__username').annotate(
+                total=Sum('total_price')).order_by('-total')
+            top_salers = list(saler_sales[:5])
+            saler_total_amount = sum(float(item['total'] or 0) for item in saler_sales)
+            saler_top_amount = sum(float(item['total'] or 0) for item in top_salers)
+            saler_pie_labels = [
+                item['customer__saler__username'] or '未指定' for item in top_salers
+            ]
+            saler_pie_values = [float(item['total'] or 0) for item in top_salers]
+            if saler_total_amount - saler_top_amount > 0:
+                saler_pie_labels.append('其他')
+                saler_pie_values.append(round(saler_total_amount - saler_top_amount, 2))
         else:
             year_labels, year_amounts = [], []
             pie_labels, pie_values = [], []
+            saler_pie_labels, saler_pie_values = [], []
 
         # 电源装配数量：早年取历史台账，2023 年起按生效日期从生产计划汇总。
         # 口径与生产计划列表的年度数量一致（Plan.quantity + effective_date + 未删除）。
@@ -325,6 +342,8 @@ class HomeView(APIView):
                 'year_values': year_amounts,
                 'pie_labels': pie_labels,
                 'pie_values': pie_values,
+                'saler_pie_labels': saler_pie_labels,
+                'saler_pie_values': saler_pie_values,
                 'assembly_labels': assembly_labels,
                 'assembly_values': assembly_values,
                 'assembly_plan_from_year': ASSEMBLY_PLAN_FROM_YEAR,

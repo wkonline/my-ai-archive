@@ -7,6 +7,9 @@ struct BusinessHubView: View {
     private var tabs: [ModuleTabItem] {
         var result: [ModuleTabItem] = []
         if auth.can("contract_list") { result.append(.init(id: "contract", title: "合同", icon: "doc.text", color: .blue)) }
+        if auth.canAny(["contract_product", "contract_list"]) {
+            result.append(.init(id: "contractProduct", title: "合同产品", icon: "doc.on.doc", color: .purple))
+        }
         if auth.can("collection_list") { result.append(.init(id: "collection", title: "回款", icon: "yensign.circle", color: .green)) }
         if auth.can("invoice_list") { result.append(.init(id: "invoice", title: "发票", icon: "doc.plaintext", color: .orange)) }
         return result
@@ -19,6 +22,7 @@ struct BusinessHubView: View {
                     ModuleTabBar(items: tabs, selection: $selection)
                     Group {
                         switch selection {
+                        case "contractProduct": AdminListView(module: .contractProduct)
                         case "collection": CollectionListView()
                         case "invoice": InvoiceListView()
                         default: ContractListView()
