@@ -6,6 +6,9 @@ backups/
 staticfiles/
 frontend/dist/
 
+# 合同扫描件只放 NAS（/volume1/docker/cono_media/contract），不再进仓库
+合同电子版/
+
 # Python
 __pycache__/
 *.py[cod]

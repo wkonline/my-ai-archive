@@ -29,19 +29,22 @@ SSH_OPTS=(-o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o StrictHost
 # 同步后再对比两端文件清单删掉远端独有的（prune_remote）。
 
 # 不参与同步与比对：依赖、缓存，以及 NAS 上的独立挂载（media/backups）
+# 合同扫描件只保留在 NAS（media 卷与 /volume1/docker/cono_app/合同电子版），
+# 本地仓库不再保存，也不参与 prune，避免同步时把 NAS 上的副本删掉。
 EXCLUDES=(
   --exclude='.git' --exclude='.venv' --exclude='node_modules' --exclude='__pycache__'
   --exclude='*.pyc' --exclude='.DS_Store' --exclude='._*' --exclude='.idea'
   --exclude='.vscode' --exclude='.chrome-profile' --exclude='.vite'
   --exclude='db.sqlite3' --exclude='local_cono.sqlite3'
   --exclude='media' --exclude='staticfiles' --exclude='backups' --exclude='frontend/dist'
+  --exclude='合同电子版'
 )
 
 PRUNE_FIND=(
   -type f
   -not -path './.git/*' -not -path './api/.venv/*' -not -path './frontend/node_modules/*'
   -not -path '*/__pycache__/*' -not -path './media/*' -not -path './backups/*'
-  -not -path './staticfiles/*' -not -path './frontend/dist/*'
+  -not -path './staticfiles/*' -not -path './frontend/dist/*' -not -path './合同电子版/*'
   -not -path './.idea/*' -not -path './.vscode/*' -not -path './.chrome-profile/*'
   -not -path './.vite/*'
   -not -name '*.pyc' -not -name '.DS_Store' -not -name '._*'
