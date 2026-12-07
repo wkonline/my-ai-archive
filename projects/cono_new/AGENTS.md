@@ -42,6 +42,11 @@ cono_new/
 - 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 迁移 + 重载 Nginx）
 - 只同步前端产物：`deploy/sync.sh vue [文件]`
 - 同步会删除 NAS 上本地已不存在的文件；`DRY_RUN=1` 只打印，`PRUNE=0` 关闭删除
+- **合同扫描件不入库**：`合同电子版/` 已从仓库删除（233 个文件、约 344MB），只保留在
+  NAS 上（`/volume1/docker/cono_media/contract` 是应用读取的 media 副本，
+  `/volume1/docker/cono_app/合同电子版` 是历史同步副本）。`deploy/sync.sh` 的
+  `EXCLUDES` 与 `PRUNE_FIND` 已排除它：同步时不会上传，也不会被 prune 删掉。
+  不要把它重新 `git add` 回来；`.gitignore` 已忽略 `合同电子版/`。
 
 ### 密码盐：校验用多候选，写入用共享盐
 老密码哈希是 `md5(盐 + 明文)`。历史遗留导致同一个 `user` 表里的账号可能由不同盐值
