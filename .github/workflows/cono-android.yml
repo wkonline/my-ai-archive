@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_USER_HOME: ${{ github.workspace }}/projects/cono_new/android/ConoAftersales/.android-user
     defaults:
       run:
         working-directory: projects/cono_new/android/ConoAftersales
@@ -37,8 +39,8 @@ jobs:
       - name: Cache debug keystore
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: cono-android-debug-keystore-v1
+          path: projects/cono_new/android/ConoAftersales/.android-user/debug.keystore
+          key: cono-android-debug-keystore-v2
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -47,13 +49,8 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --console=plain
 
-      - name: Locate debug keystore
-        if: always()
-        run: |
-          echo "HOME=$HOME"
-          echo "ANDROID_SDK_HOME=${ANDROID_SDK_HOME:-unset}"
-          echo "ANDROID_USER_HOME=${ANDROID_USER_HOME:-unset}"
-          find /home/runner /root /usr/local/lib/android "$GITHUB_WORKSPACE" -name "debug.keystore" 2>/dev/null || true
+      - name: Verify debug keystore
+        run: ls -l "$ANDROID_USER_HOME/debug.keystore"
 
       - name: Collect APK
         run: |
