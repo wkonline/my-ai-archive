@@ -383,13 +383,17 @@ def warehouse_delete(request):
 - 业务顶部标签为合同管理、合同产品、回款管理、发票管理；合同管理不再显示统计卡片。
 - 生产顶部标签为生产计划、派任务单、发货管理。
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
-- 基础资料补公司信息、客户联系人；组织与权限补用户身份证号/入职时间、角色权限数/菜单数。
+- 基础资料分组与网站侧边栏一致：基础资料=客户管理/产品管理/产品分类/仓库管理/部门管理/公司信息；
+  生产交付=资料上传/产品铭牌；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
+- 公司信息用 `CompanyInfoView` 直接展示并编辑 10 个字段（公司名称/税号/银行账号/开户行/银行行号/
+  电话/地址/传真/邮箱/网址），走 `company/` 的 GET/POST/PUT；客户详情补税号/开户行/账号/开户行号。
+- 用户管理显示身份证号/入职时间，权限管理显示权限数/菜单数。
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
-- 版本：1.6.8（Build 16），Release `ios-native-v6.8`；升级时同步 `project.yml` 的
+- 版本：1.6.9（Build 17），Release `ios-native-v6.9`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.6.8 的 IPA SHA256：`5c65685ea3860c06b31772c012481e18e7642569748b820f45db702871f94bfe`。
+- 1.6.9 的 IPA SHA256：`3b0d90a25cf2771bdbf39c50db7878369ce4b21eaf0f8d05fc41f3df2af4282f`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
