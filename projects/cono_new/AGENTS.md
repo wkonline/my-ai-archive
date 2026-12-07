@@ -396,10 +396,13 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.7.0（Build 21），Release `ios-native-v7.0-build21`；升级时同步 `project.yml` 的
+- 版本：1.7.0（Build 22），Release `ios-native-v7.0-build22`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.7.0（Build 21）的 IPA SHA256：`48830b60fbaa747c11588f6bc4e04d1a9726f5cdcfe931e0426c6b47706c8cb3`。
-- 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.7.0」。
+- 1.7.0（Build 22）的 IPA SHA256：`67f3f60c490500279c4ebd89ccbf83e43f23f1c89dc7d268ff4ab7f263f1b0af`。
+- 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
+- 页面顶部统一使用 `GradientPageHeader`（`DesignSystem.swift`）：蓝色渐变圆角卡片，
+  左侧大图标、标题/副标题、右侧最多 3 个小图标；业务/生产/售后 Hub 顶部、
+  统计页、登录页都已接入；「我的」页沿用渐变 `ProfileHeaderCard` 并增加小图标。
 - 1.7.0 起「我的」页改为卡片式布局；基础资料 / 系统设置模块支持新增、编辑、删除：
   客户（含联系人）、产品、产品分类、仓库、部门、用户（重置密码 / 权限配置）、
   角色（权限配置）、公告（发布 / 下架）、账号密码；基本设置改为表单，数据备份支持创建 / 恢复 / 删除。
