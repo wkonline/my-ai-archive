@@ -158,60 +158,16 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-struct GradientPageHeader: View {
-    let title: String
-    let subtitle: String
-    let icon: String
-    var badges: [String] = []
-
+struct PageBackground: View {
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(Color.white.opacity(0.2))
-                    .frame(width: 54, height: 54)
-                Image(systemName: icon)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(.white)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .foregroundColor(.white)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundColor(.white.opacity(0.85))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 8) {
-                ForEach(Array(badges.prefix(3)), id: \.self) { badge in
-                    Image(systemName: badge)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 30, height: 30)
-                        .background(Color.white.opacity(0.16))
-                        .clipShape(Circle())
-                }
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 18)
-        .background(
-            ZStack {
-                AppTheme.gradient
-                Circle()
-                    .fill(Color.white.opacity(0.08))
-                    .frame(width: 130, height: 130)
-                    .offset(x: 120, y: -55)
-                Circle()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(width: 80, height: 80)
-                    .offset(x: -150, y: 45)
-            }
+        LinearGradient(
+            colors: [
+                AppTheme.accent.opacity(0.10),
+                Color(.systemGroupedBackground)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
         )
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: AppTheme.accent.opacity(0.22), radius: 12, x: 0, y: 6)
     }
 }
 

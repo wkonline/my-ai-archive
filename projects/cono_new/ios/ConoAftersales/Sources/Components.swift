@@ -43,7 +43,7 @@ struct ModuleTabBar: View {
                 }
             }
         }
-        .background(Color(.systemBackground))
+        .background(PageBackground())
         .overlay(alignment: .bottom) {
             Divider()
         }

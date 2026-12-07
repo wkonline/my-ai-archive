@@ -21,12 +21,21 @@ struct LoginView: View {
                 VStack(spacing: 22) {
                     Spacer(minLength: 40)
 
-                    GradientPageHeader(
-                        title: "科诺售后服务",
-                        subtitle: "智能管理平台",
-                        icon: "wrench.and.screwdriver.fill",
-                        badges: ["person.fill", "doc.text.fill", "chart.pie.fill"]
-                    )
+                    VStack(spacing: 10) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.blue)
+                                .frame(width: 76, height: 76)
+                            Image(systemName: "wrench.and.screwdriver.fill")
+                                .font(.system(size: 32, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+                        Text("科诺")
+                            .font(.system(size: 28, weight: .bold))
+                        Text("售后服务管理")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
 
                     VStack(spacing: 14) {
                         field {
@@ -113,7 +122,7 @@ struct LoginView: View {
                 }
                 .padding(.horizontal, 24)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(PageBackground().ignoresSafeArea())
             .navigationBarHidden(true)
             .sheet(isPresented: $showSettings, onDismiss: {
                 localError = nil

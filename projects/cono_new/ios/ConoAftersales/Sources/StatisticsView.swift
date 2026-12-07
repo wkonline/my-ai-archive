@@ -14,12 +14,6 @@ struct StatisticsView: View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 16) {
-                    GradientPageHeader(
-                        title: "统计",
-                        subtitle: "经营数据一览",
-                        icon: "chart.pie.fill",
-                        badges: ["chart.bar.fill", "person.2.fill", "yensign.circle.fill"]
-                    )
                     if isLoading && dashboard == nil {
                         ProgressView("加载统计…")
                             .padding(.vertical, 60)
@@ -58,7 +52,7 @@ struct StatisticsView: View {
                 }
                 .padding(16)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(PageBackground().ignoresSafeArea())
             .navigationTitle("统计")
             .refreshable {
                 await load()

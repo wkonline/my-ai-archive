@@ -18,15 +18,6 @@ struct BusinessHubView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                GradientPageHeader(
-                    title: "业务",
-                    subtitle: tabs.first(where: { $0.id == selection })?.title ?? "业务单据",
-                    icon: "briefcase.fill",
-                    badges: tabs.map(\.icon)
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
                 if !tabs.isEmpty {
                     ModuleTabBar(items: tabs, selection: $selection)
                     Group {
@@ -49,6 +40,7 @@ struct BusinessHubView: View {
                     selection = tabs.first?.id ?? ""
                 }
             }
+            .background(PageBackground().ignoresSafeArea())
             .navigationTitle("业务")
         }
         .navigationViewStyle(.stack)

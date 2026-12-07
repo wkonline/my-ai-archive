@@ -110,7 +110,7 @@ struct ProfileView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 16)
             }
-            .background(AppTheme.page.ignoresSafeArea())
+            .background(PageBackground().ignoresSafeArea())
             .navigationTitle("我的")
             .sheet(isPresented: $showSettings) {
                 SettingsView {

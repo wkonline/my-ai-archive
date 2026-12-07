@@ -18,15 +18,6 @@ struct ServiceHubView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                GradientPageHeader(
-                    title: "售后",
-                    subtitle: tabs.first(where: { $0.id == selection })?.title ?? "售后单据",
-                    icon: "wrench.and.screwdriver.fill",
-                    badges: tabs.map(\.icon)
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
                 if !tabs.isEmpty {
                     ModuleTabBar(items: tabs, selection: $selection)
                     Group {
@@ -51,6 +42,7 @@ struct ServiceHubView: View {
                     selection = tabs.first?.id ?? ""
                 }
             }
+            .background(PageBackground().ignoresSafeArea())
             .navigationTitle("售后")
         }
         .navigationViewStyle(.stack)
