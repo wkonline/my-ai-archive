@@ -384,7 +384,8 @@ def warehouse_delete(request):
 - 生产顶部标签为生产计划、派任务单、发货管理。
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
 - 基础资料补公司信息、客户联系人；组织与权限补用户身份证号/入职时间、角色权限数/菜单数。
+- 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，源图会统一缩放为 1024×1024 RGB，并填平圆角外的白边，避免 Xcode 忽略非 1024 尺寸或白角露出。
-- 版本：1.6.5（Build 13），Release `ios-native-v6.5`；升级时同步 `project.yml` 的
+- 版本：1.6.6（Build 14），Release `ios-native-v6.6`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.6.5 的 IPA SHA256：`61cfd1efc681a4534c407f4eb6787177408dfe30b1f65721522ea005217aa94d`。
+- 1.6.6 的 IPA SHA256：`b094ae841f1b9c97c627ab47d91e8a4567c438335d3b9b2eb9e14c57130b9e0a`。
