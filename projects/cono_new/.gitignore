@@ -23,3 +23,8 @@ api/.venv/
 ios/**/*.xcodeproj/
 ios/**/build-local/
 ios/**/dist/
+
+# Windows 构建产物
+windows/dist/
+windows/**/bin/
+windows/**/obj/

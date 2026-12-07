@@ -434,7 +434,8 @@ def warehouse_delete(request):
 - 注意：`MicaBackdrop` 在 `Microsoft.UI.Xaml.Media`（不是 `Microsoft.UI.Composition.SystemBackdrops`）；
   `ConoAftersales.Models.ColumnDefinition` 与 `Microsoft.UI.Xaml.Controls.ColumnDefinition` 同名，
   在代码里创建 Grid 列时要写全名。
-- Release：`windows-v1.7.0`，资产 `ConoAftersales-Setup-1.7.0.exe`。
+- Release：`windows-v1.7.0`（https://github.com/wkonline/my-ai-archive/releases/tag/windows-v1.7.0），
+  资产 `ConoAftersales-Setup-1.7.0.exe`；SHA256 `310982b4f32a7f22e0db960e63491297e6820c70b2f9d30a6367174f9cc4c97c`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
