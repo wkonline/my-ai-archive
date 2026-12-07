@@ -110,8 +110,8 @@ struct AdminListView: View {
             await store.search()
         }
         .toolbar {
-            if module.canCreate {
-                ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if module.canCreate {
                     Button {
                         showCreate = true
                     } label: {
@@ -297,8 +297,8 @@ struct AdminRecordDetailView: View {
         .navigationTitle(module.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if hasActions {
-                ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if hasActions {
                     Menu {
                         if module.canEdit {
                             Button { showEdit = true } label: {
