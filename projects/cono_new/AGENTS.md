@@ -393,7 +393,7 @@ def warehouse_delete(request):
 - 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
 - 版本：1.7.0（Build 20），Release `ios-native-v7.0`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.7.0 的 IPA SHA256：构建后填入。
+- 1.7.0 的 IPA SHA256：`90a0c3ea932b1619a2c10578b92a8d2559df5cc7e7bc0c078489098944586e7c`。
 - 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.7.0」。
 - 1.7.0 起「我的」页改为卡片式布局；基础资料 / 系统设置模块支持新增、编辑、删除：
   客户（含联系人）、产品、产品分类、仓库、部门、用户（重置密码 / 权限配置）、
