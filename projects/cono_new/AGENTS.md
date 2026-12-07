@@ -395,18 +395,37 @@ def warehouse_delete(request):
 - 用户管理显示身份证号/入职时间，权限管理显示权限数/菜单数。
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
-- 图标是纯色底 + 单色 logo，换图后要**量化成调色板 PNG**再入库：`Image.quantize(colors=256, method=FASTOCTREE)` 只需 ~15KB（实际用 38 色，PSNR ≈47dB，肉眼无差），而 7400+ 色的 RGB 原图会让 `Assets.car` 涨到 1.8MB、IPA 涨到 3.7MB。量化后 `Assets.car` ≈69KB，IPA ≈1.9MB。
-- 版本：1.7.0（Build 20），Release `ios-native-v7.0`；升级时同步 `project.yml` 的
+- 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
+- 版本：1.7.0（Build 21），Release `ios-native-v7.0-build21`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.7.0 的 IPA SHA256：`90a0c3ea932b1619a2c10578b92a8d2559df5cc7e7bc0c078489098944586e7c`。
+- 1.7.0（Build 21）的 IPA SHA256：`48830b60fbaa747c11588f6bc4e04d1a9726f5cdcfe931e0426c6b47706c8cb3`。
 - 桌面显示名带版本号：`Info.plist` 的 `CFBundleDisplayName` 用 `科诺 $(MARKETING_VERSION)`，安装后显示「科诺 1.7.0」。
 - 1.7.0 起「我的」页改为卡片式布局；基础资料 / 系统设置模块支持新增、编辑、删除：
   客户（含联系人）、产品、产品分类、仓库、部门、用户（重置密码 / 权限配置）、
   角色（权限配置）、公告（发布 / 下架）、账号密码；基本设置改为表单，数据备份支持创建 / 恢复 / 删除。
   通用表单在 `AdminFormView`，字段定义在 `AdminFormSchema.swift` 的 `AdminModule.fields`。
+- 「我的」页的分类顺序把 **基础资料** 放第一位（`AdminCategory` 枚举顺序），避免被「业务单据」「生产交付」的长列表淹没；调整顺序只改枚举声明顺序即可。
 - 所有 API 路径必须带结尾 `/`：Django 的 `APPEND_SLASH` 会把 `/user/me` 301 到 `/user/me/`，
   而 `URLSession` 在重定向时会丢掉 `Authorization` 头，导致 401 → 全局登出（「我的 → 修改资料」
   会直接跳回登录页）。`APIClient.makeURL` 已统一补 `/`，新增路径也不要省略。
+
+## Windows 客户端（`windows/ConoAftersales`）
+
+- 原生 **WinUI 3**（Windows App SDK 1.8.x）+ .NET 8，目标 `net8.0-windows10.0.19041.0`，
+  非打包（`WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`），版本 1.7.0，与 iOS 对齐。
+- 结构：`Services/`（`ApiClient`、`TokenStore`、`SettingsStore`、`NavigationService`、`AppInfo`）、
+  `Models/`、`Modules/ModuleCatalog.cs`、`Views/`（登录 / 壳 / 首页 / 我的 / 模块列表 / 模块表单 /
+  公司 / 系统设置 / 备份 / 资料 / 密码 / 统计）。
+- 构建：`.github/workflows/cono-windows.yml` 在 `windows-latest` 上
+  `dotnet publish -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true`，
+  再用 Inno Setup 打包成 `projects/cono_new/windows/dist/ConoAftersales-Setup-1.7.0.exe`，
+  上传 artifact `ConoAftersales-windows`。
+- Inno Setup 的中文语言文件已随仓库放在 `windows/installer/ChineseSimplified.isl`，
+  不要再引用 `compiler:Languages\ChineseSimplified.isl`（Chocolatey 安装的 Inno Setup 不带该文件）。
+- 注意：`MicaBackdrop` 在 `Microsoft.UI.Xaml.Media`（不是 `Microsoft.UI.Composition.SystemBackdrops`）；
+  `ConoAftersales.Models.ColumnDefinition` 与 `Microsoft.UI.Xaml.Controls.ColumnDefinition` 同名，
+  在代码里创建 Grid 列时要写全名。
+- Release：`windows-v1.7.0`，资产 `ConoAftersales-Setup-1.7.0.exe`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
