@@ -499,6 +499,7 @@ struct InvoiceFilters: Equatable {
 struct HomeDashboard: Decodable {
     let charts: HomeCharts
     let metrics: HomeMetrics?
+    let year: Int?
 }
 
 struct HomeCharts: Decodable {

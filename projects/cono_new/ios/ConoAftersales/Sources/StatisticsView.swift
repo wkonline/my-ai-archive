@@ -42,7 +42,7 @@ struct StatisticsView: View {
 
                         annualCard(dashboard.charts)
                         customerShareCard(dashboard.charts)
-                        salerShareCard(dashboard.charts)
+                        salerShareCard(dashboard.charts, year: dashboard.year)
                     } else {
                         Text(errorMessage ?? "暂无统计数据")
                             .foregroundColor(.secondary)
@@ -191,7 +191,8 @@ struct StatisticsView: View {
     }
 
     @ViewBuilder
-    private func salerShareCard(_ charts: HomeCharts) -> some View {
+    private func salerShareCard(_ charts: HomeCharts, year: Int?) -> some View {
+        let displayYear = year ?? Calendar.current.component(.year, from: Date())
         let labels = charts.salerPieLabels ?? []
         let values = charts.salerPieValues ?? []
         let total = values.reduce(0, +)
@@ -206,10 +207,11 @@ struct StatisticsView: View {
             HStack(spacing: 8) {
                 Image(systemName: "person.2.circle")
                     .foregroundColor(.purple)
-                Text("业务员销售占比")
+                Text("\(displayYear)年度业务员销售业绩占比")
                     .font(.headline)
+                    .lineLimit(2)
                 Spacer()
-                Text("本年度 TOP5")
+                Text("TOP5")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

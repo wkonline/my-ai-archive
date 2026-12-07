@@ -200,11 +200,12 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
                     .init(key: "product_model", title: "型号"),
                     .init(key: "quantity", title: "数量")]
         case .contractProduct:
-            return [.init(key: "contract_order_number", title: "合同"),
-                    .init(key: "customer_name", title: "客户"),
+            return [.init(key: "contract_number", title: "合同号"),
+                    .init(key: "customer_name", title: "客户名称"),
                     .init(key: "category_name", title: "产品名称"),
-                    .init(key: "product_model", title: "型号"),
-                    .init(key: "contract_type_display", title: "服务类型"),
+                    .init(key: "product_model", title: "产品型号"),
+                    .init(key: "quantity", title: "数量"),
+                    .init(key: "price", title: "单价"),
                     .init(key: "total_price", title: "金额")]
         case .department:
             return [.init(key: "title", title: "部门名称"),
@@ -260,6 +261,9 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
             return ["category_name", "model", "warehouse_name", "description"]
         case .warehouse:
             return ["name", "address"]
+        case .contractProduct:
+            return ["contract_number", "customer_name", "category_name", "product_model",
+                    "quantity", "price", "total_price"]
         case .role:
             return ["key", "name", "builtin", "permissions", "menus"]
         case .announcement:
@@ -377,8 +381,10 @@ enum AdminFieldLabels {
         "plan_number": "项目编号",
         "quantity": "数量",
         "contract_order_number": "合同",
+        "contract_number": "合同号",
         "customer_name": "客户",
         "contract_type_display": "服务类型",
+        "price": "单价",
         "total_price": "金额",
         "username": "姓名",
         "gender": "性别",

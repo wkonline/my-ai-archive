@@ -14,18 +14,6 @@ struct ContractListView: View {
 
     var body: some View {
         List {
-            if let stats = store.stats {
-                Section {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ContractStatTile(title: "合同总数", value: "\(stats.count)", color: .blue)
-                        ContractStatTile(title: "合同总额", value: "¥\(Money.compact(stats.totalAmount))", color: .indigo)
-                        ContractStatTile(title: "未完结", value: "\(stats.pendingCount)", color: .orange)
-                        ContractStatTile(title: "已完结", value: "\(stats.doneCount)", color: .green)
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
             if store.isLoading && store.records.isEmpty {
                 HStack {
                     Spacer()
@@ -50,7 +38,6 @@ struct ContractListView: View {
                             ContractRecordView(contractID: record.id) {
                                 Task {
                                     await store.load()
-                                    await store.loadStats()
                                 }
                             }
                         } label: {
@@ -97,7 +84,6 @@ struct ContractListView: View {
         }
         .refreshable {
             await store.load()
-            await store.loadStats()
         }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -152,7 +138,6 @@ struct ContractListView: View {
             ContractFormView(mode: .create) {
                 Task {
                     await store.load()
-                    await store.loadStats()
                 }
             }
         }
@@ -178,7 +163,6 @@ struct ContractListView: View {
             if store.records.isEmpty {
                 Task {
                     await store.load()
-                    await store.loadStats()
                 }
             }
         }
@@ -198,30 +182,6 @@ struct ContractListView: View {
             }
             isExporting = false
         }
-    }
-}
-
-private struct ContractStatTile: View {
-    let title: String
-    let value: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundColor(.secondary)
-            Text(value)
-                .font(.title3)
-                .fontWeight(.semibold)
-                .foregroundColor(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(color.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }
 
