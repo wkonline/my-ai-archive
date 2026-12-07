@@ -390,3 +390,37 @@ def warehouse_delete(request):
 - 版本：1.6.8（Build 16），Release `ios-native-v6.8`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
 - 1.6.8 的 IPA SHA256：`5c65685ea3860c06b31772c012481e18e7642569748b820f45db702871f94bfe`。
+
+## Android 客户端（`android/ConoAftersales`）
+
+- Kotlin 单 Activity 的 **WebView 壳**，加载现有网页系统，界面与网页版一致；
+  默认地址 `http://192.168.1.202:8001/`，右上角齿轮可改，存在
+  `SharedPreferences("cono_shell").server_url`。包名 `com.cono.aftersales`，
+  显示名「科诺」，最低 Android 7.0（API 24），targetSdk 35。
+- 已适配：顶部返回/刷新、系统返回键优先网页后退、下拉刷新、进度条、
+  文件上传（`onShowFileChooser` + `ActivityResultContracts.StartActivityForResult`）、
+  下载（`DownloadManager` 存到「下载」）、外部链接交给系统浏览器、
+  Cookie/第三方 Cookie、局域网 HTTP 明文（`res/xml/network_security_config.xml`
+  与 `android:usesCleartextTraffic="true"`）。
+- 图标：`res/mipmap-*` 的 `ic_launcher.png` / `ic_launcher_round.png` 和
+  `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；
+  API 26+ 用 `mipmap-anydpi-v26/ic_launcher.xml` 自适应图标（蓝底 + 白 logo）。
+  换 Logo 后重新生成即可，源图仍要求 1024×1024。
+- 构建：`.github/workflows/cono-android.yml` 在 `ubuntu-latest` 上用 JDK 17 +
+  预装 Android SDK 跑 `./gradlew :app:assembleRelease`，产物
+  `app/build/outputs/apk/release/app-release.apk`，上传 artifact
+  `ConoAftersales-android`。本地构建：
+  ```bash
+  cd projects/cono_new/android/ConoAftersales
+  JAVA_HOME=/path/to/jdk17 ANDROID_HOME=/path/to/android-sdk ./gradlew :app:assembleRelease
+  ```
+- 签名：release 复用 debug keystore（`signingConfig = signingConfigs.getByName("debug")`），
+  CI 用 `actions/cache` 缓存 `~/.android/debug.keystore`，保证后续版本同一签名；
+  缓存丢失会导致签名变化，需要卸载重装。
+- 版本：1.0.0（versionCode 1），Release `android-v1.0.0`，资产
+  `ConoAftersales-1.0.0-build1.apk`（4,751,433 B，SHA256
+  `52c60008d84a240f5ef7ba6a0f097d14b07f21f959466b1f92e843885555a521`）。
+  升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
+  workflow 里的 APK 文件名。
+- 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
+  （`AppLayout.vue` ≤768px 的抽屉侧栏）直接生效。若以后要原生页面，按模块逐步替换。
