@@ -406,6 +406,8 @@ def warehouse_delete(request):
   下载（`DownloadManager` 存到「下载」）、外部链接交给系统浏览器、
   Cookie/第三方 Cookie、局域网 HTTP 明文（`res/xml/network_security_config.xml`
   与 `android:usesCleartextTraffic="true"`）。
+- 下拉刷新和右上角「刷新」会先 `webView.clearCache(true)` 再重载，
+  避免 WebView 缓存旧前端；如果刷新后仍是旧页面，先确认服务器上的前端已更新。
 - 图标：`res/mipmap-*` 的 `ic_launcher.png` / `ic_launcher_round.png` 和
   `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；
   API 26+ 用 `mipmap-anydpi-v26/ic_launcher.xml` 自适应图标（蓝底 + 白 logo）。
@@ -422,9 +424,9 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.0.0（versionCode 1），Release `android-v1.0.0`，资产
-  `ConoAftersales-1.0.0-build1.apk`（4,751,693 B，SHA256
-  `df233d8852f58984fe36ad678e50957b306be3fba1bec79c989b5e195d16fbf8`）。
+- 版本：1.0.1（versionCode 2），Release `android-v1.0.1`，资产
+  `ConoAftersales-1.0.1-build2.apk`（4,751,613 B，SHA256
+  `eaef11df95bf7f7b8fcd9a373faf4be280f49a81091ce858e54504eae3ffaae2`）。
   升版本时改 `app/build.gradle.kts` 的 `versionCode` / `versionName`，并同步
   workflow 里的 APK 文件名。
 - 注意：这是 WebView 壳，不是原生 Android 重写；网页端的移动端样式
