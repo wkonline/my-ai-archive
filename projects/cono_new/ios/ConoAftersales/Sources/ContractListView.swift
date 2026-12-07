@@ -64,7 +64,7 @@ struct ContractListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("合同管理")
+        .leftAlignedNavTitle("合同管理")
         .searchable(
             text: $store.filters.keyword,
             placement: .navigationBarDrawer(displayMode: .always),

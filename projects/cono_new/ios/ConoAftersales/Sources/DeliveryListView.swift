@@ -62,7 +62,7 @@ struct DeliveryListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("发货信息")
+        .leftAlignedNavTitle("发货信息")
         .searchable(
             text: $store.filters.customerName,
             placement: .navigationBarDrawer(displayMode: .always),

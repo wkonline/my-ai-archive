@@ -171,6 +171,31 @@ struct PageBackground: View {
     }
 }
 
+struct LeftAlignedNavTitle: ViewModifier {
+    let title: String
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+            }
+    }
+}
+
+extension View {
+    func leftAlignedNavTitle(_ title: String) -> some View {
+        modifier(LeftAlignedNavTitle(title: title))
+    }
+}
+
 struct ProfileHeaderCard: View {
     let name: String
     let role: String

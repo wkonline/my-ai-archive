@@ -29,7 +29,7 @@ struct AdminListView: View {
                 content
             }
         }
-        .navigationTitle(module.title)
+        .leftAlignedNavTitle(module.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -294,7 +294,7 @@ struct AdminRecordDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(module.title)
+        .leftAlignedNavTitle(module.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {

@@ -16,7 +16,7 @@ struct FlowReturnListView: View {
         Group {
             List { listContent }
             .listStyle(.insetGrouped)
-            .navigationTitle("返回登记")
+            .leftAlignedNavTitle("返回登记")
             .searchable(text: $store.filters.keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: "流转编号 / 序列号")
             .onSubmit(of: .search) { Task { await store.load() } }
             .onChange(of: store.filters.keyword) { _ in

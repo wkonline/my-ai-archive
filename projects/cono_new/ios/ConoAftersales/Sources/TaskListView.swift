@@ -62,7 +62,7 @@ struct TaskListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("派任务单")
+        .leftAlignedNavTitle("派任务单")
         .searchable(
             text: $store.filters.keyword,
             placement: .navigationBarDrawer(displayMode: .always),

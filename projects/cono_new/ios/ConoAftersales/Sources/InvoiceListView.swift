@@ -76,7 +76,7 @@ struct InvoiceListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("发票登记")
+        .leftAlignedNavTitle("发票登记")
         .searchable(
             text: $store.filters.keyword,
             placement: .navigationBarDrawer(displayMode: .always),

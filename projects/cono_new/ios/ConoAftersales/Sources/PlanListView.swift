@@ -62,7 +62,7 @@ struct PlanListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("生产计划")
+        .leftAlignedNavTitle("生产计划")
         .searchable(
             text: $store.filters.keyword,
             placement: .navigationBarDrawer(displayMode: .always),
