@@ -22,7 +22,22 @@ git_() { git -C "$ROOT" "$@"; }
 current_branch() {
     local b
     b=$(git_ branch --show-current 2>/dev/null || true)
-    [ -n "$b" ] || die "无法确定当前分支（HEAD 可能处于游离状态）"
+    if [ -z "$b" ]; then
+        # 游离 HEAD 多半是手动 checkout 了某个 tag/commit。工作区干净时自动切回
+        # main，避免每次同步都卡在“无法确定当前分支”；有未提交改动则拒绝，
+        # 让用户先自己备份，避免 checkout 失败或把改动带到别的分支。
+        if [ -z "$(git_ status --porcelain 2>/dev/null || true)" ]; then
+            if git_ checkout main >/dev/null 2>&1; then
+                b=main
+            elif git_ checkout -b main origin/main >/dev/null 2>&1; then
+                b=main
+            fi
+            if [ -n "$b" ]; then
+                echo "!! 检测到游离 HEAD，已自动切回 main" >&2
+            fi
+        fi
+    fi
+    [ -n "$b" ] || die "无法确定当前分支（HEAD 可能处于游离状态）。请先执行：cd $ROOT && git stash -u && git checkout main"
     printf '%s' "$b"
 }
 
