@@ -82,7 +82,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         swipe.setColorSchemeResources(R.color.cono_blue)
-        swipe.setOnRefreshListener { webView.reload() }
+        swipe.setOnRefreshListener { hardReload() }
 
         webView.settings.apply {
             javaScriptEnabled = true
@@ -97,7 +97,7 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         val defaultUa = webView.settings.userAgentString
-        webView.settings.userAgentString = "$defaultUa ConoAftersalesAndroid/1.0"
+        webView.settings.userAgentString = "$defaultUa ConoAftersalesAndroid/1.0.1"
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -181,7 +181,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onMenuItemClick(item: MenuItem): Boolean = when (item.itemId) {
         R.id.action_reload -> {
-            webView.reload()
+            hardReload()
             true
         }
         R.id.action_settings -> {
@@ -189,6 +189,11 @@ class MainActivity : AppCompatActivity() {
             true
         }
         else -> false
+    }
+
+    private fun hardReload() {
+        webView.clearCache(true)
+        webView.reload()
     }
 
     private fun openExternallyIfNeeded(uri: Uri): Boolean {
