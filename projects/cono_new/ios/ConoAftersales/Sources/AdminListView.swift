@@ -128,7 +128,7 @@ struct AdminRecordDetailView: View {
             ForEach(module.detailKeys(for: record), id: \.self) { key in
                 if let value = record.values[key], !(value is NSNull) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(AdminFieldLabels.label(key))
+                        Text(detailLabel(for: key))
                             .font(.caption)
                             .foregroundColor(.secondary)
                         detailValue(key: key, value: value)
@@ -152,5 +152,10 @@ struct AdminRecordDetailView: View {
             Text(AdminValueFormatter.string(value))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func detailLabel(for key: String) -> String {
+        if module == .company && key == "company_name" { return "公司名称" }
+        return AdminFieldLabels.label(key)
     }
 }

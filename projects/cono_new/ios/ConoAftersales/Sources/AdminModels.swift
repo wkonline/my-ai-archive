@@ -135,7 +135,8 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .announcement: return "announcement/"
         case .log: return "log/"
         case .accountVault: return "account-vault/"
-        case .accounts, .company, .systemSetting, .backup: return nil
+        case .company: return "company/"
+        case .accounts, .systemSetting, .backup: return nil
         }
     }
 
