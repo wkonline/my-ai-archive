@@ -13,13 +13,6 @@
           <el-tag :type="roleTagType(user?.role)">{{ roleLabel(user?.role) }}</el-tag>
           <el-tag size="small">{{ user?.department_name || '-' }}</el-tag>
         </p>
-        <hr class="profile-hr" />
-        <dl class="info-list">
-          <dt>姓名</dt><dd>{{ user?.username || '-' }}</dd>
-          <dt>性别</dt><dd>{{ genderLabel(user?.gender) }}</dd>
-          <dt>手机</dt><dd>{{ user?.phone || '-' }}</dd>
-          <dt>入职时间</dt><dd>{{ formatDate(user?.create_date) }}</dd>
-        </dl>
       </el-card>
 
       <el-card shadow="never" class="quick-card">
@@ -60,18 +53,8 @@
       </el-card>
     </div>
 
-    <!-- 右侧：详细信息 + 最近操作日志 -->
+    <!-- 右侧：最近操作日志 -->
     <div class="profile-right">
-      <el-card shadow="never" class="detail-card">
-        <div class="card-title">
-          <el-icon><UserFilled /></el-icon><span>详细信息</span>
-        </div>
-        <el-table :data="detailRows" border size="small" class="detail-table" row-key="label">
-          <el-table-column prop="label" label="字段" min-width="120" align="center" />
-          <el-table-column prop="value" label="内容" min-width="200" show-overflow-tooltip />
-        </el-table>
-      </el-card>
-
       <el-card shadow="never" class="log-card">
         <div class="card-header">
           <span class="card-title">
@@ -100,7 +83,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Edit, Lock, HomeFilled, UserFilled, Tools, Monitor, Clock } from '@element-plus/icons-vue'
+import { Edit, Lock, HomeFilled, Tools, Monitor, Clock } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { useUserStore } from '../../stores/user'
 
@@ -108,15 +91,12 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const roleMap = { admin: '管理员', saler: '业务员', servicer: '客户经理', upkeeper: '售后服务', finance: '财务经理' }
-const genderMap = { 1: '男', 2: '女' }
 // 角色可由管理员自定义，中文名以接口返回的 role_display 为准，roleMap 仅作兜底
 const roleLabel = (r) => user.value?.role_display || roleMap[r] || r || '-'
-const genderLabel = (g) => genderMap[g] || '-'
 const roleTagType = (r) => {
   const m = { admin: 'danger', saler: 'primary', servicer: 'success', upkeeper: 'info', finance: 'warning' }
   return m[r] || 'info'
 }
-const formatDate = (t) => t ? String(t).slice(0, 10) : '-'
 const formatTime = (t) => t ? String(t).slice(0, 19).replace('T', ' ') : '-'
 
 const initials = computed(() => {
@@ -127,22 +107,6 @@ const initials = computed(() => {
 const user = ref(JSON.parse(localStorage.getItem('user_info') || '{}'))
 const stats = computed(() => user.value?.stats || {})
 const logs = ref([])
-
-const detailRows = computed(() => {
-  const u = user.value || {}
-  return [
-    { label: '用户ID', value: String(u.id ?? '-') },
-    { label: '用户名', value: u.username || '-' },
-    { label: '角色', value: roleLabel(u.role) },
-    { label: '部门', value: u.department_name || '-' },
-    { label: '性别', value: genderLabel(u.gender) },
-    { label: '身份证号', value: u.id_number || '-' },
-    { label: '手机', value: u.phone || '-' },
-    { label: '地址', value: u.address || '-' },
-    { label: '入职时间', value: formatDate(u.create_date) },
-    { label: '最后登录', value: '-' },
-  ]
-})
 
 const goPage = (path) => router.push(path)
 
@@ -210,11 +174,6 @@ onMounted(async () => {
 .avatar-edit { margin-top: 2px; }
 .user-name { font-size: 18px; font-weight: 600; margin: 0 0 6px; text-align: center; color: var(--text-main); }
 .user-desc { text-align: center; font-size: 13px; margin-bottom: 14px; }
-.profile-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
-.info-list { margin: 0; padding: 0; }
-.info-list dt { font-size: 12px; color: var(--text-sub); margin: 8px 0 2px; }
-.info-list dd { font-size: 14px; color: var(--text-main); margin: 0 0 8px; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 /* 快捷操作 —— 等宽等高，内容统一左对齐，避免错位 */
 .quick-card { margin-bottom: 16px; }
 .card-title {
@@ -253,7 +212,7 @@ onMounted(async () => {
 .stat-label { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
 
 /* 右侧卡片 */
-.detail-card, .log-card { margin-bottom: 16px; }
+.log-card { margin-bottom: 16px; }
 .card-header {
   display: flex; justify-content: space-between; align-items: center;
   font-size: 14px; font-weight: 600; color: var(--text-main);

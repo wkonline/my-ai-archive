@@ -518,8 +518,8 @@ def warehouse_delete(request):
 - Android/iOS 的「我的」页已移除「我的资料」卡片；修改资料页支持上传自定义头像和
   选择 96 张 QQimage 系统头像（默认 12 个，点「更多」展开）；Windows 壳直接加载 web。
   系统头像清单来自 `${serverRoot}/QQimage/manifest.json`，头像值存相对路径。
-- Web `ProfileView.vue` 左侧仍保留 `姓名/性别/手机/入职时间` 信息列表，使用
-  `white-space: nowrap` + 省略号，避免窄屏换行。
+- Web `ProfileView.vue` 也移除了「我的资料/详细信息」信息表，只保留头像、姓名、
+  角色/部门和最近操作日志。
 - 本地 Vite dev 已代理 `/media` 到 8001；生产由 Nginx 同源提供。
 - 测试：`UserAvatarTests`（me 返回 avatar、系统头像保存、外链拒绝、上传落盘）。
   运行：
