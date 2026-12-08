@@ -72,7 +72,7 @@
       </el-table>
       <div class="pagination-row">
         <el-pagination
-          v-model:current-page="page" :page-size="50" :total="total"
+          v-model:current-page="page" :page-size="page_size" :total="total"
           layout="total, prev, pager, next" @current-change="fetchList"
         />
       </div>
@@ -152,17 +152,20 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus, Search, Bell, Edit, Delete, Paperclip, Document, UploadFilled,
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 import { requirePerm } from '../../utils/perm'
 
 const list = ref([])
 const total = ref(0)
+const settingStore = useSystemSettingStore()
 const page = ref(1)
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
@@ -203,11 +206,11 @@ const fetchList = async () => {
   loading.value = true
   try {
     // 管理页要看到已下架的公告，include_inactive 由后端按权限放行
-    const params = { page: page.value, include_inactive: 1 }
+    const params = { page: page.value, page_size: page_size.value, include_inactive: 1 }
     if (search.value) params.search = search.value
     const data = await request.get('/announcement/', { params })
     const rows = data.results || data
-    list.value = rows.map((item, idx) => ({ ...item, order_number: (page.value - 1) * 50 + idx + 1 }))
+    list.value = rows.map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = data.count || rows.length
   } finally { loading.value = false }
 }

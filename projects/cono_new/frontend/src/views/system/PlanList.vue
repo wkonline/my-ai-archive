@@ -133,7 +133,7 @@
     </el-dialog>
 
     <div class="pagination-row">
-      <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
+      <el-pagination v-model:current-page="page" :page-size="page_size" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
     </div>
   </div>
 </template>
@@ -144,16 +144,19 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 import { useDictStore } from '../../stores/dictCache'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
 
 const router = useRouter()
+const settingStore = useSystemSettingStore()
 const dictStore = useDictStore()
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const startDate = ref('')
 const endDate = ref('')
@@ -190,7 +193,7 @@ const groups = computed(() => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, ordering: '-id' }
+    const params = { page: page.value, page_size: page_size.value, ordering: '-id' }
     if (startDate.value) params.start_date = startDate.value
     if (endDate.value) params.end_date = endDate.value
     if (contractNumber.value) params.contract_number = contractNumber.value
@@ -199,7 +202,7 @@ const fetchList = async () => {
     console.log('[PlanList] fetchList params:', params)
     const d = await request.get('/plan/', { params })
     const results = d.results || d
-    list.value = results.map((item, idx) => ({ ...item, order_number: (page.value - 1) * 50 + idx + 1 }))
+    list.value = results.map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = d.count || list.value.length
     console.log('[PlanList] fetched', list.value.length, 'items')
   } catch (e) {

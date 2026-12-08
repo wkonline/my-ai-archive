@@ -290,6 +290,14 @@ def warehouse_delete(request):
   路由守卫里 `to.path === '/login'` 时跳过 `settingStore.load()`，否则每次打开登录页都白打一个 401。
 - 老系统（8000）标题仍硬编码在 `cono/templates/layout.html` 等模板里，改这个字段不会影响老系统。
 
+## 列表分页
+
+- `system_setting.page_size` 控制新版列表默认每页条数；列表页必须把 `page_size` 传给 API，
+  且 `el-pagination` 的 `page-size`、序号计算要用同一个值。否则后端按设置返回（例如 15 条），
+  前端却按 50 分页，后面的记录会翻不到。
+- 用户管理 `UserList.vue` 固定 `PAGE_SIZE = 50`，不跟系统设置；这是管理员高频页面，
+  避免系统设置成 15 时只显示 15 条。其他列表页使用 `settingStore.pageSize`。
+
 ## 生产计划：备用编号与状态推导
 
 - **状态不接受手改**。`cono/tools/plan_status.py` 是唯一推导入口（老系统 8000 与新 API 8001

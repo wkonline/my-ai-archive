@@ -32,7 +32,7 @@
         </el-table-column>
       </el-table>
       <div class="pagination-row">
-        <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
+        <el-pagination v-model:current-page="page" :page-size="PAGE_SIZE" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
       </div>
     </el-card>
 
@@ -76,14 +76,17 @@ const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
 const search = ref('')
+// 后端未带 page_size 时会读系统设置；用户管理固定 50 条，避免设置成 15 时
+// 列表只显示 15 条、分页却按 50 计算导致后面的记录翻不到。
+const PAGE_SIZE = 50
 
 const fetchList = async () => {
   loading.value = true
   try {
-    const params = { page: page.value }
+    const params = { page: page.value, page_size: PAGE_SIZE }
     if (search.value) params.search = search.value
     const data = await request.get('/user/', { params })
-    list.value = (data.results || data).map((item, idx) => ({ ...item, order_number: (page.value - 1) * 50 + idx + 1 }))
+    list.value = (data.results || data).map((item, idx) => ({ ...item, order_number: (page.value - 1) * PAGE_SIZE + idx + 1 }))
     total.value = data.count || list.value.length
   } finally { loading.value = false }
 }

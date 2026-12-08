@@ -40,33 +40,36 @@
         </el-table-column>
       </el-table>
       <div class="pagination-row">
-        <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
+        <el-pagination v-model:current-page="page" :page-size="page_size" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
       </div>
     </el-card>
   </div>
 </template>
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, List, Edit, Delete, InfoFilled, Refresh } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useSystemSettingStore } from '../../stores/systemSetting'
 import { requirePerm } from '../../utils/perm'
 
 const router = useRouter()
+const settingStore = useSystemSettingStore()
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
+const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const search = ref('')
 
 const fetchList = async () => {
   loading.value = true
   try {
-    const params = { page: page.value }
+    const params = { page: page.value, page_size: page_size.value }
     if (search.value) params.keyword = search.value
     const data = await request.get('/productcategory/', { params })
-    list.value = (data.results || data).map((item, idx) => ({ ...item, order_number: (page.value - 1) * 50 + idx + 1 }))
+    list.value = (data.results || data).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = data.count || list.value.length
   } finally { loading.value = false }
 }
