@@ -103,6 +103,11 @@ class ConoRepository @Inject constructor(
 
     suspend fun updateProfile(payload: JsonObject): JsonElement = api.post("user/profile/", payload)
 
+    suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mime: String): JsonElement =
+        api.uploadAvatar(bytes, fileName, mime)
+
+    suspend fun systemAvatars(): List<String> = api.systemAvatars()
+
     suspend fun changePassword(old: String, new: String): JsonElement =
         api.post("auth/change-password/", buildJsonObject {
             put("old_password", old)

@@ -21,6 +21,7 @@ data class UserInfo(
     val role: String = "",
     @SerialName("role_display") val roleDisplay: String? = null,
     val department: String? = null,
+    val avatar: String? = null,
     val permissions: List<String> = emptyList(),
 ) {
     val displayName: String

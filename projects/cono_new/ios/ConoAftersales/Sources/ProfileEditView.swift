@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ProfileEditView: View {
     @EnvironmentObject private var auth: AuthStore
@@ -11,6 +12,10 @@ struct ProfileEditView: View {
     @State private var address = ""
     @State private var departmentID: Int?
     @State private var departments: [DepartmentOption] = []
+    @State private var avatar = ""
+    @State private var systemAvatars: [String] = []
+    @State private var isUploading = false
+    @State private var showPhotoPicker = false
     @State private var isLoading = false
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -18,6 +23,47 @@ struct ProfileEditView: View {
 
     var body: some View {
         Form {
+            Section("头像") {
+                HStack(spacing: 14) {
+                    avatarView
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            showPhotoPicker = true
+                        } label: {
+                            Label(isUploading ? "上传中..." : "上传自定义头像", systemImage: "photo")
+                        }
+                        .disabled(isUploading)
+                        if !avatar.isEmpty {
+                            Button("使用默认头像", role: .destructive) { avatar = "" }
+                        }
+                    }
+                }
+                if !systemAvatars.isEmpty {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(systemAvatars, id: \.self) { path in
+                            Button {
+                                avatar = path
+                            } label: {
+                                AsyncImage(url: APIClient.shared.absoluteURL(path)) { phase in
+                                    if case .success(let image) = phase {
+                                        image.resizable().scaledToFill()
+                                    } else {
+                                        Color(.secondarySystemBackground)
+                                    }
+                                }
+                                .frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(avatar == path ? Color.accentColor : Color.clear, lineWidth: 2)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
             Section("账号") {
                 HStack {
                     Text("用户名")
@@ -73,6 +119,36 @@ struct ProfileEditView: View {
         .alert("保存成功", isPresented: $showSaved) {
             Button("好") { dismiss() }
         }
+        .sheet(isPresented: $showPhotoPicker) {
+            PhotoPicker { image in
+                guard let image else { return }
+                Task { await upload(image) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var avatarView: some View {
+        if let url = APIClient.shared.absoluteURL(avatar) {
+            AsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    Color(.secondarySystemBackground)
+                }
+            }
+            .frame(width: 72, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else {
+            ZStack {
+                Color(.secondarySystemBackground)
+                Text(String(username.prefix(1)))
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.secondary)
+            }
+            .frame(width: 72, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 
     private func load() async {
@@ -88,7 +164,10 @@ struct ProfileEditView: View {
             idNumber = me["id_number"] as? String ?? ""
             address = me["address"] as? String ?? ""
             departmentID = me["department"] as? Int
+            avatar = me["avatar"] as? String ?? ""
         }
+
+        systemAvatars = (try? await APIClient.shared.systemAvatars()) ?? []
 
         if let json = try? await APIClient.shared.adminJSON(path: "user/profile-options/"),
            let options = json as? [String: Any],
@@ -107,7 +186,8 @@ struct ProfileEditView: View {
         var payload: [String: Any] = [
             "phone": phone,
             "id_number": idNumber,
-            "address": address
+            "address": address,
+            "avatar": avatar
         ]
         if gender > 0 { payload["gender"] = gender }
         if let departmentID { payload["department"] = departmentID }
@@ -118,6 +198,19 @@ struct ProfileEditView: View {
             errorMessage = error.localizedDescription
         }
         isSaving = false
+    }
+
+    private func upload(_ image: UIImage) async {
+        guard let data = image.jpegData(compressionQuality: 0.85) else { return }
+        isUploading = true
+        errorMessage = nil
+        do {
+            let res = try await APIClient.shared.uploadAvatar(data)
+            avatar = res["avatar"] as? String ?? avatar
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isUploading = false
     }
 }
 

@@ -20,6 +20,7 @@ struct UserInfo: Codable {
     let name: String?
     let role: String
     let roleDisplay: String?
+    let avatar: String?
     let permissions: [String]
 }
 

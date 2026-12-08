@@ -1,5 +1,5 @@
 #define AppName "科诺"
-#define AppVersion "1.7.0"
+#define AppVersion "1.8.0"
 #define AppPublisher "科诺"
 #define AppExeName "ConoAftersales.exe"
 

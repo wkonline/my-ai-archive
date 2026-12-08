@@ -3,6 +3,8 @@ package com.cono.aftersales.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -12,6 +14,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -115,6 +119,25 @@ class ApiClient @Inject constructor(private val session: SessionStore) {
         auth: Boolean = true,
     ): JsonElement = withContext(Dispatchers.IO) {
         execute(request(path, "DELETE", auth, body, emptyMap()))
+    }
+
+    suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mime: String): JsonElement =
+        withContext(Dispatchers.IO) {
+            val body = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", fileName, bytes.toRequestBody(mime.toMediaTypeOrNull()))
+                .build()
+            val builder = Request.Builder().url(apiUrl("user/avatar/")).post(body)
+            session.accessToken?.let { builder.header("Authorization", "Bearer $it") }
+            execute(builder.build())
+        }
+
+    suspend fun systemAvatars(): List<String> = withContext(Dispatchers.IO) {
+        val url = session.serverUrl.trimEnd('/') + "/QQimage/manifest.json"
+        val text = client.newCall(Request.Builder().url(url).get().build()).execute().use {
+            it.body?.string().orEmpty()
+        }
+        json.decodeFromString(ListSerializer(String.serializer()), text)
     }
 
     suspend fun <T> getAs(

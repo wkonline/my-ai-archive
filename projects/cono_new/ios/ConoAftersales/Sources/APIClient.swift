@@ -264,6 +264,62 @@ final class APIClient {
         try await execute(path: "auth/captcha/", authenticated: false)
     }
 
+    func absoluteURL(_ path: String) -> URL? {
+        guard !path.isEmpty else { return nil }
+        if path.hasPrefix("http://") || path.hasPrefix("https://") {
+            return URL(string: path)
+        }
+        var raw = UserDefaults.standard.string(forKey: "serverRoot") ?? "http://192.168.1.202:8001"
+        raw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !raw.contains("://") {
+            raw = "http://" + raw
+        }
+        while raw.hasSuffix("/") {
+            raw.removeLast()
+        }
+        if raw.hasSuffix("/api") {
+            raw.removeLast(4)
+        }
+        while raw.hasSuffix("/") {
+            raw.removeLast()
+        }
+        return URL(string: raw + path)
+    }
+
+    func systemAvatars() async throws -> [String] {
+        guard let url = absoluteURL("/QQimage/manifest.json") else { return [] }
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode([String].self, from: data)
+    }
+
+    func uploadAvatar(_ data: Data, fileName: String = "avatar.jpg", mime: String = "image/jpeg") async throws -> [String: Any] {
+        guard let token = TokenStore.shared.accessToken else {
+            notifyUnauthorized()
+            throw APIError.unauthorized
+        }
+        var request = URLRequest(url: try makeURL(path: "user/avatar/", query: []))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let boundary = "Boundary-\(UUID().uuidString)"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(mime)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+        let (responseData, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                notifyUnauthorized()
+            }
+            throw APIError.http(http.statusCode, errorMessage(from: responseData, status: http.statusCode))
+        }
+        return (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] ?? [:]
+    }
+
     func login(username: String, password: String, captchaKey: String, captchaCode: String) async throws -> LoginResponse {
         struct LoginRequest: Encodable {
             let username: String

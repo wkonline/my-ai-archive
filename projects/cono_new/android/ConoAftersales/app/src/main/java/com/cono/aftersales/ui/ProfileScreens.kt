@@ -15,6 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.BusinessCenter
@@ -82,6 +93,7 @@ import javax.inject.Inject
 fun ProfileScreen(
     user: UserInfo?,
     serverUrl: String,
+    viewModel: ProfileViewModel = hiltViewModel(),
     onOpenModule: (String) -> Unit,
     onEditProfile: () -> Unit,
     onChangePassword: () -> Unit,
@@ -89,6 +101,13 @@ fun ProfileScreen(
     onLogout: () -> Unit,
 ) {
     var showLogout by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { viewModel.load() }
+    val me = viewModel.me
+    val avatar = me?.get("avatar")?.jsonPrimitive?.contentOrNull ?: user?.avatar
+    val name = me?.get("username")?.jsonPrimitive?.contentOrNull ?: user?.displayName ?: "未登录"
+    val gender = me?.get("gender")?.jsonPrimitive?.contentOrNull
+    val phone = me?.get("phone")?.jsonPrimitive?.contentOrNull
+    val hireDate = me?.get("hire_date")?.jsonPrimitive?.contentOrNull
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -98,22 +117,38 @@ fun ProfileScreen(
                 .background(ConoGradient, RoundedCornerShape(20.dp))
                 .padding(18.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    user?.displayName ?: "未登录",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    user?.roleLabel ?: "",
-                    color = Color.White.copy(alpha = 0.85f),
-                )
-                Text(
-                    "服务器：$serverUrl",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!avatar.isNullOrBlank()) {
+                    AsyncImage(
+                        model = "$serverUrl$avatar",
+                        contentDescription = "头像",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.2f)),
+                    )
+                } else {
+                    Box(
+                        Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(name.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(user?.roleLabel ?: "", color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("服务器：$serverUrl", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        SectionCard("我的资料", Icons.Filled.Person) {
+            Column {
+                ProfileInfoRow("姓名", name)
+                HorizontalDivider()
+                ProfileInfoRow("性别", when (gender) { "1" -> "男"; "2" -> "女"; else -> "-" })
+                HorizontalDivider()
+                ProfileInfoRow("手机", phone)
+                HorizontalDivider()
+                ProfileInfoRow("入职时间", hireDate)
             }
         }
         SectionCard("账号", Icons.Filled.Person) {
@@ -180,6 +215,35 @@ fun ProfileScreen(
     }
 }
 
+@HiltViewModel
+class ProfileViewModel @Inject constructor(private val repo: ConoRepository) : ViewModel() {
+    var me by mutableStateOf<JsonObject?>(null)
+        private set
+    var loading by mutableStateOf(true)
+        private set
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch {
+            try {
+                me = repo.me() as? JsonObject
+            } catch (_: Exception) {
+            } finally {
+                loading = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(label: String, value: String?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.width(84.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(value?.takeIf { it.isNotBlank() } ?: "-", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 @Composable
 private fun ProfileRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
@@ -214,6 +278,11 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
     var address by mutableStateOf("")
     var departmentId by mutableStateOf("")
     var departments by mutableStateOf<List<OptionItem>>(emptyList())
+    var avatar by mutableStateOf("")
+    var serverUrl by mutableStateOf("")
+    var systemAvatars by mutableStateOf<List<String>>(emptyList())
+    var uploading by mutableStateOf(false)
+        private set
     var loading by mutableStateOf(true)
         private set
     var saving by mutableStateOf(false)
@@ -231,12 +300,14 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
         viewModelScope.launch {
             try {
                 val me = repo.me() as? JsonObject
+                serverUrl = repo.session.serverUrl
                 username = me?.get("username")?.jsonPrimitive?.contentOrNull ?: ""
                 gender = me?.get("gender")?.jsonPrimitive?.contentOrNull ?: "1"
                 phone = me?.get("phone")?.jsonPrimitive?.contentOrNull ?: ""
                 idNumber = me?.get("id_number")?.jsonPrimitive?.contentOrNull ?: ""
                 address = me?.get("address")?.jsonPrimitive?.contentOrNull ?: ""
                 departmentId = me?.get("department")?.jsonPrimitive?.contentOrNull ?: ""
+                avatar = me?.get("avatar")?.jsonPrimitive?.contentOrNull ?: ""
                 val options = repo.profileOptions() as? JsonObject
                 val deps = options?.get("departments") as? JsonArray
                 departments = deps?.mapNotNull { item ->
@@ -245,6 +316,7 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
                     val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: id
                     OptionItem(id, title)
                 } ?: emptyList()
+                systemAvatars = runCatching { repo.systemAvatars() }.getOrDefault(emptyList())
             } catch (e: Exception) {
                 error = e.message ?: "加载失败"
             } finally {
@@ -269,10 +341,11 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
                     put("phone", phone)
                     put("id_number", idNumber)
                     put("address", address)
+                    put("avatar", avatar)
                     departmentId.toIntOrNull()?.let { put("department", it) }
                 }
                 repo.updateProfile(payload)
-                repo.session.user = repo.session.user?.copy(username = username)
+                repo.session.user = repo.session.user?.copy(username = username, avatar = avatar.ifBlank { null })
                 saved = true
             } catch (e: Exception) {
                 error = e.message ?: "保存失败"
@@ -281,11 +354,35 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
             }
         }
     }
+
+    fun uploadAvatar(bytes: ByteArray, fileName: String, mime: String) {
+        if (uploading) return
+        uploading = true
+        error = null
+        viewModelScope.launch {
+            try {
+                val res = repo.uploadAvatar(bytes, fileName, mime) as? JsonObject
+                avatar = res?.get("avatar")?.jsonPrimitive?.contentOrNull ?: avatar
+            } catch (e: Exception) {
+                error = e.message ?: "头像上传失败"
+            } finally {
+                uploading = false
+            }
+        }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            if (bytes != null) viewModel.uploadAvatar(bytes, "avatar.jpg", mime)
+        }
+    }
     LaunchedEffect(viewModel.saved) {
         if (viewModel.saved) onBack()
     }
@@ -306,6 +403,60 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (viewModel.avatar.isNotBlank()) {
+                        AsyncImage(
+                            model = "${viewModel.serverUrl}${viewModel.avatar}",
+                            contentDescription = "头像",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                    } else {
+                        Box(
+                            Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(viewModel.username.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { launcher.launch("image/*") }, enabled = !viewModel.uploading) {
+                            if (viewModel.uploading) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text("上传自定义头像")
+                            }
+                        }
+                        if (viewModel.avatar.isNotBlank()) {
+                            TextButton(onClick = { viewModel.avatar = "" }) { Text("使用默认头像") }
+                        }
+                    }
+                }
+                if (viewModel.systemAvatars.isNotEmpty()) {
+                    Text("系统头像", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        viewModel.systemAvatars.forEach { path ->
+                            val selected = viewModel.avatar == path
+                            AsyncImage(
+                                model = "${viewModel.serverUrl}${path}",
+                                contentDescription = "系统头像",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        2.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { viewModel.avatar = path },
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = viewModel.username,
                     onValueChange = { viewModel.username = it },

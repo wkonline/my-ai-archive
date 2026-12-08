@@ -201,18 +201,29 @@ struct ProfileHeaderCard: View {
     let role: String
     let department: String
     let server: String
+    let avatar: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(0.22))
-                        .frame(width: 58, height: 58)
-                    Text(String(name.prefix(1)))
-                        .font(.title2.weight(.bold))
-                        .foregroundColor(.white)
+                    if let avatar, let url = APIClient.shared.absoluteURL(avatar) {
+                        AsyncImage(url: url) { phase in
+                            if case .success(let image) = phase {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Color.white.opacity(0.22)
+                            }
+                        }
+                    } else {
+                        Color.white.opacity(0.22)
+                        Text(String(name.prefix(1)))
+                            .font(.title2.weight(.bold))
+                            .foregroundColor(.white)
+                    }
                 }
+                .frame(width: 58, height: 58)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name)
                         .font(.title3.weight(.bold))
