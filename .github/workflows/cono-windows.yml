@@ -46,5 +46,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ConoAftersales-windows
-          path: projects/cono_new/windows/dist/ConoAftersales-Setup-*.exe
+          path: projects/cono_new/windows/build/ConoAftersales-Setup-*.exe
           if-no-files-found: error

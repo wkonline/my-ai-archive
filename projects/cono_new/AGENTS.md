@@ -427,7 +427,7 @@ def warehouse_delete(request):
   Inno Setup 会检测 WebView2 运行时，缺失时提示打开微软下载页。
 - 构建：`.github/workflows/cono-windows.yml` 在 `windows-latest` 上
   `dotnet publish -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true`，
-  再用 Inno Setup 打包成 `projects/cono_new/windows/dist/ConoAftersales-Setup-1.8.0.exe`，
+  再用 Inno Setup 打包成 `projects/cono_new/windows/build/ConoAftersales-Setup-1.8.0.exe`，
   上传 artifact `ConoAftersales-windows`。
 - Inno Setup 的中文语言文件已随仓库放在 `windows/installer/ChineseSimplified.isl`，
   不要再引用 `compiler:Languages\ChineseSimplified.isl`（Chocolatey 安装的 Inno Setup 不带该文件）。
@@ -435,7 +435,7 @@ def warehouse_delete(request):
   `ConoAftersales.Models.ColumnDefinition` 与 `Microsoft.UI.Xaml.Controls.ColumnDefinition` 同名，
   在代码里创建 Grid 列时要写全名。
 - Release：`windows-v1.8.0`（https://github.com/wkonline/my-ai-archive/releases/tag/windows-v1.8.0），
-  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 待 CI 产物。
+  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 `00b8e8534c1d9dbd65b7e413fe37703fa0caa5dcdcca8a6d0468bdf1aca82940`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
