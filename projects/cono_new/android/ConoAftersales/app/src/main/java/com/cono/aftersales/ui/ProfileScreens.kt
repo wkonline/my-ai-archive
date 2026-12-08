@@ -105,9 +105,6 @@ fun ProfileScreen(
     val me = viewModel.me
     val avatar = me?.get("avatar")?.jsonPrimitive?.contentOrNull ?: user?.avatar
     val name = me?.get("username")?.jsonPrimitive?.contentOrNull ?: user?.displayName ?: "未登录"
-    val gender = me?.get("gender")?.jsonPrimitive?.contentOrNull
-    val phone = me?.get("phone")?.jsonPrimitive?.contentOrNull
-    val hireDate = me?.get("hire_date")?.jsonPrimitive?.contentOrNull
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -138,17 +135,6 @@ fun ProfileScreen(
                     Text(user?.roleLabel ?: "", color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("服务器：$serverUrl", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }
-        }
-        SectionCard("我的资料", Icons.Filled.Person) {
-            Column {
-                ProfileInfoRow("姓名", name)
-                HorizontalDivider()
-                ProfileInfoRow("性别", when (gender) { "1" -> "男"; "2" -> "女"; else -> "-" })
-                HorizontalDivider()
-                ProfileInfoRow("手机", phone)
-                HorizontalDivider()
-                ProfileInfoRow("入职时间", hireDate)
             }
         }
         SectionCard("账号", Icons.Filled.Person) {
@@ -237,14 +223,6 @@ class ProfileViewModel @Inject constructor(private val repo: ConoRepository) : V
 }
 
 @Composable
-private fun ProfileInfoRow(label: String, value: String?) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.width(84.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Text(value?.takeIf { it.isNotBlank() } ?: "-", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
 private fun ProfileRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
@@ -276,8 +254,9 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
     var phone by mutableStateOf("")
     var idNumber by mutableStateOf("")
     var address by mutableStateOf("")
-    var departmentId by mutableStateOf("")
-    var departments by mutableStateOf<List<OptionItem>>(emptyList())
+    var departmentName by mutableStateOf("")
+    var roleName by mutableStateOf("")
+    var hireDate by mutableStateOf("")
     var avatar by mutableStateOf("")
     var serverUrl by mutableStateOf("")
     var systemAvatars by mutableStateOf<List<String>>(emptyList())
@@ -306,16 +285,11 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
                 phone = me?.get("phone")?.jsonPrimitive?.contentOrNull ?: ""
                 idNumber = me?.get("id_number")?.jsonPrimitive?.contentOrNull ?: ""
                 address = me?.get("address")?.jsonPrimitive?.contentOrNull ?: ""
-                departmentId = me?.get("department")?.jsonPrimitive?.contentOrNull ?: ""
+                departmentName = me?.get("department_name")?.jsonPrimitive?.contentOrNull ?: ""
+                roleName = me?.get("role_display")?.jsonPrimitive?.contentOrNull
+                    ?: me?.get("role")?.jsonPrimitive?.contentOrNull ?: ""
+                hireDate = me?.get("create_date")?.jsonPrimitive?.contentOrNull ?: ""
                 avatar = me?.get("avatar")?.jsonPrimitive?.contentOrNull ?: ""
-                val options = repo.profileOptions() as? JsonObject
-                val deps = options?.get("departments") as? JsonArray
-                departments = deps?.mapNotNull { item ->
-                    val obj = item as? JsonObject ?: return@mapNotNull null
-                    val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: id
-                    OptionItem(id, title)
-                } ?: emptyList()
                 systemAvatars = runCatching { repo.systemAvatars() }.getOrDefault(emptyList())
             } catch (e: Exception) {
                 error = e.message ?: "加载失败"
@@ -336,13 +310,11 @@ class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository)
         viewModelScope.launch {
             try {
                 val payload = buildJsonObject {
-                    put("username", username)
                     put("gender", gender.toIntOrNull() ?: 1)
                     put("phone", phone)
                     put("id_number", idNumber)
                     put("address", address)
                     put("avatar", avatar)
-                    departmentId.toIntOrNull()?.let { put("department", it) }
                 }
                 repo.updateProfile(payload)
                 repo.session.user = repo.session.user?.copy(username = username, avatar = avatar.ifBlank { null })
@@ -382,6 +354,20 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
             val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
             if (bytes != null) viewModel.uploadAvatar(bytes, "avatar.jpg", mime)
         }
+    }
+    var showAllAvatars by remember { mutableStateOf(false) }
+    val avatarLimit = 12
+    val visibleAvatars = if (showAllAvatars) {
+        viewModel.systemAvatars
+    } else {
+        val list = viewModel.systemAvatars.take(avatarLimit).toMutableList()
+        if (viewModel.avatar.isNotBlank() &&
+            viewModel.avatar in viewModel.systemAvatars &&
+            viewModel.avatar !in list && list.isNotEmpty()
+        ) {
+            list[list.lastIndex] = viewModel.avatar
+        }
+        list
     }
     LaunchedEffect(viewModel.saved) {
         if (viewModel.saved) onBack()
@@ -438,7 +424,7 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        viewModel.systemAvatars.forEach { path ->
+                        visibleAvatars.forEach { path ->
                             val selected = viewModel.avatar == path
                             AsyncImage(
                                 model = "${viewModel.serverUrl}${path}",
@@ -456,14 +442,25 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
                             )
                         }
                     }
+                    if (viewModel.systemAvatars.size > avatarLimit) {
+                        TextButton(onClick = { showAllAvatars = !showAllAvatars }) {
+                            Text(if (showAllAvatars) "收起" else "更多（共 ${viewModel.systemAvatars.size} 个）")
+                        }
+                    }
                 }
-                OutlinedTextField(
-                    value = viewModel.username,
-                    onValueChange = { viewModel.username = it },
-                    label = { Text("姓名") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "姓名",
+                        modifier = Modifier.width(84.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        viewModel.username.ifBlank { "-" },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 SimpleDropdown(
                     label = "性别",
                     selectedId = viewModel.gender,
@@ -476,6 +473,7 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
                     label = { Text("手机号") },
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    supportingText = { Text("用于登录和联系") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -483,23 +481,45 @@ fun ProfileEditScreen(onBack: () -> Unit, viewModel: ProfileEditViewModel = hilt
                     onValueChange = { viewModel.idNumber = it },
                     label = { Text("身份证号") },
                     singleLine = true,
+                    supportingText = { Text("18 位，用于实名") },
                     modifier = Modifier.fillMaxWidth(),
-                )
-                SimpleDropdown(
-                    label = "部门",
-                    selectedId = viewModel.departmentId,
-                    options = viewModel.departments,
-                    onSelect = { viewModel.departmentId = it },
                 )
                 OutlinedTextField(
                     value = viewModel.address,
                     onValueChange = { viewModel.address = it },
                     label = { Text("地址") },
                     minLines = 2,
+                    supportingText = { Text("用于寄送") },
                     modifier = Modifier.fillMaxWidth(),
+                )
+                Text("组织信息", style = MaterialTheme.typography.titleSmall)
+                OrgInfoRow("所属部门", viewModel.departmentName)
+                OrgInfoRow("所属角色", viewModel.roleName)
+                OrgInfoRow("入职时间", viewModel.hireDate)
+                Text(
+                    "部门、角色、入职时间由管理员在「更多 → 用户管理」中分配。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OrgInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            modifier = Modifier.width(84.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            value.ifBlank { "-" },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

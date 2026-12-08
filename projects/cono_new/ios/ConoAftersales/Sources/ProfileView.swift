@@ -15,22 +15,10 @@ struct ProfileView: View {
                     ProfileHeaderCard(
                         name: displayName,
                         role: auth.user?.roleDisplay ?? auth.user?.role ?? "",
-                        department: "",
+                        department: me?["department_name"] as? String ?? "",
                         server: serverRoot,
                         avatar: me?["avatar"] as? String ?? auth.user?.avatar
                     )
-
-                    SectionCard("我的资料", icon: "person.text.rectangle") {
-                        VStack(spacing: 0) {
-                            ProfileInfoRow(title: "姓名", value: me?["username"] as? String ?? displayName)
-                            Divider()
-                            ProfileInfoRow(title: "性别", value: genderText(me?["gender"]))
-                            Divider()
-                            ProfileInfoRow(title: "手机", value: me?["phone"] as? String ?? "-")
-                            Divider()
-                            ProfileInfoRow(title: "入职时间", value: me?["hire_date"] as? String ?? "-")
-                        }
-                    }
 
                     SectionCard("账号", icon: "person.crop.circle") {
                         VStack(spacing: 0) {
@@ -145,32 +133,11 @@ struct ProfileView: View {
         }
     }
 
-    private func genderText(_ value: Any?) -> String {
-        if let int = value as? Int { return int == 1 ? "男" : int == 2 ? "女" : "-" }
-        if let str = value as? String { return str == "1" ? "男" : str == "2" ? "女" : "-" }
-        return "-"
-    }
-
     private var displayName: String {
         auth.user?.name ?? auth.user?.username ?? "未登录"
     }
 
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-    }
-}
-
-private struct ProfileInfoRow: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Text(title).foregroundColor(.secondary)
-            Spacer()
-            Text(value.isEmpty ? "-" : value).lineLimit(1)
-        }
-        .font(.subheadline)
-        .padding(.vertical, 10)
     }
 }

@@ -22,7 +22,7 @@
         <el-form-item label="系统头像">
           <div class="avatar-grid">
             <button
-              v-for="a in systemAvatars"
+              v-for="a in visibleSystemAvatars"
               :key="a"
               type="button"
               class="avatar-option"
@@ -31,6 +31,11 @@
             >
               <img :src="a" alt="系统头像" loading="lazy" />
             </button>
+          </div>
+          <div v-if="systemAvatars.length > 12" class="avatar-more">
+            <el-button link type="primary" @click="showAllSystemAvatars = !showAllSystemAvatars">
+              {{ showAllSystemAvatars ? '收起' : `更多（共 ${systemAvatars.length} 个）` }}
+            </el-button>
           </div>
         </el-form-item>
         <el-form-item label="用户名">
@@ -44,21 +49,27 @@
         </el-form-item>
         <el-form-item label="手机" prop="phone">
           <el-input v-model="form.phone" placeholder="请输入手机号" maxlength="11" show-word-limit />
+          <div class="field-hint">用于登录和联系</div>
         </el-form-item>
         <el-form-item label="身份证号" prop="id_number">
-          <el-input v-model="form.id_number" placeholder="请输入身份证号" maxlength="18" show-word-limit />
+          <el-input v-model="form.id_number" placeholder="请输入18位身份证号" maxlength="18" show-word-limit />
+          <div class="field-hint">用于实名</div>
         </el-form-item>
         <el-form-item label="地址" prop="address">
           <el-input v-model="form.address" placeholder="请输入地址" maxlength="128" show-word-limit />
+          <div class="field-hint">用于寄送</div>
         </el-form-item>
-        <el-form-item label="部门" prop="department">
-          <el-select v-model="form.department" placeholder="请选择部门" class="full-width">
-            <el-option
-              v-for="dept in departments" :key="dept.id"
-              :label="dept.title" :value="String(dept.id)"
-            />
-          </el-select>
+        <el-divider content-position="left">组织信息</el-divider>
+        <el-form-item label="所属部门">
+          <el-input :model-value="org.department || '-'" readonly />
         </el-form-item>
+        <el-form-item label="所属角色">
+          <el-input :model-value="org.role || '-'" readonly />
+        </el-form-item>
+        <el-form-item label="入职时间">
+          <el-input :model-value="org.create_date || '-'" readonly />
+        </el-form-item>
+        <div class="form-hint">部门、角色、入职时间由管理员在「更多 → 用户管理」中分配。</div>
       </el-form>
       <div class="footer-actions">
         <el-button @click="router.push('/user/me')">返回</el-button>
@@ -82,15 +93,15 @@ const userStore = useUserStore()
 const formRef = ref()
 const saving = ref(false)
 const uploading = ref(false)
-const departments = ref([])
 const systemAvatars = ref([])
+const showAllSystemAvatars = ref(false)
+const org = reactive({ department: '', role: '', create_date: '' })
 const form = reactive({
   username: '',
   gender: '',
   phone: '',
   id_number: '',
   address: '',
-  department: '',
   avatar: '',
 })
 const initials = computed(() => (form.username || 'U').charAt(0).toUpperCase())
@@ -99,16 +110,20 @@ const rules = {
   phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
   id_number: [{ required: true, message: '请输入身份证号', trigger: 'blur' }],
   address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
-  department: [{ required: true, message: '请选择部门', trigger: 'change' }],
 }
 
+const visibleSystemAvatars = computed(() => {
+  if (showAllSystemAvatars.value) return systemAvatars.value
+  const list = systemAvatars.value.slice(0, 12)
+  if (form.avatar && systemAvatars.value.includes(form.avatar) &&
+      !list.includes(form.avatar) && list.length) {
+    list[list.length - 1] = form.avatar
+  }
+  return list
+})
+
 const fetchData = async () => {
-  // 选项走 /user/profile-options/：本人操作，不要求部门管理权限
-  const [me, options] = await Promise.all([
-    request.get('/user/me/').catch(() => null),
-    request.get('/user/profile-options/').catch(() => null),
-  ])
-  departments.value = options?.departments || []
+  const me = await request.get('/user/me/').catch(() => null)
   if (me) {
     form.username = me.username || ''
     form.gender = me.gender ? String(me.gender) : ''
@@ -116,11 +131,9 @@ const fetchData = async () => {
     form.id_number = me.id_number || ''
     form.address = me.address || ''
     form.avatar = me.avatar || ''
-    form.department = me.department ? String(me.department) : ''
-    if (!form.department) {
-      const dept = departments.value.find(d => d.title === me.department_name)
-      if (dept) form.department = String(dept.id)
-    }
+    org.department = me.department_name || ''
+    org.role = me.role_display || me.role || ''
+    org.create_date = me.create_date || ''
   }
 }
 
@@ -153,7 +166,6 @@ const handleSave = async () => {
       id_number: form.id_number,
       address: form.address,
       gender: Number(form.gender) || undefined,
-      department: Number(form.department) || undefined,
       avatar: form.avatar || '',
     })
     ElMessage.success('个人资料修改成功')
@@ -236,4 +248,7 @@ onMounted(() => {
 }
 .avatar-option.active { border-color: var(--el-color-primary); }
 .avatar-option:hover { border-color: var(--el-color-primary-light-5); }
+.avatar-more { margin-top: 8px; }
+.field-hint { width: 100%; margin-top: 2px; font-size: 12px; color: var(--el-text-color-secondary); }
+.form-hint { margin: 0 0 12px 110px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

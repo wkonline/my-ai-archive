@@ -378,17 +378,18 @@ def warehouse_delete(request):
   合同产品、部门、用户、权限、公告、操作日志、账号密码、应收应付、公司信息、
   系统设置、数据备份；通用实现见 `AdminModels.swift` / `AdminStore.swift` /
   `AdminListView.swift`，按 `permissionCodes` 控制入口。
-- 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile-options/`、
-  `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
-- 修改资料保存只提交非空字段，部门/头像可以单独保存，不要求手机/身份证/地址都填完；
-  部门下拉的值统一用字符串 id，避免 `el-select` 字符串模型和数字选项对不上。
+- 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile/`；
+  `PasswordChangeView.swift` 调用 `auth/change-password/`。
+- 修改资料只允许改头像/性别/手机/身份证/地址；部门、角色、入职时间由管理员在
+  「更多 → 用户管理」里分配，`POST /api/user/profile/` 会忽略这三个字段。
+- 「我的」页不再显示「我的资料」卡片；系统头像默认显示 12 个，点「更多」展开；
+  手机/身份证/地址增加用途提示。
 - 公告：`python manage.py publish_app_release_announcement` 会读取
   `projects/cono_new/{windows,android,ios}/build` 的安装包，创建置顶公告和三个附件；
   公告已存在时跳过，`--force` 删除重建。`./deploy/sync.sh new` 在迁移后会自动执行一次，
   所以发版后不用再手动发公告。
-- `avatar`、`user/profile-options/` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、
-  不跑 `new` 同步后端时，会出现头像不显示、部门下拉为空。改完后端必须
-  `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
+- `avatar` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、不跑 `new` 同步后端时，
+  会出现头像不显示。改完后端必须 `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
 - 云端只读站点：`.env` 设 `CONO_READ_ONLY=1`，`ReadOnlyMiddleware` 拦截非 GET 写接口
   （登录/刷新/公告已读/page-view 除外），操作日志、公告已读、附件下载计数不落库；
   云 MySQL 用 `read_only`/`super_read_only` 副本。操作手册见
@@ -409,7 +410,7 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.8.0（Build 27），Release `ios-native-v8.0-build27`；升级时同步 `project.yml` 的
+- 版本：1.8.0（Build 28），Release `ios-native-v8.0-build28`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
 - 1.8.0（Build 27）的 IPA SHA256：`f8d5271ffde2e5ea7c03372ec093db9db2f0e51d9c76d5705016e9662ab456b6`。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
@@ -484,7 +485,7 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.8.0（versionCode 5），与 iOS 1.8.0 功能对齐。升版本时改
+- 版本：1.8.0（versionCode 6），与 iOS 1.8.0 功能对齐。升版本时改
   `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 - 依赖注意：Kotlin **2.1.0** + Compose compiler 2.1.0 + KSP `2.1.0-1.0.29`；
   Vico 必须用 **2.0.2**（2.4/2.5 用 Kotlin 2.3 编译，2.0.21 编译器读不了；
@@ -492,8 +493,7 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 5：`ConoAftersales-1.8.0-build5.apk`，
-  15.9 MB，SHA256 `b01feeb78d253924e38137ab60bf3f6d5178884b660100e1176a417cb679c681`。
+  `ios/build` 一致）。当前 1.8.0 build 6：`ConoAftersales-1.8.0-build6.apk`。
 
 ## 个人资料与头像（2026-12）
 
@@ -507,15 +507,18 @@ def warehouse_delete(request):
   返回 `{"avatar": "/media/avatars/..."}`；替换时删除旧的上传头像（系统头像不删）。
 - `UserSerializer.validate_avatar` 只放行 `/QQimage/...` 与 `/media/avatars/<name>.<ext>`（禁止 `..`），
   防止把任意外链写进头像；`POST /api/user/profile/` 的允许字段已加入 `avatar`。
+- 个人资料页不再允许修改部门；部门/角色/入职时间由管理员在用户管理里编辑。
+- 系统头像默认只显示 12 个，点「更多」展开；手机/身份证/地址增加用途提示。
 - 登录/注册响应与 `GET /api/user/me/` 都返回 `avatar`；前端 `ProfileView`/`ProfileEdit`
   保存后同步 `userStore.user`，顶栏头像立即更新。
-- 前端：`ProfileEdit.vue` 提供上传按钮 + 96 个系统头像网格；`ProfileView.vue` 显示头像并保留
-  「更换头像」入口；`AppLayout.vue` 的 `el-avatar` 使用 `src=user.avatar`。
-- 三端 app 同步支持头像：Android/iOS 的「我的资料」显示头像 + 姓名/性别/手机/入职时间（单行不换行），
-  修改资料页支持上传自定义头像和选择 96 张 QQimage 系统头像；Windows 壳直接加载 web，自动生效。
+- 前端：`ProfileEdit.vue` 提供上传按钮 + 系统头像（默认 12 个，点「更多」展开）；
+  `ProfileView.vue` 显示头像并保留「更换头像」入口；`AppLayout.vue` 的 `el-avatar`
+  使用 `src=user.avatar`。
+- Android/iOS 的「我的」页已移除「我的资料」卡片；修改资料页支持上传自定义头像和
+  选择 96 张 QQimage 系统头像（默认 12 个，点「更多」展开）；Windows 壳直接加载 web。
   系统头像清单来自 `${serverRoot}/QQimage/manifest.json`，头像值存相对路径。
-- 「我的资料」左侧信息列表 `姓名/性别/手机/入职时间` 使用 `white-space: nowrap` +
-  省略号，避免窄屏换行。
+- Web `ProfileView.vue` 左侧仍保留 `姓名/性别/手机/入职时间` 信息列表，使用
+  `white-space: nowrap` + 省略号，避免窄屏换行。
 - 本地 Vite dev 已代理 `/media` 到 8001；生产由 Nginx 同源提供。
 - 测试：`UserAvatarTests`（me 返回 avatar、系统头像保存、外链拒绝、上传落盘）。
   运行：

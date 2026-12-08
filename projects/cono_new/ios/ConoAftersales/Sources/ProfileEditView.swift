@@ -10,10 +10,12 @@ struct ProfileEditView: View {
     @State private var phone = ""
     @State private var idNumber = ""
     @State private var address = ""
-    @State private var departmentID: Int?
-    @State private var departments: [DepartmentOption] = []
+    @State private var departmentName = ""
+    @State private var roleName = ""
+    @State private var hireDate = ""
     @State private var avatar = ""
     @State private var systemAvatars: [String] = []
+    @State private var showAllSystemAvatars = false
     @State private var isUploading = false
     @State private var showPhotoPicker = false
     @State private var isLoading = false
@@ -40,7 +42,7 @@ struct ProfileEditView: View {
                 }
                 if !systemAvatars.isEmpty {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                        ForEach(systemAvatars, id: \.self) { path in
+                        ForEach(visibleSystemAvatars, id: \.self) { path in
                             Button {
                                 avatar = path
                             } label: {
@@ -61,6 +63,19 @@ struct ProfileEditView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    if systemAvatars.count > Self.systemAvatarLimit {
+                        Button {
+                            withAnimation { showAllSystemAvatars.toggle() }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                Text(showAllSystemAvatars ? "收起" : "更多（共 \(systemAvatars.count) 个）")
+                                Image(systemName: showAllSystemAvatars ? "chevron.up" : "chevron.down")
+                                Spacer()
+                            }
+                            .font(.subheadline)
+                        }
+                    }
                 }
             }
 
@@ -76,16 +91,59 @@ struct ProfileEditView: View {
                     Text("男").tag(1)
                     Text("女").tag(2)
                 }
-                TextField("手机号", text: $phone)
-                    .keyboardType(.phonePad)
-                TextField("身份证号", text: $idNumber)
-                TextField("地址", text: $address)
-                Picker("部门", selection: $departmentID) {
-                    Text("未设置").tag(Optional<Int>.none)
-                    ForEach(departments) { department in
-                        Text(department.title).tag(Optional(department.id))
-                    }
+            }
+
+            Section {
+                HStack {
+                    Text("手机号")
+                    Spacer(minLength: 12)
+                    TextField("请输入手机号", text: $phone)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.phonePad)
                 }
+                HStack {
+                    Text("身份证号")
+                    Spacer(minLength: 12)
+                    TextField("请输入18位身份证号", text: $idNumber)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("地址")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    TextField("请输入地址", text: $address)
+                }
+            } header: {
+                Text("联系方式")
+            } footer: {
+                Text("手机号用于登录和联系；身份证号用于实名；地址用于寄送。")
+            }
+
+            Section {
+                HStack {
+                    Text("所属部门")
+                    Spacer()
+                    Text(departmentName.isEmpty ? "-" : departmentName)
+                        .foregroundColor(.secondary)
+                }
+                HStack {
+                    Text("所属角色")
+                    Spacer()
+                    Text(roleName.isEmpty ? "-" : roleName)
+                        .foregroundColor(.secondary)
+                }
+                HStack {
+                    Text("入职时间")
+                    Spacer()
+                    Text(hireDate.isEmpty ? "-" : hireDate)
+                        .foregroundColor(.secondary)
+                }
+            } header: {
+                Text("组织信息")
+            } footer: {
+                Text("部门、角色、入职时间由管理员在「更多 → 用户管理」中分配。")
             }
 
             if let errorMessage {
@@ -151,6 +209,18 @@ struct ProfileEditView: View {
         }
     }
 
+    private static let systemAvatarLimit = 12
+
+    private var visibleSystemAvatars: [String] {
+        if showAllSystemAvatars { return systemAvatars }
+        var list = Array(systemAvatars.prefix(Self.systemAvatarLimit))
+        if !avatar.isEmpty, systemAvatars.contains(avatar),
+           !list.contains(avatar), !list.isEmpty {
+            list[list.count - 1] = avatar
+        }
+        return list
+    }
+
     private func load() async {
         guard !isLoading else { return }
         isLoading = true
@@ -163,7 +233,9 @@ struct ProfileEditView: View {
             phone = me["phone"] as? String ?? ""
             idNumber = me["id_number"] as? String ?? ""
             address = me["address"] as? String ?? ""
-            departmentID = me["department"] as? Int
+            departmentName = me["department_name"] as? String ?? ""
+            roleName = me["role_display"] as? String ?? me["role"] as? String ?? ""
+            hireDate = me["create_date"] as? String ?? ""
             let loadedAvatar = me["avatar"] as? String ?? ""
             if loadedAvatar.isEmpty || loadedAvatar.hasPrefix("/") || loadedAvatar.hasPrefix("http") {
                 avatar = loadedAvatar
@@ -173,15 +245,6 @@ struct ProfileEditView: View {
         }
 
         systemAvatars = (try? await APIClient.shared.systemAvatars()) ?? []
-
-        if let json = try? await APIClient.shared.adminJSON(path: "user/profile-options/"),
-           let options = json as? [String: Any],
-           let rawDepartments = options["departments"] as? [[String: Any]] {
-            departments = rawDepartments.compactMap { item in
-                guard let id = item["id"] as? Int, let title = item["title"] as? String else { return nil }
-                return DepartmentOption(id: id, title: title)
-            }
-        }
     }
 
     private func save() async {
@@ -193,7 +256,6 @@ struct ProfileEditView: View {
         if !idNumber.isEmpty { payload["id_number"] = idNumber }
         if !address.isEmpty { payload["address"] = address }
         if gender > 0 { payload["gender"] = gender }
-        if let departmentID { payload["department"] = departmentID }
         do {
             _ = try await APIClient.shared.adminSend(path: "user/profile/", method: "POST", payload: payload)
             showSaved = true
@@ -215,9 +277,4 @@ struct ProfileEditView: View {
         }
         isUploading = false
     }
-}
-
-private struct DepartmentOption: Identifiable {
-    let id: Int
-    let title: String
 }

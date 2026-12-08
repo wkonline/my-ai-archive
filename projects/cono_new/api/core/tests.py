@@ -423,7 +423,7 @@ class UserAvatarTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.avatar, '/QQimage/QQ01.jpg')
 
-    def test_update_profile_sets_department(self):
+    def test_update_profile_ignores_department(self):
         other = models.Department.objects.create(title='个人资料改部门')
         try:
             response = self.client.post(
@@ -431,11 +431,22 @@ class UserAvatarTests(TestCase):
                 content_type='application/json', **self.auth)
             self.assertEqual(response.status_code, 200, response.content)
             self.user.refresh_from_db()
-            self.assertEqual(self.user.department_id, other.id)
-            self.assertEqual(response.json()['department'], other.id)
+            self.assertEqual(self.user.department_id, self.department.id)
         finally:
-            models.User.objects.filter(id=self.user.id).update(department=self.department)
             other.delete()
+
+    def test_update_profile_ignores_admin_only_fields(self):
+        self.user.refresh_from_db()
+        old_role = self.user.role
+        old_date = self.user.create_date
+        response = self.client.post(
+            '/api/user/profile/',
+            data={'role': 'admin', 'create_date': '2020-01-01'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, old_role)
+        self.assertEqual(self.user.create_date, old_date)
 
     def test_update_profile_rejects_external_avatar(self):
         response = self.client.post(

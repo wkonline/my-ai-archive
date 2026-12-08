@@ -78,7 +78,7 @@ class UserViewSet(BaseModelViewSet):
     @action(detail=False, methods=['post'], url_path='profile')
     def update_profile(self, request):
         """修改个人资料：只允许改本人可编辑的字段"""
-        allowed = {'phone', 'id_number', 'address', 'gender', 'department', 'avatar'}
+        allowed = {'phone', 'id_number', 'address', 'gender', 'avatar'}
         data = {k: v for k, v in request.data.items() if k in allowed}
         serializer = self.get_serializer(request.user, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
