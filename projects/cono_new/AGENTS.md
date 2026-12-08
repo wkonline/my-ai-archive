@@ -382,10 +382,14 @@ def warehouse_delete(request):
   （有欠款客户）、`.invoice`（可开票客户）等来源；合同表单用 `.business`，
   避免依赖售后权限接口。
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
+- 合同产品名称使用可搜索选择页；选中产品名称后按 `productcategory` 重新拉该分类的型号
+  （最多 200 条），不再只依赖启动时 `allProducts()` 的前 200 条，避免选了产品名称却看不到型号。
 - 我的页面新增「更多功能」：客户、产品分类、产品、仓库、产品铭牌、资料上传、
   合同产品、部门、用户、权限、公告、操作日志、账号密码、应收应付、公司信息、
   系统设置、数据备份；通用实现见 `AdminModels.swift` / `AdminStore.swift` /
   `AdminListView.swift`，按 `permissionCodes` 控制入口。
+- 应收应付（iOS `AccountsView`、Android `AccountsScreen`、Web `ChartView`）顶部用
+  「开票未付款 / 未开票未付款」tab 切换，只展示当前 tab 的合同列表，余额也跟随当前 tab。
 - 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile/`；
   `PasswordChangeView.swift` 调用 `auth/change-password/`。
 - 修改资料只允许改头像/性别/手机/身份证/地址；部门、角色、入职时间由管理员在

@@ -1,10 +1,55 @@
 import SwiftUI
 
 struct AccountsView: View {
+    private enum AccountsTab: String, CaseIterable, Identifiable, Hashable {
+        case invoiced
+        case uninvoiced
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .invoiced: return "开票未付款"
+            case .uninvoiced: return "未开票未付款"
+            }
+        }
+
+        var key: String {
+            switch self {
+            case .invoiced: return "invoiced_unpaid"
+            case .uninvoiced: return "uninvoiced_unpaid"
+            }
+        }
+
+        var countKey: String {
+            switch self {
+            case .invoiced: return "invoiced_unpaid_count"
+            case .uninvoiced: return "uninvoiced_unpaid_count"
+            }
+        }
+
+        var balanceTitle: String {
+            switch self {
+            case .invoiced: return "开票应收余额"
+            case .uninvoiced: return "未开票应收余额"
+            }
+        }
+
+        var balanceKey: String {
+            switch self {
+            case .invoiced: return "total_invoiced_outstanding"
+            case .uninvoiced: return "total_uninvoiced_outstanding"
+            }
+        }
+
+        var sectionTitle: String { "\(title)合同" }
+    }
+
     @State private var data: [String: Any] = [:]
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var keyword = ""
+    @State private var selectedTab: AccountsTab = .invoiced
 
     var body: some View {
         List {
@@ -17,17 +62,29 @@ struct AccountsView: View {
             }
 
             Section {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    statTile(title: "开票未付款", value: "\(intValue("invoiced_unpaid_count")) 单", color: .orange)
-                    statTile(title: "开票应收余额", value: money("total_invoiced_outstanding"), color: .blue)
-                    statTile(title: "未开票未付款", value: "\(intValue("uninvoiced_unpaid_count")) 单", color: .orange)
-                    statTile(title: "未开票应收余额", value: money("total_uninvoiced_outstanding"), color: .blue)
+                Picker("应收类型", selection: $selectedTab) {
+                    ForEach(AccountsTab.allCases) { tab in
+                        Text("\(tab.title) \(intValue(tab.countKey))").tag(tab)
+                    }
                 }
-                .padding(.vertical, 4)
+                .pickerStyle(.segmented)
             }
 
-            contractSection(title: "开票未付款合同", key: "invoiced_unpaid")
-            contractSection(title: "未开票未付款合同", key: "uninvoiced_unpaid")
+            Section {
+                HStack {
+                    Text(selectedTab.balanceTitle)
+                    Spacer()
+                    Text(money(selectedTab.balanceKey))
+                        .fontWeight(.semibold)
+                        .foregroundColor(.blue)
+                }
+            }
+
+            contractSection(
+                title: selectedTab.sectionTitle,
+                key: selectedTab.key,
+                count: intValue(selectedTab.countKey)
+            )
         }
         .listStyle(.insetGrouped)
         .navigationTitle("应收应付")
@@ -45,9 +102,9 @@ struct AccountsView: View {
     }
 
     @ViewBuilder
-    private func contractSection(title: String, key: String) -> some View {
+    private func contractSection(title: String, key: String, count: Int) -> some View {
         let items = records(key)
-        Section(title) {
+        Section("\(title)（\(count) 单）") {
             if items.isEmpty {
                 Text("暂无数据")
                     .foregroundColor(.secondary)
@@ -76,24 +133,6 @@ struct AccountsView: View {
                 }
             }
         }
-    }
-
-    private func statTile(title: String, value: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption2)
-                .foregroundColor(.secondary)
-            Text(value)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(color.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     private func load() async {

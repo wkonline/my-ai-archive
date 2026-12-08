@@ -26,6 +26,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -849,6 +851,7 @@ class AccountsViewModel @Inject constructor(private val repo: ConoRepository) : 
 
 @Composable
 fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewModel()) {
+    var selectedTab by remember { mutableStateOf(0) }
     PageScaffold(title = "应收应付", onBack = onBack) { padding ->
         if (viewModel.loading) {
             LoadingView()
@@ -863,16 +866,25 @@ fun AccountsScreen(onBack: () -> Unit, viewModel: AccountsViewModel = hiltViewMo
                 )
                 TextButton(onClick = { viewModel.load() }, modifier = Modifier.fillMaxWidth()) { Text("查询") }
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("开票未付款", "${viewModel.intValue("invoiced_unpaid_count")} 单", Modifier.weight(1f))
-                    StatTile("开票应收", viewModel.money("total_invoiced_outstanding"), Modifier.weight(1f))
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("开票未付款 ${viewModel.intValue("invoiced_unpaid_count")} 单") },
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text("未开票未付款 ${viewModel.intValue("uninvoiced_unpaid_count")} 单") },
+                    )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("未开票未付款", "${viewModel.intValue("uninvoiced_unpaid_count")} 单", Modifier.weight(1f))
-                    StatTile("未开票应收", viewModel.money("total_uninvoiced_outstanding"), Modifier.weight(1f))
+                if (selectedTab == 0) {
+                    StatTile("开票应收", viewModel.money("total_invoiced_outstanding"), Modifier.fillMaxWidth())
+                    AccountsSection("开票未付款合同", viewModel.records("invoiced_unpaid"))
+                } else {
+                    StatTile("未开票应收", viewModel.money("total_uninvoiced_outstanding"), Modifier.fillMaxWidth())
+                    AccountsSection("未开票未付款合同", viewModel.records("uninvoiced_unpaid"))
                 }
-                AccountsSection("开票未付款合同", viewModel.records("invoiced_unpaid"))
-                AccountsSection("未开票未付款合同", viewModel.records("uninvoiced_unpaid"))
             }
         }
     }

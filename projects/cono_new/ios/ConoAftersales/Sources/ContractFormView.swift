@@ -311,21 +311,115 @@ private struct ContractProductDraftRow: View {
     let categories: [ProductCategory]
     let products: [Product]
 
+    @State private var showCategoryPicker = false
+    @State private var categorySearch = ""
+    @State private var fetchedProducts: [Product] = []
+    @State private var isLoadingProducts = false
+
+    private var selectedCategoryName: String? {
+        guard let categoryID = row.categoryID else { return nil }
+        if let category = categories.first(where: { $0.id == categoryID }) {
+            return category.name
+        }
+        if let product = products.first(where: { $0.productcategory == categoryID }),
+           let name = product.categoryName, !name.isEmpty {
+            return name
+        }
+        if let product = fetchedProducts.first, let name = product.categoryName, !name.isEmpty {
+            return name
+        }
+        return nil
+    }
+
     private var availableProducts: [Product] {
         guard let categoryID = row.categoryID else { return [] }
-        return products.filter { $0.productcategory == categoryID }
+        var seen = Set<Int>()
+        return (products.filter { $0.productcategory == categoryID } + fetchedProducts)
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.model.localizedStandardCompare($1.model) == .orderedAscending }
+    }
+
+    private var filteredCategories: [ProductCategory] {
+        let text = categorySearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return categories }
+        return categories.filter { $0.name.localizedCaseInsensitiveContains(text) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("产品名称", selection: $row.categoryID) {
-                Text("请选择").tag(Int?.none)
-                ForEach(categories) { category in
-                    Text(category.name).tag(Optional(category.id))
+            Button {
+                categorySearch = ""
+                showCategoryPicker = true
+            } label: {
+                HStack {
+                    Text("产品名称")
+                        .foregroundColor(.primary)
+                    Spacer()
+                    Text(selectedCategoryName ?? "请选择")
+                        .foregroundColor(row.categoryID == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
+            .buttonStyle(.plain)
             .onChange(of: row.categoryID) { _ in
                 row.productID = nil
+                fetchedProducts = []
+            }
+            .sheet(isPresented: $showCategoryPicker) {
+                NavigationView {
+                    List(filteredCategories) { category in
+                        Button {
+                            row.categoryID = category.id
+                            showCategoryPicker = false
+                        } label: {
+                            HStack {
+                                Text(category.name)
+                                Spacer()
+                                if row.categoryID == category.id {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.blue)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .searchable(text: $categorySearch, prompt: "搜索产品名称")
+                    .navigationTitle("选择产品名称")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("取消") { showCategoryPicker = false }
+                        }
+                    }
+                    .overlay {
+                        if filteredCategories.isEmpty {
+                            Text("没有找到产品名称")
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .navigationViewStyle(.stack)
+            }
+            .task(id: row.categoryID) {
+                guard let categoryID = row.categoryID else {
+                    fetchedProducts = []
+                    return
+                }
+                isLoadingProducts = true
+                defer { isLoadingProducts = false }
+                do {
+                    let loaded = try await APIClient.shared.products(categoryID: categoryID)
+                    if row.categoryID == categoryID {
+                        fetchedProducts = loaded
+                    }
+                } catch {
+                    if row.categoryID == categoryID {
+                        fetchedProducts = []
+                    }
+                }
             }
 
             Picker("产品型号", selection: $row.productID) {
@@ -334,7 +428,20 @@ private struct ContractProductDraftRow: View {
                     Text(product.model).tag(Optional(product.id))
                 }
             }
-            .disabled(row.categoryID == nil || availableProducts.isEmpty)
+            .disabled(row.categoryID == nil || (availableProducts.isEmpty && !isLoadingProducts))
+
+            if isLoadingProducts {
+                HStack(spacing: 6) {
+                    ProgressView()
+                    Text("加载产品型号…")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } else if row.categoryID != nil && availableProducts.isEmpty {
+                Text("该产品名称下暂无可选型号")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
 
             Picker("服务类型", selection: $row.contractType) {
                 Text("销售服务").tag("sale")

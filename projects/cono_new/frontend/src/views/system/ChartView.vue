@@ -53,8 +53,13 @@
       </div>
     </el-card>
 
+    <el-tabs v-model="activeTab" class="ar-tabs">
+      <el-tab-pane :label="`开票未付款（${ar.invoiced_unpaid_count}）`" name="invoiced" />
+      <el-tab-pane :label="`未开票未付款（${ar.uninvoiced_unpaid_count}）`" name="uninvoiced" />
+    </el-tabs>
+
     <!-- 开票未付款合同 -->
-    <el-card shadow="never" class="panel-card">
+    <el-card v-if="activeTab === 'invoiced'" shadow="never" class="panel-card">
       <div class="panel-header">
         <span class="panel-title">开票未付款合同</span>
         <span class="panel-count">{{ ar.invoiced_unpaid_count }} 单</span>
@@ -95,7 +100,7 @@
     </el-card>
 
     <!-- 未开票未付款合同 -->
-    <el-card shadow="never" class="panel-card">
+    <el-card v-if="activeTab === 'uninvoiced'" shadow="never" class="panel-card">
       <div class="panel-header">
         <span class="panel-title">未开票未付款合同</span>
         <span class="panel-count">{{ ar.uninvoiced_unpaid_count }} 单</span>
@@ -144,6 +149,7 @@ import { Search, Refresh } from '@element-plus/icons-vue'
 import request from '../../api/request'
 
 const loading = ref(false)
+const activeTab = ref('invoiced')
 const filter = reactive({ customer_name: '', salesperson: '' })
 const ar = ref({
   invoiced_unpaid: [],
@@ -207,6 +213,7 @@ onMounted(fetchAr)
 .toolbar-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .toolbar-summary { font-size: 13px; color: #606266; display: flex; gap: 20px; align-items: center; }
+.ar-tabs { margin-bottom: 12px; }
 .panel-card { margin-bottom: 16px; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #ebeef5; background: #f4f6f8; margin: -1px -1px 0 -1px; }
 .panel-title { font-size: 15px; font-weight: 700; color: var(--text-main); }
