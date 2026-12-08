@@ -13,6 +13,10 @@ request.user，也就是 JWT 里的那个账号，因此每个管理员各自记
 照老系统那样逐请求记录会把表刷爆，30 天留存根本存不下有效信息。
 """
 import logging
+import re
+
+from django.conf import settings
+from django.http import JsonResponse
 
 from cono import models
 from cono.tools.user_log_cleanup import cleanup_expired_user_logs_daily
@@ -21,12 +25,47 @@ from api.core.http_utils import client_ip
 
 logger = logging.getLogger(__name__)
 
+SAFE_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS'})
+READ_ONLY_ALLOWED_PATHS = frozenset({
+    '/api/auth/login/',
+    '/api/auth/refresh/',
+    '/api/auth/captcha/',
+    '/api/announcement/read-all/',
+    '/api/log/page-view/',
+})
+READ_ONLY_ALLOWED_RE = re.compile(r'^/api/announcement/\d+/read/$')
+
+
+class ReadOnlyMiddleware:
+    """云端只读站点：只放行登录、刷新、公告已读等少量写接口。
+
+    业务写接口统一返回 403，避免云端用户改到副本数据。真正的兜底还有两层：
+    MySQL 副本 super_read_only，以及公告下载/已读/操作日志在只读模式下不落库。
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if getattr(settings, 'CONO_READ_ONLY', False) \
+                and request.method not in SAFE_METHODS:
+            path = request.path
+            if path not in READ_ONLY_ALLOWED_PATHS \
+                    and not READ_ONLY_ALLOWED_RE.match(path):
+                return JsonResponse(
+                    {'detail': '云端为只读模式，暂不支持修改'},
+                    status=403,
+                )
+        return self.get_response(request)
+
+
 # 这些端点由流程本身调用，不单独记一条：
 # - 登录/刷新/验证码：还不是业务操作
 # - page-view：由前端路由上报，本身已经记了一条“查看页面”
 SKIP_PATHS = frozenset({
     '/api/auth/login/',
     '/api/auth/refresh/',
+    '/api/auth/captcha/',
     '/api/auth/captcha/',
     '/api/log/page-view/',
 })
@@ -57,6 +96,8 @@ class OperationLogMiddleware:
         return response
 
     def _record(self, request, response):
+        if getattr(settings, 'CONO_READ_ONLY', False):
+            return
         if request.method not in LOGGED_METHODS:
             return
         if request.path in SKIP_PATHS:

@@ -2,6 +2,7 @@
 import logging
 import re
 from pathlib import Path
+from django.conf import settings
 from rest_framework import filters, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -138,6 +139,8 @@ class UserLogViewSet(BaseModelViewSet):
         data = request.data if isinstance(request.data, dict) else {}
         path = str(data.get('path') or '').strip()
         title = str(data.get('title') or '').strip()[:60]
+        if getattr(settings, 'CONO_READ_ONLY', False):
+            return Response({'status': True, 'read_only': True})
         # 180 是给「查看 」+ 括号留足余量，保证拼出来的 action 不超过 255 被硬截断
         if not path.startswith('/') or len(path) > 180:
             return Response({'detail': '无效的页面路径'},

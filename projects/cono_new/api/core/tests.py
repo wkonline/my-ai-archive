@@ -10,6 +10,7 @@ from io import BytesIO
 from unittest.mock import patch
 from decimal import Decimal
 
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from PIL import Image
@@ -455,3 +456,76 @@ class UserAvatarTests(TestCase):
         self.assertEqual(self.user.avatar, avatar)
         saved = os.path.join(self.tmp_media, 'avatars', os.path.basename(avatar))
         self.assertTrue(os.path.isfile(saved))
+
+
+class ReadOnlyModeTests(TestCase):
+    def setUp(self):
+        self.tmp_media = tempfile.mkdtemp(prefix='cono-readonly-')
+        self.media_override = override_settings(
+            MEDIA_ROOT=self.tmp_media, CONO_READ_ONLY=True)
+        self.media_override.enable()
+        self.department = models.Department.objects.create(title='只读测试部')
+        self.user = models.User.objects.create(
+            username='readonly_tester', password='x', role='saler',
+            id_number='110101199001010044', phone='13800000003',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+        self.announcement = models.Announcement.objects.create(
+            title='只读公告', content='只读测试', publisher=self.user)
+        self.attachment = models.AnnouncementAttachment(
+            announcement=self.announcement, name='readonly.txt', size=1)
+        self.attachment.file.save('readonly.txt', ContentFile(b'x'), save=True)
+
+    def tearDown(self):
+        self.media_override.disable()
+        shutil.rmtree(self.tmp_media, ignore_errors=True)
+        models.AnnouncementRead.objects.filter(announcement=self.announcement).delete()
+        models.UserLog.objects.filter(user_id=self.user.id).delete()
+        self.announcement.delete()
+        self.user.delete()
+        self.department.delete()
+
+    def test_profile_update_blocked(self):
+        response = self.client.post(
+            '/api/user/profile/', data={'phone': '13900000000'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 403)
+
+    def test_upload_blocked(self):
+        upload = SimpleUploadedFile('x.txt', b'x', content_type='text/plain')
+        response = self.client.post(
+            '/api/announcement/upload-attachment/', data={'file': upload}, **self.auth)
+        self.assertEqual(response.status_code, 403)
+
+    def test_announcement_read_is_noop(self):
+        response = self.client.post(
+            '/api/announcement/{}/read/'.format(self.announcement.id), **self.auth)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(models.AnnouncementRead.objects.filter(
+            announcement=self.announcement, user=self.user).exists())
+
+    def test_page_view_is_noop(self):
+        before = models.UserLog.objects.count()
+        response = self.client.post(
+            '/api/log/page-view/', data={'path': '/readonly', 'title': '只读'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(models.UserLog.objects.count(), before)
+
+    def test_download_skips_counter(self):
+        response = self.client.get(
+            '/api/announcement/attachment/{}/download/'.format(self.attachment.token))
+        self.assertEqual(response.status_code, 200)
+        b''.join(response.streaming_content)
+        self.attachment.refresh_from_db()
+        self.assertEqual(self.attachment.download_count, 0)
+
+    def test_list_and_login_not_blocked(self):
+        self.assertEqual(
+            self.client.get('/api/announcement/', **self.auth).status_code, 200)
+        response = self.client.post(
+            '/api/auth/login/', data={'username': 'x', 'password': 'y'},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 400)

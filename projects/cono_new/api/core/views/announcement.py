@@ -7,6 +7,7 @@
 import os
 import re
 
+from django.conf import settings
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from rest_framework import status
@@ -156,8 +157,9 @@ class AnnouncementViewSet(BaseModelViewSet):
         except (FileNotFoundError, OSError):
             raise Http404('附件文件已丢失')
 
-        models.AnnouncementAttachment.objects.filter(pk=att.pk).update(
-            download_count=models.F('download_count') + 1)
+        if not getattr(settings, 'CONO_READ_ONLY', False):
+            models.AnnouncementAttachment.objects.filter(pk=att.pk).update(
+                download_count=models.F('download_count') + 1)
 
         name = att.name or os.path.basename(att.file.name)
         resp = FileResponse(fh, as_attachment=True, filename=name)
@@ -187,12 +189,16 @@ class AnnouncementViewSet(BaseModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='read')
     def mark_read(self, request, pk=None):
+        if getattr(settings, 'CONO_READ_ONLY', False):
+            return Response({'unread': self._unread_total()})
         models.AnnouncementRead.objects.get_or_create(
             announcement=self.get_object(), user=request.user)
         return Response({'unread': self._unread_total()})
 
     @action(detail=False, methods=['post'], url_path='read-all')
     def mark_all_read(self, request):
+        if getattr(settings, 'CONO_READ_ONLY', False):
+            return Response({'unread': self._unread_total(), 'marked': 0})
         qs = self.get_queryset()
         pending = [a for a in qs if a.id not in self._read_ids(qs)]
         models.AnnouncementRead.objects.bulk_create(

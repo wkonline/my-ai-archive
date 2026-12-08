@@ -24,6 +24,8 @@ LEGACY_SECRET_KEY = os.environ.get(
     'django-insecure-$_+6ouqgn0hxgt19h&!1yh@^=@@x4xnzxg!zb=vyeg513kv$(j',
 )
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
+# 云端只读站点：拦截所有写接口，操作日志/公告已读/下载计数不落库。
+CONO_READ_ONLY = os.environ.get('CONO_READ_ONLY', '') == '1'
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',')
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -61,6 +63,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # 操作日志放在最后：request.user 由 DRF 在视图里认证时写回底层 HttpRequest，
     # 只有等视图执行完才拿得到，见 api/core/middleware.py
+    'api.core.middleware.ReadOnlyMiddleware',
     'api.core.middleware.OperationLogMiddleware',
 ]
 
