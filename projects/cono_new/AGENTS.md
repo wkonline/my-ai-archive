@@ -412,7 +412,7 @@ def warehouse_delete(request):
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
 - 版本：1.8.0（Build 28），Release `ios-native-v8.0-build28`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.8.0（Build 27）的 IPA SHA256：`f8d5271ffde2e5ea7c03372ec093db9db2f0e51d9c76d5705016e9662ab456b6`。
+- 1.8.0（Build 28）的 IPA SHA256：`2fc151e79d35d00b0e776e04f3652fb2fa5318f10097784dbe96ad3446fc7815`。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
@@ -493,7 +493,8 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 6：`ConoAftersales-1.8.0-build6.apk`。
+  `ios/build` 一致）。当前 1.8.0 build 6：`ConoAftersales-1.8.0-build6.apk`，
+  15.2 MB，SHA256 `c3ec46aa9754b3e0834e7c8b77bf666ab12eaca6102fd9dc848c931a38748cd0`。
 
 ## 个人资料与头像（2026-12）
 
