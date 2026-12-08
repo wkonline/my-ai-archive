@@ -435,7 +435,7 @@ def warehouse_delete(request):
   `ConoAftersales.Models.ColumnDefinition` 与 `Microsoft.UI.Xaml.Controls.ColumnDefinition` 同名，
   在代码里创建 Grid 列时要写全名。
 - Release：`windows-v1.8.0`（https://github.com/wkonline/my-ai-archive/releases/tag/windows-v1.8.0），
-  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 `00b8e8534c1d9dbd65b7e413fe37703fa0caa5dcdcca8a6d0468bdf1aca82940`。
+  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 `71e83ae88c3ffb4b941a207b3e8dfe1a9b948d1b56df1bbb084902ee8748aa94`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
