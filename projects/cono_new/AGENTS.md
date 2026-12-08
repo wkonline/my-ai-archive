@@ -429,10 +429,13 @@ def warehouse_delete(request):
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
   页面背景。页面中间不再放蓝色渐变页头。
-- 模块列表页标题左对齐、操作按钮（筛选/新增/导出等）右对齐同一行：`leftAlignedNavTitle(_:)`
-  （`DesignSystem.swift`）把标题放进 `navigationBarLeading`，原 `.toolbar` 的 trailing
-  操作保持不变；合同/生产计划/派任务单/发货/售后/维修记录/返件/产品档案/寄出/返回/
-  回款/发票/通用管理列表都已接入。
+- 二级页面顶部标题统一居中：`centeredNavTitle(_:)`（`DesignSystem.swift`）设置 inline
+  导航标题，操作按钮仍放在 `.toolbar` 的 trailing；合同/生产计划/派任务单/发货/售后/
+  维修记录/返件/产品档案/寄出/返回/回款/发票/通用管理列表都已接入。不要再在页面内
+  重复写同名标题（导航标题 + Section header 会显示两遍）。
+- 「我的 → 更多功能」里的公司信息/应收应付/基本设置/数据备份由 `AdminListView` 统一
+  提供居中标题，子页面不再各自设置 `navigationTitle`。基本设置读取
+  `system-setting/` 的分页响应（`results`）回填当前值。
 - 1.7.0 起「我的」页改为卡片式布局；基础资料 / 系统设置模块支持新增、编辑、删除：
   客户（含联系人）、产品、产品分类、仓库、部门、用户（重置密码 / 权限配置）、
   角色（权限配置）、公告（发布 / 下架）、账号密码；基本设置改为表单，数据备份支持创建 / 恢复 / 删除。
@@ -477,7 +480,7 @@ def warehouse_delete(request):
 - 数据层：`data/Models.kt`、`data/SessionStore.kt`、`data/ApiClient.kt`
   （OkHttp + JWT，`/api` 前缀，401 自动刷新）、`data/Repositories.kt`。
 - 顶部视觉：所有二级页 `ui/Common.kt` 的 `PageScaffold` 用蓝色渐变
-  `ConoGradient`（`ui/Theme.kt`）做 TopAppBar；工作台/统计/我的页头也是同一渐变，
+  `ConoGradient`（`ui/Theme.kt`）做 `CenterAlignedTopAppBar`（标题居中）；工作台/统计/我的页头也是同一渐变，
   登录页用浅蓝竖向渐变。
 - 图标：`res/mipmap-*` 的 `ic_launcher.png` / `ic_launcher_round.png` 和
   `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；

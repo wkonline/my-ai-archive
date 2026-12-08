@@ -58,8 +58,6 @@ struct BackupView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("数据备份")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {

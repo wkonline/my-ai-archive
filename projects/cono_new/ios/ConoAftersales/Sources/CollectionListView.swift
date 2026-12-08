@@ -80,7 +80,7 @@ struct CollectionListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .leftAlignedNavTitle("回款登记")
+        .centeredNavTitle("回款登记")
         .searchable(
             text: $store.filters.keyword,
             placement: .navigationBarDrawer(displayMode: .always),

@@ -63,7 +63,7 @@ struct ServiceDetailListView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .leftAlignedNavTitle("维修记录")
+            .centeredNavTitle("维修记录")
             .searchable(
                 text: $store.filters.keyword,
                 placement: .navigationBarDrawer(displayMode: .always),

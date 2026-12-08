@@ -27,7 +27,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,7 +50,7 @@ fun PageScaffold(
     Scaffold(
         topBar = {
             Box(Modifier.background(ConoGradient)) {
-                TopAppBar(
+                CenterAlignedTopAppBar(
                     title = { Text(title, maxLines = 1) },
                     navigationIcon = {
                         if (onBack != null) {

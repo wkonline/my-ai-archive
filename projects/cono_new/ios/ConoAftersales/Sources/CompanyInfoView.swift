@@ -61,8 +61,6 @@ struct CompanyInfoView: View {
                 .disabled(isSaving || isLoading)
             }
         }
-        .navigationTitle("公司信息")
-        .navigationBarTitleDisplayMode(.inline)
         .overlay {
             if isLoading && values.isEmpty {
                 ProgressView()

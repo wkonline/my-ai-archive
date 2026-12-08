@@ -16,7 +16,7 @@ struct FlowOutListView: View {
         Group {
             List { listContent }
             .listStyle(.insetGrouped)
-            .leftAlignedNavTitle("寄出登记")
+            .centeredNavTitle("寄出登记")
             .searchable(text: $store.filters.keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: "流转编号 / 序列号 / 客户")
             .onSubmit(of: .search) { Task { await store.load() } }
             .onChange(of: store.filters.keyword) { _ in

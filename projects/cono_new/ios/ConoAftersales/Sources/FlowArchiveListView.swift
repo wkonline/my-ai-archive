@@ -16,7 +16,7 @@ struct FlowArchiveListView: View {
         Group {
             List { listContent }
             .listStyle(.insetGrouped)
-            .leftAlignedNavTitle("产品档案")
+            .centeredNavTitle("产品档案")
             .searchable(text: $store.filters.keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: "序列号 / 型号")
             .onSubmit(of: .search) { Task { await store.load() } }
             .onChange(of: store.filters.keyword) { _ in

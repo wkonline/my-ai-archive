@@ -29,8 +29,7 @@ struct AdminListView: View {
                 content
             }
         }
-        .leftAlignedNavTitle(module.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredNavTitle(module.title)
     }
 
     private var content: some View {
@@ -294,8 +293,7 @@ struct AdminRecordDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .leftAlignedNavTitle(module.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredNavTitle(module.title)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 if hasActions {

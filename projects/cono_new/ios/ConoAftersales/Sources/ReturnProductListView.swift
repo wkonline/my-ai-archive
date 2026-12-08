@@ -63,7 +63,7 @@ struct ReturnProductListView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .leftAlignedNavTitle("返件记录")
+            .centeredNavTitle("返件记录")
             .searchable(
                 text: $store.filters.serviceNumber,
                 placement: .navigationBarDrawer(displayMode: .always),
