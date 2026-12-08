@@ -424,7 +424,7 @@ def warehouse_delete(request):
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
 - 版本：1.8.0（Build 29），Release `ios-native-v8.0-build29`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.8.0（Build 29）的 IPA SHA256：`1c29265dafb1ed58da6ac3d96a4e30e4ecf24eb14f72632f46e75a28c5b72881`。
+- 1.8.0（Build 29）的 IPA SHA256：`acdd16bda8a45ffbd2aa8fe3ac7fd82d5b37b4e99fe5aa3a74ede69d6391c205`。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
@@ -464,7 +464,7 @@ def warehouse_delete(request):
   `ConoAftersales.Models.ColumnDefinition` 与 `Microsoft.UI.Xaml.Controls.ColumnDefinition` 同名，
   在代码里创建 Grid 列时要写全名。
 - Release：`windows-v1.8.0`（https://github.com/wkonline/my-ai-archive/releases/tag/windows-v1.8.0），
-  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 `71e83ae88c3ffb4b941a207b3e8dfe1a9b948d1b56df1bbb084902ee8748aa94`。
+  资产 `ConoAftersales-Setup-1.8.0.exe`；SHA256 `f6b2b90db53f14b53e98d50c0652ab668fafab771b5e681b8f3edb619b1761a7`。
 
 ## Android 客户端（`android/ConoAftersales`）
 
@@ -509,7 +509,7 @@ def warehouse_delete(request):
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
   `ios/build` 一致）。当前 1.8.0 build 7：`ConoAftersales-1.8.0-build7.apk`，
-  15.9 MB，SHA256 `803a01edfbe453f128b5d18356c6ea0edd40acb1dafed82b1dc32ed1dab3c7f1`。
+  15.9 MB，SHA256 `d606d15a5d21ac52a7406f80d9613e14ec4ad3656e078d9b7cea1338e822aceb`。
 
 ## 个人资料与头像（2026-12）
 
