@@ -87,6 +87,7 @@ struct AccountsView: View {
             )
         }
         .listStyle(.insetGrouped)
+        .centeredNavTitle("应收应付")
         .searchable(text: $keyword, prompt: "搜索客户名称")
         .onSubmit(of: .search) {
             Task { await load() }

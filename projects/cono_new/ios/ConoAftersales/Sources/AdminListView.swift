@@ -27,9 +27,9 @@ struct AdminListView: View {
                 BackupView()
             default:
                 content
+                    .centeredNavTitle(module.title)
             }
         }
-        .centeredNavTitle(module.title)
     }
 
     private var content: some View {

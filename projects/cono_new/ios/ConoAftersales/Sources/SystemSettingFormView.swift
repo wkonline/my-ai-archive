@@ -43,6 +43,7 @@ struct SystemSettingFormView: View {
                 .disabled(isSaving)
             }
         }
+        .centeredNavTitle("基本设置")
         .task { await load() }
         .overlay {
             if isLoading {
@@ -56,8 +57,9 @@ struct SystemSettingFormView: View {
 
     private func load() async {
         guard isLoading else { return }
-        if let json = try? await APIClient.shared.adminJSON(path: "system-setting/"),
-           let dict = Self.firstSetting(from: json) {
+        // 单例固定 pk=1，直接取详情，避免列表分页把字段包在 results 里
+        if let json = try? await APIClient.shared.adminJSON(path: "system-setting/1/"),
+           let dict = json as? [String: Any] {
             siteTitle = dict["site_title"] as? String ?? ""
             if let size = dict["page_size"] as? Int {
                 pageSize = String(size)
@@ -66,21 +68,6 @@ struct SystemSettingFormView: View {
             }
         }
         isLoading = false
-    }
-
-    private static func firstSetting(from json: Any) -> [String: Any]? {
-        if let dict = json as? [String: Any] {
-            if let results = dict["results"] as? [[String: Any]] {
-                return results.first
-            }
-            if dict["site_title"] != nil || dict["page_size"] != nil {
-                return dict
-            }
-        }
-        if let list = json as? [[String: Any]] {
-            return list.first
-        }
-        return nil
     }
 
     private func save() async {
