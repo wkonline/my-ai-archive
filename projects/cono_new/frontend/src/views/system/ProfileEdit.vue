@@ -223,12 +223,17 @@ onMounted(() => {
   width: 52px; height: 52px;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 8px;
+  border-radius: 50%;
   background: none;
   cursor: pointer;
   overflow: hidden;
 }
-.avatar-option img { width: 100%; height: 100%; display: block; }
+.avatar-option img {
+  width: 100%; height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
+}
 .avatar-option.active { border-color: var(--el-color-primary); }
 .avatar-option:hover { border-color: var(--el-color-primary-light-5); }
 </style>
