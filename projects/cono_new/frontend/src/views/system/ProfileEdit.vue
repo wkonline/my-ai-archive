@@ -55,7 +55,7 @@
           <el-select v-model="form.department" placeholder="请选择部门" class="full-width">
             <el-option
               v-for="dept in departments" :key="dept.id"
-              :label="dept.title" :value="dept.id"
+              :label="dept.title" :value="String(dept.id)"
             />
           </el-select>
         </el-form-item>

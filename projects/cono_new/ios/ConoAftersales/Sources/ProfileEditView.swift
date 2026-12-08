@@ -110,7 +110,7 @@ struct ProfileEditView: View {
                         Spacer()
                     }
                 }
-                .disabled(isSaving || phone.isEmpty || idNumber.isEmpty || address.isEmpty)
+                .disabled(isSaving)
             }
         }
         .navigationTitle("修改资料")
@@ -188,12 +188,10 @@ struct ProfileEditView: View {
         guard !isSaving else { return }
         isSaving = true
         errorMessage = nil
-        var payload: [String: Any] = [
-            "phone": phone,
-            "id_number": idNumber,
-            "address": address,
-            "avatar": avatar
-        ]
+        var payload: [String: Any] = ["avatar": avatar]
+        if !phone.isEmpty { payload["phone"] = phone }
+        if !idNumber.isEmpty { payload["id_number"] = idNumber }
+        if !address.isEmpty { payload["address"] = address }
         if gender > 0 { payload["gender"] = gender }
         if let departmentID { payload["department"] = departmentID }
         do {

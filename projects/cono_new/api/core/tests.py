@@ -408,6 +408,12 @@ class UserAvatarTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('avatar', response.json())
 
+    def test_profile_options_lists_departments(self):
+        response = self.client.get('/api/user/profile-options/', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        departments = response.json().get('departments') or []
+        self.assertTrue(any(row['id'] == self.department.id for row in departments))
+
     def test_update_profile_sets_system_avatar(self):
         response = self.client.post(
             '/api/user/profile/', data={'avatar': '/QQimage/QQ01.jpg'},
@@ -415,6 +421,20 @@ class UserAvatarTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertEqual(self.user.avatar, '/QQimage/QQ01.jpg')
+
+    def test_update_profile_sets_department(self):
+        other = models.Department.objects.create(title='个人资料改部门')
+        try:
+            response = self.client.post(
+                '/api/user/profile/', data={'department': other.id},
+                content_type='application/json', **self.auth)
+            self.assertEqual(response.status_code, 200, response.content)
+            self.user.refresh_from_db()
+            self.assertEqual(self.user.department_id, other.id)
+            self.assertEqual(response.json()['department'], other.id)
+        finally:
+            models.User.objects.filter(id=self.user.id).update(department=self.department)
+            other.delete()
 
     def test_update_profile_rejects_external_avatar(self):
         response = self.client.post(

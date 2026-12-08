@@ -380,6 +380,11 @@ def warehouse_delete(request):
   `AdminListView.swift`，按 `permissionCodes` 控制入口。
 - 个人资料与修改密码：`ProfileEditView.swift` 调用 `user/me`、`user/profile-options/`、
   `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
+- 修改资料保存只提交非空字段，部门/头像可以单独保存，不要求手机/身份证/地址都填完；
+  部门下拉的值统一用字符串 id，避免 `el-select` 字符串模型和数字选项对不上。
+- `avatar`、`user/profile-options/` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、
+  不跑 `new` 同步后端时，会出现头像不显示、部门下拉为空。改完后端必须
+  `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
 - 统计页顶部取消客户数；新增「业务员销售占比」本年度 TOP5 卡片，数据来自
   `home/` 的 `charts.saler_pie_labels` / `saler_pie_values`。
 - 「合同产品展示」已从我的页面移到业务顶部标签，与合同管理、回款管理、发票管理同级。
@@ -396,9 +401,9 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.8.0（Build 26），Release `ios-native-v8.0-build26`；升级时同步 `project.yml` 的
+- 版本：1.8.0（Build 27），Release `ios-native-v8.0-build27`；升级时同步 `project.yml` 的
   `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和 Release 说明中的 SHA256。
-- 1.8.0（Build 26）的 IPA SHA256：`448f1cb987b878e9dfc9b57ee223b3e9507542aba2aace1d5cbedbbfa3d428e3`。
+- 1.8.0（Build 27）的 IPA SHA256：待 CI 产物。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
