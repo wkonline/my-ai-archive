@@ -7,6 +7,7 @@
     python manage.py publish_app_release_announcement --force
     python manage.py publish_app_release_announcement --publisher admin
 """
+import hashlib
 from pathlib import Path
 
 from django.conf import settings
@@ -89,6 +90,12 @@ class Command(BaseCommand):
 
         publisher = self._publisher(options['publisher'])
         paths = [(item, self._artifact_path(item)) for item in ARTIFACTS]
+        for item, path in paths:
+            actual = self._sha256(path)
+            if actual != item['sha256']:
+                raise CommandError(
+                    '安装包校验失败：{}（期望 {}，实际 {}）'.format(
+                        path, item['sha256'], actual))
 
         with transaction.atomic():
             announcement = models.Announcement.objects.create(
@@ -138,3 +145,11 @@ class Command(BaseCommand):
         if not path.is_file():
             raise CommandError('找不到安装包：{}'.format(path))
         return path
+
+    @staticmethod
+    def _sha256(path):
+        digest = hashlib.sha256()
+        with path.open('rb') as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+                digest.update(chunk)
+        return digest.hexdigest()
