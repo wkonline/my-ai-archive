@@ -247,7 +247,14 @@ sync_new() {
 
   ensure_new_backup_container
 
-  echo "==> [new] 7/7 校验 ..."
+  echo "==> [new] 7/8 发布 App 下载公告 ..."
+  # 安装包已随整仓同步到 /app/projects/cono_new/*/build；公告已存在时命令会跳过。
+  if ! dkr "exec cono_api python manage.py publish_app_release_announcement"; then
+    echo "!! 公告发布失败；可稍后手动执行："
+    echo "   docker exec cono_api python manage.py publish_app_release_announcement"
+  fi
+
+  echo "==> [new] 8/8 校验 ..."
   verify_new
 }
 

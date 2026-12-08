@@ -382,6 +382,10 @@ def warehouse_delete(request):
   `user/profile/`；`PasswordChangeView.swift` 调用 `auth/change-password/`。
 - 修改资料保存只提交非空字段，部门/头像可以单独保存，不要求手机/身份证/地址都填完；
   部门下拉的值统一用字符串 id，避免 `el-select` 字符串模型和数字选项对不上。
+- 公告：`python manage.py publish_app_release_announcement` 会读取
+  `projects/cono_new/{windows,android,ios}/build` 的安装包，创建置顶公告和三个附件；
+  公告已存在时跳过，`--force` 删除重建。`./deploy/sync.sh new` 在迁移后会自动执行一次，
+  所以发版后不用再手动发公告。
 - `avatar`、`user/profile-options/` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、
   不跑 `new` 同步后端时，会出现头像不显示、部门下拉为空。改完后端必须
   `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。

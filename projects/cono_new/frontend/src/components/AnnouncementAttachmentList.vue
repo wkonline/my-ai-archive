@@ -33,6 +33,7 @@ defineProps({
 const EXT_LABELS = {
   doc: 'DOC', docx: 'DOC', xls: 'XLS', xlsx: 'XLS', ppt: 'PPT', pptx: 'PPT',
   pdf: 'PDF', zip: 'ZIP', rar: 'RAR', '7z': '7Z', txt: 'TXT', csv: 'CSV',
+  exe: 'EXE', apk: 'APK', ipa: 'IPA',
   png: 'PNG', jpg: 'JPG', jpeg: 'JPG', gif: 'GIF',
 }
 const extLabel = (ext) => EXT_LABELS[String(ext || '').toLowerCase()] || '文件'
@@ -111,6 +112,9 @@ const download = (att) => {
 .ext-zip, .ext-rar, .ext-7z { background: #8e6e3c; }
 .ext-png, .ext-jpg, .ext-gif { background: #7b5ea7; }
 .ext-txt, .ext-csv { background: #5a6b7b; }
+.ext-exe { background: #0078d4; }
+.ext-apk { background: #3ddc84; color: #0b3d1e; }
+.ext-ipa { background: #4b5563; }
 
 .ann-attach-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ann-attach-name {
