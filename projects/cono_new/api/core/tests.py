@@ -3,10 +3,16 @@
 这条链路此前没有任何测试。它一旦坏掉，表现是「新系统上的操作一条都不进
 日志」，而失败被吞掉、页面一切正常，很难从现象反推原因。
 """
+import os
+import shutil
+import tempfile
+from io import BytesIO
 from unittest.mock import patch
 from decimal import Decimal
 
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from cono import models
@@ -374,3 +380,58 @@ class ContractListOrderingTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         order_numbers = [row['order_number'] for row in response.json()['results']]
         self.assertEqual(order_numbers, [10, 5, 2])
+
+
+class UserAvatarTests(TestCase):
+    def setUp(self):
+        self.tmp_media = tempfile.mkdtemp(prefix='cono-avatar-')
+        self.media_override = override_settings(MEDIA_ROOT=self.tmp_media)
+        self.media_override.enable()
+        self.department = models.Department.objects.create(title='头像测试部')
+        self.user = models.User.objects.create(
+            username='avatar_tester', password='x', role='saler',
+            id_number='110101199001010033', phone='13800000002',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+    def tearDown(self):
+        self.media_override.disable()
+        shutil.rmtree(self.tmp_media, ignore_errors=True)
+        models.UserLog.objects.filter(user_id=self.user.id).delete()
+        self.user.delete()
+        self.department.delete()
+
+    def test_me_includes_avatar(self):
+        response = self.client.get('/api/user/me/', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('avatar', response.json())
+
+    def test_update_profile_sets_system_avatar(self):
+        response = self.client.post(
+            '/api/user/profile/', data={'avatar': '/avatars/classic-01.svg'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar, '/avatars/classic-01.svg')
+
+    def test_update_profile_rejects_external_avatar(self):
+        response = self.client.post(
+            '/api/user/profile/', data={'avatar': 'https://evil.example/x.png'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 400)
+
+    def test_upload_avatar(self):
+        buf = BytesIO()
+        Image.new('RGB', (4, 4), (200, 30, 30)).save(buf, 'PNG')
+        upload = SimpleUploadedFile('avatar.png', buf.getvalue(), content_type='image/png')
+        response = self.client.post(
+            '/api/user/avatar/', data={'file': upload}, **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        avatar = response.json()['avatar']
+        self.assertTrue(avatar.startswith('/media/avatars/'))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar, avatar)
+        saved = os.path.join(self.tmp_media, 'avatars', os.path.basename(avatar))
+        self.assertTrue(os.path.isfile(saved))

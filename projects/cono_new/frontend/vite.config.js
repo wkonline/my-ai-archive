@@ -21,6 +21,11 @@ export default defineConfig({
         target: 'http://127.0.0.1:8001',
         changeOrigin: true,
       },
+      // 本地开发时头像等 media 文件由 Django 提供，生产环境由 Nginx 同源代理
+      '/media': {
+        target: 'http://127.0.0.1:8001',
+        changeOrigin: true,
+      },
     },
   },
 })

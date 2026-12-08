@@ -106,6 +106,7 @@ class LoginView(APIView):
                 'role_display': user.role_display,
                 'permissions': sorted(perms) if perms is not None else [],
                 'menus': menus,
+                'avatar': user.avatar or '',
             }
         })
 
@@ -231,6 +232,7 @@ class RegisterView(APIView):
                 'role_display': user.role_display,
                 'permissions': sorted(perms) if perms is not None else [],
                 'menus': menus,
+                'avatar': user.avatar or '',
             }
         })
 

@@ -481,3 +481,29 @@ def warehouse_delete(request):
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
   `ios/build` 一致）。当前 1.7.0 build 4：`ConoAftersales-1.7.0-build4.apk`，
   16 MB，SHA256 `636d605cc0083fe675d938a5208cfd9f7e697e4cce79edac313551a0100515d6`。
+
+## 个人资料与头像（2026-12）
+
+- `cono.User` 新增 `avatar`（CharField 255，可空），迁移 `cono/migrations/0060_user_avatar.py`。
+  存两种值：系统头像 `/avatars/classic-XX.svg`，或上传头像 `/media/avatars/avatar_<id>_<rand>.<ext>`。
+- 系统头像：`frontend/public/avatars/classic-01.svg` ~ `classic-24.svg`，
+  原创 16×16 复古像素风（2000 年代 QQ 头像风格：企鹅、猫咪、机器人、笑脸、墨镜、耳机等），
+  不使用腾讯版权图片；新增头像时放进该目录并把 `ProfileEdit.vue` 的 `systemAvatars` 数量同步。
+- 上传：`POST /api/user/avatar/`（multipart 字段 `file`，`UserViewSet.upload_avatar`），
+  仅 PNG/JPG/WEBP/GIF、≤2MB，Pillow 校验后保存到 `MEDIA_ROOT/avatars/`，
+  返回 `{"avatar": "/media/avatars/..."}`；替换时删除旧的上传头像（系统头像不删）。
+- `UserSerializer.validate_avatar` 只放行 `/avatars/<name>.<ext>` 与 `/media/avatars/<name>.<ext>`，
+  防止把任意外链写进头像；`POST /api/user/profile/` 的允许字段已加入 `avatar`。
+- 登录/注册响应与 `GET /api/user/me/` 都返回 `avatar`；前端 `ProfileView`/`ProfileEdit`
+  保存后同步 `userStore.user`，顶栏头像立即更新。
+- 前端：`ProfileEdit.vue` 提供上传按钮 + 24 个系统头像网格；`ProfileView.vue` 显示头像并保留
+  「更换头像」入口；`AppLayout.vue` 的 `el-avatar` 使用 `src=user.avatar`。
+- 「我的资料」左侧信息列表 `姓名/性别/手机/入职时间` 使用 `white-space: nowrap` +
+  省略号，避免窄屏换行。
+- 本地 Vite dev 已代理 `/media` 到 8001；生产由 Nginx 同源提供。
+- 测试：`UserAvatarTests`（me 返回 avatar、系统头像保存、外链拒绝、上传落盘）。
+  运行：
+  `PYTHONPATH=. USE_SQLITE=1 CONO_LOCAL_DB_PATH=/tmp/cono_api_test.sqlite3 api/.venv/bin/python api/manage.py test api.core`
+  （从 `projects/cono_new` 目录执行；API 测试用 `api/manage.py`，不要用根 `manage.py`，
+  后者是旧系统设置，会把未认证请求 302 到旧登录页）。
+- 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端产物）。

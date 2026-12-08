@@ -89,6 +89,8 @@ class User(models.Model):
     department = models.ForeignKey(to=Department,verbose_name="部门", on_delete=models.PROTECT)
     # 入职时间
     create_date = models.DateField(verbose_name="入职时间")
+    # 头像：系统头像 /avatars/xxx.svg，或上传头像 /media/avatars/xxx.png
+    avatar = models.CharField(verbose_name="头像", max_length=255, blank=True, null=True)
 
     class Meta:
         # 定义数据库表名为'user'

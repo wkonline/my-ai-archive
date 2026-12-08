@@ -1,12 +1,16 @@
 """基础资料模块：部门/用户/客户/仓库/产品分类/产品"""
 import datetime
+import uuid
 from io import BytesIO
+from django.core.files.storage import default_storage
 from django.http import HttpResponse
 from django.db.models import Q, Sum, Count
-from rest_framework import filters
+from rest_framework import filters, status
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
+from PIL import Image
 from api.core import models
 from api.core.serializers.common import (
     DepartmentSerializer, UserSerializer, CustomerSerializer,
@@ -34,7 +38,7 @@ class UserViewSet(BaseModelViewSet):
     search_fields = ['username', 'phone']
     # 个人中心接口是“本人操作”，不应要求 user_list 权限
     action_permission_codes = {
-        'me': [], 'update_profile': [], 'profile_options': [], 'options': [],
+        'me': [], 'update_profile': [], 'profile_options': [], 'options': [], 'upload_avatar': [],
         'permission': ['auth_user_permission'],
         # 重置密码只允许管理员：user_reset 权限码在库里由 upkeeper 等角色持有，
         # 若按权限码放行，这些账号就能重置 admin 密码并接管系统（与 UserSerializer
@@ -74,12 +78,50 @@ class UserViewSet(BaseModelViewSet):
     @action(detail=False, methods=['post'], url_path='profile')
     def update_profile(self, request):
         """修改个人资料：只允许改本人可编辑的字段"""
-        allowed = {'phone', 'id_number', 'address', 'gender', 'department'}
+        allowed = {'phone', 'id_number', 'address', 'gender', 'department', 'avatar'}
         data = {k: v for k, v in request.data.items() if k in allowed}
         serializer = self.get_serializer(request.user, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(self.get_serializer(request.user).data)
+
+    @action(detail=False, methods=['post'], url_path='avatar',
+            parser_classes=[MultiPartParser, FormParser])
+    def upload_avatar(self, request):
+        """上传本人头像：2MB 以内的 PNG/JPG/WEBP/GIF，保存到 media/avatars。"""
+        upload = request.FILES.get('file')
+        if not upload:
+            return Response({'detail': '请选择图片文件'}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > 2 * 1024 * 1024:
+            return Response({'detail': '图片不能超过 2MB'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            image = Image.open(upload)
+            image.verify()
+            upload.seek(0)
+            image = Image.open(upload)
+            fmt = (image.format or '').lower()
+            image.load()
+            upload.seek(0)
+        except Exception:
+            return Response({'detail': '文件不是有效图片'}, status=status.HTTP_400_BAD_REQUEST)
+        ext = {'png': 'png', 'jpeg': 'jpg', 'webp': 'webp', 'gif': 'gif'}.get(fmt)
+        if not ext:
+            return Response({'detail': '仅支持 PNG/JPG/WEBP/GIF 图片'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        old = request.user.avatar or ''
+        filename = 'avatar_{}_{}.{}'.format(request.user.pk, uuid.uuid4().hex[:12], ext)
+        saved = default_storage.save('avatars/{}'.format(filename), upload)
+        url = default_storage.url(saved)
+        request.user.avatar = url
+        request.user.save(update_fields=['avatar'])
+        if old.startswith('/media/avatars/'):
+            old_name = old[len('/media/avatars/'):]
+            if old_name and old_name != filename:
+                try:
+                    default_storage.delete('avatars/{}'.format(old_name))
+                except Exception:
+                    pass
+        return Response({'avatar': url})
 
     @action(detail=True, methods=['get', 'post'], url_path='permission')
     def permission(self, request, pk=None):

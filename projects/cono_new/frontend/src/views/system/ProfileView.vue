@@ -4,7 +4,9 @@
     <div class="profile-left">
       <el-card shadow="never" class="info-card">
         <div class="avatar-wrap">
-          <div class="avatar-circle">{{ initials }}</div>
+          <img v-if="user?.avatar" :src="user.avatar" class="avatar-img" alt="头像" />
+          <div v-else class="avatar-circle">{{ initials }}</div>
+          <el-button link type="primary" size="small" class="avatar-edit" @click="goPage('/user/profile/edit')">更换头像</el-button>
         </div>
         <h3 class="user-name">{{ user?.username || '-' }}</h3>
         <p class="user-desc">
@@ -95,13 +97,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Edit, Lock, HomeFilled, UserFilled, Tools, Monitor, Clock } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useUserStore } from '../../stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 const roleMap = { admin: '管理员', saler: '业务员', servicer: '客户经理', upkeeper: '售后服务', finance: '财务经理' }
 const genderMap = { 1: '男', 2: '女' }
@@ -120,7 +124,7 @@ const initials = computed(() => {
   return name.charAt(0).toUpperCase()
 })
 
-const user = computed(() => JSON.parse(localStorage.getItem('user_info') || '{}'))
+const user = ref(JSON.parse(localStorage.getItem('user_info') || '{}'))
 const stats = computed(() => user.value?.stats || {})
 const logs = ref([])
 
@@ -147,6 +151,8 @@ const fetchProfile = async () => {
     const data = await request.get('/user/me/')
     if (data) {
       localStorage.setItem('user_info', JSON.stringify(data))
+      user.value = data
+      userStore.user = data
     }
   } catch {}
 }
@@ -193,12 +199,21 @@ onMounted(async () => {
   font-weight: 600;
   margin: 0 auto 10px;
 }
+.avatar-img {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0 auto 10px;
+  display: block;
+  border: 1px solid var(--border);
+}
+.avatar-edit { margin-top: 2px; }
 .user-name { font-size: 18px; font-weight: 600; margin: 0 0 6px; text-align: center; color: var(--text-main); }
 .user-desc { text-align: center; font-size: 13px; margin-bottom: 14px; }
 .profile-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
 .info-list { margin: 0; padding: 0; }
 .info-list dt { font-size: 12px; color: var(--text-sub); margin: 8px 0 2px; }
-.info-list dd { font-size: 14px; color: var(--text-main); margin: 0 0 8px; padding: 0; }
+.info-list dd { font-size: 14px; color: var(--text-main); margin: 0 0 8px; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 快捷操作 —— 等宽等高，内容统一左对齐，避免错位 */
 .quick-card { margin-bottom: 16px; }

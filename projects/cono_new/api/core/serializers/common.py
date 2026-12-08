@@ -59,6 +59,7 @@ class UserSerializer(serializers.ModelSerializer):
             'id_number': {'required': False},
             'address': {'required': False, 'allow_blank': True},
             'phone': {'required': False, 'allow_blank': True},
+            'avatar': {'required': False, 'allow_blank': True, 'allow_null': True},
         }
 
     # 角色与密码属于提权敏感字段：只有管理员能通过 user_edit 修改。
@@ -71,6 +72,18 @@ class UserSerializer(serializers.ModelSerializer):
         if not models.AuthRole.objects.filter(key=value).exists():
             raise serializers.ValidationError('角色不存在')
         return value
+
+    def validate_avatar(self, value):
+        """只接受系统头像或本人上传的头像地址，避免任意外链。"""
+        if not value:
+            return ''
+        if len(value) > 255:
+            raise serializers.ValidationError('头像地址过长')
+        system = re.fullmatch(r'/avatars/[A-Za-z0-9_-]+\.(svg|png|jpg|jpeg|webp|gif)', value)
+        uploaded = re.fullmatch(r'/media/avatars/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|gif)', value)
+        if system or uploaded:
+            return value
+        raise serializers.ValidationError('头像地址无效')
 
     def get_role_display(self, obj):
         """角色中文名：优先用 auth_role 表里配置的名称，兼容自定义角色。

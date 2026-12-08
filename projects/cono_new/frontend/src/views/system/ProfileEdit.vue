@@ -3,6 +3,36 @@
     <el-card shadow="never" class="form-card">
       <el-divider content-position="left"><el-icon><Edit /></el-icon> 修改个人资料</el-divider>
       <el-form :model="form" ref="formRef" :rules="rules" label-width="110px" class="profile-form">
+        <el-form-item label="头像">
+          <div class="avatar-editor">
+            <img v-if="form.avatar" :src="form.avatar" class="avatar-preview" alt="头像" />
+            <div v-else class="avatar-preview avatar-placeholder">{{ initials }}</div>
+            <div class="avatar-actions">
+              <el-upload
+                :show-file-list="false"
+                :http-request="uploadAvatar"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+              >
+                <el-button type="primary" plain :loading="uploading">上传自定义头像</el-button>
+              </el-upload>
+              <el-button v-if="form.avatar" plain @click="form.avatar = ''">使用默认头像</el-button>
+            </div>
+          </div>
+        </el-form-item>
+        <el-form-item label="系统头像">
+          <div class="avatar-grid">
+            <button
+              v-for="a in systemAvatars"
+              :key="a"
+              type="button"
+              class="avatar-option"
+              :class="{ active: form.avatar === a }"
+              @click="form.avatar = a"
+            >
+              <img :src="a" alt="系统头像" />
+            </button>
+          </div>
+        </el-form-item>
         <el-form-item label="用户名">
           <el-input v-model="form.username" readonly />
         </el-form-item>
@@ -39,17 +69,24 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Edit } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { useUserStore } from '../../stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 const formRef = ref()
 const saving = ref(false)
+const uploading = ref(false)
 const departments = ref([])
+const systemAvatars = Array.from(
+  { length: 24 },
+  (_, i) => `/avatars/classic-${String(i + 1).padStart(2, '0')}.svg`,
+)
 const form = reactive({
   username: '',
   gender: '',
@@ -57,7 +94,9 @@ const form = reactive({
   id_number: '',
   address: '',
   department: '',
+  avatar: '',
 })
+const initials = computed(() => (form.username || 'U').charAt(0).toUpperCase())
 
 const rules = {
   phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
@@ -79,11 +118,28 @@ const fetchData = async () => {
     form.phone = me.phone || ''
     form.id_number = me.id_number || ''
     form.address = me.address || ''
+    form.avatar = me.avatar || ''
     form.department = me.department ? String(me.department) : ''
     if (!form.department) {
       const dept = departments.value.find(d => d.title === me.department_name)
       if (dept) form.department = String(dept.id)
     }
+  }
+}
+
+const uploadAvatar = async ({ file }) => {
+  if (!file) return
+  const fd = new FormData()
+  fd.append('file', file)
+  uploading.value = true
+  try {
+    const data = await request.post('/user/avatar/', fd)
+    form.avatar = data.avatar
+    ElMessage.success('头像上传成功')
+  } catch (e) {
+    // 错误提示由 request 拦截器统一弹出
+  } finally {
+    uploading.value = false
   }
 }
 
@@ -101,10 +157,14 @@ const handleSave = async () => {
       address: form.address,
       gender: Number(form.gender) || undefined,
       department: Number(form.department) || undefined,
+      avatar: form.avatar || '',
     })
     ElMessage.success('个人资料修改成功')
     const fresh = await request.get('/user/me/')
-    if (fresh) localStorage.setItem('user_info', JSON.stringify(fresh))
+    if (fresh) {
+      localStorage.setItem('user_info', JSON.stringify(fresh))
+      userStore.user = fresh
+    }
     router.push('/user/me')
   } catch (e) {
     const err = e?.response?.data
@@ -133,4 +193,31 @@ onMounted(fetchData)
   justify-content: center;
   gap: 12px;
 }
+.avatar-editor { display: flex; align-items: center; gap: 16px; }
+.avatar-preview {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #e4e7ed;
+  background: #f5f7fa;
+}
+.avatar-placeholder {
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0078e0, #67c23a);
+  color: #fff; font-size: 30px; font-weight: 600;
+}
+.avatar-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.avatar-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-option {
+  width: 52px; height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.avatar-option img { width: 100%; height: 100%; display: block; }
+.avatar-option.active { border-color: var(--el-color-primary); }
+.avatar-option:hover { border-color: var(--el-color-primary-light-5); }
 </style>

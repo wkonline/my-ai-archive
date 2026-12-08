@@ -20,7 +20,7 @@
         </el-button>
         <el-dropdown @command="handleCommand">
           <span class="user-info">
-            <el-avatar :size="32" class="avatar-blue">{{ initials }}</el-avatar>
+            <el-avatar :size="32" :src="user?.avatar || undefined" class="avatar-blue">{{ initials }}</el-avatar>
             <span class="user-name">{{ user?.name || user?.username }}</span>
             <el-icon><ArrowDown /></el-icon>
           </span>
