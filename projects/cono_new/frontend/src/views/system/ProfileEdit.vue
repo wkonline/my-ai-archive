@@ -207,7 +207,7 @@ onMounted(() => {
 .avatar-editor { display: flex; align-items: center; gap: 16px; }
 .avatar-preview {
   width: 80px; height: 80px;
-  border-radius: 50%;
+  border-radius: 8px;
   object-fit: cover;
   border: 1px solid #e4e7ed;
   background: #f5f7fa;
@@ -223,7 +223,7 @@ onMounted(() => {
   width: 52px; height: 52px;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 50%;
+  border-radius: 8px;
   background: none;
   cursor: pointer;
   overflow: hidden;
@@ -232,7 +232,7 @@ onMounted(() => {
   width: 100%; height: 100%;
   display: block;
   object-fit: cover;
-  border-radius: 50%;
+  border-radius: 8px;
 }
 .avatar-option.active { border-color: var(--el-color-primary); }
 .avatar-option:hover { border-color: var(--el-color-primary-light-5); }

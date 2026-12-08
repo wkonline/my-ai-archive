@@ -191,7 +191,7 @@ onMounted(async () => {
 .avatar-wrap { text-align: center; margin-bottom: 12px; }
 .avatar-circle {
   width: 80px; height: 80px;
-  border-radius: 50%;
+  border-radius: 8px;
   background: linear-gradient(135deg, #0078e0, #67c23a);
   color: #fff;
   line-height: 80px;
@@ -201,7 +201,7 @@ onMounted(async () => {
 }
 .avatar-img {
   width: 80px; height: 80px;
-  border-radius: 50%;
+  border-radius: 8px;
   object-fit: cover;
   margin: 0 auto 10px;
   display: block;
