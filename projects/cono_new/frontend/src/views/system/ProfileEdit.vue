@@ -84,8 +84,8 @@ const saving = ref(false)
 const uploading = ref(false)
 const departments = ref([])
 const systemAvatars = Array.from(
-  { length: 24 },
-  (_, i) => `/avatars/classic-${String(i + 1).padStart(2, '0')}.svg`,
+  { length: 96 },
+  (_, i) => `/avatars/qq-${String(i + 1).padStart(2, '0')}.png`,
 )
 const form = reactive({
   username: '',

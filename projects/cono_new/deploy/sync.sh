@@ -310,13 +310,19 @@ sync_vue() {
   local tmp_local tmp_remote
   tmp_local=$(mktemp); tmp_remote=$(mktemp)
 
-  if [ -z "${1:-}" ] && [ -z "$(git -C "$ROOT" diff --name-only HEAD -- frontend/src/ || true)" ]; then
+  if [ -z "${1:-}" ] && [ -z "$(git -C "$ROOT" diff --name-only HEAD -- frontend/src/ frontend/public/ || true)" ]; then
     echo "==> 无 git 变更，请指定要同步的文件"
     exit 1
   fi
 
   echo "==> [vue] 重新构建前端 ..."
   ( cd "$ROOT/frontend" && npm run build >/dev/null 2>&1 )
+
+  # index.html 引用本次构建的 hash 资源，必须和 assets 一起同步；
+  # public 下的系统头像目录 sync_vue 之前不会同步。
+  nas "mkdir -p '$DEST/frontend/dist'"
+  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist" index.html avatars \
+    | nas "tar -xzf - -C $DEST/frontend/dist"
 
   local name h
   for f in "$ROOT/frontend/dist/assets/"*; do

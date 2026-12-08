@@ -485,10 +485,10 @@ def warehouse_delete(request):
 ## 个人资料与头像（2026-12）
 
 - `cono.User` 新增 `avatar`（CharField 255，可空），迁移 `cono/migrations/0060_user_avatar.py`。
-  存两种值：系统头像 `/avatars/classic-XX.svg`，或上传头像 `/media/avatars/avatar_<id>_<rand>.<ext>`。
-- 系统头像：`frontend/public/avatars/classic-01.svg` ~ `classic-24.svg`，
-  原创 16×16 复古像素风（2000 年代 QQ 头像风格：企鹅、猫咪、机器人、笑脸、墨镜、耳机等），
-  不使用腾讯版权图片；新增头像时放进该目录并把 `ProfileEdit.vue` 的 `systemAvatars` 数量同步。
+  存两种值：系统头像 `/avatars/qq-XX.png`，或上传头像 `/media/avatars/avatar_<id>_<rand>.<ext>`。
+- 系统头像：`frontend/public/avatars/qq-01.png` ~ `qq-96.png`，
+  按用户提供的 2000 年代经典 QQ 头像图裁切（每张 40×40，已去掉原图编号）；
+  新增头像时放进该目录并把 `ProfileEdit.vue` 的 `systemAvatars` 数量同步。
 - 上传：`POST /api/user/avatar/`（multipart 字段 `file`，`UserViewSet.upload_avatar`），
   仅 PNG/JPG/WEBP/GIF、≤2MB，Pillow 校验后保存到 `MEDIA_ROOT/avatars/`，
   返回 `{"avatar": "/media/avatars/..."}`；替换时删除旧的上传头像（系统头像不删）。
@@ -496,7 +496,7 @@ def warehouse_delete(request):
   防止把任意外链写进头像；`POST /api/user/profile/` 的允许字段已加入 `avatar`。
 - 登录/注册响应与 `GET /api/user/me/` 都返回 `avatar`；前端 `ProfileView`/`ProfileEdit`
   保存后同步 `userStore.user`，顶栏头像立即更新。
-- 前端：`ProfileEdit.vue` 提供上传按钮 + 24 个系统头像网格；`ProfileView.vue` 显示头像并保留
+- 前端：`ProfileEdit.vue` 提供上传按钮 + 96 个系统头像网格；`ProfileView.vue` 显示头像并保留
   「更换头像」入口；`AppLayout.vue` 的 `el-avatar` 使用 `src=user.avatar`。
 - 「我的资料」左侧信息列表 `姓名/性别/手机/入职时间` 使用 `white-space: nowrap` +
   省略号，避免窄屏换行。
