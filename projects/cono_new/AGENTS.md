@@ -485,14 +485,14 @@ def warehouse_delete(request):
 ## 个人资料与头像（2026-12）
 
 - `cono.User` 新增 `avatar`（CharField 255，可空），迁移 `cono/migrations/0060_user_avatar.py`。
-  存两种值：系统头像 `/avatars/qq-XX.png`，或上传头像 `/media/avatars/avatar_<id>_<rand>.<ext>`。
-- 系统头像：`frontend/public/avatars/qq-01.png` ~ `qq-96.png`，
-  按用户提供的 2000 年代经典 QQ 头像图裁切（每张 40×40，已去掉原图编号）；
-  新增头像时放进该目录并把 `ProfileEdit.vue` 的 `systemAvatars` 数量同步。
+  存两种值：系统头像 `/QQimage/...`，或上传头像 `/media/avatars/avatar_<id>_<rand>.<ext>`。
+- 系统头像：`frontend/public/QQimage/`（QQ01-03 + 动物/男生/女生，共 96 张，约 2MB）。
+  `frontend/public/QQimage/manifest.json` 由目录生成，`ProfileEdit.vue` 启动时 fetch 加载；
+  新增/替换图片后重新生成 manifest 即可。`frontend/public/avatars/` 已删除不再使用。
 - 上传：`POST /api/user/avatar/`（multipart 字段 `file`，`UserViewSet.upload_avatar`），
   仅 PNG/JPG/WEBP/GIF、≤2MB，Pillow 校验后保存到 `MEDIA_ROOT/avatars/`，
   返回 `{"avatar": "/media/avatars/..."}`；替换时删除旧的上传头像（系统头像不删）。
-- `UserSerializer.validate_avatar` 只放行 `/avatars/<name>.<ext>` 与 `/media/avatars/<name>.<ext>`，
+- `UserSerializer.validate_avatar` 只放行 `/QQimage/...` 与 `/media/avatars/<name>.<ext>`（禁止 `..`），
   防止把任意外链写进头像；`POST /api/user/profile/` 的允许字段已加入 `avatar`。
 - 登录/注册响应与 `GET /api/user/me/` 都返回 `avatar`；前端 `ProfileView`/`ProfileEdit`
   保存后同步 `userStore.user`，顶栏头像立即更新。
@@ -506,4 +506,4 @@ def warehouse_delete(request):
   `PYTHONPATH=. USE_SQLITE=1 CONO_LOCAL_DB_PATH=/tmp/cono_api_test.sqlite3 api/.venv/bin/python api/manage.py test api.core`
   （从 `projects/cono_new` 目录执行；API 测试用 `api/manage.py`，不要用根 `manage.py`，
   后者是旧系统设置，会把未认证请求 302 到旧登录页）。
-- 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端产物）。
+- 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端 index.html + QQimage + assets）。

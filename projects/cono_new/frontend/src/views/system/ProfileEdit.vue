@@ -29,7 +29,7 @@
               :class="{ active: form.avatar === a }"
               @click="form.avatar = a"
             >
-              <img :src="a" alt="系统头像" />
+              <img :src="a" alt="系统头像" loading="lazy" />
             </button>
           </div>
         </el-form-item>
@@ -83,10 +83,7 @@ const formRef = ref()
 const saving = ref(false)
 const uploading = ref(false)
 const departments = ref([])
-const systemAvatars = Array.from(
-  { length: 96 },
-  (_, i) => `/avatars/qq-${String(i + 1).padStart(2, '0')}.png`,
-)
+const systemAvatars = ref([])
 const form = reactive({
   username: '',
   gender: '',
@@ -178,7 +175,21 @@ const handleSave = async () => {
   }
 }
 
-onMounted(fetchData)
+const loadSystemAvatars = async () => {
+  try {
+    const res = await fetch('/QQimage/manifest.json')
+    if (!res.ok) return
+    const list = await res.json()
+    systemAvatars.value = Array.isArray(list) ? list.map(p => `/${p}`) : []
+  } catch {
+    // 清单缺失时保持为空，不影响上传自定义头像
+  }
+}
+
+onMounted(() => {
+  fetchData()
+  loadSystemAvatars()
+})
 </script>
 
 <style scoped>

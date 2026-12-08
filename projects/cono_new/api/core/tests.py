@@ -410,11 +410,11 @@ class UserAvatarTests(TestCase):
 
     def test_update_profile_sets_system_avatar(self):
         response = self.client.post(
-            '/api/user/profile/', data={'avatar': '/avatars/qq-01.png'},
+            '/api/user/profile/', data={'avatar': '/QQimage/QQ01.jpg'},
             content_type='application/json', **self.auth)
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
-        self.assertEqual(self.user.avatar, '/avatars/qq-01.png')
+        self.assertEqual(self.user.avatar, '/QQimage/QQ01.jpg')
 
     def test_update_profile_rejects_external_avatar(self):
         response = self.client.post(

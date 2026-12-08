@@ -319,9 +319,9 @@ sync_vue() {
   ( cd "$ROOT/frontend" && npm run build >/dev/null 2>&1 )
 
   # index.html 引用本次构建的 hash 资源，必须和 assets 一起同步；
-  # public 下的系统头像目录 sync_vue 之前不会同步。
+  # public 下的 QQimage 系统头像目录 sync_vue 之前不会同步。
   nas "mkdir -p '$DEST/frontend/dist'"
-  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist" index.html avatars \
+  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist" index.html QQimage \
     | nas "tar -xzf - -C $DEST/frontend/dist"
 
   local name h

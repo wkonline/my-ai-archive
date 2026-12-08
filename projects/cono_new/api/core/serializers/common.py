@@ -79,7 +79,7 @@ class UserSerializer(serializers.ModelSerializer):
             return ''
         if len(value) > 255:
             raise serializers.ValidationError('头像地址过长')
-        system = re.fullmatch(r'/avatars/[A-Za-z0-9_-]+\.(svg|png|jpg|jpeg|webp|gif)', value)
+        system = value.startswith('/QQimage/') and '..' not in value
         uploaded = re.fullmatch(r'/media/avatars/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|gif)', value)
         if system or uploaded:
             return value
