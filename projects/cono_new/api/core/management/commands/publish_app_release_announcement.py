@@ -27,13 +27,13 @@ ARTIFACTS = (
     },
     {
         'label': 'Android',
-        'path': 'android/build/ConoAftersales-1.8.0-build5.apk',
-        'sha256': 'b01feeb78d253924e38137ab60bf3f6d5178884b660100e1176a417cb679c681',
+        'path': 'android/build/ConoAftersales-1.8.0-build7.apk',
+        'sha256': '803a01edfbe453f128b5d18356c6ea0edd40acb1dafed82b1dc32ed1dab3c7f1',
     },
     {
         'label': 'iOS',
-        'path': 'ios/build/ConoAftersales-1.8.0-build27.ipa',
-        'sha256': 'f8d5271ffde2e5ea7c03372ec093db9db2f0e51d9c76d5705016e9662ab456b6',
+        'path': 'ios/build/ConoAftersales-1.8.0-build29.ipa',
+        'sha256': '1c29265dafb1ed58da6ac3d96a4e30e4ecf24eb14f72632f46e75a28c5b72881',
     },
 )
 
@@ -41,13 +41,13 @@ CONTENT = """科诺 App 1.8.0 正式发布，Windows、Android、iOS 三端安�
 
 版本信息
 - Windows：1.8.0（安装包 1.8.0.25）
-- Android：1.8.0（versionCode 5）
-- iOS：1.8.0（Build 27，未签名 IPA）
+- Android：1.8.0（versionCode 7）
+- iOS：1.8.0（Build 29，未签名 IPA）
 
 下载地址（外网）
 - Windows：https://github.com/wkonline/my-ai-archive/releases/download/windows-v1.8.0/ConoAftersales-Setup-1.8.0.exe
-- Android：https://github.com/wkonline/my-ai-archive/releases/download/android-v1.8.0/ConoAftersales-1.8.0-build5.apk
-- iOS：https://github.com/wkonline/my-ai-archive/releases/download/ios-native-v8.0-build27/ConoAftersales-1.8.0-build27.ipa
+- Android：https://github.com/wkonline/my-ai-archive/releases/download/android-v1.8.0/ConoAftersales-1.8.0-build7.apk
+- iOS：https://github.com/wkonline/my-ai-archive/releases/download/ios-native-v8.0-build29/ConoAftersales-1.8.0-build29.ipa
 
 内网下载
 - 直接点击下方附件，速度更快，不依赖外网。
@@ -59,13 +59,13 @@ CONTENT = """科诺 App 1.8.0 正式发布，Windows、Android、iOS 三端安�
 
 SHA256 校验
 - Windows：71e83ae88c3ffb4b941a207b3e8dfe1a9b948d1b56df1bbb084902ee8748aa94
-- Android：b01feeb78d253924e38137ab60bf3f6d5178884b660100e1176a417cb679c681
-- iOS：f8d5271ffde2e5ea7c03372ec093db9db2f0e51d9c76d5705016e9662ab456b6
+- Android：803a01edfbe453f128b5d18356c6ea0edd40acb1dafed82b1dc32ed1dab3c7f1
+- iOS：1c29265dafb1ed58da6ac3d96a4e30e4ecf24eb14f72632f46e75a28c5b72881
 
 本次更新
-- 我的资料：头像、性别、手机、入职时间
-- 修改资料：上传自定义头像、96 张系统头像，部门可单独修改
-- 修复 iOS 头像不显示、部门无法保存的问题
+- 新增合同：产品名称支持搜索；选中产品名称后自动加载对应产品型号
+- 应收应付：开票未付款 / 未开票未付款改为 Tab 切换
+- 用户管理列表分页修复，不再只显示 15 条
 """
 
 
