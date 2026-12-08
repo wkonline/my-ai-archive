@@ -164,7 +164,12 @@ struct ProfileEditView: View {
             idNumber = me["id_number"] as? String ?? ""
             address = me["address"] as? String ?? ""
             departmentID = me["department"] as? Int
-            avatar = me["avatar"] as? String ?? ""
+            let loadedAvatar = me["avatar"] as? String ?? ""
+            if loadedAvatar.isEmpty || loadedAvatar.hasPrefix("/") || loadedAvatar.hasPrefix("http") {
+                avatar = loadedAvatar
+            } else {
+                avatar = "/" + loadedAvatar
+            }
         }
 
         systemAvatars = (try? await APIClient.shared.systemAvatars()) ?? []

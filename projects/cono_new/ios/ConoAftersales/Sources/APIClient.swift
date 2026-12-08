@@ -268,6 +268,7 @@ final class APIClient {
         guard !path.isEmpty else { return nil }
         if path.hasPrefix("http://") || path.hasPrefix("https://") {
             return URL(string: path)
+                ?? URL(string: path.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? path)
         }
         var raw = UserDefaults.standard.string(forKey: "serverRoot") ?? "http://192.168.1.202:8001"
         raw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -283,13 +284,22 @@ final class APIClient {
         while raw.hasSuffix("/") {
             raw.removeLast()
         }
-        return URL(string: raw + path)
+        var normalized = path
+        if !normalized.hasPrefix("/") {
+            normalized = "/" + normalized
+        }
+        if let decoded = normalized.removingPercentEncoding {
+            normalized = decoded
+        }
+        let encoded = normalized.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? normalized
+        return URL(string: raw + encoded)
     }
 
     func systemAvatars() async throws -> [String] {
         guard let url = absoluteURL("/QQimage/manifest.json") else { return [] }
         let (data, _) = try await URLSession.shared.data(from: url)
-        return try JSONDecoder().decode([String].self, from: data)
+        let list = try JSONDecoder().decode([String].self, from: data)
+        return list.map { $0.hasPrefix("/") ? $0 : "/" + $0 }
     }
 
     func uploadAvatar(_ data: Data, fileName: String = "avatar.jpg", mime: String = "image/jpeg") async throws -> [String: Any] {

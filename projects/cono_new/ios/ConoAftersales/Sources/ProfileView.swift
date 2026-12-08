@@ -125,6 +125,7 @@ struct ProfileView: View {
                 .padding(.vertical, 16)
             }
             .background(PageBackground().ignoresSafeArea())
+            .onAppear { Task { await loadMe() } }
             .navigationTitle("我的")
             .sheet(isPresented: $showSettings) {
                 SettingsView {
@@ -135,7 +136,6 @@ struct ProfileView: View {
             }
         }
         .navigationViewStyle(.stack)
-        .task { await loadMe() }
     }
 
     private func loadMe() async {
