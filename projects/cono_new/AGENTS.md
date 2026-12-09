@@ -522,7 +522,7 @@ def warehouse_delete(request):
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
   `ios/build` 一致）。当前 1.8.0 build 11：`ConoAftersales-1.8.0-build11.apk`（iOS 风格重做），15.9 MB，
-  SHA256 `bd4a5b3630f738054e85149792cbbb819d6461ea01e0e598dc9322f40a6b7a86`。
+  SHA256 `ef07599b878321036075e1ebe40e0c4a06f8fa5e687fe38d66eab39a7557ae7a`。
 
 ## 个人资料与头像（2026-12）
 
