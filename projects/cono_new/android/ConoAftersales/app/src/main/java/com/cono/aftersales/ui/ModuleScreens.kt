@@ -1,6 +1,7 @@
 package com.cono.aftersales.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
@@ -339,6 +340,16 @@ private fun ModuleListBody(
                                 color = IOS.Accent,
                             )
                         }
+                    }
+                } else {
+                    item {
+                        Text(
+                            "共 ${viewModel.total} 条",
+                            style = IOS.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        )
                     }
                 }
             }
