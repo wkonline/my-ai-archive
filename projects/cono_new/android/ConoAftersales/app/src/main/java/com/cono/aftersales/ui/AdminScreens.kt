@@ -1,6 +1,9 @@
 package com.cono.aftersales.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -183,18 +186,19 @@ fun CompanyScreen(onBack: () -> Unit, viewModel: CompanyViewModel = hiltViewMode
             LoadingView()
         } else {
             Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                    .background(pageGradientBrush()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                viewModel.fields.forEach { (key, label) ->
-                    OutlinedTextField(
-                        value = viewModel.values[key] ?: "",
-                        onValueChange = { viewModel.set(key, it) },
-                        label = { Text(label) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                SectionCard("公司信息", Icons.Filled.Business) {
+                    viewModel.fields.forEach { (key, label) ->
+                        IOSFormField(
+                            label = label,
+                            value = viewModel.values[key] ?: "",
+                            onValueChange = { viewModel.set(key, it) },
+                        )
+                    }
                 }
             }
         }
@@ -271,25 +275,20 @@ fun SystemSettingScreen(onBack: () -> Unit, viewModel: SystemSettingViewModel = 
             LoadingView()
         } else {
             Column(
-                Modifier.padding(padding).fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                    .background(pageGradientBrush()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                OutlinedTextField(
-                    value = viewModel.title,
-                    onValueChange = { viewModel.title = it },
-                    label = { Text("网站标题") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = viewModel.pageSize,
-                    onValueChange = { viewModel.pageSize = it },
-                    label = { Text("列表每页条数") },
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                SectionCard("基本设置", Icons.Filled.Settings) {
+                    IOSFormField("网站标题", viewModel.title, { viewModel.title = it })
+                    IOSFormField(
+                        "列表每页条数",
+                        viewModel.pageSize,
+                        { viewModel.pageSize = it },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
             }
         }
     }

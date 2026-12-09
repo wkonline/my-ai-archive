@@ -482,16 +482,19 @@ def warehouse_delete(request):
   Vico 2.0.2 图表，Coil 图片，DataStore + EncryptedSharedPreferences 会话。
   包名 `com.cono.aftersales`，显示名固定「科诺」，最低 Android 7.0（API 24），targetSdk 35。
 - 结构：`ConoApp.kt`（`@HiltAndroidApp`）→ `MainActivity.kt`（`@AndroidEntryPoint`）→
-  `ui/AppNav.kt` 的 `ConoNavHost`；底部导航「工作台 / 业务 / 售后 / 统计 / 我的」。
-  `ui/MainShell.kt` 放底部导航和分类入口；`ui/ModuleScreens.kt` 按
-  `modules/ModuleCatalog.kt` 的字段定义生成通用列表/详情/表单；
+  `ui/AppNav.kt` 的 `ConoNavHost`；底部导航「业务 / 生产 / 售后 / 统计 / 我的」。
+  `ui/MainShell.kt` 放 iOS 风格底部 Tab、大标题和内嵌 `NavHost` 的胶囊二级 Tab；
+  `ui/ModuleScreens.kt` 按 `modules/ModuleCatalog.kt` 的字段定义生成通用列表/详情/表单；
   `ui/ProfileScreens.kt` 放「我的」、修改资料、修改密码、服务器地址；
   `ui/AdminScreens.kt` 放公司信息、基本设置、数据备份、用户/角色权限、应收应付。
 - 数据层：`data/Models.kt`、`data/SessionStore.kt`、`data/ApiClient.kt`
   （OkHttp + JWT，`/api` 前缀，401 自动刷新）、`data/Repositories.kt`。
-- 顶部视觉：所有二级页 `ui/Common.kt` 的 `PageScaffold` 用蓝色渐变
-  `ConoGradient`（`ui/Theme.kt`）做 `CenterAlignedTopAppBar`（标题居中）；工作台/统计/我的页头也是同一渐变，
-  登录页用浅蓝竖向渐变。
+- 视觉 1:1 对齐 iOS：`ui/Theme.kt` 是 iOS `DesignSystem.swift` 的 Compose 映射
+  （`IOS.Accent`、渐变、字号、圆角），`ui/Common.kt` 提供 `PageScaffold`（白底居中标题 +
+  蓝色返回键）、`LargeTitle`、`SectionCard`（18dp 圆角 + 13sp 灰色小标题）、`ModuleTile`
+  （2 列网格）、`ModuleLinkRow`、`ModuleTabBar`（胶囊二级导航）、`EmptyStateView`、
+  `PrimaryButton`。页面背景统一 `PageSurface`/`pageGradientBrush()`（顶部 10% 强调色渐变到
+  `#F2F2F7`）。新增页面优先复用这些组件，不要再写渐变顶栏或 Material 默认卡片。
 - 图标：`res/mipmap-*` 的 `ic_launcher.png` / `ic_launcher_round.png` 和
   `ic_launcher_foreground.png` 都从 iOS 的 1024×1024 `app.png` 生成；
   API 26+ 用 `mipmap-anydpi-v26/ic_launcher.xml` 自适应图标（蓝底 + 白 logo）。
@@ -510,7 +513,7 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.8.0（versionCode 7），与 iOS 1.8.0 功能对齐。升版本时改
+- 版本：1.8.0（versionCode 8），与 iOS 1.8.0 功能对齐。升版本时改
   `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 - 依赖注意：Kotlin **2.1.0** + Compose compiler 2.1.0 + KSP `2.1.0-1.0.29`；
   Vico 必须用 **2.0.2**（2.4/2.5 用 Kotlin 2.3 编译，2.0.21 编译器读不了；
@@ -518,8 +521,7 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 7：`ConoAftersales-1.8.0-build7.apk`，
-  15.9 MB，SHA256 `d606d15a5d21ac52a7406f80d9613e14ec4ad3656e078d9b7cea1338e822aceb`。
+  `ios/build` 一致）。当前 1.8.0 build 8：`ConoAftersales-1.8.0-build8.apk`（iOS 风格重做）。
 
 ## 个人资料与头像（2026-12）
 

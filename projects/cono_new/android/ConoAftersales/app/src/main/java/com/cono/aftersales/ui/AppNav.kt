@@ -43,6 +43,10 @@ fun ConoNavHost() {
         composable("main") {
             MainShell(
                 onOpenModule = { nav.navigate("module/$it") },
+                onOpenModuleDetail = { key, id -> nav.navigate("module/$key/detail/$id") },
+                onOpenModuleForm = { key, id ->
+                    nav.navigate("module/$key/form" + (id?.let { "?recordId=$it" } ?: ""))
+                },
                 onEditProfile = { nav.navigate("profile/edit") },
                 onChangePassword = { nav.navigate("profile/password") },
                 onServer = { nav.navigate("profile/server") },

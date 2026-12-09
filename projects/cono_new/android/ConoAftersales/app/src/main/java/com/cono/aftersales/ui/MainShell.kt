@@ -1,55 +1,47 @@
 package com.cono.aftersales.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AssignmentReturn
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Handyman
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.MoveToInbox
-import androidx.compose.material.icons.filled.Outbox
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import com.cono.aftersales.data.ModuleCategory
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.navArgument
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.cono.aftersales.data.SessionStore
 import com.cono.aftersales.data.UserInfo
 import com.cono.aftersales.modules.ModuleCatalog
@@ -65,9 +57,21 @@ class MainViewModel @Inject constructor(val session: SessionStore) : ViewModel()
     }
 }
 
+private data class TabSpec(val label: String, val icon: ImageVector)
+
+private val mainTabs = listOf(
+    TabSpec("业务", Icons.Filled.BusinessCenter),
+    TabSpec("生产", Icons.Filled.Build),
+    TabSpec("售后", Icons.Filled.Handyman),
+    TabSpec("统计", Icons.Filled.PieChart),
+    TabSpec("我的", Icons.Filled.AccountCircle),
+)
+
 @Composable
 fun MainShell(
     onOpenModule: (String) -> Unit,
+    onOpenModuleDetail: (String, String) -> Unit,
+    onOpenModuleForm: (String, String?) -> Unit,
     onEditProfile: () -> Unit,
     onChangePassword: () -> Unit,
     onServer: () -> Unit,
@@ -77,46 +81,34 @@ fun MainShell(
     var tab by remember { mutableIntStateOf(0) }
     val user = viewModel.user
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Filled.BusinessCenter, contentDescription = null) },
-                    label = { Text("业务") },
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                    label = { Text("生产") },
-                )
-                NavigationBarItem(
-                    selected = tab == 2,
-                    onClick = { tab = 2 },
-                    icon = { Icon(Icons.Filled.Handyman, contentDescription = null) },
-                    label = { Text("售后") },
-                )
-                NavigationBarItem(
-                    selected = tab == 3,
-                    onClick = { tab = 3 },
-                    icon = { Icon(Icons.Filled.PieChart, contentDescription = null) },
-                    label = { Text("统计") },
-                )
-                NavigationBarItem(
-                    selected = tab == 4,
-                    onClick = { tab = 4 },
-                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                    label = { Text("我的") },
-                )
-            }
+            IOSBottomBar(selected = tab, onSelect = { tab = it })
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                0 -> HubScreen(ModuleCategory.Business, "业务", user, onOpenModule)
-                1 -> HubScreen(ModuleCategory.Production, "生产", user, onOpenModule)
-                2 -> HubScreen(ModuleCategory.Service, "售后", user, onOpenModule)
+                0 -> HubScreen(
+                    title = "业务",
+                    allowedKeys = listOf("contract", "contractProduct", "collection", "invoice"),
+                    user = user,
+                    onOpenDetail = onOpenModuleDetail,
+                    onOpenForm = onOpenModuleForm,
+                )
+                1 -> HubScreen(
+                    title = "生产交付",
+                    allowedKeys = listOf("plan", "task", "delivery"),
+                    user = user,
+                    onOpenDetail = onOpenModuleDetail,
+                    onOpenForm = onOpenModuleForm,
+                )
+                2 -> HubScreen(
+                    title = "售后",
+                    allowedKeys = listOf("service", "servicedetail", "returnProduct", "flowArchive", "flowOut", "flowReturn"),
+                    user = user,
+                    onOpenDetail = onOpenModuleDetail,
+                    onOpenForm = onOpenModuleForm,
+                )
                 3 -> StatisticsScreen()
                 4 -> ProfileScreen(
                     user = user,
@@ -136,62 +128,89 @@ fun MainShell(
 }
 
 @Composable
-private fun HubScreen(
-    category: ModuleCategory,
-    title: String,
-    user: UserInfo?,
-    onOpenModule: (String) -> Unit,
-) {
-    val modules = ModuleCatalog.forCategory(category, user)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(ConoGradient)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+private fun IOSBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-        }
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (modules.isEmpty()) {
-                Text("暂无可访问的${title}模块", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                modules.forEach { module ->
-                    HubTile(
-                        title = module.title,
-                        subtitle = module.subtitle,
-                        icon = iconFor(module.key),
-                        onClick = { onOpenModule(module.key) },
-                    )
+            mainTabs.forEachIndexed { index, item ->
+                val active = index == selected
+                val tint = if (active) IOS.Accent else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).clickable { onSelect(index) }.padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Icon(item.icon, contentDescription = item.label, tint = tint, modifier = Modifier.size(24.dp))
+                    Text(item.label, style = IOS.Caption2.copy(fontSize = 10.sp), color = tint)
                 }
             }
         }
     }
 }
 
-private fun iconFor(key: String) = when (key) {
-    "contract" -> Icons.Filled.Description
-    "contractProduct" -> Icons.Filled.ContentCopy
-    "collection" -> Icons.Filled.Payments
-    "invoice" -> Icons.Filled.Receipt
-    "accounts" -> Icons.Filled.AccountBalance
-    "plan" -> Icons.Filled.CalendarMonth
-    "task" -> Icons.Filled.Send
-    "delivery" -> Icons.Filled.LocalShipping
-    "contractFile" -> Icons.Filled.Folder
-    "productLabel" -> Icons.Filled.Label
-    "service" -> Icons.Filled.Handyman
-    "servicedetail" -> Icons.Filled.EditNote
-    "returnProduct" -> Icons.Filled.AssignmentReturn
-    "flowArchive" -> Icons.Filled.Inventory2
-    "flowOut" -> Icons.Filled.Outbox
-    "flowReturn" -> Icons.Filled.MoveToInbox
-    else -> Icons.Filled.ChevronRight
+@Composable
+private fun HubScreen(
+    title: String,
+    allowedKeys: List<String>,
+    user: UserInfo?,
+    onOpenDetail: (String, String) -> Unit,
+    onOpenForm: (String, String?) -> Unit,
+) {
+    val modules = remember(allowedKeys, user) {
+        allowedKeys.mapNotNull { key -> ModuleCatalog.all.firstOrNull { it.key == key && it.visible(user) } }
+    }
+    Column(Modifier.fillMaxSize().background(pageGradientBrush())) {
+        LargeTitle(title)
+        if (modules.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "当前账号没有${title}模块的权限。",
+                    style = IOS.Subheadline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Column
+        }
+        val nav = rememberNavController()
+        var selection by remember(modules) { mutableStateOf(modules.first().key) }
+        ModuleTabBar(
+            items = modules.map { ModuleTabItem(it.key, it.title, moduleIcon(it.key), moduleTint(it.key)) },
+            selection = selection,
+            onSelect = { key ->
+                selection = key
+                nav.navigate("module/$key") {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+        )
+        NavHost(
+            navController = nav,
+            startDestination = "module/${modules.first().key}",
+            modifier = Modifier.weight(1f),
+        ) {
+            composable(
+                route = "module/{moduleKey}",
+                arguments = listOf(navArgument("moduleKey") { type = NavType.StringType }),
+            ) { entry ->
+                val moduleKey = entry.arguments?.getString("moduleKey") ?: modules.first().key
+                ModuleListScreen(
+                    moduleKey = moduleKey,
+                    onBack = {},
+                    onOpenDetail = { id -> onOpenDetail(moduleKey, id) },
+                    onOpenForm = { id -> onOpenForm(moduleKey, id) },
+                    inline = true,
+                )
+            }
+        }
+    }
 }

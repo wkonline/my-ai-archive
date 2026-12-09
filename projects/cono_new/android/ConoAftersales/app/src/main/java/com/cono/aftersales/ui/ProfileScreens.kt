@@ -28,6 +28,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dns
@@ -104,87 +111,94 @@ fun ProfileScreen(
     LaunchedEffect(Unit) { viewModel.load() }
     val me = viewModel.me
     val avatar = me?.get("avatar")?.jsonPrimitive?.contentOrNull ?: user?.avatar
-    val name = me?.get("username")?.jsonPrimitive?.contentOrNull ?: user?.displayName ?: "未登录"
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(ConoGradient, RoundedCornerShape(20.dp))
-                .padding(18.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!avatar.isNullOrBlank()) {
-                    AsyncImage(
-                        model = "$serverUrl$avatar",
-                        contentDescription = "头像",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.2f)),
-                    )
-                } else {
-                    Box(
-                        Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(name.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    val name = me?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: me?.get("username")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: user?.displayName
+        ?: "未登录"
+    val role = me?.get("role_display")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: user?.roleLabel
+        ?: ""
+    val department = me?.get("department_name")?.jsonPrimitive?.contentOrNull
+        ?: user?.department
+        ?: ""
+
+    PageSurface {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            LargeTitle("我的")
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ProfileHeaderCard(
+                    name = name,
+                    role = role,
+                    department = department,
+                    server = serverUrl,
+                    avatar = avatar,
+                    serverUrl = serverUrl,
+                )
+
+                SectionCard("账号", Icons.Filled.Person) {
+                    Column {
+                        ModuleLinkRow("修改资料", Icons.Filled.Edit, IOS.Blue, onEditProfile)
+                        HorizontalDivider(
+                            Modifier.padding(start = 46.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                        ModuleLinkRow("修改密码", Icons.Filled.Lock, IOS.Orange, onChangePassword)
+                        HorizontalDivider(
+                            Modifier.padding(start = 46.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                        ModuleLinkRow("服务器地址", Icons.Filled.Dns, IOS.Gray, onServer)
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(user?.roleLabel ?: "", color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("服务器：$serverUrl", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        SectionCard("账号", Icons.Filled.Person) {
-            Column {
-                ProfileRow("修改资料", Icons.Filled.Edit, onEditProfile)
-                HorizontalDivider()
-                ProfileRow("修改密码", Icons.Filled.Lock, onChangePassword)
-                HorizontalDivider()
-                ProfileRow("服务器地址", Icons.Filled.Dns, onServer)
-            }
-        }
-        listOf(
-            ModuleCategory.Basic,
-            ModuleCategory.Business,
-            ModuleCategory.Production,
-            ModuleCategory.Service,
-            ModuleCategory.System,
-        ).forEach { category ->
-            val modules = ModuleCatalog.forCategory(category, user)
-            if (modules.isNotEmpty()) {
-                SectionCard(category.label, iconForCategory(category)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modules.forEach { module ->
-                            ModuleTile(module, onClick = { onOpenModule(module.key) })
+
+                profileCategories.forEach { (label, keys, icon) ->
+                    val modules = keys.mapNotNull { key ->
+                        ModuleCatalog.all.firstOrNull { it.key == key && it.visible(user) }
+                    }
+                    if (modules.isNotEmpty()) {
+                        SectionCard(label, icon) {
+                            TwoColumnModules(modules) { onOpenModule(it.key) }
                         }
                     }
                 }
+
+                SectionCard("关于", Icons.Filled.Info) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("App", style = IOS.Subheadline)
+                        Text("科诺", style = IOS.Subheadline, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("版本", style = IOS.Subheadline)
+                        Text(
+                            BuildConfig.VERSION_NAME,
+                            style = IOS.Subheadline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { showLogout = true }
+                        .padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Logout, contentDescription = null, tint = IOS.Red, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("退出登录", style = IOS.SubheadlineSemibold, color = IOS.Red)
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
-        SectionCard("关于", Icons.Filled.Info) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("App")
-                    Text("科诺")
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("版本")
-                    Text(BuildConfig.VERSION_NAME)
-                }
-            }
-        }
-        OutlinedButton(
-            onClick = { showLogout = true },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) {
-            Text("退出登录")
-        }
-        Spacer(Modifier.height(8.dp))
     }
+
     if (showLogout) {
         AlertDialog(
             onDismissRequest = { showLogout = false },
@@ -198,6 +212,127 @@ fun ProfileScreen(
             },
             dismissButton = { TextButton(onClick = { showLogout = false }) { Text("取消") } },
         )
+    }
+}
+
+private data class ProfileCategory(val label: String, val keys: List<String>, val icon: ImageVector)
+
+private val profileCategories = listOf(
+    ProfileCategory(
+        "基础资料",
+        listOf("customer", "product", "productCategory", "warehouse", "department", "company"),
+        Icons.Filled.GridView,
+    ),
+    ProfileCategory("业务单据", listOf("accounts"), Icons.Filled.Business),
+    ProfileCategory("生产交付", listOf("contractFile", "productLabel"), Icons.Filled.Build),
+    ProfileCategory(
+        "系统设置",
+        listOf("systemSetting", "user", "role", "announcement", "log", "backup", "accountVault"),
+        Icons.Filled.Settings,
+    ),
+)
+
+@Composable
+private fun ProfileHeaderCard(
+    name: String,
+    role: String,
+    department: String,
+    server: String,
+    avatar: String?,
+    serverUrl: String,
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .shadow(
+                elevation = 14.dp,
+                shape = RoundedCornerShape(IOS.HeaderCorner),
+                ambientColor = IOS.Accent.copy(alpha = 0.25f),
+                spotColor = IOS.Accent.copy(alpha = 0.25f),
+            )
+            .clip(RoundedCornerShape(IOS.HeaderCorner))
+            .background(ConoGradient)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(58.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!avatar.isNullOrBlank()) {
+                    AsyncImage(
+                        model = if (avatar.startsWith("http")) avatar else "$serverUrl$avatar",
+                        contentDescription = "头像",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        name.take(1),
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    name,
+                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    role.ifBlank { "科诺售后服务" },
+                    style = IOS.Caption.copy(fontWeight = FontWeight.Medium),
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (department.isNotBlank()) {
+                    Text(
+                        department,
+                        style = IOS.Caption2,
+                        color = Color.White.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                Icons.Filled.Dns,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                server,
+                style = IOS.Caption2,
+                color = Color.White.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Icons.Filled.VpnKey, Icons.Filled.Business, Icons.Filled.PhoneAndroid).forEach { icon ->
+                Box(
+                    Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                }
+            }
+        }
     }
 }
 

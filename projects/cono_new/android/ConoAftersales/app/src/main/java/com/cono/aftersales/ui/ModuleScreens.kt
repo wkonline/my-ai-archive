@@ -1,6 +1,10 @@
 package com.cono.aftersales.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -49,6 +54,9 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -163,6 +171,7 @@ fun ModuleListScreen(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenForm: (String?) -> Unit,
+    inline: Boolean = false,
 ) {
     val module = ModuleCatalog.find(moduleKey)
     when (module.customScreen) {
@@ -170,7 +179,7 @@ fun ModuleListScreen(
         "systemSetting" -> SystemSettingScreen(onBack)
         "backup" -> BackupScreen(onBack)
         "accounts" -> AccountsScreen(onBack)
-        else -> GenericModuleList(module, onBack, onOpenDetail, onOpenForm)
+        else -> GenericModuleList(module, onBack, onOpenDetail, onOpenForm, inline)
     }
 }
 
@@ -181,71 +190,39 @@ private fun GenericModuleList(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenForm: (String?) -> Unit,
+    inline: Boolean = false,
     viewModel: ModuleListViewModel = hiltViewModel(),
 ) {
     var pendingDelete by remember { mutableStateOf<AdminRecord?>(null) }
-    PageScaffold(
-        title = module.title,
-        onBack = onBack,
-        actions = {
-            IconButton(onClick = { viewModel.refresh() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "刷新")
-            }
-            if (module.canCreate) {
-                IconButton(onClick = { onOpenForm(null) }) {
-                    Icon(Icons.Filled.Add, contentDescription = "新增")
+    val body: @Composable (PaddingValues) -> Unit = { padding ->
+        ModuleListBody(
+            module = module,
+            viewModel = viewModel,
+            padding = padding,
+            showInlineAdd = inline,
+            onOpenDetail = onOpenDetail,
+            onOpenForm = onOpenForm,
+            onDelete = { pendingDelete = it },
+        )
+    }
+    if (inline) {
+        body(PaddingValues(0.dp))
+    } else {
+        PageScaffold(
+            title = module.title,
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { viewModel.refresh() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "刷新", tint = IOS.Accent)
                 }
-            }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
-                value = viewModel.search,
-                onValueChange = { viewModel.onSearchChange(it) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("搜索${module.title}") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { viewModel.refresh() }),
-            )
-            when {
-                viewModel.loading && viewModel.records.isEmpty() -> LoadingView()
-                viewModel.error != null && viewModel.records.isEmpty() -> ErrorView(viewModel.error!!) { viewModel.refresh() }
-                viewModel.records.isEmpty() -> EmptyView("暂无${module.title}")
-                else -> LazyColumn(Modifier.weight(1f)) {
-                    items(viewModel.records, key = { it.id }) { record ->
-                        ListItem(
-                            headlineContent = { Text(primaryText(module, record)) },
-                            supportingContent = { Text(subtitleText(module, record), maxLines = 2) },
-                            leadingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null) },
-                            trailingContent = {
-                                if (module.canDelete) {
-                                    IconButton(onClick = { pendingDelete = record }) {
-                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "删除")
-                                    }
-                                }
-                            },
-                            modifier = Modifier.clickable { onOpenDetail(record.id) },
-                        )
-                        HorizontalDivider()
-                    }
-                    if (viewModel.records.size < viewModel.total) {
-                        item {
-                            TextButton(
-                                onClick = { viewModel.loadMore() },
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            ) {
-                                Text(
-                                    if (viewModel.loading) "加载中…"
-                                    else "加载更多（${viewModel.records.size}/${viewModel.total}）"
-                                )
-                            }
-                        }
+                if (module.canCreate) {
+                    IconButton(onClick = { onOpenForm(null) }) {
+                        Icon(Icons.Filled.Add, contentDescription = "新增", tint = IOS.Accent)
                     }
                 }
-            }
-        }
+            },
+            content = body,
+        )
     }
     pendingDelete?.let { record ->
         AlertDialog(
@@ -260,6 +237,132 @@ private fun GenericModuleList(
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
+    }
+}
+
+@Composable
+private fun ModuleListBody(
+    module: ModuleDefinition,
+    viewModel: ModuleListViewModel,
+    padding: PaddingValues,
+    showInlineAdd: Boolean,
+    onOpenDetail: (String) -> Unit,
+    onOpenForm: (String?) -> Unit,
+    onDelete: (AdminRecord) -> Unit,
+) {
+    Column(Modifier.padding(padding).fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IOSSearchField(
+                value = viewModel.search,
+                onValueChange = { viewModel.onSearchChange(it) },
+                placeholder = "搜索${module.title}",
+                onSubmit = { viewModel.refresh() },
+                modifier = Modifier.weight(1f),
+            )
+            if (showInlineAdd && module.canCreate) {
+                IconButton(onClick = { onOpenForm(null) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "新增", tint = IOS.Accent)
+                }
+            }
+        }
+        when {
+            viewModel.loading && viewModel.records.isEmpty() -> LoadingView()
+            viewModel.error != null && viewModel.records.isEmpty() ->
+                ErrorView(viewModel.error!!) { viewModel.refresh() }
+            viewModel.records.isEmpty() -> EmptyStateView(
+                icon = moduleIcon(module.key),
+                title = "暂无${module.title}",
+                message = if (module.canCreate) "点击右上角 + 新增一条记录" else "这里还没有数据",
+            )
+            else -> LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(viewModel.records, key = { it.id }) { record ->
+                    IosRecordRow(
+                        title = primaryText(module, record),
+                        subtitle = subtitleText(module, record),
+                        canDelete = module.canDelete,
+                        onClick = { onOpenDetail(record.id) },
+                        onDelete = { onDelete(record) },
+                    )
+                }
+                if (viewModel.records.size < viewModel.total) {
+                    item {
+                        TextButton(
+                            onClick = { viewModel.loadMore() },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        ) {
+                            Text(
+                                if (viewModel.loading) "加载中…"
+                                else "加载更多（${viewModel.records.size}/${viewModel.total}）",
+                                style = IOS.SubheadlineMedium,
+                                color = IOS.Accent,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosRecordRow(
+    title: String,
+    subtitle: String,
+    canDelete: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = IOS.Headline,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (canDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Filled.DeleteOutline,
+                        contentDescription = "删除",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        if (subtitle.isNotBlank()) {
+            Text(
+                subtitle,
+                style = IOS.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -368,51 +471,43 @@ fun ModuleDetailScreen(
             viewModel.record == null -> EmptyView("记录不存在")
             else -> {
                 val record = viewModel.record!!
-                LazyColumn(
-                    Modifier.padding(padding).fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                        .background(pageGradientBrush()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                primaryText(module, record),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (module.key == "user") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.resetUserPassword() },
-                                        enabled = !viewModel.busy,
-                                    ) { Text("重置密码") }
-                                    OutlinedButton(onClick = { onOpenUserPermission(viewModel.recordId) }) {
-                                        Text("权限配置")
-                                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            primaryText(module, record),
+                            style = IOS.Headline,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (module.key == "user") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { viewModel.resetUserPassword() },
+                                    enabled = !viewModel.busy,
+                                ) { Text("重置密码") }
+                                OutlinedButton(onClick = { onOpenUserPermission(viewModel.recordId) }) {
+                                    Text("权限配置")
                                 }
                             }
-                            if (module.key == "role") {
-                                OutlinedButton(
-                                    onClick = { onOpenRolePermission(viewModel.recordId, record.string("key")) },
-                                ) { Text("权限配置") }
-                            }
+                        }
+                        if (module.key == "role") {
+                            OutlinedButton(
+                                onClick = { onOpenRolePermission(viewModel.recordId, record.string("key")) },
+                            ) { Text("权限配置") }
                         }
                     }
-                    items(record.values.keys.filter { it != "id" && it != "is_delete" }.toList()) { key ->
-                        val label = module.columns.firstOrNull { it.key == key }?.title ?: key
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            supportingContent = {
-                                Text(record.string(key).ifBlank { "-" }, style = MaterialTheme.typography.bodyLarge)
-                            },
-                        )
-                        HorizontalDivider()
+                    SectionCard("详情", moduleIcon(module.key)) {
+                        val keys = record.values.keys.filter { it != "id" && it != "is_delete" }.toList()
+                        keys.forEachIndexed { index, key ->
+                            val label = module.columns.firstOrNull { it.key == key }?.title ?: key
+                            InfoRow(label, record.string(key))
+                            if (index != keys.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
                     }
                 }
             }
@@ -715,23 +810,27 @@ fun ModuleFormScreen(
         when {
             viewModel.loading -> LoadingView()
             else -> Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                    .background(pageGradientBrush()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                module.fields.forEach { field ->
-                    FieldInput(field, viewModel, onPickDate = { dateField = field.key })
+                SectionCard("基本信息", moduleIcon(module.key)) {
+                    module.fields.forEach { field ->
+                        FieldInput(field, viewModel, onPickDate = { dateField = field.key })
+                    }
                 }
                 if (module.key == "customer") {
-                    Text("联系人", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    viewModel.contacts.forEachIndexed { index, contact ->
-                        ContactEditor(
-                            contact = contact,
-                            onChange = { viewModel.updateContact(index, it) },
-                            onRemove = { viewModel.removeContact(index) },
-                        )
+                    SectionCard("联系人", Icons.Filled.Person) {
+                        viewModel.contacts.forEachIndexed { index, contact ->
+                            ContactEditor(
+                                contact = contact,
+                                onChange = { viewModel.updateContact(index, it) },
+                                onRemove = { viewModel.removeContact(index) },
+                            )
+                        }
+                        OutlinedButton(onClick = { viewModel.addContact() }) { Text("添加联系人") }
                     }
-                    OutlinedButton(onClick = { viewModel.addContact() }) { Text("添加联系人") }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -767,32 +866,47 @@ private fun FieldInput(
     val label = field.label + if (field.required) " *" else ""
     when (field.kind) {
         FieldKind.Text, FieldKind.Number, FieldKind.Password, FieldKind.Multiline -> {
-            OutlinedTextField(
+            IOSFormField(
+                label = label,
                 value = value,
                 onValueChange = { viewModel.setValue(field.key, it) },
-                label = { Text(label) },
-                placeholder = if (field.placeholder != null) {
-                    { Text(field.placeholder) }
-                } else {
-                    null
-                },
                 singleLine = field.kind != FieldKind.Multiline,
                 minLines = if (field.kind == FieldKind.Multiline) 3 else 1,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (field.kind == FieldKind.Number) KeyboardType.Number else KeyboardType.Text,
-                ),
+                placeholder = field.placeholder,
                 visualTransformation = if (field.kind == FieldKind.Password) {
                     PasswordVisualTransformation()
                 } else {
                     VisualTransformation.None
                 },
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (field.kind == FieldKind.Number) KeyboardType.Number else KeyboardType.Text,
+                ),
             )
         }
 
         FieldKind.Date -> {
-            OutlinedButton(onClick = onPickDate, modifier = Modifier.fillMaxWidth()) {
-                Text(viewModel.dates[field.key]?.let { formatDate(it) } ?: label)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(label, style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(onClick = onPickDate)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        viewModel.dates[field.key]?.let { formatDate(it) } ?: "请选择日期",
+                        style = IOS.Subheadline,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.Filled.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
 
@@ -802,10 +916,14 @@ private fun FieldInput(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Text(label, style = IOS.Subheadline)
                 Switch(
                     checked = viewModel.flags[field.key] ?: false,
                     onCheckedChange = { viewModel.setFlag(field.key, it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = IOS.Accent,
+                    ),
                 )
             }
         }

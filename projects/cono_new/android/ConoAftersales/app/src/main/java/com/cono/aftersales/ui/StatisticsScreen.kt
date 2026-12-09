@@ -1,6 +1,14 @@
 package com.cono.aftersales.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,53 +137,78 @@ fun StatisticsScreen(viewModel: StatisticsViewModel = hiltViewModel()) {
     when {
         viewModel.loading -> LoadingView()
         viewModel.error != null -> ErrorView(viewModel.error!!) { viewModel.load() }
-        else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().background(ConoGradient).padding(20.dp)) {
-                Text(
-                    "统计",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
-            Column(
-                Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-            SectionCard("经营指标") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    viewModel.metrics.forEach { (label, value) ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(value, fontWeight = FontWeight.SemiBold)
+        else -> PageSurface {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                LargeTitle("统计")
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (viewModel.metrics.isNotEmpty()) {
+                        MetricGrid(viewModel.metrics)
+                    }
+                    if (viewModel.yearValues.isNotEmpty()) {
+                        SectionCard("企业年度业绩", Icons.Filled.BarChart) {
+                            AnnualChart(viewModel.yearLabels, viewModel.yearValues)
+                        }
+                    }
+                    if (viewModel.pieValues.isNotEmpty()) {
+                        SectionCard("客户销售占比", Icons.Filled.PieChart) {
+                            ShareList(viewModel.pieLabels, viewModel.pieValues, IOS.Blue)
+                        }
+                    }
+                    if (viewModel.salesman.isNotEmpty()) {
+                        SectionCard("业务员业绩", Icons.Filled.Person) {
+                            ShareList(
+                                viewModel.salesman.map { it.first },
+                                viewModel.salesman.map { it.second },
+                                IOS.Green,
+                            )
                         }
                     }
                 }
             }
-            if (viewModel.yearValues.isNotEmpty()) {
-                SectionCard("企业年度业绩") {
-                    AnnualChart(viewModel.yearLabels, viewModel.yearValues)
-                }
-            }
-            if (viewModel.pieValues.isNotEmpty()) {
-                SectionCard("客户销售占比") {
-                    ShareList(viewModel.pieLabels, viewModel.pieValues, MaterialTheme.colorScheme.primary)
-                }
-            }
-            if (viewModel.salesman.isNotEmpty()) {
-                SectionCard("业务员业绩") {
-                    ShareList(
-                        viewModel.salesman.map { it.first },
-                        viewModel.salesman.map { it.second },
-                        Color(0xFF2E7D32),
+        }
+    }
+}
+
+private val metricColors = listOf(IOS.Blue, IOS.Green, IOS.Orange, IOS.Purple, IOS.Pink)
+
+@Composable
+private fun MetricGrid(metrics: List<Pair<String, String>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        metrics.chunked(2).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEachIndexed { columnIndex, (label, value) ->
+                    MetricTile(
+                        title = label,
+                        value = value,
+                        color = metricColors[(rowIndex * 2 + columnIndex) % metricColors.size],
+                        modifier = Modifier.weight(1f),
                     )
                 }
-            }
+                if (row.size == 1) Box(Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun MetricTile(title: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+            color = color,
+            maxLines = 1,
+        )
     }
 }
 
