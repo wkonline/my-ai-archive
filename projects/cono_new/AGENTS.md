@@ -521,7 +521,8 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 8：`ConoAftersales-1.8.0-build8.apk`（iOS 风格重做）。
+  `ios/build` 一致）。当前 1.8.0 build 8：`ConoAftersales-1.8.0-build8.apk`（iOS 风格重做），15.9 MB，
+  SHA256 `13367000e5bd1b2eddd68d9b64853184cbc5dafdfd7a92a1ee12f24db8b6283f`。
 
 ## 个人资料与头像（2026-12）
 
