@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -53,6 +53,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SwitchDefaults
@@ -240,6 +243,7 @@ private fun GenericModuleList(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModuleListBody(
     module: ModuleDefinition,
@@ -281,16 +285,46 @@ private fun ModuleListBody(
             else -> LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(viewModel.records, key = { it.id }) { record ->
-                    IosRecordRow(
-                        title = primaryText(module, record),
-                        subtitle = subtitleText(module, record),
-                        canDelete = module.canDelete,
-                        onClick = { onOpenDetail(record.id) },
-                        onDelete = { onDelete(record) },
+                val lastIndex = viewModel.records.lastIndex
+                itemsIndexed(viewModel.records, key = { _, record -> record.id }) { index, record ->
+                    val shape = groupedRowShape(index, lastIndex)
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.EndToStart) {
+                                onDelete(record)
+                            }
+                            false
+                        },
                     )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = module.canDelete,
+                        backgroundContent = {
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .clip(shape)
+                                    .background(IOS.Red)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "删除",
+                                    tint = Color.White,
+                                )
+                            }
+                        },
+                    ) {
+                        ModuleRecordRow(
+                            module = module,
+                            record = record,
+                            shape = shape,
+                            showDivider = index != lastIndex,
+                            onClick = { onOpenDetail(record.id) },
+                        )
+                    }
                 }
                 if (viewModel.records.size < viewModel.total) {
                     item {
@@ -308,60 +342,6 @@ private fun ModuleListBody(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun IosRecordRow(
-    title: String,
-    subtitle: String,
-    canDelete: Boolean,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                style = IOS.Headline,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (canDelete) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        Icons.Filled.DeleteOutline,
-                        contentDescription = "删除",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                modifier = Modifier.size(14.dp),
-            )
-        }
-        if (subtitle.isNotBlank()) {
-            Text(
-                subtitle,
-                style = IOS.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

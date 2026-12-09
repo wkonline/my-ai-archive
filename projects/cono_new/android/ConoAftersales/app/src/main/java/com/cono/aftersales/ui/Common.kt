@@ -483,6 +483,32 @@ fun ModuleTabBar(items: List<ModuleTabItem>, selection: String, onSelect: (Strin
 }
 
 fun primaryText(module: ModuleDefinition, record: AdminRecord): String {
+    val preferred = when (module.key) {
+        "contract" -> listOf("contract_number")
+        "contractProduct" -> listOf("contract_number")
+        "collection", "invoice" -> listOf("customer_name")
+        "plan" -> listOf("plan_number")
+        "task" -> listOf("task_number")
+        "delivery" -> listOf("delivery_number", "customer_name")
+        "service", "servicedetail" -> listOf("service_number")
+        "returnProduct" -> listOf("return_number")
+        "flowArchive" -> listOf("serial_number")
+        "flowOut", "flowReturn" -> listOf("flow_number")
+        "customer" -> listOf("company_name", "name")
+        "product" -> listOf("model", "name")
+        "productCategory", "warehouse" -> listOf("name")
+        "department" -> listOf("title", "name")
+        "user" -> listOf("username", "name")
+        "role" -> listOf("name", "key")
+        "announcement" -> listOf("title")
+        "log" -> listOf("action", "remark", "content")
+        "contractFile" -> listOf("name")
+        "productLabel" -> listOf("product_model", "product")
+        else -> emptyList()
+    }
+    preferred.firstNotNullOfOrNull { key ->
+        record.string(key).takeIf { it.isNotBlank() }
+    }?.let { return it }
     module.columns.firstOrNull()?.key?.let { key ->
         val value = record.string(key)
         if (value.isNotBlank()) return value
