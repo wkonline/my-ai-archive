@@ -199,7 +199,7 @@ start_all() {
         cd "$ROOT/api"
         DJANGO_SETTINGS_MODULE=cono_api.settings \
             nohup "$PY" -m gunicorn cono_api.wsgi:application \
-                --bind 127.0.0.1:8001 --workers 1 --timeout 120 --reload \
+                --bind 127.0.0.1:8001 --workers 1 --timeout 600 --reload \
                 > "$API_LOG" 2>&1 &
         echo $! > "$STATE_DIR/8001.pid"
         echo "  新版 API (8001) 启动中"

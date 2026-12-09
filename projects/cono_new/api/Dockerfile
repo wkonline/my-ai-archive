@@ -6,4 +6,4 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt
 COPY . .
 EXPOSE 8001
-CMD ["gunicorn", "cono_api.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "2", "--timeout", "120"]
+CMD ["gunicorn", "cono_api.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "2", "--timeout", "600"]

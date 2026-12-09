@@ -229,7 +229,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 单个附件上限 **100MB**，改上限时这几处必须同步：新版 `api/core/views/announcement.py` 的
   `MAX_ATTACHMENT_SIZE`、老版 `cono/views/announcement.py`、新版 `AnnouncementList.vue` 与老版
   `announcement_form.html` 的提示和前端校验。nginx `client_max_body_size` 要留出 multipart 余量
-  （当前 110m）。新版上传请求单独放宽到 600 秒，不要沿用全局 30 秒超时。
+  （当前 110m）。新版上传请求单独放宽到 600 秒，gunicorn 也用 `--timeout 600`，不要沿用
+  30 秒/120 秒。大文件报错先看状态码：413 是 nginx 拦的，JSON 里写「不能超过 50MB」说明
+  API 容器还是旧代码，两者都需要重新部署才会生效。
 - 草稿附件（`announcement IS NULL`）超过 24 小时由 `manage.py cleanup_announcement_attachments`
   清理，支持 `--dry-run`、`--hours`。
 - 新版前端：`AnnouncementContent.vue`（正文链接识别）与 `AnnouncementAttachmentList.vue`（附件区，

@@ -255,7 +255,10 @@ const uploadAttachment = async ({ file }) => {
     insertLink(att)
     ElMessage.success(`${att.name} 已上传`)
   } catch (e) {
-    ElMessage.error(e?.response?.data?.detail || '上传失败')
+    const status = e?.response?.status
+    ElMessage.error(status === 413
+      ? '文件超过服务器上传限制，请让管理员把 nginx client_max_body_size 调到 110m 以上'
+      : (e?.response?.data?.detail || '上传失败'))
   } finally {
     uploading.value = false
   }

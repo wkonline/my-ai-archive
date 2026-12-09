@@ -232,7 +232,7 @@ sync_new() {
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_media:/app/media \
       -v /volume1/docker/cono_backups:/app/backups \
-      cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 120 >/dev/null"
+      cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 
   echo "==> [new] 6/7 执行数据库迁移 ..."

@@ -136,7 +136,9 @@
                     addRow(att);
                     appendLink(att.name, att.download_url);
                 }).fail(function (xhr) {
-                    var msg = (xhr.responseJSON && xhr.responseJSON.detail) || '上传失败';
+                    var msg = xhr.status === 413
+                        ? '文件超过服务器上传限制，请让管理员把 nginx client_max_body_size 调到 110m 以上'
+                        : ((xhr.responseJSON && xhr.responseJSON.detail) || '上传失败');
                     alert(msg);
                 }).always(function () {
                     $btn.prop('disabled', false).html(
