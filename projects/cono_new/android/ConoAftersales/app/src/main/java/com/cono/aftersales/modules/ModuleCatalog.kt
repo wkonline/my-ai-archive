@@ -193,7 +193,7 @@ object ModuleCatalog {
         ),
         ModuleDefinition(
             key = "contractFile",
-            title = "合同资料",
+            title = "资料上传",
             subtitle = "合同附件",
             category = ModuleCategory.Production,
             endpoint = "contract-file/",
@@ -421,7 +421,7 @@ object ModuleCatalog {
         ),
         ModuleDefinition(
             key = "role",
-            title = "角色管理",
+            title = "权限管理",
             subtitle = "角色权限配置",
             category = ModuleCategory.System,
             endpoint = "auth-role/",
@@ -434,7 +434,7 @@ object ModuleCatalog {
         ),
         ModuleDefinition(
             key = "announcement",
-            title = "公告通知",
+            title = "公告管理",
             subtitle = "公告与通知",
             category = ModuleCategory.System,
             endpoint = "announcement/",

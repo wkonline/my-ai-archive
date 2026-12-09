@@ -513,7 +513,7 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.8.0（versionCode 8），与 iOS 1.8.0 功能对齐。升版本时改
+- 版本：1.8.0（versionCode 9），与 iOS 1.8.0 功能对齐。升版本时改
   `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 - 依赖注意：Kotlin **2.1.0** + Compose compiler 2.1.0 + KSP `2.1.0-1.0.29`；
   Vico 必须用 **2.0.2**（2.4/2.5 用 Kotlin 2.3 编译，2.0.21 编译器读不了；
@@ -521,7 +521,7 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 8：`ConoAftersales-1.8.0-build8.apk`（iOS 风格重做），15.9 MB，
+  `ios/build` 一致）。当前 1.8.0 build 9：`ConoAftersales-1.8.0-build9.apk`（iOS 风格重做），15.9 MB，
   SHA256 `13367000e5bd1b2eddd68d9b64853184cbc5dafdfd7a92a1ee12f24db8b6283f`。
 
 ## 个人资料与头像（2026-12）

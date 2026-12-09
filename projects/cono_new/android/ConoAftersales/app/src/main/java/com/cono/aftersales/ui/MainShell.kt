@@ -185,11 +185,11 @@ private fun HubScreen(
             items = modules.map { ModuleTabItem(it.key, it.title, moduleIcon(it.key), moduleTint(it.key)) },
             selection = selection,
             onSelect = { key ->
-                selection = key
-                nav.navigate("module/$key") {
-                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
+                if (key != selection) {
+                    selection = key
+                    nav.navigate("module/$key") {
+                        popUpTo(nav.graph.findStartDestination().id) { inclusive = false }
+                    }
                 }
             },
         )

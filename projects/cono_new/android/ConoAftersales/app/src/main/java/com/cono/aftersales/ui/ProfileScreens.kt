@@ -357,31 +357,6 @@ class ProfileViewModel @Inject constructor(private val repo: ConoRepository) : V
     }
 }
 
-@Composable
-private fun ProfileRow(title: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(title, modifier = Modifier.weight(1f))
-        Icon(
-            Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private fun iconForCategory(category: ModuleCategory): ImageVector = when (category) {
-    ModuleCategory.Basic -> Icons.Filled.GridView
-    ModuleCategory.Business -> Icons.Filled.BusinessCenter
-    ModuleCategory.Production -> Icons.Filled.Factory
-    ModuleCategory.Service -> Icons.Filled.Build
-    ModuleCategory.System -> Icons.Filled.Settings
-}
-
 @HiltViewModel
 class ProfileEditViewModel @Inject constructor(private val repo: ConoRepository) : ViewModel() {
     var username by mutableStateOf("")
