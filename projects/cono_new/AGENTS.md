@@ -232,6 +232,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （当前 110m）。新版上传请求单独放宽到 600 秒，gunicorn 也用 `--timeout 600`，不要沿用
   30 秒/120 秒。大文件报错先看状态码：413 是 nginx 拦的，JSON 里写「不能超过 50MB」说明
   API 容器还是旧代码，两者都需要重新部署才会生效。
+- `sync.sh new` 部署后会从 `nginx -T` 读出生效的 `client_max_body_size`；不是 110m 时会重启
+  `cono_web_new`（单文件 bind mount 被替换后 reload 仍读旧 inode），最后打印实际值。云端不跑
+  `sync.sh`，要手动改 nginx 后 `nginx -t && nginx -s reload`。
 - 草稿附件（`announcement IS NULL`）超过 24 小时由 `manage.py cleanup_announcement_attachments`
   清理，支持 `--dry-run`、`--hours`。
 - 新版前端：`AnnouncementContent.vue`（正文链接识别）与 `AnnouncementAttachmentList.vue`（附件区，

@@ -240,9 +240,28 @@ sync_new() {
   # 走 cono_api（工作目录 /app/api，PyMySQL），与备份命令同一条路径。
   dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
 
-  if dkr "exec cono_web_new nginx -t >/dev/null 2>&1" \
-      && dkr "exec cono_web_new nginx -s reload >/dev/null 2>&1"; then
-    echo "    Nginx 已重载"
+  if dkr "exec cono_web_new nginx -t >/dev/null 2>&1"; then
+    dkr "exec cono_web_new nginx -s reload >/dev/null 2>&1" || true
+    local body_limit
+    body_limit=$(dkr "exec cono_web_new nginx -T" 2>/dev/null \
+      | grep -o 'client_max_body_size [0-9]*[kKmM];' | sort -u || true)
+    # 单文件 bind mount 在文件被替换后仍指向旧 inode，reload 读到的还是旧配置；
+    # 重启容器会重新解析挂载点。只在生效值不对时重启，避免每次部署都断连接。
+    if ! printf '%s\n' "$body_limit" | grep -qx 'client_max_body_size 110m;'; then
+      echo "    当前 Nginx body 限制 ${body_limit:-未知}，重启 cono_web_new 刷新挂载配置 ..."
+      dkr "restart cono_web_new" >/dev/null 2>&1 || true
+      sleep 3
+      body_limit=$(dkr "exec cono_web_new nginx -T" 2>/dev/null \
+        | grep -o 'client_max_body_size [0-9]*[kKmM];' | sort -u || true)
+    fi
+    echo "    Nginx 已重载，client_max_body_size: ${body_limit:-未读取到}"
+    if ! printf '%s\n' "$body_limit" | grep -qx 'client_max_body_size 110m;'; then
+      echo "!! 警告：Nginx 生效的 client_max_body_size 不是 110m，大附件上传仍会被 413 拒绝"
+      echo "!! 请确认已同步 deploy/nginx-new.conf，并检查是否有前置反向代理限制请求体大小"
+    fi
+  else
+    echo "!! Nginx 配置校验失败，未重载："
+    dkr "exec cono_web_new nginx -t" 2>&1 | tail -5
   fi
 
   ensure_new_backup_container
