@@ -223,7 +223,7 @@ private val profileCategories = listOf(
         listOf("customer", "product", "productCategory", "warehouse", "department", "company"),
         Icons.Filled.GridView,
     ),
-    ProfileCategory("业务单据", listOf("accounts"), Icons.Filled.Business),
+    ProfileCategory("业务单据", listOf("accounts"), Icons.Filled.BusinessCenter),
     ProfileCategory("生产交付", listOf("contractFile", "productLabel"), Icons.Filled.Build),
     ProfileCategory(
         "系统设置",
@@ -324,7 +324,7 @@ private fun ProfileHeaderCard(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Icons.Filled.VpnKey, Icons.Filled.Business, Icons.Filled.PhoneAndroid).forEach { icon ->
+            listOf(Icons.Filled.VpnKey, Icons.Filled.BusinessCenter, Icons.Filled.PhoneAndroid).forEach { icon ->
                 Box(
                     Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,

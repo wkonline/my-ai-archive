@@ -2,7 +2,7 @@ package com.cono.aftersales.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -191,7 +191,7 @@ fun CompanyScreen(onBack: () -> Unit, viewModel: CompanyViewModel = hiltViewMode
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                SectionCard("公司信息", Icons.Filled.Business) {
+                SectionCard("公司信息", Icons.Filled.BusinessCenter) {
                     viewModel.fields.forEach { (key, label) ->
                         IOSFormField(
                             label = label,

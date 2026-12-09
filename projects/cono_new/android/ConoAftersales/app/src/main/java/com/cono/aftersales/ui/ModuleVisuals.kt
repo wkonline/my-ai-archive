@@ -6,7 +6,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AssignmentReturn
-import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ContentCopy
@@ -52,9 +52,9 @@ fun moduleIcon(key: String): ImageVector = when (key) {
     "customer" -> Icons.Filled.Person
     "product" -> Icons.Filled.Inventory2
     "productCategory" -> Icons.Filled.GridView
-    "warehouse" -> Icons.Filled.Business
+    "warehouse" -> Icons.Filled.Inventory2
     "department" -> Icons.Filled.AccountTree
-    "company" -> Icons.Filled.Business
+    "company" -> Icons.Filled.BusinessCenter
     "user" -> Icons.Filled.AccountCircle
     "role" -> Icons.Filled.AdminPanelSettings
     "announcement" -> Icons.Filled.Campaign
@@ -92,7 +92,7 @@ fun moduleTint(key: String): Color = when (key) {
 
 fun categoryIcon(key: String): ImageVector = when (key) {
     "grid" -> Icons.Filled.GridView
-    "briefcase" -> Icons.Filled.Business
+    "briefcase" -> Icons.Filled.BusinessCenter
     "factory" -> Icons.Filled.Inventory2
     "build" -> Icons.Filled.Handyman
     "settings" -> Icons.Filled.Settings
