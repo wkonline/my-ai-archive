@@ -22,8 +22,8 @@ from api.core.views.base import BaseModelViewSet
 
 MANAGE_PERMS = {'announcement_add', 'announcement_edit', 'announcement_delete'}
 
-# 单个附件上限。公告附件多是手册、制度文件，给到 50MB；再大应该走共享盘。
-MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
+# 单个附件上限。公告附件多是手册、制度文件、安装包，给到 100MB。
+MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
 
 
 class AnnouncementViewSet(BaseModelViewSet):

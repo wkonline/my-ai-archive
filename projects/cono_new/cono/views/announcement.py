@@ -165,8 +165,8 @@ def announcement_attachment_upload(request):
     f = request.FILES.get('file')
     if not f:
         return JsonResponse({'detail': '请选择文件'}, status=400)
-    if f.size > 50 * 1024 * 1024:
-        return JsonResponse({'detail': '附件不能超过 50MB'}, status=400)
+    if f.size > 100 * 1024 * 1024:
+        return JsonResponse({'detail': '附件不能超过 100MB'}, status=400)
 
     att = models.AnnouncementAttachment.objects.create(
         file=f, name=f.name.rsplit('/', 1)[-1][:255], size=f.size)

@@ -274,7 +274,7 @@ server {
     ssl_certificate     /www/server/panel/vhost/cert/app.coniigbt.com/fullchain.pem;
     ssl_certificate_key /www/server/panel/vhost/cert/app.coniigbt.com/privkey.pem;
 
-    client_max_body_size 60m;
+    client_max_body_size 110m;
 
     location /api/ {
         proxy_pass http://127.0.0.1:8002;
@@ -341,8 +341,8 @@ cd /www/wwwroot/cono/api
 
 公告已存在时跳过；需要重建加 `--force`。
 
-> Windows 安装包 57MB，超过网页上传 50MB 限制；用这个命令直接写 media，
-> 不需要在浏览器里上传。
+> 公告附件网页上传上限已提升到 100MB，Windows 安装包 57MB 现在也能直接在网页上传；
+> 批量发布仍建议用这个命令，直接写 media 并校验 SHA256。
 
 ## 9. 原生 App 的服务器地址
 

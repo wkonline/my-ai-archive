@@ -424,7 +424,7 @@ server {
     ssl_certificate     /www/server/panel/vhost/cert/app.coniigbt.com/fullchain.pem;
     ssl_certificate_key /www/server/panel/vhost/cert/app.coniigbt.com/privkey.pem;
 
-    client_max_body_size 60m;
+    client_max_body_size 110m;
 
     # 云端不需要 Django admin
     location /admin/ { return 404; }

@@ -119,7 +119,7 @@
                 {{ uploading ? '上传中...' : '上传附件' }}
               </el-button>
             </el-upload>
-            <span class="form-hint">单个文件不超过 50MB，上传后自动插入下载链接到正文末尾。</span>
+            <span class="form-hint">单个文件不超过 100MB，上传后自动插入下载链接到正文末尾。</span>
           </div>
 
           <ul v-if="existingAttachments.length" class="draft-list">
@@ -184,7 +184,7 @@ const rules = {
   content: [{ required: true, message: '请输入内容', trigger: 'blur' }],
 }
 
-const MAX_SIZE = 50 * 1024 * 1024
+const MAX_SIZE = 100 * 1024 * 1024
 
 const formatTime = (raw) => {
   if (!raw) return ''
@@ -238,7 +238,7 @@ const openEdit = (row) => {
 
 const beforeUpload = (file) => {
   if (file.size > MAX_SIZE) {
-    ElMessage.error(`${file.name} 超过 50MB，无法上传`)
+    ElMessage.error(`${file.name} 超过 100MB，无法上传`)
     return false
   }
   return true
@@ -249,7 +249,8 @@ const uploadAttachment = async ({ file }) => {
   try {
     const fd = new FormData()
     fd.append('file', file)
-    const att = await request.post('/announcement/upload-attachment/', fd)
+    // 大附件上传可能要几分钟，不能沿用全局 30 秒超时
+    const att = await request.post('/announcement/upload-attachment/', fd, { timeout: 600000 })
     draftAttachments.value.push(att)
     insertLink(att)
     ElMessage.success(`${att.name} 已上传`)
