@@ -207,17 +207,17 @@ ensure_old_backup_container() {
 
 # ── 新版 ──────────────────────────────────────────────────────
 sync_new() {
-  echo "==> [new] 1/7 重新构建前端 ..."
+  echo "==> [new] 1/8 重新构建前端 ..."
   command -v npm >/dev/null 2>&1 || die "找不到 npm，请先安装 Node.js 18+"
   [ -d "$ROOT/frontend/node_modules" ] || die "前端依赖未安装：cd $ROOT/frontend && npm install"
   ( cd "$ROOT/frontend" && npm run build )
 
-  echo "==> [new] 2/7 整仓同步 ..."
+  echo "==> [new] 2/8 整仓同步 ..."
   # 新版后端依赖仓库根目录的 cono/（复用老版模型）和 cono_new/settings.py
   # （CONO_PERMISSION / CONO_MENU），所以必须整仓同步，不能只传 api/。
   sync_repo
 
-  echo "==> [new] 3/7 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
+  echo "==> [new] 3/8 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
   nas "mkdir -p $DEST/frontend/dist"
   COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" . \
     | nas "tar -xzf - -C $DEST/frontend/dist"
@@ -233,7 +233,7 @@ sync_new() {
   fi
   rm -f "$tmp_remote" "$tmp_local" "$tmp_del"
 
-  echo "==> [new] 4/7 同步 API 镜像（依赖未变则跳过重建）..."
+  echo "==> [new] 4/8 同步 API 镜像（依赖未变则跳过重建）..."
   # API 代码是 bind mount（-v /volume1/docker/cono_app:/app），运行时用的不是镜像里的
   # COPY 内容；镜像只负责 Python 依赖与系统库。因此只有 Dockerfile / requirements /
   # 基础镜像变化时才重建，避免每次部署都重装 pandas/numpy 甚至重拉基础镜像。
@@ -259,7 +259,7 @@ sync_new() {
     fi
   fi
 
-  echo "==> [new] 5/7 重建 API 容器 ..."
+  echo "==> [new] 5/8 重建 API 容器 ..."
   # restart 不会切换到新镜像，必须 rm + run；-w /app/api 让 cono_api 包可导入
   dkr "rm -f cono_api >/dev/null 2>&1 || true"
   dkr "run -d --name cono_api --restart unless-stopped --network host \
@@ -275,7 +275,7 @@ sync_new() {
       cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 
-  echo "==> [new] 6/7 执行数据库迁移 ..."
+  echo "==> [new] 6/8 执行数据库迁移 ..."
   # 容器重建后新代码已生效，但表结构还没跟上，少了这步新增迁移对应的页面会 500。
   # 走 cono_api（工作目录 /app/api，PyMySQL），与备份命令同一条路径。
   dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
@@ -306,7 +306,14 @@ sync_new() {
 
   ensure_new_backup_container
 
-  echo "==> [new] 7/7 校验 ..."
+  echo "==> [new] 7/8 更新 App 下载公告 ..."
+  # 命令是原地更新：安装包没变只刷新正文，不会重复创建；有变化才替换附件并清空已读。
+  if ! dkr "exec cono_api python manage.py publish_app_release_announcement"; then
+    echo "!! 公告更新失败；可稍后手动执行："
+    echo "   docker exec cono_api python manage.py publish_app_release_announcement"
+  fi
+
+  echo "==> [new] 8/8 校验 ..."
   verify_new
 }
 
