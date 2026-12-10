@@ -437,6 +437,21 @@ sync_vue() {
   echo "==> [vue] 完成。硬刷新浏览器（Cmd/Ctrl+Shift+R）即可看到效果。"
 }
 
+sync_announce() {
+  echo "==> [announce] 同步安装包与公告命令 ..."
+  # 公告命令从 {windows,android,ios}/build 读取最新包；cono_api 的 /app 是 bind mount，
+  # sync_repo 后新代码和安装包立即可见，不需要重建镜像。
+  sync_repo
+
+  echo "==> [announce] 更新「科诺 App 最新版本下载」公告 ..."
+  if ! dkr "exec cono_api python manage.py publish_app_release_announcement"; then
+    echo "!! 公告更新失败；请确认 cono_api 在运行，或手动执行："
+    echo "   docker exec cono_api python manage.py publish_app_release_announcement"
+    exit 1
+  fi
+  echo "==> [announce] 完成。"
+}
+
 usage() {
   cat <<'EOF'
 用法: ./deploy/sync.sh <目标>
@@ -444,6 +459,7 @@ usage() {
   old          老版系统（前后端不分离，8000）
   new          新版系统（前后端分离，8001 → API 8002）
   vue [文件]   只同步前端产物（可选指定单个组件）
+  announce     只同步安装包并更新「科诺 App 最新版本下载」公告
   all          先 old 再 new
 
 环境变量：
@@ -462,6 +478,7 @@ case "${1:-}" in
   old) sync_old ;;
   new) sync_new ;;
   vue) shift; sync_vue "${1:-}" ;;
+  announce) sync_announce ;;
   all) sync_old; sync_new ;;
   *)
     usage

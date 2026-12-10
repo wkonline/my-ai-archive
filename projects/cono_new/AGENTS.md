@@ -461,8 +461,12 @@ def warehouse_delete(request):
   `projects/cono_new/{windows,android,ios}/build` 里**最新**的安装包，原地更新置顶公告
   「科诺 App 最新版本下载（Windows / Android / iOS）」：标题/正文/发布人（默认 admin）
   自动刷新，附件替换为最新安装包，版本/大小/外网地址/SHA256 都由文件生成；内容变化时
-  清空已读记录，所有人重新看到未读红点。部署脚本在数据库迁移后自动执行一次；
-  也可以手动执行：`docker exec cono_api python manage.py publish_app_release_announcement`。
+  清空已读记录，所有人重新看到未读红点。构建新 App 后执行 `./deploy/sync.sh announce`
+  只同步安装包并更新公告；`./deploy/sync.sh new` 会在迁移后自动执行一次。也可手动执行：
+  `docker exec cono_api python manage.py publish_app_release_announcement`。
+- 公告里的外网地址指向 GitHub Release：iOS 用 `ios-native-v<short>-build<build>`，
+  Android/Windows 用 `android-v<version>` / `windows-v<version>`。发布新包时同步上传
+  Release 资源（并删旧包），否则公告外网链接会 404。
 - `avatar` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、不跑 `new` 同步后端时，
   会出现头像不显示。改完后端必须 `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
 - 云端只读站点：`.env` 设 `CONO_READ_ONLY=1`，`ReadOnlyMiddleware` 拦截非 GET 写接口
