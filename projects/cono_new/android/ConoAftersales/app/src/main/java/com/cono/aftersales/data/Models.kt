@@ -93,6 +93,8 @@ data class AdminRecord(val id: String, val values: Map<String, JsonElement>) {
     }
 }
 
+data class ProductImageItem(val id: Int, val url: String)
+
 enum class FieldKind { Text, Password, Multiline, Number, Date, Toggle, Picker }
 
 enum class OptionSource {

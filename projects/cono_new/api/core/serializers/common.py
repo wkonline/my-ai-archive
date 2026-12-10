@@ -232,9 +232,21 @@ class ProductCategorySerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class ProductImageSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.ProductImage
+        fields = ['id', 'url', 'sort', 'create_time']
+
+    def get_url(self, obj):
+        return obj.image.url if obj.image else ''
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='productcategory.name', read_only=True)
     warehouse_name = serializers.CharField(source='warehouse.name', read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
 
     class Meta:
         model = models.Product

@@ -338,6 +338,20 @@ struct AdminRecord: Identifiable {
     }
 }
 
+struct ProductImageItem: Identifiable {
+    let id: Int
+    let url: String
+    let sort: Int
+
+    init?(dict: [String: Any]) {
+        guard let id = dict["id"] as? Int,
+              let url = dict["url"] as? String else { return nil }
+        self.id = id
+        self.url = url
+        self.sort = dict["sort"] as? Int ?? 0
+    }
+}
+
 enum AdminValueFormatter {
     static func string(_ value: Any?) -> String {
         guard let value, !(value is NSNull) else { return "-" }

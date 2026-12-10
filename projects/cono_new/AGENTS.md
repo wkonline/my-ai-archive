@@ -269,6 +269,26 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   按扩展名配色）挂在 `AnnouncementBell.vue` 详情弹窗里；`AnnouncementList.vue` 管理页负责上传、
   插入链接、草稿/已发布附件列表。
 
+## 产品图片（2026-12）
+
+- 模型 `cono.ProductImage`（表 `product_image`，迁移 `0061_productimage.py`）：`product` 外键
+  （`related_name='images'`，级联删除）、`image`（ImageField，落盘
+  `media/product_images/<产品ID>/<uuid>.<ext>`）、`sort`、`create_time`。
+- 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
+  `[{id, url, sort, create_time}]`，`url` 是 `/media/...` 相对地址；列表已
+  `prefetch_related('images')`，避免 N+1。
+- 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_add`），仅
+  PNG/JPG/WEBP、≤8MB，Pillow 校验后保存；`sort` 取当前最大值 +1。删除：
+  `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
+- iOS：产品编辑页 `AdminFormView` 的「产品图片」区（`ProductImagesEditor.swift`），支持拍照
+  （`CameraPicker.swift`，`Info.plist` 已加 `NSCameraUsageDescription`）或相册
+  （`PhotoPicker`），上传前缩放到最长边 1600、JPEG 0.82；产品详情页 `AdminListView` 显示缩略图。
+- Android：产品编辑页 `ModuleFormScreen` 的「产品图片」区，拍照走
+  `MediaStore.ACTION_IMAGE_CAPTURE` + `FileProvider`（`res/xml/file_paths.xml`），相册走
+  `GetContent`；`ApiClient.uploadProductImage` / `deleteProductImage`。
+- 验证：`PYTHONPATH=. USE_SQLITE=1 CONO_LOCAL_DB_PATH=/tmp/cono_api_test.sqlite3 api/.venv/bin/python api/manage.py test api.core`
+  或用 Django shell 走 `APIClient` 上传/删除；媒体地址由 `api/core/views/media.py` 提供。
+
 ## 删除：软删还是硬删
 
 模型分两类，删除方式不同：

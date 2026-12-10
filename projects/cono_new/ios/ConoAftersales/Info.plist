@@ -29,6 +29,8 @@
         <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
+    <key>NSCameraUsageDescription</key>
+    <string>用于拍摄产品图片并上传到产品管理。</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>需要访问公司局域网内的售后服务系统。</string>
     <key>UIApplicationSceneManifest</key>

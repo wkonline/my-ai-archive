@@ -224,6 +224,29 @@ class Product(models.Model):
     def __str__(self):
         return self.model
 
+# 产品图片上传路径：media/product_images/<产品ID>/<uuid>.<扩展名>
+def product_image_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in {'.jpg', '.jpeg', '.png', '.webp'}:
+        ext = '.jpg'
+    return 'product_images/{}/{}{}'.format(instance.product_id, uuid.uuid4().hex, ext)
+
+
+class ProductImage(models.Model):
+    """产品图片附件"""
+    product = models.ForeignKey(verbose_name='产品', to='Product',
+                                on_delete=models.CASCADE, related_name='images')
+    image = models.ImageField(verbose_name='产品图片', upload_to=product_image_path)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    create_time = models.DateTimeField(verbose_name='上传时间', auto_now_add=True)
+
+    class Meta:
+        db_table = 'product_image'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} - {}'.format(self.product_id, os.path.basename(self.image.name))
+
 #合同附件上传路径：media/contract/<年份>/<序号>-<合同号>-<客户名称>.<扩展名>
 def contract_attachment_path(instance, filename):
     year = instance.date.year if instance.date else datetime.date.today().year

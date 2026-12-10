@@ -30,6 +30,14 @@ struct AdminFormView: View {
                 Text(isEditing ? "编辑信息" : "基本信息")
             }
 
+            if module == .product, let record, let productID = record.apiID {
+                Section {
+                    ProductImagesEditor(productID: productID)
+                } header: {
+                    Text("产品图片")
+                }
+            }
+
             if module == .customer {
                 Section {
                     ForEach($contacts) { $contact in

@@ -106,6 +106,16 @@ class ConoRepository @Inject constructor(
     suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mime: String): JsonElement =
         api.uploadAvatar(bytes, fileName, mime)
 
+    suspend fun uploadProductImage(
+        productId: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): JsonElement = api.uploadProductImage(productId, bytes, fileName, mime)
+
+    suspend fun deleteProductImage(productId: String, imageId: Int): JsonElement =
+        api.delete("product/$productId/images/$imageId/")
+
     suspend fun systemAvatars(): List<String> = api.systemAvatars()
 
     suspend fun changePassword(old: String, new: String): JsonElement =

@@ -469,6 +469,77 @@ class UserAvatarTests(TestCase):
         self.assertTrue(os.path.isfile(saved))
 
 
+class ProductImageTests(TestCase):
+    def setUp(self):
+        self.tmp_media = tempfile.mkdtemp(prefix='cono-product-image-')
+        self.media_override = override_settings(MEDIA_ROOT=self.tmp_media)
+        self.media_override.enable()
+        department = models.Department.objects.create(title='产品图片测试部')
+        self.user = models.User.objects.create(
+            username='product_image_tester', password='x', role='admin',
+            id_number='110101199001010055', phone='13800000004',
+            address='测试地址', department=department,
+            create_date='2024-01-01')
+        self.category = models.ProductCategory.objects.create(name='图片测试分类')
+        self.warehouse = models.Warehouse.objects.create(
+            name='图片测试仓库', address='测试地址')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='IMG-TEST-001',
+            warehouse=self.warehouse, description='测试产品')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+    def tearDown(self):
+        self.media_override.disable()
+        shutil.rmtree(self.tmp_media, ignore_errors=True)
+
+    @staticmethod
+    def _png():
+        buf = BytesIO()
+        Image.new('RGB', (8, 8), (20, 120, 220)).save(buf, 'PNG')
+        return SimpleUploadedFile(
+            'product.png', buf.getvalue(), content_type='image/png')
+
+    def test_upload_and_delete_product_image(self):
+        response = self.client.post(
+            '/api/product/{}/images/'.format(self.product.id),
+            data={'file': self._png()}, **self.auth)
+        self.assertEqual(response.status_code, 201, response.content)
+        payload = response.json()
+        self.assertTrue(payload['url'].startswith('/media/product_images/'))
+        saved = os.path.join(
+            self.tmp_media, 'product_images', str(self.product.id),
+            os.path.basename(payload['url']))
+        self.assertTrue(os.path.isfile(saved))
+
+        detail = self.client.get(
+            '/api/product/{}/'.format(self.product.id), **self.auth)
+        self.assertEqual(detail.status_code, 200)
+        images = detail.json()['images']
+        self.assertEqual(len(images), 1)
+        self.assertEqual(images[0]['id'], payload['id'])
+
+        deleted = self.client.delete(
+            '/api/product/{}/images/{}/'.format(self.product.id, payload['id']),
+            **self.auth)
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+        self.assertFalse(os.path.isfile(saved))
+        self.assertEqual(
+            self.client.get(
+                '/api/product/{}/'.format(self.product.id), **self.auth
+            ).json()['images'],
+            [],
+        )
+
+    def test_rejects_non_image(self):
+        upload = SimpleUploadedFile(
+            'note.txt', b'not an image', content_type='text/plain')
+        response = self.client.post(
+            '/api/product/{}/images/'.format(self.product.id),
+            data={'file': upload}, **self.auth)
+        self.assertEqual(response.status_code, 400)
+
+
 class ReadOnlyModeTests(TestCase):
     def setUp(self):
         self.tmp_media = tempfile.mkdtemp(prefix='cono-readonly-')

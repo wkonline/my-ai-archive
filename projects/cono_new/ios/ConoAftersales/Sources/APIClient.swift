@@ -330,6 +330,38 @@ final class APIClient {
         return (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] ?? [:]
     }
 
+    func uploadProductImage(productID: String, data: Data, fileName: String = "product.jpg", mime: String = "image/jpeg") async throws -> [String: Any] {
+        guard let token = TokenStore.shared.accessToken else {
+            notifyUnauthorized()
+            throw APIError.unauthorized
+        }
+        var request = URLRequest(url: try makeURL(path: "product/\(productID)/images/", query: []))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let boundary = "Boundary-\(UUID().uuidString)"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(mime)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+        let (responseData, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                notifyUnauthorized()
+            }
+            throw APIError.http(http.statusCode, errorMessage(from: responseData, status: http.statusCode))
+        }
+        return (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] ?? [:]
+    }
+
+    func deleteProductImage(productID: String, imageID: Int) async throws {
+        _ = try await dataRequest(path: "product/\(productID)/images/\(imageID)/", method: "DELETE")
+    }
+
     func login(username: String, password: String, captchaKey: String, captchaCode: String) async throws -> LoginResponse {
         struct LoginRequest: Encodable {
             let username: String

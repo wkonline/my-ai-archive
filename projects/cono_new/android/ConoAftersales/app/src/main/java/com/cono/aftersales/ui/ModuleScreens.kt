@@ -1,5 +1,9 @@
 package com.cono.aftersales.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +80,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import kotlinx.serialization.json.intOrNull
+import java.io.File
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -87,6 +104,7 @@ import com.cono.aftersales.data.FieldKind
 import com.cono.aftersales.data.ModuleDefinition
 import com.cono.aftersales.data.OptionItem
 import com.cono.aftersales.data.OptionSource
+import com.cono.aftersales.data.ProductImageItem
 import com.cono.aftersales.modules.ModuleCatalog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -565,6 +583,15 @@ class ModuleFormViewModel @Inject constructor(
     var saved by mutableStateOf(false)
         private set
 
+    var productImages by mutableStateOf<List<ProductImageItem>>(emptyList())
+        private set
+    var imagesUploading by mutableStateOf(false)
+        private set
+    var imagesError by mutableStateOf<String?>(null)
+        private set
+
+    val serverUrl: String get() = repo.session.serverUrl
+
     init {
         loadOptions()
         load()
@@ -592,6 +619,49 @@ class ModuleFormViewModel @Inject constructor(
 
     fun removeContact(index: Int) {
         contacts = contacts.toMutableList().also { it.removeAt(index) }
+    }
+
+    fun uploadProductImage(bytes: ByteArray, fileName: String, mime: String) {
+        val id = recordId ?: return
+        if (imagesUploading) return
+        imagesUploading = true
+        imagesError = null
+        viewModelScope.launch {
+            try {
+                repo.uploadProductImage(id, bytes, fileName, mime)
+                productImages = parseImages(repo.record(module, id))
+            } catch (e: Exception) {
+                imagesError = e.message ?: "上传失败"
+            } finally {
+                imagesUploading = false
+            }
+        }
+    }
+
+    fun deleteProductImage(imageId: Int) {
+        val id = recordId ?: return
+        viewModelScope.launch {
+            try {
+                repo.deleteProductImage(id, imageId)
+                productImages = productImages.filterNot { it.id == imageId }
+            } catch (e: Exception) {
+                imagesError = e.message ?: "删除失败"
+            }
+        }
+    }
+
+    fun setImagesError(message: String) {
+        imagesError = message
+    }
+
+    private fun parseImages(record: AdminRecord): List<ProductImageItem> {
+        val imagesJson = record.values["images"] as? JsonArray ?: return emptyList()
+        return imagesJson.mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            val imageId = obj["id"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            val url = obj["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            ProductImageItem(imageId, url)
+        }
     }
 
     private fun loadOptions() {
@@ -653,6 +723,9 @@ class ModuleFormViewModel @Inject constructor(
                     isPrimary = obj["is_primary"]?.jsonPrimitive?.booleanOrNull ?: false,
                 )
             } ?: emptyList()
+        }
+        if (module.key == "product") {
+            productImages = parseImages(record)
         }
     }
 
@@ -811,6 +884,9 @@ fun ModuleFormScreen(
                         FieldInput(field, viewModel, onPickDate = { dateField = field.key })
                     }
                 }
+                if (module.key == "product" && viewModel.isEditing) {
+                    ProductImagesSection(viewModel)
+                }
                 if (module.key == "customer") {
                     SectionCard("联系人", Icons.Filled.Person) {
                         viewModel.contacts.forEachIndexed { index, contact ->
@@ -842,6 +918,115 @@ fun ModuleFormScreen(
             dismissButton = { TextButton(onClick = { dateField = null }) { Text("取消") } },
         ) {
             DatePicker(state = state)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProductImagesSection(viewModel: ModuleFormViewModel) {
+    val context = LocalContext.current
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun upload(uri: Uri, fileName: String, mime: String) {
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (bytes == null) {
+            viewModel.setImagesError("读取图片失败")
+        } else {
+            viewModel.uploadProductImage(bytes, fileName, mime)
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> uri?.let { upload(it, "product.jpg", "image/jpeg") } }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            cameraUri?.let { upload(it, "product.jpg", "image/jpeg") }
+        }
+    }
+
+    SectionCard("产品图片", Icons.Filled.PhotoCamera) {
+        if (viewModel.productImages.isEmpty()) {
+            Text(
+                "还没有产品图片",
+                style = IOS.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                viewModel.productImages.forEach { item ->
+                    Box {
+                        AsyncImage(
+                            model = viewModel.serverUrl.trimEnd('/') + item.url,
+                            contentDescription = "产品图片",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(92.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        IconButton(
+                            onClick = { viewModel.deleteProductImage(item.id) },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(28.dp)
+                                .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "删除图片",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        viewModel.imagesError?.let {
+            Text(it, style = IOS.Caption, color = MaterialTheme.colorScheme.error)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val dir = File(context.cacheDir, "images").apply { mkdirs() }
+                    val file = File.createTempFile("product_", ".jpg", dir)
+                    val uri = FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file,
+                    )
+                    val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    cameraUri = uri
+                    cameraLauncher.launch(intent)
+                },
+                enabled = !viewModel.imagesUploading,
+            ) {
+                if (viewModel.imagesUploading) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("拍照")
+                }
+            }
+            OutlinedButton(
+                onClick = { galleryLauncher.launch("image/*") },
+                enabled = !viewModel.imagesUploading,
+            ) {
+                Text("从相册选择")
+            }
         }
     }
 }

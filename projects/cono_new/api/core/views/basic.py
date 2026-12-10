@@ -4,7 +4,8 @@ import uuid
 from io import BytesIO
 from django.core.files.storage import default_storage
 from django.http import HttpResponse
-from django.db.models import Q, Sum, Count
+from django.shortcuts import get_object_or_404
+from django.db.models import Q, Sum, Count, Max
 from rest_framework import filters, status
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
@@ -15,6 +16,7 @@ from api.core import models
 from api.core.serializers.common import (
     DepartmentSerializer, UserSerializer, CustomerSerializer,
     WarehouseSerializer, ProductCategorySerializer, ProductSerializer,
+    ProductImageSerializer,
 )
 from api.core.views.base import BaseModelViewSet
 from api.core.permissions import permission_catalog
@@ -349,9 +351,14 @@ class ProductCategoryViewSet(BaseModelViewSet):
 
 
 class ProductViewSet(BaseModelViewSet):
-    queryset = models.Product.objects.select_related('productcategory', 'warehouse').all()
+    queryset = models.Product.objects.select_related(
+        'productcategory', 'warehouse').prefetch_related('images').all()
     serializer_class = ProductSerializer
     permission_codes = 'product_list'
+    action_permission_codes = {
+        'upload_image': 'product_add',
+        'delete_image': 'product_edit',
+    }
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     filterset_fields = ['productcategory', 'warehouse']
     search_fields = ['model', 'productcategory__name']
@@ -365,6 +372,45 @@ class ProductViewSet(BaseModelViewSet):
                 Q(productcategory__name__icontains=keyword) |
                 Q(description__icontains=keyword))
         return qs.order_by('model')
+
+    @action(detail=True, methods=['post'], url_path='images',
+            parser_classes=[MultiPartParser, FormParser])
+    def upload_image(self, request, pk=None):
+        """产品图片上传：手机端从相册选择或拍照后调用。"""
+        product = self.get_object()
+        upload = request.FILES.get('file')
+        if not upload:
+            return Response({'detail': '请选择图片文件'}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > 8 * 1024 * 1024:
+            return Response({'detail': '图片不能超过 8MB'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            image = Image.open(upload)
+            image.verify()
+            upload.seek(0)
+            image = Image.open(upload)
+            fmt = (image.format or '').lower()
+            image.load()
+            upload.seek(0)
+        except Exception:
+            return Response({'detail': '文件不是有效图片'}, status=status.HTTP_400_BAD_REQUEST)
+        ext = {'png': 'png', 'jpeg': 'jpg', 'webp': 'webp'}.get(fmt)
+        if not ext:
+            return Response({'detail': '仅支持 PNG/JPG/WEBP 图片'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        upload.name = 'product_{}.{}'.format(uuid.uuid4().hex[:12], ext)
+        last_sort = product.images.aggregate(value=Max('sort'))['value'] or 0
+        item = models.ProductImage.objects.create(
+            product=product, image=upload, sort=last_sort + 1)
+        return Response(ProductImageSerializer(item).data,
+                        status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'images/(?P<image_id>\d+)')
+    def delete_image(self, request, pk=None, image_id=None):
+        product = self.get_object()
+        item = get_object_or_404(models.ProductImage, id=image_id, product=product)
+        item.image.delete(save=False)
+        item.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=['get'])
     def stats(self, request):

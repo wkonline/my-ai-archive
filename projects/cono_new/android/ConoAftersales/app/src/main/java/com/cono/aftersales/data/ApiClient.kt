@@ -132,6 +132,21 @@ class ApiClient @Inject constructor(private val session: SessionStore) {
             execute(builder.build())
         }
 
+    suspend fun uploadProductImage(
+        productId: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): JsonElement = withContext(Dispatchers.IO) {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", fileName, bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            .build()
+        val builder = Request.Builder().url(apiUrl("product/$productId/images/")).post(body)
+        session.accessToken?.let { builder.header("Authorization", "Bearer $it") }
+        execute(builder.build())
+    }
+
     suspend fun systemAvatars(): List<String> = withContext(Dispatchers.IO) {
         val url = session.serverUrl.trimEnd('/') + "/QQimage/manifest.json"
         val text = client.newCall(Request.Builder().url(url).get().build()).execute().use {
