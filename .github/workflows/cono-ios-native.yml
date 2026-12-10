@@ -47,6 +47,7 @@ jobs:
           VERSION=$(grep 'MARKETING_VERSION:' project.yml | awk '{print $2}')
           BUILD=$(grep 'CURRENT_PROJECT_VERSION:' project.yml | awk '{print $2}')
           mkdir -p ../build
+          rm -f ../build/ConoAftersales-*.ipa
           cp ConoAftersales.ipa "../build/ConoAftersales-${VERSION}-build${BUILD}.ipa"
 
       - name: Upload IPA artifact
