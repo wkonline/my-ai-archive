@@ -1,3 +1,5 @@
+# 新版 API 依赖：api/Dockerfile 与本地 start.sh 使用本文件。
+# 老版系统镜像依赖在根 requirements-linux.txt，两者版本不同，不要合并。
 Django==4.2.16
 djangorestframework==3.15.2
 djangorestframework-simplejwt==5.3.1

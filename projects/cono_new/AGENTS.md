@@ -56,7 +56,7 @@ cono_new/
   `--build-arg BASE_IMAGE`，`api/Dockerfile` 用 `ARG BASE_IMAGE` 接收）。默认
   `docker.1ms.run/library/python:3.11-slim`；该源拉不动时换成 NAS 能通的镜像站即可，
   不用改代码。
-- API 镜像只在依赖变化时重建：`Dockerfile`/`.dockerignore`/`requirements.txt`/`BASE_IMAGE`
+- API 镜像只在依赖变化时重建：`api/Dockerfile`/`api/.dockerignore`/`api/requirements.txt`/`BASE_IMAGE`
   的 hash 写进镜像 label `cono.deps`，一致就跳过 `docker build`。API 代码是 bind mount，
   改代码不需要重建镜像，这样普通部署不会再重装 pandas/numpy 或重拉基础镜像。
 - **合同扫描件不入库**：`合同电子版/` 已从仓库删除（233 个文件、约 344MB），只保留在
@@ -443,8 +443,7 @@ def warehouse_delete(request):
   会出现头像不显示。改完后端必须 `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
 - 云端只读站点：`.env` 设 `CONO_READ_ONLY=1`，`ReadOnlyMiddleware` 拦截非 GET 写接口
   （登录/刷新/公告已读/page-view 除外），操作日志、公告已读、附件下载计数不落库；
-  云 MySQL 用 `read_only`/`super_read_only` 副本。操作手册见
-  `deploy/READONLY_CLOUD_RUNBOOK.md`。
+  云 MySQL 用 `read_only`/`super_read_only` 副本。
 - 统计页顶部取消客户数；新增「业务员销售占比」本年度 TOP5 卡片，数据来自
   `home/` 的 `charts.saler_pie_labels` / `saler_pie_values`。
 - 「合同产品展示」已从我的页面移到业务顶部标签，与合同管理、回款管理、发票管理同级。

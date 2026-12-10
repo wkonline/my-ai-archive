@@ -1,3 +1,5 @@
+# 老版系统（前后端不分离）镜像依赖：根 Dockerfile 使用本文件。
+# 新版 API 依赖在 api/requirements.txt，两者版本不同，不要合并。
 Django>=5.2,<5.3
 mysqlclient>=2.2.7,<3
 Pillow>=12,<13
