@@ -1,17 +1,59 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+// Element Plus 组件与图标都按需注册，避免整包 app.use(ElementPlus) 把全部组件
+// 打进入口包（入口曾达到 918 kB）。新增 <el-xxx> 时把对应 ElXxx 补进下面两个
+// 列表；新增 <Xxx /> 图标时把 Xxx 补进图标导入与 icons 映射。
+import {
+  ElAlert, ElAside, ElAvatar, ElBadge, ElButton, ElCard, ElCheckbox, ElCol,
+  ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
+  ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
+  ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
+  ElIcon, ElInput, ElInputNumber, ElLink, ElLoading, ElMain, ElMenu,
+  ElMenuItem, ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio,
+  ElRadioButton, ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch,
+  ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
+} from 'element-plus'
+import {
+  ArrowDown, ArrowUp, Back, Bell, Box, Briefcase, Calendar, CircleCheck,
+  CircleClose, Clock, Close, CopyDocument, CreditCard, Delete, Document,
+  Download, Edit, Files, Folder, FolderOpened, Goods, Grid, Histogram,
+  HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock, Menu,
+  Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, PieChart, Plus,
+  PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search, Setting, Sort,
+  Switch, Ticket, Tickets, Tools, TrendCharts, Upload, UploadFilled, User,
+  UserFilled, Van, View,
+} from '@element-plus/icons-vue'
 import './styles/tech-style.css'
 import App from './App.vue'
 import router from './router'
 
-const app = createApp(App)
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
+const components = [
+  ElAlert, ElAside, ElAvatar, ElBadge, ElButton, ElCard, ElCheckbox, ElCol,
+  ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
+  ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
+  ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
+  ElIcon, ElInput, ElInputNumber, ElLink, ElMain, ElMenu, ElMenuItem,
+  ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio, ElRadioButton,
+  ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch, ElTabPane, ElTable,
+  ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
+]
+
+const icons = {
+  ArrowDown, ArrowUp, Back, Bell, Box, Briefcase, Calendar, CircleCheck,
+  CircleClose, Clock, Close, CopyDocument, CreditCard, Delete, Document,
+  Download, Edit, Files, Folder, FolderOpened, Goods, Grid, Histogram,
+  HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock, Menu,
+  Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, PieChart, Plus,
+  PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search, Setting, Sort,
+  Switch, Ticket, Tickets, Tools, TrendCharts, Upload, UploadFilled, User,
+  UserFilled, Van, View,
 }
+
+const app = createApp(App)
+for (const component of components) app.use(component)
+for (const [key, component] of Object.entries(icons)) app.component(key, component)
+app.use(ElLoading)
 app.use(createPinia())
 app.use(router)
-app.use(ElementPlus)
 app.mount('#app')

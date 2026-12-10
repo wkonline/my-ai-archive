@@ -86,6 +86,19 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   `Invoice.invoice_man` 必填、`Collection.collection_method` 是数字。
 - 浏览器验证：`playwright-core` 装于 `/tmp`，浏览器 `/usr/bin/chromium`，JWT 从 `/tmp/token.json` 读取后写入 localStorage。
 
+## 前端按需加载（`frontend/src/main.js`）
+
+- Element Plus 组件和图标都**按需注册**，不再 `app.use(ElementPlus)`、也不再整包
+  `import * as Icons`。入口包因此从 919 kB 降到约 541 kB（gzip 288→169 kB），
+  未用组件与 235 个未用图标被 tree-shaking 剔除。CSS 仍整包引入
+  （`element-plus/dist/index.css`，gzip 约 51 kB），按需 CSS 收益小、风险高，暂不做。
+- 新增 `<el-xxx>` 时，必须把对应 `ElXxx` 补进 `main.js` 的导入和 `components` 数组；
+  新增 `<Xxx />` 图标时，必须把 `Xxx` 补进图标导入和 `icons` 映射。
+  漏加**不会构建报错**，但运行时该组件/图标不渲染（控制台提示 Failed to resolve component）。
+- `v-loading` 由 `app.use(ElLoading)` 注册；用到其它 Element Plus 指令时同样要显式注册。
+- 快速核对模板里用到哪些组件/图标：扫描 `src` 下 `.vue` 的 `<el-([a-z0-9-]+)` 与
+  `<([A-Z][A-Za-z0-9]*)`，再和 `@element-plus/icons-vue` 的导出名求交集。
+
 ## 样式约定与陷阱
 
 - 主题色：`--el-color-primary: #0078e0`（`--navy-500`），成功绿 `#67c23a`。
