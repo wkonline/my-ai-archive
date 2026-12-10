@@ -44,9 +44,14 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/ConoAftersales.app Payload/
           ditto -c -k --sequesterRsrc --keepParent Payload ConoAftersales.ipa
 
+          VERSION=$(grep 'MARKETING_VERSION:' project.yml | awk '{print $2}')
+          BUILD=$(grep 'CURRENT_PROJECT_VERSION:' project.yml | awk '{print $2}')
+          mkdir -p ../build
+          cp ConoAftersales.ipa "../build/ConoAftersales-${VERSION}-build${BUILD}.ipa"
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ConoAftersales-ipa
-          path: projects/cono_new/ios/ConoAftersales/ConoAftersales.ipa
+          path: projects/cono_new/ios/build/ConoAftersales-*.ipa
           if-no-files-found: error
