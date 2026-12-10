@@ -435,8 +435,8 @@ def warehouse_delete(request):
   手机/身份证/地址增加用途提示。
 - 公告：`python manage.py publish_app_release_announcement` 会读取
   `projects/cono_new/{windows,android,ios}/build` 的安装包，创建置顶公告和三个附件；
-  公告已存在时跳过，`--force` 删除重建。`./deploy/sync.sh new` 在迁移后会自动执行一次，
-  所以发版后不用再手动发公告。
+  公告已存在时跳过，`--force` 删除重建。部署脚本不再自动发公告，发版后需要手动执行：
+  `docker exec cono_api python manage.py publish_app_release_announcement`。
 - `avatar` 是新增接口：只跑 `./deploy/sync.sh vue` 同步前端、不跑 `new` 同步后端时，
   会出现头像不显示。改完后端必须 `./deploy/sync.sh new`（会重建 `cono_api` 镜像和容器）。
 - 云端只读站点：`.env` 设 `CONO_READ_ONLY=1`，`ReadOnlyMiddleware` 拦截非 GET 写接口
