@@ -62,12 +62,20 @@ hash_of() {
   if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 -q "$1"; fi
 }
 
+# macOS bsdtar 会把 com.apple.provenance 等扩展属性写成 pax 头，NAS 解包时逐文件打印
+# 「Ignoring unknown extended header keyword ...」。文件本身不受影响，但输出很吵。
+# bsdtar 支持 --no-mac-metadata 可彻底不写这些头；GNU tar 不支持，检测不到就留空。
+TAR_MAC_OPT=""
+if tar --no-mac-metadata -cf /dev/null --files-from /dev/null >/dev/null 2>&1; then
+  TAR_MAC_OPT="--no-mac-metadata"
+fi
+
 # ── 同步主体 ──────────────────────────────────────────────────
 # 打包仓库并解到 NAS 上的 $DEST。原地覆盖，不换 inode：
 # nginx 容器的 html 是 bind mount，目录被 mv 换成新 inode 会让容器 403。
 sync_repo() {
   echo "==> 整仓同步到 $HOST:$DEST ..."
-  COPYFILE_DISABLE=1 tar -czf - "${EXCLUDES[@]}" -C "$ROOT" . \
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - "${EXCLUDES[@]}" -C "$ROOT" . \
     | nas "mkdir -p $DEST && tar -xzf - -C $DEST"
 
   if [ "${PRUNE:-1}" = "0" ]; then
@@ -200,7 +208,7 @@ sync_new() {
   sync_repo
 
   echo "==> [new] 3/7 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
-  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist" . \
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" . \
     | nas "tar -xzf - -C $DEST/frontend/dist"
 
   local tmp_remote tmp_local tmp_del
@@ -300,6 +308,10 @@ verify_new() {
   [ "$api" = "401" ] || { echo "!! 新版 API 异常"; exit 1; }
   [ "$old" = "200" ] || { echo "!! 老版系统异常"; exit 1; }
   [ "$pending" = "0" ] || { echo "!! 还有未执行的数据库迁移"; exit 1; }
+
+  # 重建 cono_api:latest 后旧镜像会变成 <none> 悬空镜像；只清悬空，不动带 tag 的镜像
+  echo "==> 清理悬空镜像 ..."
+  dkr "image prune -f 2>&1 | tail -2" || true
   echo "==> [new] 完成: http://192.168.1.202:8001/"
 }
 

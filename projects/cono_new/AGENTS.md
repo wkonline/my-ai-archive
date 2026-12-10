@@ -42,6 +42,11 @@ cono_new/
 - 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 迁移 + 重载 Nginx）
 - 只同步前端产物：`deploy/sync.sh vue [文件]`
 - 同步会删除 NAS 上本地已不存在的文件；`DRY_RUN=1` 只打印，`PRUNE=0` 关闭删除
+- macOS 的 `tar` 会把 `com.apple.provenance` 扩展属性写成 pax 头，NAS 解包时逐文件打印
+  `Ignoring unknown extended header keyword 'LIBARCHIVE.xattr...'`——正常提示，文件无损。
+  脚本用 `TAR_MAC_OPT`（bsdtar 的 `--no-mac-metadata`）避免写入；GNU tar 检测不到会自动留空。
+- `sync.sh new` 每次重建 `cono_api:latest`，旧镜像变成 `<none>` 悬空镜像；部署校验通过后
+  自动 `docker image prune -f`，只清悬空镜像，不动带 tag 的镜像。
 - **合同扫描件不入库**：`合同电子版/` 已从仓库删除（233 个文件、约 344MB），只保留在
   NAS 上（`/volume1/docker/cono_media/contract` 是应用读取的 media 副本，
   `/volume1/docker/cono_app/合同电子版` 是历史同步副本）。`deploy/sync.sh` 的
