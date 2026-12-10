@@ -45,8 +45,13 @@ cono_new/
 - macOS 的 `tar` 会把 `com.apple.provenance` 扩展属性写成 pax 头，NAS 解包时逐文件打印
   `Ignoring unknown extended header keyword 'LIBARCHIVE.xattr...'`——正常提示，文件无损。
   脚本用 `TAR_MAC_OPT`（bsdtar 的 `--no-mac-metadata`）避免写入；GNU tar 检测不到会自动留空。
-- `sync.sh new` 每次重建 `cono_api:latest`，旧镜像变成 `<none>` 悬空镜像；部署校验通过后
-  自动 `docker image prune -f`，只清悬空镜像，不动带 tag 的镜像。
+- `sync.sh new` 每次重建 `cono_api:latest`，旧镜像会变成 `<none>` 悬空镜像。**不要自动
+  `docker image prune -f`**：旧版 Docker 的构建缓存本身就是悬空镜像，prune 会连带清掉缓存，
+  下次构建要重新 apt/pip 安装（pandas/numpy 等），表现为「卡在 4/7 重建镜像」很久。
+  磁盘紧张时再手动清，且要接受下次全量重建：
+  `sudo <docker> image prune -f`。
+- 4/7 直接流式输出 `docker build` 进度；不要再用 `-q` + 重定向到日志，否则长时间无输出
+  看起来像卡死。
 - **合同扫描件不入库**：`合同电子版/` 已从仓库删除（233 个文件、约 344MB），只保留在
   NAS 上（`/volume1/docker/cono_media/contract` 是应用读取的 media 副本，
   `/volume1/docker/cono_app/合同电子版` 是历史同步副本）。`deploy/sync.sh` 的

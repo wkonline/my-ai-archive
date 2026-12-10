@@ -222,10 +222,15 @@ sync_new() {
   fi
   rm -f "$tmp_remote" "$tmp_local" "$tmp_del"
 
-  echo "==> [new] 4/7 重建 API 镜像（同步 pip 依赖）..."
-  # Python 依赖烤在镜像里，requirements.txt 变化必须重建镜像
-  nas "cd $DEST/api && sudo -n $DOCKER build -q -t cono_api:latest . >/tmp/cono_api_build.log 2>&1 \
-    && echo '    镜像已更新' || { echo '!! 镜像构建失败，容器保持原状'; tail -20 /tmp/cono_api_build.log; exit 1; }"
+  echo "==> [new] 4/7 重建 API 镜像（同步 pip 依赖；缓存失效时需重装依赖，可能数分钟）..."
+  # 直接流式输出构建进度。以前用 -q 并把输出重定向到日志，构建几分钟时看起来像卡死。
+  # Python 依赖烤在镜像里，requirements.txt 变化必须重建镜像。
+  if nas "cd $DEST/api && sudo -n $DOCKER build -t cono_api:latest ."; then
+    echo "    镜像已更新"
+  else
+    echo "!! 镜像构建失败，容器保持原状"
+    exit 1
+  fi
 
   echo "==> [new] 5/7 重建 API 容器 ..."
   # restart 不会切换到新镜像，必须 rm + run；-w /app/api 让 cono_api 包可导入
@@ -308,10 +313,6 @@ verify_new() {
   [ "$api" = "401" ] || { echo "!! 新版 API 异常"; exit 1; }
   [ "$old" = "200" ] || { echo "!! 老版系统异常"; exit 1; }
   [ "$pending" = "0" ] || { echo "!! 还有未执行的数据库迁移"; exit 1; }
-
-  # 重建 cono_api:latest 后旧镜像会变成 <none> 悬空镜像；只清悬空，不动带 tag 的镜像
-  echo "==> 清理悬空镜像 ..."
-  dkr "image prune -f 2>&1 | tail -2" || true
   echo "==> [new] 完成: http://192.168.1.202:8001/"
 }
 
