@@ -8,7 +8,7 @@
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
 #
-# 不带参数运行时进入交互菜单，供 Sync.command 双击使用。
+# 不带参数运行时进入交互菜单，供 Sync.command 双击使用；执行完一项后返回菜单，选 0 退出。
 # 完整说明见 ./scripts/sync.sh help
 set -euo pipefail
 
@@ -182,7 +182,7 @@ usage() {
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
                   （start | restart | stop | status | log）
 
-  不带参数进入交互菜单。
+  不带参数进入交互菜单（执行完一项后返回菜单，选 0 退出）。
 
 环境变量（仅 nas 生效）：
   DRY_RUN=1       只打印将要从 NAS 删除的文件，不实际删除
@@ -190,34 +190,62 @@ usage() {
 EOF
 }
 
-menu() {
-    echo "=============================="
-    echo "        MyAI 同步工具"
-    echo "=============================="
-    echo ""
-    echo "  1) 从 git 拉取到本地"
-    echo "  2) 本地提交并推送到 git"
-    echo "  3) 本地部署到 NAS"
-    echo "  4) 全套（拉取 → 推送 → 部署）"
-    echo "  5) 查看状态"
-    echo "  6) 启动本地开发服务"
-    echo "  0) 退出"
-    echo ""
-    printf "请选择 [0-6]: "
-    read -r choice
-    echo ""
-    case "$choice" in
+# 菜单里选中一项后执行的命令；抽出来便于在子 shell 中执行
+run_choice() {
+    case "$1" in
         1) do_pull ;;
         2) do_push ;;
         3) do_nas all ;;
         4) do_all all ;;
         5) do_status ;;
         6) do_dev start ;;
-        0) exit 0 ;;
-        *) die "无效选择：$choice" ;;
     esac
-    echo ""
-    echo "完成。"
+}
+
+menu() {
+    local choice rc
+    while true; do
+        echo "=============================="
+        echo "        MyAI 同步工具"
+        echo "=============================="
+        echo ""
+        echo "  1) 从 git 拉取到本地"
+        echo "  2) 本地提交并推送到 git"
+        echo "  3) 本地部署到 NAS"
+        echo "  4) 全套（拉取 → 推送 → 部署）"
+        echo "  5) 查看状态"
+        echo "  6) 启动本地开发服务"
+        echo "  0) 退出"
+        echo ""
+        printf "请选择 [0-6]: "
+        if ! read -r choice; then
+            echo ""
+            exit 0
+        fi
+        echo ""
+        case "$choice" in
+            0) exit 0 ;;
+            1|2|3|4|5|6)
+                # 子 shell 内重新开启 set -e，保留动作内部「失败即停」的语义；
+                # 外层临时关闭 set -e，动作失败只回到菜单，不退出脚本。
+                set +e
+                ( set -e; run_choice "$choice" )
+                rc=$?
+                set -e
+                echo ""
+                if [ "$rc" -eq 0 ]; then
+                    echo "完成。"
+                else
+                    echo "!! 操作未完成（退出码 $rc），已回到菜单。"
+                fi
+                echo ""
+                ;;
+            *)
+                echo "无效选择：$choice（请输入 0-6）" >&2
+                echo ""
+                ;;
+        esac
+    done
 }
 
 case "${1:-}" in
