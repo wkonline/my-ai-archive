@@ -22,7 +22,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOST="cono-nas"
 DEST="/volume1/docker/cono_app"
 DOCKER="/var/packages/ContainerManager/target/usr/bin/docker"
-SSH_OPTS=(-o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=accept-new)
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+  -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=accept-new)
 
 # NAS 上的 /usr/bin/rsync 是群晖 setuid 特制版，不支持 --server 模式
 # （报 "rsync service is no running"），所以统一用 tar over ssh。
@@ -58,9 +59,15 @@ nas() { ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
 # 在 NAS 上以 root 跑 docker
 dkr() { nas "sudo -n $DOCKER $*"; }
 
+die() { echo "!! $*" >&2; exit 1; }
+
 # macOS 只有 md5，Linux 只有 md5sum
 hash_of() {
   if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 -q "$1"; fi
+}
+
+hash_stdin() {
+  if command -v md5sum >/dev/null 2>&1; then md5sum | awk '{print $1}'; else md5 -q; fi
 }
 
 # macOS bsdtar 会把 com.apple.provenance 等扩展属性写成 pax 头，NAS 解包时逐文件打印
@@ -158,7 +165,7 @@ sync_old() {
   missing=$(dkr "exec cono_web python -c \"
 import importlib.util as u
 need = ['xlrd', 'pandas', 'openpyxl', 'django']
-print(','.join(m for m in need if u.find_spec(m) is None))
+print(' '.join(m for m in need if u.find_spec(m) is None))
 \"")
   if [ -n "$missing" ]; then
     echo "==> [old] 容器缺少依赖: ${missing}，正在安装 ..."
@@ -200,15 +207,18 @@ ensure_old_backup_container() {
 
 # ── 新版 ──────────────────────────────────────────────────────
 sync_new() {
-  echo "==> [new] 1/7 重新构建前端 ..."
+  echo "==> [new] 1/8 重新构建前端 ..."
+  command -v npm >/dev/null 2>&1 || die "找不到 npm，请先安装 Node.js 18+"
+  [ -d "$ROOT/frontend/node_modules" ] || die "前端依赖未安装：cd $ROOT/frontend && npm install"
   ( cd "$ROOT/frontend" && npm run build )
 
-  echo "==> [new] 2/7 整仓同步 ..."
+  echo "==> [new] 2/8 整仓同步 ..."
   # 新版后端依赖仓库根目录的 cono/（复用老版模型）和 cono_new/settings.py
   # （CONO_PERMISSION / CONO_MENU），所以必须整仓同步，不能只传 api/。
   sync_repo
 
-  echo "==> [new] 3/7 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
+  echo "==> [new] 3/8 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
+  nas "mkdir -p $DEST/frontend/dist"
   COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" . \
     | nas "tar -xzf - -C $DEST/frontend/dist"
 
@@ -223,22 +233,33 @@ sync_new() {
   fi
   rm -f "$tmp_remote" "$tmp_local" "$tmp_del"
 
-  echo "==> [new] 4/7 重建 API 镜像（同步 pip 依赖；缓存失效时需重装依赖，可能数分钟）..."
-  # 直接流式输出构建进度。以前用 -q 并把输出重定向到日志，构建几分钟时看起来像卡死。
-  # Python 依赖烤在镜像里，requirements.txt 变化必须重建镜像。
-  # BASE_IMAGE 可覆盖基础镜像源（某源拉不动时换一个），不传则沿用 Dockerfile 默认值。
-  local build_arg=""
-  if [ -n "${BASE_IMAGE:-}" ]; then
-    build_arg="--build-arg BASE_IMAGE=$BASE_IMAGE"
-  fi
-  if nas "cd $DEST/api && sudo -n $DOCKER build $build_arg -t cono_api:latest ."; then
-    echo "    镜像已更新"
+  echo "==> [new] 4/8 同步 API 镜像（依赖未变则跳过重建）..."
+  # API 代码是 bind mount（-v /volume1/docker/cono_app:/app），运行时用的不是镜像里的
+  # COPY 内容；镜像只负责 Python 依赖与系统库。因此只有 Dockerfile / requirements /
+  # 基础镜像变化时才重建，避免每次部署都重装 pandas/numpy 甚至重拉基础镜像。
+  local deps_hash image_label build_arg base_image
+  base_image="${BASE_IMAGE:-docker.1ms.run/library/python:3.11-slim}"
+  deps_hash=$( { cat "$ROOT/api/Dockerfile" "$ROOT/api/.dockerignore" "$ROOT/api/requirements.txt"; \
+      printf '%s' "$base_image"; } | hash_stdin )
+  image_label=$(dkr "inspect -f '{{index .Config.Labels \"cono.deps\"}}' cono_api:latest" 2>/dev/null || true)
+
+  if [ "$image_label" = "$deps_hash" ]; then
+    echo "    依赖未变，复用现有镜像（跳过 docker build）"
   else
-    echo "!! 镜像构建失败，容器保持原状"
-    exit 1
+    build_arg="--label cono.deps=$deps_hash"
+    if [ -n "${BASE_IMAGE:-}" ]; then
+      build_arg="$build_arg --build-arg BASE_IMAGE=$BASE_IMAGE"
+    fi
+    # 直接流式输出构建进度，长时间构建时不再看起来像卡死。
+    if nas "cd $DEST/api && sudo -n $DOCKER build $build_arg -t cono_api:latest ."; then
+      echo "    镜像已更新"
+    else
+      echo "!! 镜像构建失败，容器保持原状"
+      exit 1
+    fi
   fi
 
-  echo "==> [new] 5/7 重建 API 容器 ..."
+  echo "==> [new] 5/8 重建 API 容器 ..."
   # restart 不会切换到新镜像，必须 rm + run；-w /app/api 让 cono_api 包可导入
   dkr "rm -f cono_api >/dev/null 2>&1 || true"
   dkr "run -d --name cono_api --restart unless-stopped --network host \
@@ -254,7 +275,7 @@ sync_new() {
       cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 
-  echo "==> [new] 6/7 执行数据库迁移 ..."
+  echo "==> [new] 6/8 执行数据库迁移 ..."
   # 容器重建后新代码已生效，但表结构还没跟上，少了这步新增迁移对应的页面会 500。
   # 走 cono_api（工作目录 /app/api，PyMySQL），与备份命令同一条路径。
   dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
@@ -360,13 +381,16 @@ sync_vue() {
     exit 1
   fi
 
+  command -v npm >/dev/null 2>&1 || die "找不到 npm，请先安装 Node.js 18+"
+  [ -d "$ROOT/frontend/node_modules" ] || die "前端依赖未安装：cd $ROOT/frontend && npm install"
+
   echo "==> [vue] 重新构建前端 ..."
   ( cd "$ROOT/frontend" && npm run build >/dev/null 2>&1 )
 
   # index.html 引用本次构建的 hash 资源，必须和 assets 一起同步；
   # public 下的 QQimage 系统头像目录 sync_vue 之前不会同步。
-  nas "mkdir -p '$DEST/frontend/dist'"
-  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist" index.html QQimage \
+  nas "mkdir -p '$DEST/frontend/dist' '$assets'"
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" index.html QQimage \
     | nas "tar -xzf - -C $DEST/frontend/dist"
 
   local name h
@@ -407,7 +431,7 @@ sync_vue() {
 
   echo "==> [vue] 需要同步 ${#upload_list[@]} 个变更文件："
   printf '      %s\n' "${upload_list[@]}"
-  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/frontend/dist/assets" "${upload_list[@]}" \
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist/assets" "${upload_list[@]}" \
     | nas "tar -xzf - -C $assets"
   rm -f "$tmp_local" "$tmp_remote"
   echo "==> [vue] 完成。硬刷新浏览器（Cmd/Ctrl+Shift+R）即可看到效果。"

@@ -178,7 +178,7 @@ usage() {
   push            本地 → git（提交 + 变基 + 推送）
   nas [目标]      本地 → NAS，目标：old | new | vue | all（默认 all）
   all [目标]      依次 pull → push → nas
-  status          查看本地 / 远程 / NAS 状态
+  status          查看本地 / 远程状态
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
                   （start | restart | stop | status | log）
 

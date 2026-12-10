@@ -56,6 +56,9 @@ cono_new/
   `--build-arg BASE_IMAGE`，`api/Dockerfile` 用 `ARG BASE_IMAGE` 接收）。默认
   `docker.1ms.run/library/python:3.11-slim`；该源拉不动时换成 NAS 能通的镜像站即可，
   不用改代码。
+- API 镜像只在依赖变化时重建：`Dockerfile`/`.dockerignore`/`requirements.txt`/`BASE_IMAGE`
+  的 hash 写进镜像 label `cono.deps`，一致就跳过 `docker build`。API 代码是 bind mount，
+  改代码不需要重建镜像，这样普通部署不会再重装 pandas/numpy 或重拉基础镜像。
 - **合同扫描件不入库**：`合同电子版/` 已从仓库删除（233 个文件、约 344MB），只保留在
   NAS 上（`/volume1/docker/cono_media/contract` 是应用读取的 media 副本，
   `/volume1/docker/cono_app/合同电子版` 是历史同步副本）。`deploy/sync.sh` 的
