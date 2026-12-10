@@ -55,11 +55,12 @@ jobs:
 
       - name: Collect APK
         run: |
-          mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/ConoAftersales-1.8.0-build11.apk
-          ls -l out
+          mkdir -p ../build
+          rm -f ../build/ConoAftersales-*.apk
+          cp app/build/outputs/apk/release/app-release.apk ../build/ConoAftersales-1.8.0-build12.apk
+          ls -l ../build
 
       - uses: actions/upload-artifact@v4
         with:
           name: ConoAftersales-android
-          path: projects/cono_new/android/ConoAftersales/out/ConoAftersales-*.apk
+          path: projects/cono_new/android/build/ConoAftersales-*.apk
