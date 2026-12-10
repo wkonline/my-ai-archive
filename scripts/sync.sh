@@ -187,6 +187,8 @@ usage() {
 环境变量（仅 nas 生效）：
   DRY_RUN=1       只打印将要从 NAS 删除的文件，不实际删除
   PRUNE=0         不删除 NAS 上的多余文件
+  BASE_IMAGE=...  覆盖 API 镜像的基础镜像源
+                  （默认 docker.1ms.run/library/python:3.11-slim）
 EOF
 }
 

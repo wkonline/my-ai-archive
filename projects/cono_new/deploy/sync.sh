@@ -9,6 +9,7 @@
 # 环境变量：
 #   DRY_RUN=1   只打印将要从 NAS 删除的文件，不实际删除
 #   PRUNE=0     不同步删除，保留 NAS 上多余的文件
+#   BASE_IMAGE=...  覆盖 API 镜像基础镜像源（默认 docker.1ms.run/library/python:3.11-slim）
 #
 # 线上架构：
 #   8000  cono_web      老版 Django（容器，代码 bind mount）
@@ -225,7 +226,12 @@ sync_new() {
   echo "==> [new] 4/7 重建 API 镜像（同步 pip 依赖；缓存失效时需重装依赖，可能数分钟）..."
   # 直接流式输出构建进度。以前用 -q 并把输出重定向到日志，构建几分钟时看起来像卡死。
   # Python 依赖烤在镜像里，requirements.txt 变化必须重建镜像。
-  if nas "cd $DEST/api && sudo -n $DOCKER build -t cono_api:latest ."; then
+  # BASE_IMAGE 可覆盖基础镜像源（某源拉不动时换一个），不传则沿用 Dockerfile 默认值。
+  local build_arg=""
+  if [ -n "${BASE_IMAGE:-}" ]; then
+    build_arg="--build-arg BASE_IMAGE=$BASE_IMAGE"
+  fi
+  if nas "cd $DEST/api && sudo -n $DOCKER build $build_arg -t cono_api:latest ."; then
     echo "    镜像已更新"
   else
     echo "!! 镜像构建失败，容器保持原状"

@@ -1,4 +1,7 @@
-FROM docker.1ms.run/library/python:3.11-slim
+# 基础镜像可通过 --build-arg BASE_IMAGE=... 覆盖（sync.sh 用环境变量 BASE_IMAGE 透传）；
+# 某个镜像源拉不动时换一个即可，不用改代码。
+ARG BASE_IMAGE=docker.1ms.run/library/python:3.11-slim
+FROM ${BASE_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update && apt-get install -y --no-install-recommends gcc default-libmysqlclient-dev pkg-config default-mysql-client && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
