@@ -650,7 +650,7 @@ class ModuleFormViewModel @Inject constructor(
         }
     }
 
-    fun setImagesError(message: String) {
+    fun reportImagesError(message: String) {
         imagesError = message
     }
 
@@ -933,7 +933,7 @@ private fun ProductImagesSection(viewModel: ModuleFormViewModel) {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull()
         if (bytes == null) {
-            viewModel.setImagesError("读取图片失败")
+            viewModel.reportImagesError("读取图片失败")
         } else {
             viewModel.uploadProductImage(bytes, fileName, mime)
         }
