@@ -400,6 +400,10 @@ def warehouse_delete(request):
   `ios/build/ConoAftersales-<版本>-build<构建号>.ipa`（随 Release 一起更新，
   避免仓库里留旧包导致装回老版本）。
 - 底部导航固定五项：**业务 / 生产 / 售后 / 统计 / 我的**（`MainTabView.swift`）。
+- 业务 / 生产 / 售后三个 Hub 的导航栏左上角有公告铃铛（`AnnouncementBell.swift`），
+  未读数来自 `announcement/unread-count/`，有未读时显示红点；点击弹出公告列表
+  （`AnnouncementListView.swift`），进入详情自动标记已读（`announcement/<id>/read/`）。
+  未读数每 60 秒轮询一次，登出时清空并停止。
 - 业务模块（`BusinessHubView.swift`）：
   - 合同管理：`ContractListView` / `ContractRecordView` / `ContractFormView`，
     接口 `contract/`、`contract/stats/`、`contract-product/`、`contract/export/`。

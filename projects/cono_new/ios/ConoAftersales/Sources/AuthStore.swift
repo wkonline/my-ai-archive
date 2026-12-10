@@ -68,6 +68,7 @@ final class AuthStore: ObservableObject {
     }
 
     func logout() {
+        AnnouncementStore.shared.reset()
         TokenStore.shared.clear()
         user = nil
         isLoggedIn = false

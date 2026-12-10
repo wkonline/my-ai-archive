@@ -44,6 +44,11 @@ struct ServiceHubView: View {
             }
             .background(PageBackground().ignoresSafeArea())
             .navigationTitle("售后")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    AnnouncementBell()
+                }
+            }
         }
         .navigationViewStyle(.stack)
     }

@@ -38,6 +38,11 @@ struct ProductionHubView: View {
             }
             .background(PageBackground().ignoresSafeArea())
             .navigationTitle("生产交付")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    AnnouncementBell()
+                }
+            }
         }
         .navigationViewStyle(.stack)
     }

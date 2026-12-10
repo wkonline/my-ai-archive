@@ -42,6 +42,11 @@ struct BusinessHubView: View {
             }
             .background(PageBackground().ignoresSafeArea())
             .navigationTitle("业务")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    AnnouncementBell()
+                }
+            }
         }
         .navigationViewStyle(.stack)
     }

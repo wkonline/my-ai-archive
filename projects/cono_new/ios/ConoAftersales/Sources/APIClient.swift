@@ -968,4 +968,37 @@ final class APIClient {
         if data.isEmpty { return [:] }
         return (try? JSONSerialization.jsonObject(with: data, options: [])) ?? [:]
     }
+
+    // MARK: - 公告
+
+    func announcementUnreadCount() async throws -> Int {
+        let response: AnnouncementUnreadResponse = try await execute(path: "announcement/unread-count/")
+        return response.unread
+    }
+
+    func announcements(pageSize: Int = 100) async throws -> [Announcement] {
+        let response: Paginated<Announcement> = try await execute(
+            path: "announcement/",
+            query: [URLQueryItem(name: "page_size", value: String(pageSize))]
+        )
+        return response.results
+    }
+
+    @discardableResult
+    func markAnnouncementRead(id: Int) async throws -> Int {
+        let response: AnnouncementUnreadResponse = try await execute(
+            path: "announcement/\(id)/read/",
+            method: "POST"
+        )
+        return response.unread
+    }
+
+    @discardableResult
+    func markAllAnnouncementsRead() async throws -> Int {
+        let response: AnnouncementUnreadResponse = try await execute(
+            path: "announcement/read-all/",
+            method: "POST"
+        )
+        return response.unread
+    }
 }
