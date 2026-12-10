@@ -1,6 +1,6 @@
 """本地开发用：确保 SQLite 测试库里有可登录的账号。
 
-只在 USE_SQLITE 模式下由 deploy/dev.sh 调用。密码哈希用 settings.SECRET_KEY 计算，
+只在 USE_SQLITE 模式下由 start.sh 调用。密码哈希用 settings.SECRET_KEY 计算，
 与老系统 cono.tools.encrypt.md5 完全一致，所以同一个账号在新旧两套系统都能登录。
 """
 from django.core.management.base import BaseCommand

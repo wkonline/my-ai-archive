@@ -10,7 +10,6 @@ cono_new/
 ├── api/                          # 新版 API（DRF，8001/8002）
 ├── frontend/                     # 新版前端（Vue3，5173 / Nginx 8001）
 ├── deploy/
-│   ├── dev.sh                    # 本地启动的兼容入口（转发给 ../start.sh）
 │   ├── sync.sh                   # NAS 部署：old | new | vue | all（由 scripts/sync.sh nas 调用）
 │   ├── nginx-new.conf
 │   └── docker-compose.new.yml
@@ -20,7 +19,6 @@ cono_new/
 
 - 本地启动：`./start.sh`（不可达生产库时加 `USE_SQLITE=1`）。
   支持 `start | restart | stop | status | log [old|api|web|all]`。
-  `deploy/dev.sh` 只是转发到 `start.sh` 的兼容入口，两者行为完全一致。
   `api/.venv` 与 `frontend/node_modules` 都不入库，首次运行脚本会自动创建并安装依赖。
   `USE_SQLITE=1` 会自动 migrate 并建测试账号 `admin / admin123`。
 
@@ -77,7 +75,7 @@ cono_new/
   不能用新 API 自己的 `SECRET_KEY`——那是新系统独有的值，老系统不认识，
   写进去的密码在老系统永远登不上。
 
-`dev.sh` 不再强推某个盐值（只在用户显式设置 `DJANGO_SECRET_KEY` 时才注入），
+`start.sh` 不再强推某个盐值（只在用户显式设置 `DJANGO_SECRET_KEY` 时才注入），
 避免把一批历史账号锁死。`docker-compose.new.yml` / `sync.sh` 的 `LEGACY_SECRET_KEY`
 仍需与老系统 `SECRET_KEY` 一致，那是写入时用的共享盐。
 

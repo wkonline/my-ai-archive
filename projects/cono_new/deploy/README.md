@@ -18,7 +18,6 @@ cono_new/
 │   └── package.json
 ├── start.sh         # 本地一键启停 8000/8001/5173
 └── deploy/          # 部署
-    ├── dev.sh               # 兼容入口，转发给 ../start.sh
     ├── sync.sh              # NAS 部署：old | new | vue | all
     ├── nginx-new.conf
     └── docker-compose.new.yml

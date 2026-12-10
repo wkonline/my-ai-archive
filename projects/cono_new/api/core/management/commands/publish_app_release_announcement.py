@@ -23,17 +23,17 @@ ARTIFACTS = (
     {
         'label': 'Windows',
         'path': 'windows/build/ConoAftersales-Setup-1.8.0.exe',
-        'sha256': '71e83ae88c3ffb4b941a207b3e8dfe1a9b948d1b56df1bbb084902ee8748aa94',
+        'sha256': 'f6b2b90db53f14b53e98d50c0652ab668fafab771b5e681b8f3edb619b1761a7',
     },
     {
         'label': 'Android',
-        'path': 'android/build/ConoAftersales-1.8.0-build7.apk',
-        'sha256': '803a01edfbe453f128b5d18356c6ea0edd40acb1dafed82b1dc32ed1dab3c7f1',
+        'path': 'android/build/ConoAftersales-1.8.0-build11.apk',
+        'sha256': 'ef07599b878321036075e1ebe40e0c4a06f8fa5e687fe38d66eab39a7557ae7a',
     },
     {
         'label': 'iOS',
-        'path': 'ios/build/ConoAftersales-1.8.0-build29.ipa',
-        'sha256': '1c29265dafb1ed58da6ac3d96a4e30e4ecf24eb14f72632f46e75a28c5b72881',
+        'path': 'ios/build/ConoAftersales-1.8.0-build30.ipa',
+        'sha256': '15752a8f780f811d0a7f31bacd4478a88f956a50c6dd1b8d36d00406ea2991c7',
     },
 )
 
@@ -41,13 +41,13 @@ CONTENT = """科诺 App 1.8.0 正式发布，Windows、Android、iOS 三端安�
 
 版本信息
 - Windows：1.8.0（安装包 1.8.0.25）
-- Android：1.8.0（versionCode 7）
-- iOS：1.8.0（Build 29，未签名 IPA）
+- Android：1.8.0（versionCode 11）
+- iOS：1.8.0（Build 30，未签名 IPA）
 
 下载地址（外网）
 - Windows：https://github.com/wkonline/my-ai-archive/releases/download/windows-v1.8.0/ConoAftersales-Setup-1.8.0.exe
-- Android：https://github.com/wkonline/my-ai-archive/releases/download/android-v1.8.0/ConoAftersales-1.8.0-build7.apk
-- iOS：https://github.com/wkonline/my-ai-archive/releases/download/ios-native-v8.0-build29/ConoAftersales-1.8.0-build29.ipa
+- Android：https://github.com/wkonline/my-ai-archive/releases/download/android-v1.8.0/ConoAftersales-1.8.0-build11.apk
+- iOS：https://github.com/wkonline/my-ai-archive/releases/download/ios-native-v8.0-build30/ConoAftersales-1.8.0-build30.ipa
 
 内网下载
 - 直接点击下方附件，速度更快，不依赖外网。
@@ -58,9 +58,9 @@ CONTENT = """科诺 App 1.8.0 正式发布，Windows、Android、iOS 三端安�
 - iOS：IPA 未签名，请使用 AltStore、Sideloadly 等工具自签后安装。
 
 SHA256 校验
-- Windows：71e83ae88c3ffb4b941a207b3e8dfe1a9b948d1b56df1bbb084902ee8748aa94
-- Android：803a01edfbe453f128b5d18356c6ea0edd40acb1dafed82b1dc32ed1dab3c7f1
-- iOS：1c29265dafb1ed58da6ac3d96a4e30e4ecf24eb14f72632f46e75a28c5b72881
+- Windows：f6b2b90db53f14b53e98d50c0652ab668fafab771b5e681b8f3edb619b1761a7
+- Android：ef07599b878321036075e1ebe40e0c4a06f8fa5e687fe38d66eab39a7557ae7a
+- iOS：15752a8f780f811d0a7f31bacd4478a88f956a50c6dd1b8d36d00406ea2991c7
 
 本次更新
 - 新增合同：产品名称支持搜索；选中产品名称后自动加载对应产品型号
