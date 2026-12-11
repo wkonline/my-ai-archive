@@ -67,7 +67,7 @@
             </div>
           </el-upload>
         </div>
-        <div class="images-hint">支持 PNG / JPG / WEBP，单张不超过 8MB；手机浏览器可直接拍照上传。</div>
+        <div class="images-hint">支持 PNG / JPG / WEBP，单张不超过 20MB；手机浏览器可直接拍照上传。</div>
       </div>
 
       <div class="footer-actions">
@@ -115,8 +115,8 @@ const loadData = async () => {
 const handleUploadImage = async (options) => {
   const file = options?.file
   if (!file || !form.id) return
-  if (file.size > 8 * 1024 * 1024) {
-    ElMessage.warning('图片不能超过 8MB')
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('图片不能超过 20MB')
     return
   }
   uploading.value = true

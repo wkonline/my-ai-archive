@@ -381,8 +381,8 @@ class ProductViewSet(BaseModelViewSet):
         upload = request.FILES.get('file')
         if not upload:
             return Response({'detail': '请选择图片文件'}, status=status.HTTP_400_BAD_REQUEST)
-        if upload.size > 8 * 1024 * 1024:
-            return Response({'detail': '图片不能超过 8MB'}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > 20 * 1024 * 1024:
+            return Response({'detail': '图片不能超过 20MB'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             image = Image.open(upload)
             image.verify()
