@@ -448,8 +448,9 @@ class ProductViewSet(BaseModelViewSet):
         last_sort = product.images.aggregate(value=Max('sort'))['value'] or 0
         item = models.ProductImage.objects.create(
             product=product, image=upload, sort=last_sort + 1)
-        return Response(ProductImageSerializer(item).data,
-                        status=status.HTTP_201_CREATED)
+        return Response(
+            ProductImageSerializer(item, context={'include_data': True}).data,
+            status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['delete'], url_path=r'images/(?P<image_id>\d+)')
     def delete_image(self, request, pk=None, image_id=None):

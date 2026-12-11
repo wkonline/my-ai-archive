@@ -83,7 +83,7 @@
         </el-button>
         <div class="viewer-main">
           <el-image
-            :src="imageDialogImages[imageIndex].fallbackSrc || mediaUrl(imageDialogImages[imageIndex].url)"
+            :src="imageDialogImages[imageIndex].data_url || imageDialogImages[imageIndex].fallbackSrc || mediaUrl(imageDialogImages[imageIndex].url)"
             fit="contain"
             class="viewer-image"
             @error="loadImageFallback(imageDialogImages[imageIndex])"
@@ -98,7 +98,7 @@
         <el-image
           v-for="(img, i) in imageDialogImages"
           :key="img.id"
-          :src="img.fallbackSrc || mediaUrl(img.url)"
+          :src="img.data_url || img.fallbackSrc || mediaUrl(img.url)"
           fit="cover"
           class="viewer-thumb"
           :class="{ active: i === imageIndex }"
@@ -186,13 +186,23 @@ const loadImageFallback = async (img) => {
     img.fallbackLoading = false
   }
 }
-const openImages = (row) => {
+const openImages = async (row) => {
   const images = row.images || []
   if (!images.length) return
   imageDialogImages.value = images
   imageIndex.value = 0
   imageDialogTitle.value = `${row.model || '产品'} 图片`
   imageDialogVisible.value = true
+  try {
+    const data = await request.get(
+      `/product/${row.id}/?with_image_data=1`,
+      { silent: true, timeout: 120000 },
+    )
+    if (data?.images?.length) {
+      imageDialogImages.value = data.images
+      imageIndex.value = 0
+    }
+  } catch {}
 }
 const prevImage = () => { if (imageIndex.value > 0) imageIndex.value-- }
 const nextImage = () => {

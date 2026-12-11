@@ -43,8 +43,8 @@
         <div class="image-list">
           <div v-for="img in images" :key="img.id" class="image-item">
             <el-image
-              :src="img.fallbackSrc || mediaUrl(img.url)"
-              :preview-src-list="images.map(i => i.fallbackSrc || mediaUrl(i.url))"
+              :src="img.data_url || img.fallbackSrc || mediaUrl(img.url)"
+              :preview-src-list="images.map(i => i.data_url || i.fallbackSrc || mediaUrl(i.url))"
               fit="cover"
               class="image-thumb"
               preview-teleported
@@ -105,7 +105,7 @@ const loadData = async () => {
   } catch {}
   if (!isEdit.value) return
   try {
-    const data = await request.get(`/product/${route.params.id}/`)
+    const data = await request.get(`/product/${route.params.id}/?with_image_data=1`)
     Object.assign(form, {
       id: data.id, productcategory: data.productcategory || null, model: data.model || '',
       warehouse: data.warehouse || null, description: data.description || '',

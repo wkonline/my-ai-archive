@@ -275,18 +275,18 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （`related_name='images'`，级联删除）、`image`（ImageField，落盘
   `media/product_images/<产品ID>/<uuid>.<ext>`）、`sort`、`create_time`。
 - 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
-  `[{id, url, sort, create_time}]`，`url` 是 `/api/media/product_images/...`，由
+  `[{id, url, data_url, sort, create_time}]`，`url` 是 `/api/media/product_images/...`，由
   `api/core/views/media.py` 的 `serve_media` 提供（路由 `/api/media/<path>`，公开只读），
   不依赖 Nginx `/media/`；列表已 `prefetch_related('images')`，避免 N+1。
+  `data_url` 仅在 `?with_image_data=1` 或上传响应里生成（base64 data URL），Web 优先用它。
 - 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_edit`），支持
   JPG/PNG/WEBP/GIF/BMP/TIFF/HEIC/AVIF（含 iPhone 的 HEIC），≤20MB；上传后用 Pillow 统一
   转成 JPEG/PNG（带透明通道转 PNG，最长边压到 2400），保证浏览器和手机缩略图能直接显示；
   `sort` 取当前最大值 +1。依赖 `Pillow 13 + pillow-heif + pillow-avif-plugin`。删除：
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
-- Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除，缩略图统一用 `utils/media.js` 的
-  `mediaUrl()`（把 `/media/` 和 `/api/media/` 都归一到当前站点）；列表 `ProductList.vue`
-  图片列只显示「查看」链接（多张显示数量），弹窗内用左右按钮/缩略图切换多张图片。
-  图片加载失败时 `mediaFallback()` 自动请求 `/api/media/...?format=json` 取 base64 兜底。
+- Web：产品管理编辑页 `ProductForm.vue` 用 `/product/<id>/?with_image_data=1` 拿 `data_url`，
+  列表弹窗 `ProductList.vue` 打开时也请求同一接口；图片 `src` 优先 `data_url`，其次
+  `mediaFallback()` 的 base64，最后才用 `mediaUrl()`。列表图片列只显示「查看」链接。
 - iOS / Android：直接使用接口返回的 `/api/media/...` 地址，iOS `absoluteURL`、Android
   `serverUrl + url` 拼出完整地址；产品图片不再依赖 Nginx `/media/`。
 - iOS：产品编辑页和详情页都嵌入 `ProductImagesEditor`（详情页 `canEdit: module.canEdit`，
