@@ -1,5 +1,7 @@
 """生产模块：生产计划/派任务单/资料上传/产品铭牌/发货信息"""
 import datetime
+import logging
+
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import (
@@ -18,8 +20,18 @@ from api.core.serializers.common import (
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
 )
 from api.core.views.base import BaseModelViewSet
+from api.core.project_files import ensure_contract_folder
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
+
+logger = logging.getLogger(__name__)
+
+
+def _ensure_project_folder(contract):
+    try:
+        ensure_contract_folder(contract)
+    except Exception:
+        logger.exception('创建合同项目目录失败: %s', contract.pk)
 
 
 def _delivered_quantity(plan):
@@ -104,8 +116,12 @@ class PlanViewSet(BaseModelViewSet):
 
     def perform_create(self, serializer):
         # completed 是 completed_status 的冗余布尔值，老代码多处直接读它。
-        serializer.save(completed=_is_plan_completed(
+        plan = serializer.save(completed=_is_plan_completed(
             serializer.validated_data.get('completed_status', 1)))
+        # 无合同的备用编号计划暂不建目录；建目录失败不能影响计划保存。
+        if plan.contract_id:
+            transaction.on_commit(
+                lambda: _ensure_project_folder(plan.contract))
 
     def perform_update(self, serializer):
         old_quantity = serializer.instance.quantity

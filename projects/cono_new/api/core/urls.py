@@ -30,6 +30,9 @@ from api.core.views.system import (
     SystemSettingViewSet, SiteTitleView,
 )
 from api.core.views.announcement import AnnouncementViewSet
+from api.core.views.project_files import (
+    ProjectFolderViewSet, ProjectDocumentViewSet,
+)
 
 router = DefaultRouter()
 router.register('department', DepartmentViewSet)
@@ -59,6 +62,8 @@ router.register('log', UserLogViewSet)
 router.register('auth-role', AuthRoleViewSet)
 router.register('account-vault', AccountVaultViewSet)
 router.register('announcement', AnnouncementViewSet)
+router.register('project-folder', ProjectFolderViewSet)
+router.register('project-document', ProjectDocumentViewSet)
 
 urlpatterns = [
     path('auth/login/', LoginView.as_view(), name='api_login'),

@@ -1,0 +1,224 @@
+import datetime
+import os
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from api.core import models
+from api.core.project_files import (
+    SYSTEM_FOLDERS, contract_folder, ensure_contract_folder,
+    scan_project_files)
+
+
+class ProjectFileTests(TestCase):
+    def setUp(self):
+        self.tmp_root = tempfile.mkdtemp(prefix='cono-project-files-')
+        self.override = override_settings(PROJECT_FILES_ROOT=self.tmp_root)
+        self.override.enable()
+        self.department = models.Department.objects.create(title='项目文件测试部')
+        self.user = models.User.objects.create(
+            username='project_file_tester', password='x', role='admin',
+            id_number='110101199001010066', phone='13800000005',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        self.customer = models.Customer.objects.create(
+            company_name='洛阳中壹马机械设备有限公司',
+            phone='13800000000', address='洛阳', saler=self.user)
+        self.contract = models.Contract.objects.create(
+            order_number=52, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number='CN2026Z0403A',
+            quantity=1, total_price=100)
+        self.category = models.ProductCategory.objects.create(name='项目文件分类')
+        self.warehouse = models.Warehouse.objects.create(
+            name='项目文件仓库', address='测试地址')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='PF-TEST-001',
+            warehouse=self.warehouse, description='测试产品')
+        token = RefreshToken.for_user(self.user).access_token
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.tmp_root, ignore_errors=True)
+
+    def _base(self):
+        return os.path.join(self.tmp_root, contract_folder(self.contract))
+
+    def test_contract_folder_name(self):
+        self.assertEqual(
+            contract_folder(self.contract),
+            '2026年度/052----CN2026Z0403A----洛阳中壹马机械设备有限公司')
+
+    def test_ensure_contract_folder(self):
+        ensure_contract_folder(self.contract)
+        base = self._base()
+        for name in SYSTEM_FOLDERS:
+            self.assertTrue(os.path.isdir(os.path.join(base, name)))
+        self.assertEqual(
+            models.ProjectFolder.objects.filter(
+                contract=self.contract, is_system=True).count(),
+            1 + len(SYSTEM_FOLDERS))
+
+    def test_plan_create_creates_folder(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                '/api/plan/', data={
+                    'contract': self.contract.id,
+                    'productcategory': self.category.id,
+                    'product': self.product.id,
+                    'quantity': 1,
+                    'unit': 1,
+                    'configuration': '测试配置',
+                    'effective_date': '2026-01-01',
+                    'delivery_date': '2026-02-01',
+                }, content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 201, response.content)
+        for name in SYSTEM_FOLDERS:
+            self.assertTrue(os.path.isdir(os.path.join(self._base(), name)))
+
+    def test_scan_detects_external_file(self):
+        ensure_contract_folder(self.contract)
+        folder = os.path.join(self._base(), '装箱资料')
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, '外部上传.pdf'), 'wb') as f:
+            f.write(b'%PDF-1.4 external')
+        stats, unmatched = scan_project_files(self.contract)
+        self.assertEqual(stats['documents'], 1)
+        doc = models.ProjectDocument.objects.get(filename='外部上传.pdf')
+        self.assertEqual(doc.source, 'scan')
+        self.assertEqual(doc.contract_id, self.contract.id)
+        self.assertFalse(doc.missing)
+
+    def test_upload_same_name_and_overwrite(self):
+        ensure_contract_folder(self.contract)
+        folder = contract_folder(self.contract) + '/装箱资料'
+        first = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'file': SimpleUploadedFile(
+                    '装箱单.pdf', b'%PDF-1.4 a',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(first.json()['filename'], '装箱单.pdf')
+
+        second = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'file': SimpleUploadedFile(
+                    '装箱单.pdf', b'%PDF-1.4 b',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(second.status_code, 201, second.content)
+        self.assertNotEqual(second.json()['filename'], '装箱单.pdf')
+        self.assertTrue(second.json()['filename'].startswith('装箱单_'))
+
+        third = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'overwrite': '1',
+                'file': SimpleUploadedFile(
+                    '装箱单.pdf', b'%PDF-1.4 c',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(third.status_code, 201, third.content)
+        self.assertEqual(third.json()['filename'], '装箱单.pdf')
+
+    def test_create_rename_delete_folder(self):
+        ensure_contract_folder(self.contract)
+        base = contract_folder(self.contract)
+        created = self.client.post(
+            '/api/project-folder/', data={
+                'contract': self.contract.id, 'parent': base,
+                'name': '自定义目录'}, content_type='application/json',
+            **self.auth)
+        self.assertEqual(created.status_code, 201, created.content)
+        folder_id = created.json()['id']
+
+        renamed = self.client.patch(
+            '/api/project-folder/{}/'.format(folder_id),
+            data={'name': '自定义目录2'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(renamed.status_code, 200, renamed.content)
+        self.assertEqual(renamed.json()['name'], '自定义目录2')
+
+        deleted = self.client.delete(
+            '/api/project-folder/{}/'.format(folder_id), **self.auth)
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+
+    def test_system_folder_cannot_delete(self):
+        ensure_contract_folder(self.contract)
+        folder = models.ProjectFolder.objects.get(
+            relative_path=contract_folder(self.contract) + '/装箱资料')
+        response = self.client.delete(
+            '/api/project-folder/{}/'.format(folder.id), **self.auth)
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_tree(self):
+        ensure_contract_folder(self.contract)
+        response = self.client.get(
+            '/api/project-folder/tree/?contract={}'.format(self.contract.id),
+            **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        tree = response.json()
+        self.assertEqual(len(tree), 1)
+        self.assertEqual(len(tree[0]['children']), len(SYSTEM_FOLDERS))
+
+    def test_contracts_dropdown(self):
+        response = self.client.get('/api/project-folder/contracts/', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['contract_number'], 'CN2026Z0403A')
+        self.assertEqual(rows[0]['customer_name'], '洛阳中壹马机械设备有限公司')
+
+    def test_download_requires_login(self):
+        ensure_contract_folder(self.contract)
+        folder = contract_folder(self.contract) + '/装箱资料'
+        response = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'file': SimpleUploadedFile(
+                    '下载测试.pdf', b'%PDF-1.4 d',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(response.status_code, 201, response.content)
+        doc_id = response.json()['id']
+
+        anon = self.client.get(
+            '/api/project-document/{}/download/'.format(doc_id))
+        self.assertEqual(anon.status_code, 401)
+        ok = self.client.get(
+            '/api/project-document/{}/download/'.format(doc_id), **self.auth)
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok['Content-Type'], 'application/pdf')
+
+    def test_download_permission(self):
+        ensure_contract_folder(self.contract)
+        folder = contract_folder(self.contract) + '/装箱资料'
+        response = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'file': SimpleUploadedFile(
+                    '权限测试.pdf', b'%PDF-1.4 e',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(response.status_code, 201, response.content)
+        doc_id = response.json()['id']
+
+        models.AuthRole.objects.create(
+            key='project_reader', name='项目只读',
+            permissions=['project_file_list'])
+        reader = models.User.objects.create(
+            username='project_reader', password='x', role='project_reader',
+            id_number='110101199001010077', phone='13800000006',
+            address='测试地址', department=self.department,
+            create_date='2024-01-01')
+        token = RefreshToken.for_user(reader).access_token
+        auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
+
+        listing = self.client.get(
+            '/api/project-document/?contract={}'.format(self.contract.id),
+            **auth)
+        self.assertEqual(listing.status_code, 200, listing.content)
+        denied = self.client.get(
+            '/api/project-document/{}/download/'.format(doc_id), **auth)
+        self.assertEqual(denied.status_code, 403, denied.content)

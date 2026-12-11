@@ -300,6 +300,7 @@ CONO_PERMISSION = {
         'plan_list','plan_add','plan_edit','plan_delete','media','plan_download_excel','print_plan',
         #资料上传
         'edit_contract_file','delete_contract_file','contract_file_list','electrical_file','mechanical_file','bill_file',
+        'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
         'productlabel_list','productlabel_add','productlabel_delete','productlabel_edit',
         #excel上传
@@ -387,6 +388,7 @@ CONO_PERMISSION = {
         'plan_list',
         #资料上传
         'edit_contract_file','delete_contract_file','contract_file_list','electrical_file','mechanical_file','bill_file',
+        'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
         'productlabel_list',
         #excel上传

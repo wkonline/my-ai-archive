@@ -22,7 +22,7 @@ export const MENU_PERM = {
   '/flow/archive': ['flow_archive_list', 'flow_out_list', 'flow_return_list'],
   '/task': ['task_list'],
   '/product-label': ['productlabel_list'],
-  '/contract-file': ['contract_file_list'],
+  '/contract-file': ['project_file_list'],
   '/warehouse': ['warehouse_list'],
   '/department': ['department_list'],
   '/user': ['user_list'],

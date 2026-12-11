@@ -269,9 +269,11 @@ sync_new() {
       -e DJANGO_DEBUG=false -e USE_MYSQL=1 \
       -e DJANGO_DB_NAME=cono -e DJANGO_DB_USER=cono -e DJANGO_DB_PASSWORD=cono2024 \
       -e DJANGO_DB_HOST=192.168.1.201 -e DJANGO_DB_PORT=3306 \
+      -e CONO_PROJECT_FILES_ROOT=/app/media/project_tracking \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_media:/app/media \
       -v /volume1/docker/cono_backups:/app/backups \
+      -v /volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking \
       cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 

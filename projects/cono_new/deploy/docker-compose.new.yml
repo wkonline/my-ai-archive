@@ -25,10 +25,12 @@ services:
       DJANGO_DB_PASSWORD: cono2024
       DJANGO_DB_HOST: 192.168.1.201
       DJANGO_DB_PORT: "3306"
+      CONO_PROJECT_FILES_ROOT: /app/media/project_tracking
     volumes:
       - /volume1/docker/cono_app:/app
       - /volume1/docker/cono_media:/app/media
       - /volume1/docker/cono_backups:/app/backups
+      - /volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking
 
   cono_web_new:
     image: nginx:alpine

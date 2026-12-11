@@ -5,14 +5,16 @@ import 'element-plus/dist/index.css'
 // 打进入口包（入口曾达到 918 kB）。新增 <el-xxx> 时把对应 ElXxx 补进下面两个
 // 列表；新增 <Xxx /> 图标时把 Xxx 补进图标导入与 icons 映射。
 import {
-  ElAlert, ElAside, ElAvatar, ElBadge, ElButton, ElCard, ElCheckbox, ElCol,
+  ElAlert, ElAside, ElAvatar, ElBadge, ElBreadcrumb, ElBreadcrumbItem,
+  ElButton, ElCard, ElCheckbox, ElCol,
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
   ElIcon, ElImage, ElInput, ElInputNumber, ElLink, ElLoading, ElMain, ElMenu,
   ElMenuItem, ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio,
   ElRadioButton, ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch,
-  ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
+  ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElTooltip, ElTree,
+  ElUpload,
 } from 'element-plus'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
@@ -29,14 +31,15 @@ import App from './App.vue'
 import router from './router'
 
 const components = [
-  ElAlert, ElAside, ElAvatar, ElBadge, ElButton, ElCard, ElCheckbox, ElCol,
+  ElAlert, ElAside, ElAvatar, ElBadge, ElBreadcrumb, ElBreadcrumbItem,
+  ElButton, ElCard, ElCheckbox, ElCol,
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
   ElIcon, ElImage, ElInput, ElInputNumber, ElLink, ElMain, ElMenu, ElMenuItem,
   ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio, ElRadioButton,
   ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch, ElTabPane, ElTable,
-  ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
+  ElTableColumn, ElTabs, ElTag, ElTooltip, ElTree, ElUpload,
 ]
 
 const icons = {

@@ -1,0 +1,362 @@
+"""项目跟踪表共享目录的读写、扫描与索引维护。
+
+共享目录（Synology Drive）是唯一事实来源，另一套程序也在读写同一批文件；
+这里只负责把目录/文件同步成数据库索引，并让网站按合同目录上传、改名、删除。
+"""
+import hashlib
+import logging
+import os
+import re
+from datetime import datetime
+
+from django.conf import settings
+from django.db.models import Count
+from django.utils import timezone
+
+from api.core import models
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_FOLDERS = (
+    '电气图纸及装箱打印资料',
+    '机构图纸',
+    '生产任务单技术说明',
+    '装箱资料',
+)
+CONTRACT_DIR_RE = re.compile(r'^(?P<seq>\d+)----(?P<number>.+?)----(?P<customer>.+)$')
+_INVALID_CHARS_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def root():
+    return getattr(settings, 'PROJECT_FILES_ROOT', '') or ''
+
+
+def safe_join(relative):
+    """把相对路径拼到共享根下，拒绝 ../ 和绝对路径。"""
+    root_real = os.path.realpath(root())
+    relative = (relative or '').replace('\\', '/').strip('/')
+    target = os.path.realpath(os.path.join(root_real, relative))
+    if target != root_real and not target.startswith(root_real + os.sep):
+        raise ValueError('非法路径')
+    return target
+
+
+def safe_component(name):
+    """清理单级目录/文件名，保留中文。"""
+    name = (name or '').strip().strip('.')
+    name = _INVALID_CHARS_RE.sub('_', name)
+    return name[:200] or '未命名'
+
+
+def contract_folder(contract):
+    year = contract.date.year if getattr(contract, 'date', None) else ''
+    return '{year}年度/{seq:03d}----{number}----{customer}'.format(
+        year=year,
+        seq=contract.order_number or 0,
+        number=safe_component(contract.contract_number),
+        customer=safe_component(
+            contract.customer.company_name if contract.customer else ''),
+    )
+
+
+def ensure_contract_folder(contract, user=None):
+    """建合同主目录 + 4 个固定子目录，并同步索引。幂等。"""
+    if contract is None:
+        return None
+    relative = contract_folder(contract)
+    os.makedirs(safe_join(relative), exist_ok=True)
+    main, _ = models.ProjectFolder.objects.update_or_create(
+        relative_path=relative,
+        defaults={
+            'contract': contract,
+            'name': os.path.basename(relative),
+            'parent_path': os.path.dirname(relative),
+            'is_system': True,
+            'created_by': user,
+            'is_delete': False,
+        })
+    for name in SYSTEM_FOLDERS:
+        child = '{}/{}'.format(relative, name)
+        os.makedirs(safe_join(child), exist_ok=True)
+        models.ProjectFolder.objects.update_or_create(
+            relative_path=child,
+            defaults={
+                'contract': contract,
+                'name': name,
+                'parent_path': relative,
+                'is_system': True,
+                'created_by': user,
+                'is_delete': False,
+            })
+    return main
+
+
+def _file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _mtime(path):
+    return datetime.fromtimestamp(
+        os.path.getmtime(path), tz=timezone.get_current_timezone())
+
+
+def _match_contract(folder_name):
+    m = CONTRACT_DIR_RE.match(folder_name)
+    if not m:
+        return None
+    # 合同号唯一；序号/客户名只用于展示，客户改名后仍按合同号匹配
+    return models.Contract.objects.filter(
+        contract_number=m.group('number'), is_delete=False).first()
+
+
+def _folder_is_system(rel_dir, contract):
+    base = contract_folder(contract)
+    return rel_dir == base or (
+        os.path.dirname(rel_dir) == base
+        and os.path.basename(rel_dir) in SYSTEM_FOLDERS)
+
+
+def _upsert_folder(rel_dir, contract, user=None):
+    folder, _ = models.ProjectFolder.objects.update_or_create(
+        relative_path=rel_dir,
+        defaults={
+            'contract': contract,
+            'name': os.path.basename(rel_dir),
+            'parent_path': os.path.dirname(rel_dir),
+            'is_system': bool(contract and _folder_is_system(rel_dir, contract)),
+            'is_delete': False,
+        })
+    return folder
+
+
+def scan_project_files(contract=None):
+    """扫描共享目录，更新目录/文件索引；返回统计和未匹配目录。"""
+    base = safe_join('')
+    stats = {'folders': 0, 'documents': 0, 'missing': 0, 'unmatched': 0}
+    unmatched = []
+    if not os.path.isdir(base):
+        return stats, unmatched
+
+    seen_docs = set()
+    for dirpath, _dirnames, filenames in os.walk(base):
+        rel_dir = os.path.relpath(dirpath, base).replace(os.sep, '/')
+        if rel_dir == '.':
+            rel_dir = ''
+        parts = rel_dir.split('/') if rel_dir else []
+        if len(parts) < 2:
+            continue
+        contract_obj = _match_contract(parts[1])
+        if contract is not None and contract_obj != contract:
+            continue
+        if contract_obj is None:
+            if len(parts) == 2:
+                stats['unmatched'] += 1
+                if parts[1] not in unmatched:
+                    unmatched.append(parts[1])
+            continue
+        folder = _upsert_folder(rel_dir, contract_obj)
+        stats['folders'] += 1
+        for filename in filenames:
+            abs_file = os.path.join(dirpath, filename)
+            if not os.path.isfile(abs_file):
+                continue
+            rel_file = '{}/{}'.format(rel_dir, filename)
+            seen_docs.add(rel_file)
+            size = os.path.getsize(abs_file)
+            mtime = _mtime(abs_file)
+            doc = models.ProjectDocument.objects.filter(
+                relative_path=rel_file).first()
+            if (doc and doc.size == size and doc.mtime
+                    and int(doc.mtime.timestamp()) == int(mtime.timestamp())
+                    and not doc.missing):
+                continue
+            defaults = {
+                'contract': contract_obj,
+                'folder': folder,
+                'filename': filename,
+                'size': size,
+                'mtime': mtime,
+                'sha256': _file_sha256(abs_file),
+                'missing': False,
+                'is_delete': False,
+            }
+            if doc is None:
+                defaults['source'] = 'scan'
+            models.ProjectDocument.objects.update_or_create(
+                relative_path=rel_file, defaults=defaults)
+            stats['documents'] += 1
+
+    qs = models.ProjectDocument.objects.filter(is_delete=False, missing=False)
+    if contract is not None:
+        qs = qs.filter(contract=contract)
+    for doc in qs:
+        if doc.relative_path not in seen_docs:
+            doc.missing = True
+            doc.save(update_fields=['missing'])
+            stats['missing'] += 1
+    return stats, unmatched
+
+
+def _unique_name(folder_abs, filename):
+    stem, ext = os.path.splitext(filename)
+    stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    candidate = '{}_{}{}'.format(stem, stamp, ext)
+    counter = 1
+    while os.path.exists(os.path.join(folder_abs, candidate)):
+        candidate = '{}_{}_{}{}'.format(stem, stamp, counter, ext)
+        counter += 1
+    return candidate
+
+
+def upload_file(contract, folder_relative, upload, overwrite=False, user=None):
+    base = contract_folder(contract)
+    relative_folder = (folder_relative or base).replace('\\', '/').strip('/')
+    if not (relative_folder == base or relative_folder.startswith(base + '/')):
+        raise ValueError('目录不属于该合同')
+    folder_abs = safe_join(relative_folder)
+    os.makedirs(folder_abs, exist_ok=True)
+    filename = safe_component(os.path.basename(upload.name or 'file'))
+    if os.path.exists(os.path.join(folder_abs, filename)) and not overwrite:
+        filename = _unique_name(folder_abs, filename)
+    target = os.path.join(folder_abs, filename)
+    with open(target, 'wb') as f:
+        for chunk in upload.chunks():
+            f.write(chunk)
+    rel_file = '{}/{}'.format(relative_folder, filename)
+    folder = models.ProjectFolder.objects.filter(
+        relative_path=relative_folder).first()
+    doc, _ = models.ProjectDocument.objects.update_or_create(
+        relative_path=rel_file,
+        defaults={
+            'contract': contract,
+            'folder': folder,
+            'filename': filename,
+            'size': os.path.getsize(target),
+            'mtime': _mtime(target),
+            'sha256': _file_sha256(target),
+            'source': 'web',
+            'uploaded_by': user,
+            'missing': False,
+            'is_delete': False,
+        })
+    return doc
+
+
+def create_folder(contract, parent_relative, name, user=None):
+    base = contract_folder(contract)
+    parent_relative = (parent_relative or base).replace('\\', '/').strip('/')
+    if not (parent_relative == base or parent_relative.startswith(base + '/')):
+        raise ValueError('目录不属于该合同')
+    name = safe_component(name)
+    relative = '{}/{}'.format(parent_relative, name)
+    os.makedirs(safe_join(relative), exist_ok=True)
+    folder, _ = models.ProjectFolder.objects.update_or_create(
+        relative_path=relative,
+        defaults={
+            'contract': contract,
+            'name': name,
+            'parent_path': parent_relative,
+            'is_system': False,
+            'created_by': user,
+            'is_delete': False,
+        })
+    return folder
+
+
+def rename_path(obj, new_name, user=None):
+    if isinstance(obj, models.ProjectFolder) and obj.is_system:
+        raise ValueError('系统目录不允许重命名')
+    new_name = safe_component(new_name)
+    old_relative = obj.relative_path
+    parent = os.path.dirname(old_relative)
+    new_relative = '{}/{}'.format(parent, new_name) if parent else new_name
+    old_abs = safe_join(old_relative)
+    new_abs = safe_join(new_relative)
+    if os.path.exists(new_abs):
+        raise ValueError('目标名称已存在')
+    os.rename(old_abs, new_abs)
+
+    if isinstance(obj, models.ProjectFolder):
+        for child in models.ProjectFolder.objects.filter(
+                relative_path__startswith=old_relative + '/'):
+            child.relative_path = new_relative + child.relative_path[len(old_relative):]
+            child.parent_path = os.path.dirname(child.relative_path)
+            child.save(update_fields=['relative_path', 'parent_path'])
+        for doc in models.ProjectDocument.objects.filter(
+                relative_path__startswith=old_relative + '/'):
+            doc.relative_path = new_relative + doc.relative_path[len(old_relative):]
+            doc.save(update_fields=['relative_path'])
+        obj.relative_path = new_relative
+        obj.name = new_name
+        obj.parent_path = parent
+        obj.save(update_fields=['relative_path', 'name', 'parent_path'])
+    else:
+        obj.relative_path = new_relative
+        obj.filename = new_name
+        obj.save(update_fields=['relative_path', 'filename'])
+    return obj
+
+
+def delete_path(obj):
+    abs_path = safe_join(obj.relative_path)
+    if isinstance(obj, models.ProjectFolder):
+        if obj.is_system:
+            raise ValueError('系统目录不允许删除')
+        if os.path.isdir(abs_path) and os.listdir(abs_path):
+            raise ValueError('目录非空，请先清空')
+        if os.path.isdir(abs_path):
+            os.rmdir(abs_path)
+        models.ProjectDocument.objects.filter(
+            relative_path__startswith=obj.relative_path + '/').update(is_delete=True)
+    else:
+        if os.path.isfile(abs_path):
+            os.remove(abs_path)
+    obj.is_delete = True
+    obj.save(update_fields=['is_delete'])
+    return obj
+
+
+def folder_tree(contract):
+    folders = list(models.ProjectFolder.objects.filter(
+        contract=contract, is_delete=False).order_by('relative_path'))
+    counts = {
+        row['folder_id']: row['total']
+        for row in models.ProjectDocument.objects.filter(
+            contract=contract, is_delete=False, missing=False
+        ).values('folder_id').annotate(total=Count('id'))
+    }
+    nodes = {
+        f.relative_path: {
+            'id': f.id,
+            'name': f.name,
+            'relative_path': f.relative_path,
+            'parent_path': f.parent_path,
+            'is_system': f.is_system,
+            'file_count': counts.get(f.id, 0),
+            'children': [],
+        } for f in folders
+    }
+    roots = []
+    for f in folders:
+        node = nodes[f.relative_path]
+        parent = nodes.get(f.parent_path)
+        if parent is not None:
+            parent['children'].append(node)
+        else:
+            roots.append(node)
+    return roots
+
+
+def document_queryset(contract=None, folder=None, keyword=None):
+    qs = models.ProjectDocument.objects.filter(is_delete=False)
+    if contract is not None:
+        qs = qs.filter(contract=contract)
+    if folder:
+        qs = qs.filter(folder__relative_path=folder)
+    if keyword:
+        qs = qs.filter(filename__icontains=keyword)
+    return qs.order_by('filename')

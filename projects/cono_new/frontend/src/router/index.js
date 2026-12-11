@@ -37,9 +37,7 @@ const routes = [
       { path: 'product-label', name: 'ProductLabel', component: () => import('../views/system/LabelList.vue'), meta: { title: '产品铭牌' } },
       { path: 'product-label/new', name: 'ProductLabelNew', component: () => import('../views/system/LabelForm.vue'), meta: { title: '新增产品铭牌' } },
       { path: 'product-label/edit/:id', name: 'ProductLabelEdit', component: () => import('../views/system/LabelForm.vue'), meta: { title: '编辑产品铭牌' } },
-      { path: 'contract-file', name: 'ContractFile', component: () => import('../views/system/ContractFileView.vue'), meta: { title: '资料上传' } },
-      { path: 'contract-file/new', name: 'ContractFileNew', component: () => import('../views/system/ContractFileForm.vue'), meta: { title: '新增资料' } },
-      { path: 'contract-file/edit/:id', name: 'ContractFileEdit', component: () => import('../views/system/ContractFileForm.vue'), meta: { title: '编辑资料' } },
+      { path: 'contract-file', name: 'ContractFile', component: () => import('../views/system/ProjectFileManager.vue'), meta: { title: '资料上传' } },
       { path: 'delivery', name: 'Delivery', component: () => import('../views/system/DeliveryList.vue'), meta: { title: '发货信息' } },
       { path: 'delivery/new', name: 'DeliveryNew', component: () => import('../views/system/DeliveryForm.vue'), meta: { title: '新增发货单' } },
       { path: 'delivery/edit/:id', name: 'DeliveryEdit', component: () => import('../views/system/DeliveryForm.vue'), meta: { title: '编辑发货单' } },
@@ -124,7 +122,7 @@ const ROUTE_PERM = {
   '/return-product': ['return_product_list'],
   '/task': ['task_list'],
   '/product-label': ['productlabel_list'],
-  '/contract-file': ['contract_file_list'],
+  '/contract-file': ['project_file_list'],
   '/warehouse': ['warehouse_list'],
   '/department': ['department_list'],
   '/user': ['user_list'],
@@ -152,8 +150,6 @@ function routePermRequired(path) {
 // 新增/编辑页除列表权限外还要动作权限，否则直接输网址或刷新页面能绕过列表按钮上的拦截。
 // 权限码与后端 _perm_code_for 保持一致；只有「按 base_list 推不出来」的模块才需要覆盖。
 const ACTION_PERM_OVERRIDE = {
-  // 后端 ContractFileViewSet：create 认 contract_file / contract_file_list，update 认 edit_contract_file
-  '/contract-file': { new: ['contract_file', 'contract_file_list'], edit: ['edit_contract_file'] },
 }
 
 function actionPermRequired(path) {

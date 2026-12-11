@@ -245,6 +245,35 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 老系统部署走 `./deploy/sync.sh old`（tar 上传 + `docker restart cono_web`，不重建镜像）；
   新系统部署走 `./deploy/sync.sh new`。
 
+## 项目跟踪表（资料上传）
+
+- 共享目录 `/volume1/CompanyFiles/项目跟踪表` 由另一套 Synology Drive 程序共用，**只读写、不改结构**。
+- 目录约定：`<年度>年度/<序号:03d>----<合同号>----<客户名称>/`，下含 4 个固定子目录：
+  `电气图纸及装箱打印资料`、`机构图纸`、`生产任务单技术说明`、`装箱资料`。
+  合同号取 `Contract.contract_number`，序号取 `Contract.order_number`，年度取 `Contract.date.year`。
+- 生产计划新增（`PlanViewSet.perform_create`）时，`transaction.on_commit` 调
+  `ensure_contract_folder` 建主目录 + 4 个固定子目录；无合同的 `reserve_batch` 计划暂不建。
+- 共享目录是唯一事实来源，数据库只做索引：
+  - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
+  - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
+- 扫描：`scan_project_files`（页面打开自动调 `/api/project-document/scan/`，也可手动“检测”）；
+  按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
+- 上传：`POST /api/project-document/upload/`，同名默认加 `_YYYYmmdd_HHMMSS`，`overwrite=1` 才覆盖。
+- 下载：`GET /api/project-document/<id>/download/`，必须登录 + `project_file_download` 权限，
+  用 `FileResponse` 处理中文文件名。
+- 权限码：`project_file_list` / `project_file_upload` / `project_file_edit` /
+  `project_file_delete` / `project_file_download`；`cono_new/settings.py` 的 admin/upkeeper
+  和 `cono/tools/auth_profile.py` 的标签、菜单权限要同步。
+- 部署：`deploy/sync.sh` 和 `docker-compose.new.yml` 给 `cono_api` 挂
+  `-v /volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking`，并设
+  `CONO_PROJECT_FILES_ROOT=/app/media/project_tracking`。
+- 备份：`/volume1/CompanyFiles/项目跟踪表` 不在 `cono_media` 卷里，要单独纳入备份。
+- 存量合同补建：`python manage.py ensure_contract_folders [--dry-run]`。
+- 旧 `ContractFile` 迁移：`python manage.py migrate_contract_files [--dry-run]`
+  （5 类文件对应 4 个固定目录 + `其他资料`）。
+- 前端页面：`frontend/src/views/system/ProjectFileManager.vue`，路由 `/contract-file`
+  （菜单“资料上传”）；新增了 `ElTree` / `ElBreadcrumb` / `ElBreadcrumbItem` 注册。
+
 ## 公告附件
 
 - 附件表 `announcement_attachment`，下载地址用 `token`（uuid4）而非公告 id——公告未保存时

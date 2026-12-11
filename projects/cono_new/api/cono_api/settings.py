@@ -129,6 +129,9 @@ MEDIA_URL = '/media/'
 # cono_media）。新版 BASE_DIR 是 api/，若用 BASE_DIR/media 会落到 /app/api/media，
 # Nginx 的 /media/ alias 指向 cono_media，上传的附件会 404。
 MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT') or os.path.join(PROJECT_ROOT, 'media')
+# 项目跟踪表共享目录（Synology Drive），另一套程序也在用；新版只读写，不改目录结构。
+# 容器里默认挂到 /app/media/project_tracking，可用 CONO_PROJECT_FILES_ROOT 覆盖。
+PROJECT_FILES_ROOT = os.environ.get('CONO_PROJECT_FILES_ROOT') or '/volume1/CompanyFiles/项目跟踪表'
 # 备份目录同样以仓库根为基准，与老版 cono/tools/db_backup.py 落在同一处。
 BACKUP_DIR = os.environ.get('DJANGO_BACKUP_DIR') or os.path.join(PROJECT_ROOT, 'backups')
 
