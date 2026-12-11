@@ -111,6 +111,7 @@ const loadData = async () => {
       warehouse: data.warehouse || null, description: data.description || '',
     })
     images.value = data.images || []
+    images.value.forEach(loadImageFallback)
   } catch {}
 }
 
@@ -140,6 +141,7 @@ const handleUploadImage = async (options) => {
     fd.append('file', file)
     const data = await request.post(`/product/${form.id}/images/`, fd, { timeout: 120000 })
     images.value.push(data)
+    loadImageFallback(data)
     options.onSuccess?.(data)
     ElMessage.success('图片已上传')
   } catch (e) {

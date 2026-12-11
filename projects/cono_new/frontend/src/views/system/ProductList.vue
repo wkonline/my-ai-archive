@@ -190,6 +190,7 @@ const openImages = async (row) => {
   const images = row.images || []
   if (!images.length) return
   imageDialogImages.value = images
+  imageDialogImages.value.forEach(loadImageFallback)
   imageIndex.value = 0
   imageDialogTitle.value = `${row.model || '产品'} 图片`
   imageDialogVisible.value = true
@@ -200,6 +201,7 @@ const openImages = async (row) => {
     )
     if (data?.images?.length) {
       imageDialogImages.value = data.images
+      imageDialogImages.value.forEach(loadImageFallback)
       imageIndex.value = 0
     }
   } catch {}
