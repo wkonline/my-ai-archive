@@ -267,6 +267,7 @@ sync_new() {
     tracking_mount="/volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking"
     echo "    !! 使用 bind mount：网站写入不会触发 Synology Drive 同步"
   else
+    local created_volume=0
     if ! dkr "volume inspect cono_project_tracking >/dev/null 2>&1"; then
       echo "    创建 NFS 卷 cono_project_tracking ..."
       dkr "volume create --driver local \
@@ -275,10 +276,16 @@ sync_new() {
           -o device=:/volume1/CompanyFiles/项目跟踪表 \
           cono_project_tracking" >/dev/null \
         || die "NFS 卷创建失败：请先在 DSM 启用 NFS，并给 CompanyFiles 共享文件夹添加 127.0.0.1 读写权限"
+      created_volume=1
     fi
-    if ! dkr "run --rm -v cono_project_tracking:/mnt cono_api:latest \
-        sh -c 'touch /mnt/.cono_write_test && rm -f /mnt/.cono_write_test' >/dev/null 2>&1"; then
-      die "NFS 卷挂载/写入失败：请确认 DSM 已启用 NFS、CompanyFiles 已授权 127.0.0.1 读写；或设置 CONO_PROJECT_TRACKING_MODE=bind 回退（Synology Drive 将不同步）"
+    local nfs_test
+    if ! nfs_test=$(dkr "run --rm -v cono_project_tracking:/mnt cono_api:latest \
+        sh -c 'touch /mnt/.cono_write_test && rm -f /mnt/.cono_write_test'" 2>&1); then
+      echo "$nfs_test" | tail -20
+      if [ "$created_volume" = 1 ]; then
+        dkr "volume rm cono_project_tracking >/dev/null 2>&1 || true"
+      fi
+      die "NFS 卷挂载/写入失败：请确认 DSM 已启用 NFS，且 CompanyFiles 的 NFS 权限同时包含 127.0.0.1 和 192.168.1.202（或 192.168.1.0/24），读写、Squash 无映射；也可先 sudo docker volume inspect cono_project_tracking 查看卷参数"
     fi
     tracking_mount="cono_project_tracking:/app/media/project_tracking"
   fi

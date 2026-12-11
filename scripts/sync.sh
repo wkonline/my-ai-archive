@@ -235,10 +235,10 @@ menu() {
                 rc=$?
                 set -e
                 echo ""
-                if [ "$rc" -eq 0 ]; then
+                if [ "${rc:-1}" -eq 0 ]; then
                     echo "完成。"
                 else
-                    echo "!! 操作未完成（退出码 $rc），已回到菜单。"
+                    echo "!! 操作未完成（退出码 ${rc:-1}），已回到菜单。"
                 fi
                 echo ""
                 ;;
