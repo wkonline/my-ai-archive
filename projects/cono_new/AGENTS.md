@@ -492,9 +492,9 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.8.0（Build 32）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
+- 版本：1.8.0（Build 33）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
   `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和发布说明中的 SHA256。
-- 1.8.0（Build 32）的 IPA SHA256：`648922cccecf18669c502ad0ad7d824ba8429c0403a64a8584b141763211fe0b`。
+- 1.8.0（Build 33）的 IPA SHA256：待构建后填写。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
