@@ -280,21 +280,18 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （`related_name='images'`，级联删除）、`image`（ImageField，落盘
   `media/product_images/<产品ID>/<uuid>.<ext>`）、`sort`、`create_time`。
 - 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
-  `[{id, url, data_url, sort, create_time}]`，`url` 是 `/api/media/product_images/...`，由
+  `[{id, url, sort, create_time}]`，`url` 是 `/api/media/product_images/...`，由
   `api/core/views/media.py` 的 `serve_media` 提供（路由 `/api/media/<path>`，公开只读），
   不依赖 Nginx `/media/`；列表已 `prefetch_related('images')`，避免 N+1。
-  `data_url` 仅在 `?with_image_data=1` 或上传响应里生成（base64 data URL），Web 优先用它。
-  `serve_media` 和 `data_url` 读取时会把 HEIC/TIFF/BMP/ICO/AVIF 转成 JPEG/PNG（透明转 PNG），
+  `serve_media` 读取时会把 HEIC/TIFF/BMP/ICO/AVIF 转成 JPEG/PNG（透明转 PNG），
   历史 HEIC 图片无需重新上传即可显示。
 - 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_edit`），支持
   JPG/PNG/WEBP/GIF/BMP/TIFF/HEIC/AVIF（含 iPhone 的 HEIC），≤20MB；上传后用 Pillow 统一
   转成 JPEG/PNG（带透明通道转 PNG，最长边压到 2400），保证浏览器和手机缩略图能直接显示；
   `sort` 取当前最大值 +1。依赖 `Pillow 13 + pillow-heif + pillow-avif-plugin`。删除：
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
-- Web：产品管理编辑页 `ProductForm.vue` 用 `/product/<id>/?with_image_data=1` 拿 `data_url`，
-  列表弹窗 `ProductList.vue` 打开时也请求同一接口；图片 `src` 优先 `data_url`，其次
-  `mediaFallback()` 的 base64，最后才用 `mediaUrl()`。列表图片列只显示「查看」链接。
-  进入编辑页/打开弹窗/上传完成后会主动为每张图请求 `/api/media/...?format=json` 兜底。
+- Web：产品管理编辑页 `ProductForm.vue` 和列表弹窗 `ProductList.vue` 直接用
+  `utils/media.js` 的 `mediaUrl()` 显示 `/api/media/...`；列表图片列只显示「查看」链接。
 - iOS / Android：直接使用接口返回的 `/api/media/...` 地址，iOS `absoluteURL`、Android
   `serverUrl + url` 拼出完整地址；产品图片不再依赖 Nginx `/media/`。
 - iOS：产品编辑页和详情页都嵌入 `ProductImagesEditor`（详情页 `canEdit: module.canEdit`，

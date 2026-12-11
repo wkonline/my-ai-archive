@@ -507,7 +507,6 @@ class ProductImageTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         payload = response.json()
         self.assertTrue(payload['url'].startswith('/api/media/product_images/'))
-        self.assertTrue(payload['data_url'].startswith('data:image/jpeg;base64,'))
         saved = os.path.join(
             self.tmp_media, 'product_images', str(self.product.id),
             os.path.basename(payload['url']))
@@ -517,23 +516,9 @@ class ProductImageTests(TestCase):
         self.assertEqual(media.status_code, 200, media.content)
         self.assertEqual(media['Content-Type'], 'image/jpeg')
 
-        json_media = self.client.get(payload['url'], {'format': 'json'})
-        self.assertEqual(json_media.status_code, 200, json_media.content)
-        self.assertTrue(
-            json_media.json()['data_url'].startswith('data:image/jpeg;base64,'))
-
         detail = self.client.get(
             '/api/product/{}/'.format(self.product.id), **self.auth)
         self.assertEqual(detail.status_code, 200)
-        inline_detail = self.client.get(
-            '/api/product/{}/?with_image_data=1'.format(self.product.id), **self.auth)
-        self.assertEqual(inline_detail.status_code, 200)
-        self.assertTrue(
-            inline_detail.json()['images'][0]['data_url'].startswith('data:image/jpeg;base64,'))
-        listing = self.client.get('/api/product/?page_size=100', **self.auth)
-        self.assertEqual(listing.status_code, 200)
-        row = next(item for item in listing.json()['results'] if item['id'] == self.product.id)
-        self.assertIsNone(row['images'][0]['data_url'])
         images = detail.json()['images']
         self.assertEqual(len(images), 1)
         self.assertEqual(images[0]['id'], payload['id'])
@@ -575,7 +560,6 @@ class ProductImageTests(TestCase):
                 data={'file': self._image(fmt)}, **self.auth)
             self.assertEqual(response.status_code, 201, response.content)
             self.assertTrue(response.json()['url'].endswith('.jpg'))
-            self.assertTrue(response.json()['data_url'].startswith('data:image/jpeg;base64,'))
 
     def test_accepts_heic_and_avif(self):
         for fmt in ('HEIF', 'AVIF'):
@@ -584,7 +568,6 @@ class ProductImageTests(TestCase):
                 data={'file': self._image(fmt)}, **self.auth)
             self.assertEqual(response.status_code, 201, response.content)
             self.assertTrue(response.json()['url'].endswith('.jpg'))
-            self.assertTrue(response.json()['data_url'].startswith('data:image/jpeg;base64,'))
 
 
 class ReadOnlyModeTests(TestCase):

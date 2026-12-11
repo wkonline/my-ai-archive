@@ -1,4 +1,3 @@
-import base64
 import re
 
 from django.db.models import Sum
@@ -235,56 +234,16 @@ class ProductCategorySerializer(serializers.ModelSerializer):
 
 class ProductImageSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
-    data_url = serializers.SerializerMethodField()
 
     class Meta:
         model = models.ProductImage
-        fields = ['id', 'url', 'data_url', 'sort', 'create_time']
+        fields = ['id', 'url', 'sort', 'create_time']
 
     def get_url(self, obj):
         if not obj.image:
             return ''
         # 统一走 Django 媒体接口，避免前端/手机依赖 Nginx /media/ 配置
         return '/api/media/' + obj.image.name
-
-    def get_data_url(self, obj):
-        include = self.context.get('include_data')
-        request = self.context.get('request')
-        if request is not None and request.query_params.get('with_image_data') in ('1', 'true'):
-            include = True
-        if not include or not obj.image:
-            return None
-        try:
-            with obj.image.open('rb') as f:
-                raw = f.read()
-        except Exception:
-            return None
-        # 统一转成浏览器能显示的 JPEG/PNG，兼容 HEIC/TIFF/BMP/AVIF 等历史文件
-        try:
-            from PIL import Image, ImageOps
-            import io
-            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
-            out = io.BytesIO()
-            if img.mode in ('RGBA', 'LA', 'P'):
-                img.convert('RGBA').save(out, 'PNG', optimize=True)
-                raw, mime = out.getvalue(), 'image/png'
-            else:
-                img.convert('RGB').save(out, 'JPEG', quality=85, optimize=True)
-                raw, mime = out.getvalue(), 'image/jpeg'
-        except Exception:
-            name = (obj.image.name or '').lower()
-            if name.endswith('.png'):
-                mime = 'image/png'
-            elif name.endswith('.webp'):
-                mime = 'image/webp'
-            elif name.endswith('.gif'):
-                mime = 'image/gif'
-            elif name.endswith('.bmp'):
-                mime = 'image/bmp'
-            else:
-                mime = 'image/jpeg'
-        return 'data:{};base64,{}'.format(
-            mime, base64.b64encode(raw).decode('ascii'))
 
 
 class ProductSerializer(serializers.ModelSerializer):

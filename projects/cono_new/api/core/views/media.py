@@ -1,5 +1,4 @@
 """媒体文件视图：通过 Django 提供 media 文件。"""
-import base64
 import io
 import os
 
@@ -62,7 +61,7 @@ def _read_for_browser(path, ext):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def serve_media(request, path):
-    """提供媒体文件。支持 ?format=json 返回 base64 data URL。"""
+    """提供媒体文件；HEIC/TIFF/BMP 等读取时转成 JPEG/PNG。"""
     try:
         requested, _ = _resolve_path(path)
     except Http404:
@@ -72,13 +71,6 @@ def serve_media(request, path):
         return Response({'error': 'File not found'}, status=404)
 
     ext = os.path.splitext(requested)[1].lower()
-
-    # JSON 模式：返回 base64 data URL（用于前端直接渲染）
-    if request.GET.get('format') == 'json':
-        data, mime = _read_for_browser(requested, ext)
-        b64 = base64.b64encode(data).decode('ascii')
-        return Response({'data_url': f'data:{mime};base64,{b64}'})
-
     data, mime = _read_for_browser(requested, ext)
     response = HttpResponse(data, content_type=mime)
     response['Content-Length'] = len(data)

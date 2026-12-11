@@ -43,12 +43,11 @@
         <div class="image-list">
           <div v-for="img in images" :key="img.id" class="image-item">
             <el-image
-              :src="img.data_url || img.fallbackSrc || mediaUrl(img.url)"
-              :preview-src-list="images.map(i => i.data_url || i.fallbackSrc || mediaUrl(i.url))"
+              :src="mediaUrl(img.url)"
+              :preview-src-list="images.map(i => mediaUrl(i.url))"
               fit="cover"
               class="image-thumb"
               preview-teleported
-              @error="loadImageFallback(img)"
             />
             <el-button class="image-delete" type="danger" circle size="small" @click="handleDeleteImage(img)">
               <el-icon><Close /></el-icon>
@@ -85,7 +84,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Box, Picture, Plus, Close, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { mediaUrl, mediaFallback } from '../../utils/media'
+import { mediaUrl } from '../../utils/media'
 
 const route = useRoute()
 const router = useRouter()
@@ -105,27 +104,13 @@ const loadData = async () => {
   } catch {}
   if (!isEdit.value) return
   try {
-    const data = await request.get(`/product/${route.params.id}/?with_image_data=1`)
+    const data = await request.get(`/product/${route.params.id}/`)
     Object.assign(form, {
       id: data.id, productcategory: data.productcategory || null, model: data.model || '',
       warehouse: data.warehouse || null, description: data.description || '',
     })
     images.value = data.images || []
-    images.value.forEach(loadImageFallback)
   } catch {}
-}
-
-const loadImageFallback = async (img) => {
-  if (!img?.url || img.fallbackSrc || img.fallbackLoading) return
-  img.fallbackLoading = true
-  try {
-    const dataUrl = await mediaFallback(img.url)
-    if (dataUrl) img.fallbackSrc = dataUrl
-  } catch (e) {
-    // 保留占位，不打断页面
-  } finally {
-    img.fallbackLoading = false
-  }
 }
 
 const handleUploadImage = async (options) => {
@@ -141,7 +126,6 @@ const handleUploadImage = async (options) => {
     fd.append('file', file)
     const data = await request.post(`/product/${form.id}/images/`, fd, { timeout: 120000 })
     images.value.push(data)
-    loadImageFallback(data)
     options.onSuccess?.(data)
     ElMessage.success('图片已上传')
   } catch (e) {
