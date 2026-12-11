@@ -67,7 +67,7 @@
             </div>
           </el-upload>
         </div>
-        <div class="images-hint">支持 PNG / JPG / WEBP，单张不超过 20MB；手机浏览器可直接拍照上传。</div>
+        <div class="images-hint">支持 JPG / PNG / WEBP / GIF / BMP / TIFF / HEIC / AVIF，单张不超过 20MB；手机浏览器可直接拍照上传。</div>
       </div>
 
       <div class="footer-actions">

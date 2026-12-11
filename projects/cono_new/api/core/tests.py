@@ -539,6 +539,32 @@ class ProductImageTests(TestCase):
             data={'file': upload}, **self.auth)
         self.assertEqual(response.status_code, 400)
 
+    @staticmethod
+    def _image(fmt, mode='RGB'):
+        buf = BytesIO()
+        Image.new(mode, (8, 8), (20, 120, 220)).save(buf, fmt)
+        return SimpleUploadedFile(
+            'product.{}'.format(fmt.lower()),
+            buf.getvalue(),
+            content_type='image/{}'.format(fmt.lower()),
+        )
+
+    def test_accepts_common_image_formats(self):
+        for fmt in ('GIF', 'BMP', 'TIFF', 'WEBP'):
+            response = self.client.post(
+                '/api/product/{}/images/'.format(self.product.id),
+                data={'file': self._image(fmt)}, **self.auth)
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertTrue(response.json()['url'].endswith('.jpg'))
+
+    def test_accepts_heic_and_avif(self):
+        for fmt in ('HEIF', 'AVIF'):
+            response = self.client.post(
+                '/api/product/{}/images/'.format(self.product.id),
+                data={'file': self._image(fmt)}, **self.auth)
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertTrue(response.json()['url'].endswith('.jpg'))
+
 
 class ReadOnlyModeTests(TestCase):
     def setUp(self):

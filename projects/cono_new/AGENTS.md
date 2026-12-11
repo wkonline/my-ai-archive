@@ -277,8 +277,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
   `[{id, url, sort, create_time}]`，`url` 是 `/media/...` 相对地址；列表已
   `prefetch_related('images')`，避免 N+1。
-- 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_edit`），仅
-  PNG/JPG/WEBP、≤20MB，Pillow 校验后保存；`sort` 取当前最大值 +1。删除：
+- 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_edit`），支持
+  JPG/PNG/WEBP/GIF/BMP/TIFF/HEIC/AVIF（含 iPhone 的 HEIC），≤20MB；上传后用 Pillow 统一
+  转成 JPEG/PNG（带透明通道转 PNG，最长边压到 2400），保证浏览器和手机缩略图能直接显示；
+  `sort` 取当前最大值 +1。依赖 `Pillow 13 + pillow-heif + pillow-avif-plugin`。删除：
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
 - Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除（`FormData` 上传到同一接口），
   列表 `ProductList.vue` 显示首图缩略图并可预览；上传权限与编辑产品一致。

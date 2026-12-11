@@ -3,6 +3,7 @@ import datetime
 import uuid
 from io import BytesIO
 from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.db.models import Q, Sum, Count, Max
@@ -11,7 +12,18 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
-from PIL import Image
+from PIL import Image, ImageOps
+
+try:
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+try:
+    import pillow_avif  # noqa: F401
+except ImportError:
+    pass
+
 from api.core import models
 from api.core.serializers.common import (
     DepartmentSerializer, UserSerializer, CustomerSerializer,
@@ -22,6 +34,49 @@ from api.core.views.base import BaseModelViewSet
 from api.core.permissions import permission_catalog
 from cono.tools.auth_profile import canonical_menus, role_name_map
 from cono.tools.password import generate_password, hash_password
+
+
+SUPPORTED_PRODUCT_IMAGE_FORMATS = {
+    'jpeg', 'png', 'webp', 'gif', 'bmp', 'tiff', 'heif', 'heic', 'avif', 'ico',
+}
+PRODUCT_IMAGE_MAX_SIDE = 2400
+
+
+class UnsupportedImageFormat(Exception):
+    pass
+
+
+def _normalize_product_image(upload):
+    """Convert common image formats to browser-friendly JPEG/PNG."""
+    image = Image.open(upload)
+    image.verify()
+    upload.seek(0)
+    image = Image.open(upload)
+    fmt = (image.format or '').lower()
+    if fmt not in SUPPORTED_PRODUCT_IMAGE_FORMATS:
+        raise UnsupportedImageFormat(fmt)
+    image = ImageOps.exif_transpose(image)
+    image.load()
+    has_alpha = image.mode in ('RGBA', 'LA') or (
+        image.mode == 'P' and 'transparency' in image.info)
+    if has_alpha:
+        out = image.convert('RGBA')
+        ext, out_format, content_type = 'png', 'PNG', 'image/png'
+    else:
+        out = image.convert('RGB')
+        ext, out_format, content_type = 'jpg', 'JPEG', 'image/jpeg'
+    if max(out.size) > PRODUCT_IMAGE_MAX_SIDE:
+        out.thumbnail((PRODUCT_IMAGE_MAX_SIDE, PRODUCT_IMAGE_MAX_SIDE), Image.LANCZOS)
+    buf = BytesIO()
+    if out_format == 'JPEG':
+        out.save(buf, out_format, quality=90, optimize=True)
+    else:
+        out.save(buf, out_format, optimize=True)
+    return SimpleUploadedFile(
+        'product_{}.{}'.format(uuid.uuid4().hex[:12], ext),
+        buf.getvalue(),
+        content_type=content_type,
+    )
 
 
 class DepartmentViewSet(BaseModelViewSet):
@@ -384,20 +439,12 @@ class ProductViewSet(BaseModelViewSet):
         if upload.size > 20 * 1024 * 1024:
             return Response({'detail': '图片不能超过 20MB'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            image = Image.open(upload)
-            image.verify()
-            upload.seek(0)
-            image = Image.open(upload)
-            fmt = (image.format or '').lower()
-            image.load()
-            upload.seek(0)
+            upload = _normalize_product_image(upload)
+        except UnsupportedImageFormat:
+            return Response({'detail': '仅支持 JPG/PNG/WEBP/GIF/BMP/TIFF/HEIC/AVIF 图片'},
+                            status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             return Response({'detail': '文件不是有效图片'}, status=status.HTTP_400_BAD_REQUEST)
-        ext = {'png': 'png', 'jpeg': 'jpg', 'webp': 'webp'}.get(fmt)
-        if not ext:
-            return Response({'detail': '仅支持 PNG/JPG/WEBP 图片'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        upload.name = 'product_{}.{}'.format(uuid.uuid4().hex[:12], ext)
         last_sort = product.images.aggregate(value=Max('sort'))['value'] or 0
         item = models.ProductImage.objects.create(
             product=product, image=upload, sort=last_sort + 1)
