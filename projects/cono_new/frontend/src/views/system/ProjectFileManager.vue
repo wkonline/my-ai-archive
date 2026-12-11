@@ -17,7 +17,7 @@
           />
         </el-select>
         <el-button type="primary" :loading="scanning" @click="scan(false)">
-          <el-icon><Refresh /></el-icon>&nbsp;检测
+          <el-icon><Refresh /></el-icon>&nbsp;检测全部
         </el-button>
         <el-button :disabled="!currentFolder" @click="openFolderDialog()">
           <el-icon><Plus /></el-icon>&nbsp;新建文件夹
@@ -362,13 +362,12 @@ const fetchDocuments = async () => {
 }
 
 const scan = async (silent = false) => {
-  if (!contractId.value) return
   scanning.value = true
   try {
     const data = await request.post(
       '/project-document/scan/',
-      { contract: contractId.value },
-      { timeout: 120000, silent },
+      {},
+      { timeout: 600000, silent },
     )
     if (!silent) {
       const s = data.stats || {}
@@ -377,13 +376,14 @@ const scan = async (silent = false) => {
         return
       }
       const unmatched = data.unmatched || []
-      const msg = `检测完成：目录 ${s.folders || 0}，文件 ${s.documents || 0}，缺失 ${s.missing || 0}`
+      const msg = `检测完成：目录 ${s.folders || 0}，文件 ${s.documents || 0}，更新 ${s.updated || 0}，缺失 ${s.missing || 0}`
       if (unmatched.length) {
         ElMessage.warning(`${msg}；未匹配目录 ${unmatched.length} 个`)
       } else {
         ElMessage.success(msg)
       }
     }
+    if (contractId.value) await refreshTree()
   } catch (e) {
     if (!silent) ElMessage.error(e?.response?.data?.detail || '检测失败')
   } finally {
@@ -397,7 +397,6 @@ const loadContract = async () => {
   currentNode.value = null
   tree.value = []
   treeKey.value++
-  await scan(true)
   const root = await fetchRootWithChildren()
   if (root) {
     tree.value = [root]

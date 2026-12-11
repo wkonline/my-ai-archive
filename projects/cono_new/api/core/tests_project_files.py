@@ -87,6 +87,7 @@ class ProjectFileTests(TestCase):
             f.write(b'%PDF-1.4 external')
         stats, unmatched = scan_project_files(self.contract)
         self.assertEqual(stats['documents'], 1)
+        self.assertEqual(stats['updated'], 1)
         doc = models.ProjectDocument.objects.get(filename='外部上传.pdf')
         self.assertEqual(doc.source, 'scan')
         self.assertEqual(doc.contract_id, self.contract.id)

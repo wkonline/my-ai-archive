@@ -160,8 +160,8 @@ def _upsert_folder(rel_dir, contract, user=None):
 def scan_project_files(contract=None):
     """扫描共享目录，更新目录/文件索引；返回统计和未匹配目录。"""
     base = safe_join('')
-    stats = {'folders': 0, 'documents': 0, 'missing': 0, 'unmatched': 0,
-             'root_exists': os.path.isdir(base)}
+    stats = {'folders': 0, 'documents': 0, 'updated': 0, 'missing': 0,
+             'unmatched': 0, 'root_exists': os.path.isdir(base)}
     unmatched = []
     if not stats['root_exists']:
         logger.warning('共享目录不存在：%s', base)
@@ -192,6 +192,7 @@ def scan_project_files(contract=None):
                 continue
             rel_file = '{}/{}'.format(rel_dir, filename)
             seen_docs.add(rel_file)
+            stats['documents'] += 1
             size = os.path.getsize(abs_file)
             mtime = _mtime(abs_file)
             doc = models.ProjectDocument.objects.filter(
@@ -214,7 +215,7 @@ def scan_project_files(contract=None):
                 defaults['source'] = 'scan'
             models.ProjectDocument.objects.update_or_create(
                 relative_path=rel_file, defaults=defaults)
-            stats['documents'] += 1
+            stats['updated'] += 1
 
     qs = models.ProjectDocument.objects.filter(is_delete=False, missing=False)
     if contract is not None:
