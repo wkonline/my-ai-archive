@@ -93,7 +93,7 @@
             <div class="file-header">
               <el-breadcrumb separator="/">
                 <el-breadcrumb-item v-for="item in breadcrumb" :key="item.path">
-                  <a class="crumb" @click="onBreadcrumbClick(item.path)">{{ item.name }}</a>
+                  <a class="crumb" :title="item.path" @click="onBreadcrumbClick(item.path)">{{ item.name }}</a>
                 </el-breadcrumb-item>
               </el-breadcrumb>
               <span class="spacer"></span>
@@ -110,20 +110,6 @@
               </el-upload>
             </div>
           </template>
-
-          <div v-if="currentSubfolders.length" class="subfolder-list">
-            <div
-              v-for="folder in currentSubfolders"
-              :key="folder.relative_path"
-              class="subfolder-item"
-              @click="enterFolder(folder)"
-              @contextmenu.prevent.stop="openContextMenu($event, 'folder', folder)"
-            >
-              <el-icon><Folder /></el-icon>
-              <span class="subfolder-name">{{ folder.name }}</span>
-              <span v-if="folder.file_count" class="subfolder-count">{{ folder.file_count }}</span>
-            </div>
-          </div>
 
           <div
             v-if="currentSubfolders.length || documents.length"
@@ -295,7 +281,8 @@ const breadcrumb = computed(() => {
     path = path ? `${path}/${part}` : part
     items.push({ name: part, path })
   }
-  return items
+  if (items.length <= 3) return items
+  return [{ name: '…', path: items[items.length - 3].path }, ...items.slice(-2)]
 })
 
 const fetchContracts = async () => {
@@ -806,6 +793,23 @@ onBeforeUnmount(() => {
 .tree-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-count { margin-left: 6px; font-size: 12px; color: var(--text-muted, #909399); }
 .file-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.file-header :deep(.el-breadcrumb) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.crumb {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: pointer;
+  color: var(--el-color-primary);
+}
 .file-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -827,7 +831,6 @@ onBeforeUnmount(() => {
 .grid-icon { flex: none; font-size: 18px; }
 .folder-icon { color: #f5c542; }
 .grid-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crumb { cursor: pointer; color: var(--el-color-primary); }
 .ctx-menu {
   position: fixed;
   z-index: 3000;
