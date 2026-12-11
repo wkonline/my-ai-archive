@@ -91,6 +91,16 @@
         >
           <template #header>
             <div class="file-header">
+              <el-button
+                class="up-btn"
+                text
+                size="small"
+                :disabled="!parentFolder"
+                title="上一层"
+                @click="goUp"
+              >
+                <el-icon><ArrowLeft /></el-icon>
+              </el-button>
               <el-breadcrumb separator="/">
                 <el-breadcrumb-item v-for="item in breadcrumb" :key="item.path">
                   <a class="crumb" :title="item.path" @click="onBreadcrumbClick(item.path)">{{ item.name }}</a>
@@ -98,16 +108,6 @@
               </el-breadcrumb>
               <span class="spacer"></span>
               <el-checkbox v-model="overwrite">覆盖同名文件</el-checkbox>
-              <el-upload
-                :show-file-list="false"
-                :http-request="handleUpload"
-                :multiple="true"
-                :disabled="uploading || !currentFolder"
-              >
-                <el-button type="primary" :loading="uploading">
-                  <el-icon><Upload /></el-icon>&nbsp;上传到当前文件夹
-                </el-button>
-              </el-upload>
             </div>
           </template>
 
@@ -243,7 +243,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Folder, FolderOpened, Document, Upload, Plus, Search, Refresh,
-  Download, Edit, Delete, Picture, VideoCamera, Headset, Files, Grid,
+  Download, Edit, Delete, Picture, VideoCamera, Headset, Files, Grid, ArrowLeft,
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -282,7 +282,7 @@ const breadcrumb = computed(() => {
     items.push({ name: part, path })
   }
   if (items.length <= 3) return items
-  return [{ name: '…', path: items[items.length - 3].path }, ...items.slice(-2)]
+  return [items[0], { name: '…', path: items[items.length - 3].path }, ...items.slice(-2)]
 })
 
 const fetchContracts = async () => {
@@ -327,6 +327,26 @@ const enterFolder = (folder) => {
     }
     treeRef.value?.setCurrentKey(folder.relative_path)
   })
+}
+
+const rootPath = computed(() => tree.value[0]?.relative_path || '')
+
+const parentFolder = computed(() => {
+  if (!currentFolder.value || currentFolder.value === rootPath.value) return ''
+  const parts = currentFolder.value.split('/').filter(Boolean)
+  return parts.length > 1 ? parts.slice(0, -1).join('/') : ''
+})
+
+const goUp = () => {
+  if (!parentFolder.value) return
+  const folder = findFolder(tree.value, parentFolder.value)
+  if (folder) {
+    enterFolder(folder)
+    return
+  }
+  currentNode.value = null
+  currentFolder.value = parentFolder.value
+  fetchDocuments()
 }
 
 const refreshTree = async () => {
@@ -523,24 +543,6 @@ const uploadOne = async (file, folder) => {
   fd.append('folder', folder)
   if (overwrite.value) fd.append('overwrite', '1')
   await request.post('/project-document/upload/', fd, { timeout: 120000 })
-}
-
-const handleUpload = async ({ file }) => {
-  if (!requirePerm('project_file_upload', '上传文件')) return
-  if (!contractId.value || !currentFolder.value) {
-    ElMessage.warning('请先选择合同和文件夹')
-    return
-  }
-  uploading.value = true
-  try {
-    await uploadOne(file, currentFolder.value)
-    ElMessage.success(`上传成功：${file.name}`)
-    await refreshTree()
-  } catch (e) {
-    ElMessage.error(e?.response?.data?.detail || '上传失败')
-  } finally {
-    uploading.value = false
-  }
 }
 
 const pickFiles = (folder) => {
@@ -800,9 +802,10 @@ onBeforeUnmount(() => {
   font-size: 13px;
   white-space: nowrap;
 }
+.up-btn { padding: 2px 4px; }
 .crumb {
   display: inline-block;
-  max-width: 200px;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -810,6 +813,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   color: var(--el-color-primary);
 }
+.file-header :deep(.el-breadcrumb__item:last-child .crumb) { max-width: 260px; }
 .file-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
