@@ -68,7 +68,6 @@
             :expand-on-click-node="true"
             highlight-current
             @node-click="onFolderClick"
-            @node-expand="onNodeExpand"
           >
             <template #default="{ data }">
               <span
@@ -439,11 +438,14 @@ const loadContract = async () => {
 
 const onContractChange = () => loadContract()
 
-const onFolderClick = (node) => enterFolder(node.data)
-
-const onNodeExpand = (node) => enterFolder(node.data)
+const onFolderClick = (data) => enterFolder(data)
 
 const onBreadcrumbClick = (path) => {
+  const folder = findFolder(tree.value, path)
+  if (folder) {
+    enterFolder(folder)
+    return
+  }
   currentNode.value = null
   currentFolder.value = path
   fetchDocuments()
