@@ -259,17 +259,30 @@ class ProductImageSerializer(serializers.ModelSerializer):
                 raw = f.read()
         except Exception:
             return None
-        name = (obj.image.name or '').lower()
-        if name.endswith('.png'):
-            mime = 'image/png'
-        elif name.endswith('.webp'):
-            mime = 'image/webp'
-        elif name.endswith('.gif'):
-            mime = 'image/gif'
-        elif name.endswith('.bmp'):
-            mime = 'image/bmp'
-        else:
-            mime = 'image/jpeg'
+        # 统一转成浏览器能显示的 JPEG/PNG，兼容 HEIC/TIFF/BMP/AVIF 等历史文件
+        try:
+            from PIL import Image, ImageOps
+            import io
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
+            out = io.BytesIO()
+            if img.mode in ('RGBA', 'LA', 'P'):
+                img.convert('RGBA').save(out, 'PNG', optimize=True)
+                raw, mime = out.getvalue(), 'image/png'
+            else:
+                img.convert('RGB').save(out, 'JPEG', quality=85, optimize=True)
+                raw, mime = out.getvalue(), 'image/jpeg'
+        except Exception:
+            name = (obj.image.name or '').lower()
+            if name.endswith('.png'):
+                mime = 'image/png'
+            elif name.endswith('.webp'):
+                mime = 'image/webp'
+            elif name.endswith('.gif'):
+                mime = 'image/gif'
+            elif name.endswith('.bmp'):
+                mime = 'image/bmp'
+            else:
+                mime = 'image/jpeg'
         return 'data:{};base64,{}'.format(
             mime, base64.b64encode(raw).decode('ascii'))
 
