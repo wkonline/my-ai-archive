@@ -259,7 +259,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `file_count` 统计整个子树）；默认折叠，点击有子目录的节点展开并同步右侧内容。
 - 右侧内容：当前目录的子文件夹和文件以图标网格列出（类似 File Station），
   文件夹在前、文件在后；点击文件夹进入，单击文件选中、双击下载，右键菜单操作。
-  顶部有“上一层”按钮和压缩面包屑（保留路径开头和结尾），上传通过右键菜单。
+  顶部有“上一层”按钮和压缩面包屑（单行显示，保留路径开头和结尾），上传通过右键菜单。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。

@@ -798,8 +798,18 @@ onBeforeUnmount(() => {
 .file-header :deep(.el-breadcrumb) {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   overflow: hidden;
   font-size: 13px;
+  white-space: nowrap;
+}
+.file-header :deep(.el-breadcrumb::before),
+.file-header :deep(.el-breadcrumb::after) { display: none; }
+.file-header :deep(.el-breadcrumb__item) {
+  float: none;
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 .up-btn { padding: 2px 4px; }
