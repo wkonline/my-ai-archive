@@ -59,14 +59,16 @@
             <span class="card-title"><el-icon><FolderOpened /></el-icon> 目录</span>
           </template>
           <el-tree
+            ref="treeRef"
             v-if="tree.length"
             :key="treeKey"
             :data="tree"
             node-key="relative_path"
             :props="{ label: 'name', children: 'children' }"
-            default-expand-all
+            :expand-on-click-node="true"
             highlight-current
             @node-click="onFolderClick"
+            @node-expand="onNodeExpand"
           >
             <template #default="{ data }">
               <span
@@ -260,7 +262,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Folder, FolderOpened, Document, Upload, Plus, Search, Refresh,
@@ -273,6 +275,7 @@ const contracts = ref([])
 const contractId = ref(null)
 const tree = ref([])
 const treeKey = ref(0)
+const treeRef = ref(null)
 const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
@@ -332,8 +335,19 @@ const currentSubfolders = computed(
 
 const enterFolder = (folder) => {
   currentNode.value = folder
+  if (currentFolder.value === folder.relative_path) return
   currentFolder.value = folder.relative_path
   fetchDocuments()
+  nextTick(() => {
+    const node = treeRef.value?.getNode(folder.relative_path)
+    if (!node) return
+    let parent = node.parent
+    while (parent) {
+      parent.expand()
+      parent = parent.parent
+    }
+    treeRef.value?.setCurrentKey(folder.relative_path)
+  })
 }
 
 const refreshTree = async () => {
@@ -417,6 +431,8 @@ const loadContract = async () => {
 const onContractChange = () => loadContract()
 
 const onFolderClick = (node) => enterFolder(node.data)
+
+const onNodeExpand = (node) => enterFolder(node.data)
 
 const onBreadcrumbClick = (path) => {
   currentNode.value = null

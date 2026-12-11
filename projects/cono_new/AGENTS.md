@@ -256,9 +256,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 合同下拉 `/api/project-folder/contracts/` 只返回有未删除生产计划（`plans__is_delete=False`）的合同，
   按 `order_number` 倒序。
 - 目录树一次性加载当前合同全部层级（`/project-folder/tree/`，`folder_tree` 返回整棵树，
-  `file_count` 统计整个子树），不再按需加载两级。
-- 右侧内容：当前目录的子文件夹以卡片列出（点击进入），下方只显示当前目录的直接文件；
-  不在右侧平铺整个合同的全部文件。
+  `file_count` 统计整个子树）；默认折叠，点击有子目录的节点展开并同步右侧内容。
+- 右侧内容：当前目录的子文件夹以卡片列出（点击进入，同时展开/选中左侧对应节点），
+  下方只显示当前目录的直接文件；不在右侧平铺整个合同的全部文件。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
