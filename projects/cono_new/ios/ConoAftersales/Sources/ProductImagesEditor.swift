@@ -3,6 +3,7 @@ import UIKit
 
 struct ProductImagesEditor: View {
     let productID: String
+    var canEdit: Bool = true
 
     @State private var images: [ProductImageItem] = []
     @State private var isLoading = false
@@ -11,6 +12,7 @@ struct ProductImagesEditor: View {
     @State private var showSourceDialog = false
     @State private var photoSource: PhotoSource?
     @State private var pendingDelete: ProductImageItem?
+    @State private var preview: PreviewSelection?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -22,33 +24,35 @@ struct ProductImagesEditor: View {
                         .foregroundColor(.secondary)
                 }
             } else if images.isEmpty {
-                Text("还没有产品图片，点下方按钮添加")
+                Text(canEdit ? "还没有产品图片，点下方按钮添加" : "还没有产品图片")
                     .font(.caption)
                     .foregroundColor(.secondary)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(images) { item in
-                            imageCell(item)
+                        ForEach(Array(images.enumerated()), id: \.element.id) { index, item in
+                            imageCell(item, index: index)
                         }
                     }
                     .padding(.vertical, 2)
                 }
             }
 
-            Button {
-                showSourceDialog = true
-            } label: {
-                if isUploading {
-                    HStack(spacing: 6) {
-                        ProgressView()
-                        Text("上传中…")
+            if canEdit {
+                Button {
+                    showSourceDialog = true
+                } label: {
+                    if isUploading {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                            Text("上传中…")
+                        }
+                    } else {
+                        Label("添加图片", systemImage: "plus.circle.fill")
                     }
-                } else {
-                    Label("添加图片", systemImage: "plus.circle.fill")
                 }
+                .disabled(isUploading)
             }
-            .disabled(isUploading)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -57,6 +61,9 @@ struct ProductImagesEditor: View {
             }
         }
         .task { await load() }
+        .fullScreenCover(item: $preview) { selection in
+            ProductImagePreview(images: images, initialIndex: selection.id)
+        }
         .confirmationDialog("添加产品图片", isPresented: $showSourceDialog, titleVisibility: .visible) {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button("拍照") { photoSource = .camera }
@@ -93,27 +100,34 @@ struct ProductImagesEditor: View {
         }
     }
 
-    private func imageCell(_ item: ProductImageItem) -> some View {
+    private func imageCell(_ item: ProductImageItem, index: Int) -> some View {
         ZStack(alignment: .topTrailing) {
-            AsyncImage(url: APIClient.shared.absoluteURL(item.url)) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                } else {
-                    Color(.secondarySystemBackground)
-                }
-            }
-            .frame(width: 92, height: 92)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-
             Button {
-                pendingDelete = item
+                preview = PreviewSelection(id: index)
             } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(.white)
-                    .background(Circle().fill(Color.black.opacity(0.45)))
+                AsyncImage(url: APIClient.shared.absoluteURL(item.url)) { phase in
+                    if case .success(let image) = phase {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Color(.secondarySystemBackground)
+                    }
+                }
+                .frame(width: 92, height: 92)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .offset(x: 6, y: -6)
+            .buttonStyle(.plain)
+
+            if canEdit {
+                Button {
+                    pendingDelete = item
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundColor(.white)
+                        .background(Circle().fill(Color.black.opacity(0.45)))
+                }
+                .offset(x: 6, y: -6)
+            }
         }
     }
 
@@ -167,6 +181,56 @@ struct ProductImagesEditor: View {
         } catch APIError.cancelled {
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct PreviewSelection: Identifiable {
+    let id: Int
+}
+
+private struct ProductImagePreview: View {
+    let images: [ProductImageItem]
+    @State private var index: Int
+    @Environment(\.dismiss) private var dismiss
+
+    init(images: [ProductImageItem], initialIndex: Int) {
+        self.images = images
+        _index = State(initialValue: max(0, min(initialIndex, images.count - 1)))
+    }
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+
+            TabView(selection: $index) {
+                ForEach(Array(images.enumerated()), id: \.element.id) { i, item in
+                    AsyncImage(url: APIClient.shared.absoluteURL(item.url)) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFit()
+                        case .failure:
+                            Image(systemName: "photo")
+                                .font(.system(size: 40))
+                                .foregroundColor(.white.opacity(0.5))
+                        default:
+                            ProgressView().tint(.white)
+                        }
+                    }
+                    .tag(i)
+                    .padding()
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 28))
+                    .foregroundColor(.white.opacity(0.9))
+                    .padding()
+            }
         }
     }
 }

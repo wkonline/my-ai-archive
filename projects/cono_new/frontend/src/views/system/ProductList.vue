@@ -50,16 +50,19 @@
         <el-table-column prop="model" label="产品型号" min-width="130" show-overflow-tooltip />
         <el-table-column prop="warehouse_name" label="仓库" min-width="110" />
         <el-table-column prop="description" label="产品描述" min-width="180" show-overflow-tooltip />
-        <el-table-column label="图片" width="84" align="center">
+        <el-table-column label="图片" width="110" align="center">
           <template #default="{ row }">
-            <el-image
-              v-if="row.images && row.images.length"
-              :src="row.images[0].url"
-              :preview-src-list="row.images.map(i => i.url)"
-              fit="cover"
-              class="list-thumb"
-              preview-teleported
-            />
+            <div v-if="row.images && row.images.length" class="list-image-cell">
+              <el-image
+                :src="mediaUrl(row.images[0].url)"
+                fit="cover"
+                class="list-thumb"
+                @click="openImages(row)"
+              />
+              <el-button link type="primary" size="small" class="list-image-link" @click="openImages(row)">
+                查看<template v-if="row.images.length > 1"> ({{ row.images.length }})</template>
+              </el-button>
+            </div>
             <span v-else class="list-thumb-empty">—</span>
           </template>
         </el-table-column>
@@ -73,16 +76,43 @@
         <el-pagination v-model:current-page="page" :page-size="page_size" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
       </div>
     </el-card>
+
+    <el-dialog v-model="imageDialogVisible" :title="imageDialogTitle" width="760px" destroy-on-close class="image-dialog">
+      <div v-if="imageDialogImages.length" class="image-viewer">
+        <el-button class="viewer-arrow" :disabled="imageIndex <= 0" circle @click="prevImage">
+          <el-icon><ArrowLeft /></el-icon>
+        </el-button>
+        <div class="viewer-main">
+          <el-image :src="mediaUrl(imageDialogImages[imageIndex].url)" fit="contain" class="viewer-image" />
+          <div class="viewer-count">{{ imageIndex + 1 }} / {{ imageDialogImages.length }}</div>
+        </div>
+        <el-button class="viewer-arrow" :disabled="imageIndex >= imageDialogImages.length - 1" circle @click="nextImage">
+          <el-icon><ArrowRight /></el-icon>
+        </el-button>
+      </div>
+      <div class="viewer-thumbs">
+        <el-image
+          v-for="(img, i) in imageDialogImages"
+          :key="img.id"
+          :src="mediaUrl(img.url)"
+          fit="cover"
+          class="viewer-thumb"
+          :class="{ active: i === imageIndex }"
+          @click="imageIndex = i"
+        />
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search, List, Edit, Delete, Refresh } from '@element-plus/icons-vue'
+import { Plus, Search, List, Edit, Delete, Refresh, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { requirePerm } from '../../utils/perm'
+import { mediaUrl } from '../../utils/media'
 
 const router = useRouter()
 const settingStore = useSystemSettingStore()
@@ -97,6 +127,10 @@ const filterWarehouse = ref(null)
 const categories = ref([])
 const warehouses = ref([])
 const stats = ref({})
+const imageDialogVisible = ref(false)
+const imageDialogImages = ref([])
+const imageDialogTitle = ref('')
+const imageIndex = ref(0)
 const fetchList = async () => {
   loading.value = true
   try {
@@ -135,6 +169,18 @@ const resetFilter = () => {
   filterWarehouse.value = null
   onSearch()
 }
+const openImages = (row) => {
+  const images = row.images || []
+  if (!images.length) return
+  imageDialogImages.value = images
+  imageIndex.value = 0
+  imageDialogTitle.value = `${row.model || '产品'} 图片`
+  imageDialogVisible.value = true
+}
+const prevImage = () => { if (imageIndex.value > 0) imageIndex.value-- }
+const nextImage = () => {
+  if (imageIndex.value < imageDialogImages.value.length - 1) imageIndex.value++
+}
 const openAdd = () => { if (!requirePerm(['product_add'], '新增产品')) return; router.push('/product/new') }
 const openEdit = (row) => { if (!requirePerm(['product_edit'], '编辑产品')) return; router.push(`/product/edit/${row.id}`) }
 const handleDelete = async (row) => {
@@ -163,6 +209,17 @@ onMounted(() => { fetchList(); fetchStats(); fetchOptions() })
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
-.list-thumb { width: 40px; height: 40px; border-radius: 6px; border: 1px solid #e4e7ed; }
+.list-image-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.list-thumb { width: 44px; height: 44px; border-radius: 6px; border: 1px solid #e4e7ed; cursor: pointer; }
+.list-image-link { padding: 0; font-size: 12px; line-height: 1.2; }
 .list-thumb-empty { color: #c0c4cc; }
+.image-viewer { display: flex; align-items: center; gap: 12px; }
+.viewer-arrow { flex: 0 0 auto; }
+.viewer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.viewer-image { width: 100%; height: 60vh; max-height: 520px; background: #f5f7fa; border-radius: 8px; }
+.viewer-count { font-size: 12px; color: #909399; }
+.viewer-thumbs { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.viewer-thumb { width: 56px; height: 56px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
+.viewer-thumb.active { border-color: #0078e0; }
+:global(.image-dialog) { max-width: 94vw; }
 </style>

@@ -282,11 +282,11 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   转成 JPEG/PNG（带透明通道转 PNG，最长边压到 2400），保证浏览器和手机缩略图能直接显示；
   `sort` 取当前最大值 +1。依赖 `Pillow 13 + pillow-heif + pillow-avif-plugin`。删除：
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
-- Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除（`FormData` 上传到同一接口），
-  列表 `ProductList.vue` 显示首图缩略图并可预览；上传权限与编辑产品一致。
-- iOS：产品编辑页 `AdminFormView` 的「产品图片」区（`ProductImagesEditor.swift`），支持拍照
-  （`CameraPicker.swift`，`Info.plist` 已加 `NSCameraUsageDescription`）或相册
-  （`PhotoPicker`），上传前缩放到最长边 1600、JPEG 0.82；产品详情页 `AdminListView` 显示缩略图。
+- Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除，缩略图统一用 `utils/media.js` 的
+  `mediaUrl()`（把 API 返回的绝对/相对地址都归一到当前站点 `/media/`）；列表 `ProductList.vue`
+  图片列只显示首图 + 「查看」链接，弹窗内用左右按钮/缩略图切换多张图片。
+- iOS：产品编辑页和详情页都嵌入 `ProductImagesEditor`（详情页 `canEdit: module.canEdit`，
+  上传按钮在「删除这条记录」上方）；点击缩略图全屏预览，`TabView` 左右滑动多张。
   上传用 `Task.detached { @MainActor in ... }`，避免关闭相册/相机 sheet 时任务被取消；
   `APIError.cancelled` 单独映射，不再把取消显示成「网络连接失败」。
 - Android：产品编辑页 `ModuleFormScreen` 的「产品图片」区，拍照走
@@ -494,9 +494,9 @@ def warehouse_delete(request):
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.8.0（Build 33）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
+- 版本：1.8.0（Build 34）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
   `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和发布说明中的 SHA256。
-- 1.8.0（Build 33）的 IPA SHA256：`c44698ad8ad45cbea1234c2edcc739e49c31986e629c1c15dea242a1ddb5eb07`。
+- 1.8.0（Build 34）的 IPA SHA256：待构建后填写。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为

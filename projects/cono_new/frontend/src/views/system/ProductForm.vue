@@ -43,8 +43,8 @@
         <div class="image-list">
           <div v-for="img in images" :key="img.id" class="image-item">
             <el-image
-              :src="img.url"
-              :preview-src-list="images.map(i => i.url)"
+              :src="mediaUrl(img.url)"
+              :preview-src-list="images.map(i => mediaUrl(i.url))"
               fit="cover"
               class="image-thumb"
               preview-teleported
@@ -84,6 +84,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Box, Picture, Plus, Close, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { mediaUrl } from '../../utils/media'
 
 const route = useRoute()
 const router = useRouter()

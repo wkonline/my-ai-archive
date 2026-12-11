@@ -270,25 +270,9 @@ struct AdminRecordDetailView: View {
                 }
             }
 
-            if module == .product,
-               let rawImages = record.values["images"] as? [[String: Any]],
-               !rawImages.isEmpty {
+            if module == .product, let productID = record.apiID {
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(rawImages.compactMap { ProductImageItem(dict: $0) }) { item in
-                                AsyncImage(url: APIClient.shared.absoluteURL(item.url)) { phase in
-                                    if case .success(let image) = phase {
-                                        image.resizable().scaledToFill()
-                                    } else {
-                                        Color(.secondarySystemBackground)
-                                    }
-                                }
-                                .frame(width: 96, height: 96)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            }
-                        }
-                    }
+                    ProductImagesEditor(productID: productID, canEdit: module.canEdit)
                 } header: {
                     Text("产品图片")
                 }
