@@ -243,7 +243,7 @@ menu() {
                 echo ""
                 ;;
             *)
-                echo "无效选择：$choice（请输入 0-6）" >&2
+                echo "无效选择：${choice}（请输入 0-6）" >&2
                 echo ""
                 ;;
         esac

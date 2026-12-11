@@ -273,12 +273,12 @@ sync_new() {
       local vol_opts
       vol_opts=$(dkr "volume inspect -f '{{ index .Options \"o\" }}' cono_project_tracking" 2>/dev/null || true)
       if [ -n "$vol_opts" ] && ! printf '%s' "$vol_opts" | grep -q "addr=$nfs_addr"; then
-        echo "    现有 NFS 卷地址不是 $nfs_addr，重建 ..."
+        echo "    现有 NFS 卷地址不是 ${nfs_addr}，重建 ..."
         dkr "volume rm cono_project_tracking >/dev/null 2>&1 || true"
       fi
     fi
     if ! dkr "volume inspect cono_project_tracking >/dev/null 2>&1"; then
-      echo "    创建 NFS 卷 cono_project_tracking（addr=$nfs_addr）..."
+      echo "    创建 NFS 卷 cono_project_tracking（addr=${nfs_addr}）..."
       dkr "volume create --driver local \
           -o type=nfs \
           -o o=addr=$nfs_addr,rw,nfsvers=4 \
@@ -294,7 +294,7 @@ sync_new() {
       if [ "$created_volume" = 1 ]; then
         dkr "volume rm cono_project_tracking >/dev/null 2>&1 || true"
       fi
-      die "NFS 卷挂载/写入失败（addr=$nfs_addr）：连接被拒绝通常是 NFS 服务未启用或未监听该地址。请确认 DSM 已启用 NFS，且 CompanyFiles 的 NFS 权限包含 $nfs_addr，读写、Squash 无映射；如果卷是之前用 127.0.0.1 建的，先 sudo docker volume rm cono_project_tracking 再重试"
+      die "NFS 卷挂载/写入失败（addr=${nfs_addr}）：连接被拒绝通常是 NFS 服务未启用或未监听该地址。请确认 DSM 已启用 NFS，且 CompanyFiles 的 NFS 权限包含 ${nfs_addr}，读写、Squash 无映射；如果卷是之前用 127.0.0.1 建的，先 sudo docker volume rm cono_project_tracking 再重试"
     fi
     tracking_mount="cono_project_tracking:/app/media/project_tracking"
   fi
