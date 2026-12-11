@@ -5,6 +5,7 @@ from api.core.views.auth import (
 )
 from api.core.views.captcha_view import CreateCaptchaView
 from api.core.views.home import HomeView
+from api.core.views.media import serve_media
 from api.core.views.basic import (
     DepartmentViewSet, UserViewSet, CustomerViewSet,
     WarehouseViewSet, ProductCategoryViewSet, ProductViewSet,
@@ -66,6 +67,7 @@ urlpatterns = [
     path('auth/change-password/', ChangePasswordView.as_view(), name='api_change_password'),
     path('site-title/', SiteTitleView.as_view(), name='api_site_title'),
     path('home/', HomeView.as_view(), name='api_home'),
+    path('media/<path:path>', serve_media, name='serve_media'),
     path('backup/list/', views.backup_list, name='backup_list'),
     path('backup/create/', views.backup_create, name='backup_create'),
     path('backup/restore/', views.backup_restore, name='backup_restore'),

@@ -506,11 +506,15 @@ class ProductImageTests(TestCase):
             data={'file': self._png()}, **self.auth)
         self.assertEqual(response.status_code, 201, response.content)
         payload = response.json()
-        self.assertTrue(payload['url'].startswith('/media/product_images/'))
+        self.assertTrue(payload['url'].startswith('/api/media/product_images/'))
         saved = os.path.join(
             self.tmp_media, 'product_images', str(self.product.id),
             os.path.basename(payload['url']))
         self.assertTrue(os.path.isfile(saved))
+
+        media = self.client.get(payload['url'])
+        self.assertEqual(media.status_code, 200, media.content)
+        self.assertEqual(media['Content-Type'], 'image/jpeg')
 
         detail = self.client.get(
             '/api/product/{}/'.format(self.product.id), **self.auth)

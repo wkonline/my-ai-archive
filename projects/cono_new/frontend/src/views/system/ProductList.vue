@@ -50,19 +50,18 @@
         <el-table-column prop="model" label="产品型号" min-width="130" show-overflow-tooltip />
         <el-table-column prop="warehouse_name" label="仓库" min-width="110" />
         <el-table-column prop="description" label="产品描述" min-width="180" show-overflow-tooltip />
-        <el-table-column label="图片" width="110" align="center">
+        <el-table-column label="图片" width="96" align="center">
           <template #default="{ row }">
-            <div v-if="row.images && row.images.length" class="list-image-cell">
-              <el-image
-                :src="mediaUrl(row.images[0].url)"
-                fit="cover"
-                class="list-thumb"
-                @click="openImages(row)"
-              />
-              <el-button link type="primary" size="small" class="list-image-link" @click="openImages(row)">
-                查看<template v-if="row.images.length > 1"> ({{ row.images.length }})</template>
-              </el-button>
-            </div>
+            <el-button
+              v-if="row.images && row.images.length"
+              link
+              type="primary"
+              size="small"
+              class="list-image-link"
+              @click="openImages(row)"
+            >
+              查看<template v-if="row.images.length > 1"> ({{ row.images.length }})</template>
+            </el-button>
             <span v-else class="list-thumb-empty">—</span>
           </template>
         </el-table-column>
@@ -209,8 +208,6 @@ onMounted(() => { fetchList(); fetchStats(); fetchOptions() })
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
-.list-image-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.list-thumb { width: 44px; height: 44px; border-radius: 6px; border: 1px solid #e4e7ed; cursor: pointer; }
 .list-image-link { padding: 0; font-size: 12px; line-height: 1.2; }
 .list-thumb-empty { color: #c0c4cc; }
 .image-viewer { display: flex; align-items: center; gap: 12px; }

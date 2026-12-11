@@ -240,7 +240,10 @@ class ProductImageSerializer(serializers.ModelSerializer):
         fields = ['id', 'url', 'sort', 'create_time']
 
     def get_url(self, obj):
-        return obj.image.url if obj.image else ''
+        if not obj.image:
+            return ''
+        # 统一走 Django 媒体接口，避免前端/手机依赖 Nginx /media/ 配置
+        return '/api/media/' + obj.image.name
 
 
 class ProductSerializer(serializers.ModelSerializer):
