@@ -253,6 +253,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   合同号取 `Contract.contract_number`，序号取 `Contract.order_number`，年度取 `Contract.date.year`。
 - 生产计划新增（`PlanViewSet.perform_create`）时，`transaction.on_commit` 调
   `ensure_contract_folder` 建主目录 + 4 个固定子目录；无合同的 `reserve_batch` 计划暂不建。
+- 合同下拉 `/api/project-folder/contracts/` 只返回有未删除生产计划（`plans__is_delete=False`）的合同。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。

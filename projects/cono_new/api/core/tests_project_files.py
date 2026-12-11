@@ -165,6 +165,16 @@ class ProjectFileTests(TestCase):
         self.assertEqual(len(tree[0]['children']), len(SYSTEM_FOLDERS))
 
     def test_contracts_dropdown(self):
+        models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product, quantity=1, production_man=self.user,
+            unit=1, configuration='测试配置',
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 2, 1))
+        models.Contract.objects.create(
+            order_number=53, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number='CN2026Z0404A',
+            quantity=1, total_price=100)
         response = self.client.get('/api/project-folder/contracts/', **self.auth)
         self.assertEqual(response.status_code, 200, response.content)
         rows = response.json()

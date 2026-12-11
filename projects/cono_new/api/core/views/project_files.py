@@ -45,9 +45,10 @@ class ProjectFolderViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'])
     def contracts(self, request):
-        """合同下拉：用 project_file_list 权限，避免资料上传角色还要额外开合同列表权限。"""
-        qs = models.Contract.objects.filter(is_delete=False).select_related(
-            'customer').order_by('order_number')
+        """合同下拉：只返回有未删除生产计划的合同，用 project_file_list 权限。"""
+        qs = models.Contract.objects.filter(
+            is_delete=False, plans__is_delete=False,
+        ).distinct().select_related('customer').order_by('order_number')
         keyword = (request.query_params.get('keyword') or '').strip()
         if keyword:
             qs = qs.filter(contract_number__icontains=keyword) | qs.filter(
