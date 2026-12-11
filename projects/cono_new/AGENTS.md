@@ -257,7 +257,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   按 `order_number` 倒序。
 - 目录树一次性加载当前合同全部层级（`/project-folder/tree/`，`folder_tree` 返回整棵树，
   `file_count` 统计整个子树），不再按需加载两级。
-- 文件列表：右侧只显示当前选中目录的**直接文件**；子目录在左侧树中导航，不把全部文件平铺。
+- 右侧内容：当前目录的子文件夹以卡片列出（点击进入），下方只显示当前目录的直接文件；
+  不在右侧平铺整个合同的全部文件。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。

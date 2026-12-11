@@ -110,6 +110,20 @@
             </div>
           </template>
 
+          <div v-if="currentSubfolders.length" class="subfolder-list">
+            <div
+              v-for="folder in currentSubfolders"
+              :key="folder.relative_path"
+              class="subfolder-item"
+              @click="enterFolder(folder)"
+              @contextmenu.prevent.stop="openContextMenu($event, 'folder', folder)"
+            >
+              <el-icon><Folder /></el-icon>
+              <span class="subfolder-name">{{ folder.name }}</span>
+              <span v-if="folder.file_count" class="subfolder-count">{{ folder.file_count }}</span>
+            </div>
+          </div>
+
           <el-table
             :data="documents"
             stripe
@@ -301,6 +315,27 @@ const fetchTree = async () => {
   return data || []
 }
 
+const findFolder = (nodes, path) => {
+  for (const node of nodes) {
+    if (node.relative_path === path) return node
+    if (path.startsWith(node.relative_path + '/')) {
+      const found = findFolder(node.children || [], path)
+      if (found) return found
+    }
+  }
+  return null
+}
+
+const currentSubfolders = computed(
+  () => findFolder(tree.value, currentFolder.value)?.children || [],
+)
+
+const enterFolder = (folder) => {
+  currentNode.value = folder
+  currentFolder.value = folder.relative_path
+  fetchDocuments()
+}
+
 const refreshTree = async () => {
   treeKey.value++
   if (!contractId.value) {
@@ -308,6 +343,7 @@ const refreshTree = async () => {
     return
   }
   tree.value = await fetchTree()
+  currentNode.value = findFolder(tree.value, currentFolder.value)
   await fetchDocuments()
 }
 
@@ -380,11 +416,7 @@ const loadContract = async () => {
 
 const onContractChange = () => loadContract()
 
-const onFolderClick = (node) => {
-  currentNode.value = node.data
-  currentFolder.value = node.data.relative_path
-  fetchDocuments()
-}
+const onFolderClick = (node) => enterFolder(node.data)
 
 const onBreadcrumbClick = (path) => {
   currentNode.value = null
@@ -719,6 +751,20 @@ onBeforeUnmount(() => {
 .tree-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-count { margin-left: 6px; font-size: 12px; color: var(--text-muted, #909399); }
 .file-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subfolder-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.subfolder-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--el-fill-color-blank);
+}
+.subfolder-item:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
+.subfolder-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subfolder-count { font-size: 12px; color: var(--text-muted, #909399); }
 .crumb { cursor: pointer; color: var(--el-color-primary); }
 .file-name { display: inline-flex; align-items: center; gap: 4px; }
 .ok-text { color: var(--el-color-success); }
