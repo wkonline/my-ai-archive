@@ -54,6 +54,11 @@ class ProjectFolderViewSet(BaseModelViewSet):
         folder = models.ProjectFolder.objects.filter(
             contract=contract, relative_path=relative, is_delete=False).first()
         if folder is None:
+            # 目录被外部改过名时，用“合同 + 年度”兜底找主目录
+            folder = models.ProjectFolder.objects.filter(
+                contract=contract, parent_path=os.path.dirname(relative),
+                is_delete=False).first()
+        if folder is None:
             return Response(None)
         return Response(self.get_serializer(folder).data)
 

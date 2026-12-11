@@ -136,9 +136,11 @@ def _upsert_folder(rel_dir, contract, user=None):
 def scan_project_files(contract=None):
     """扫描共享目录，更新目录/文件索引；返回统计和未匹配目录。"""
     base = safe_join('')
-    stats = {'folders': 0, 'documents': 0, 'missing': 0, 'unmatched': 0}
+    stats = {'folders': 0, 'documents': 0, 'missing': 0, 'unmatched': 0,
+             'root_exists': os.path.isdir(base)}
     unmatched = []
-    if not os.path.isdir(base):
+    if not stats['root_exists']:
+        logger.warning('共享目录不存在：%s', base)
         return stats, unmatched
 
     seen_docs = set()

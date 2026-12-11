@@ -60,11 +60,10 @@
             :data="tree"
             node-key="relative_path"
             :props="{ label: 'name', children: 'children', isLeaf: 'leaf' }"
-            lazy
-            :load="loadNode"
-            :default-expanded-keys="expandedKeys"
+            default-expand-all
             highlight-current
             @node-click="onFolderClick"
+            @node-expand="onNodeExpand"
           >
             <template #default="{ data }">
               <span class="tree-node">
@@ -201,8 +200,6 @@ const renameTarget = ref(null)
 const renameKind = ref('file')
 const renameName = ref('')
 
-const expandedKeys = computed(() => tree.value.map(t => t.relative_path))
-
 const breadcrumb = computed(() => {
   const parts = currentFolder.value.split('/').filter(Boolean)
   const items = []
@@ -219,28 +216,32 @@ const fetchContracts = async () => {
   contracts.value = data.results || data
 }
 
-const loadNode = async (node, resolve) => {
-  if (!contractId.value) {
-    resolve([])
-    return
-  }
+const fetchRootWithChildren = async () => {
+  const main = await request.get('/project-folder/root/', {
+    params: { contract: contractId.value },
+  })
+  if (!main) return null
+  const children = await request.get('/project-folder/children/', {
+    params: { contract: contractId.value, folder: main.relative_path },
+  })
+  return { ...main, children }
+}
+
+const ensureChildren = async (node) => {
+  const data = node.data
+  if (data.leaf || (Array.isArray(data.children) && data.children.length)) return
   try {
-    if (node.level === 0) {
-      const main = await request.get('/project-folder/root/', {
-        params: { contract: contractId.value },
-      })
-      resolve(main ? [main] : [])
-      return
-    }
     const children = await request.get('/project-folder/children/', {
-      params: { contract: contractId.value, folder: node.data.relative_path },
+      params: { contract: contractId.value, folder: data.relative_path },
     })
-    resolve(children)
+    data.children = children
+    data.leaf = children.length === 0
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '加载目录失败')
-    resolve([])
   }
 }
+
+const onNodeExpand = (node) => ensureChildren(node)
 
 const refreshTree = async () => {
   treeKey.value++
@@ -248,10 +249,8 @@ const refreshTree = async () => {
     tree.value = []
     return
   }
-  const main = await request.get('/project-folder/root/', {
-    params: { contract: contractId.value },
-  })
-  tree.value = main ? [main] : []
+  const root = await fetchRootWithChildren()
+  tree.value = root ? [root] : []
   await fetchDocuments()
 }
 
@@ -286,6 +285,10 @@ const scan = async (silent = false) => {
     )
     if (!silent) {
       const s = data.stats || {}
+      if (s.root_exists === false) {
+        ElMessage.error('共享目录不可访问，请检查 NAS 挂载路径和容器权限')
+        return
+      }
       const unmatched = data.unmatched || []
       const msg = `检测完成：目录 ${s.folders || 0}，文件 ${s.documents || 0}，缺失 ${s.missing || 0}`
       if (unmatched.length) {
@@ -308,13 +311,11 @@ const loadContract = async () => {
   tree.value = []
   treeKey.value++
   await scan(true)
-  const main = await request.get('/project-folder/root/', {
-    params: { contract: contractId.value },
-  })
-  if (main) {
-    tree.value = [main]
-    currentNode.value = main
-    currentFolder.value = main.relative_path
+  const root = await fetchRootWithChildren()
+  if (root) {
+    tree.value = [root]
+    currentNode.value = root
+    currentFolder.value = root.relative_path
     await fetchDocuments()
   }
 }
@@ -324,6 +325,7 @@ const onContractChange = () => loadContract()
 const onFolderClick = (node) => {
   currentNode.value = node.data
   currentFolder.value = node.data.relative_path
+  ensureChildren(node)
   fetchDocuments()
 }
 
