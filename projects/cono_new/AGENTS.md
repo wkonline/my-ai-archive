@@ -271,8 +271,11 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 权限码：`project_file_list` / `project_file_upload` / `project_file_edit` /
   `project_file_delete` / `project_file_download`；`cono_new/settings.py` 的 admin/upkeeper
   和 `cono/tools/auth_profile.py` 的标签、菜单权限要同步。
-- 部署：`deploy/sync.sh` 和 `docker-compose.new.yml` 给 `cono_api` 挂
-  `-v /volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking`，并设
+- 部署：`deploy/sync.sh` 和 `docker-compose.new.yml` 用 NFS 卷 `cono_project_tracking`
+  挂到 `/app/media/project_tracking`（不是 bind mount：Docker bind mount 写入不触发
+  Synology Drive 的 Advanced Inotify，网站上传/改名/删除不会同步到 Drive 客户端；
+  NFS 写入可正常同步）。DSM 需启用 NFS 并给 `CompanyFiles` 共享文件夹授权
+  `127.0.0.1` 读写；`CONO_PROJECT_TRACKING_MODE=bind` 可回退（不同步）。
   `CONO_PROJECT_FILES_ROOT=/app/media/project_tracking`。
 - 备份：`/volume1/CompanyFiles/项目跟踪表` 不在 `cono_media` 卷里，要单独纳入备份。
 - 存量合同补建：`python manage.py ensure_contract_folders [--dry-run]`。

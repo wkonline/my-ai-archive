@@ -78,6 +78,24 @@ DRY_RUN=1 ./deploy/sync.sh old    # 只打印将要删除的文件
 PRUNE=0   ./deploy/sync.sh old    # 保留远端多余文件
 ```
 
+### 项目资料目录与 Synology Drive 同步
+
+`/volume1/CompanyFiles/项目跟踪表` 与 Synology Drive 共用。Docker 的 bind mount 写入
+不会触发 Drive 的 Advanced Inotify：文件在 File Station/SMB 里能看到，但 Drive 客户端
+不会同步。新版改用 NFS 卷 `cono_project_tracking`，让写入经过 NFS，Drive 能正常同步。
+
+一次性配置（DSM）：
+1. 控制面板 → 文件服务 → NFS → 启用 NFS（NFSv4.1）。
+2. 控制面板 → 共享文件夹 → `CompanyFiles` → 编辑 → NFS 权限 → 新增：
+   主机 `127.0.0.1`，读写，Squash 选“无映射”。
+3. 重新部署 `./deploy/sync.sh new`；脚本会自动创建并测试 `cono_project_tracking` 卷。
+   如果之前建过同名卷但参数不对，先 `sudo docker volume rm cono_project_tracking` 再部署。
+
+验证：在网站上传/改名/删除文件，几秒内 Synology Drive 客户端应看到变化。
+
+如果暂时不能用 NFS，可设置 `CONO_PROJECT_TRACKING_MODE=bind` 回退到旧的 bind mount，
+但网站上传/改名/删除不会触发 Synology Drive 同步。
+
 ## 测试账号
 `USE_SQLITE=1 ./start.sh` 会建本地测试账号 **admin / admin123**。
 连生产库时用生产账号，密码与 192.168.1.201 的 cono 库一致。

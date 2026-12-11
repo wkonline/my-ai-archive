@@ -260,6 +260,28 @@ sync_new() {
   fi
 
   echo "==> [new] 5/8 重建 API 容器 ..."
+  # 项目资料目录必须用 NFS 卷：Docker bind mount 的写入不会触发 Synology Drive 的
+  # Advanced Inotify，Drive 客户端看不到网站上传/改名/删除的变化。
+  local tracking_mount
+  if [ "${CONO_PROJECT_TRACKING_MODE:-nfs}" = "bind" ]; then
+    tracking_mount="/volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking"
+    echo "    !! 使用 bind mount：网站写入不会触发 Synology Drive 同步"
+  else
+    if ! dkr "volume inspect cono_project_tracking >/dev/null 2>&1"; then
+      echo "    创建 NFS 卷 cono_project_tracking ..."
+      dkr "volume create --driver local \
+          -o type=nfs \
+          -o o=addr=127.0.0.1,rw,nfsvers=4 \
+          -o device=:/volume1/CompanyFiles/项目跟踪表 \
+          cono_project_tracking" >/dev/null \
+        || die "NFS 卷创建失败：请先在 DSM 启用 NFS，并给 CompanyFiles 共享文件夹添加 127.0.0.1 读写权限"
+    fi
+    if ! dkr "run --rm -v cono_project_tracking:/mnt cono_api:latest \
+        sh -c 'touch /mnt/.cono_write_test && rm -f /mnt/.cono_write_test' >/dev/null 2>&1"; then
+      die "NFS 卷挂载/写入失败：请确认 DSM 已启用 NFS、CompanyFiles 已授权 127.0.0.1 读写；或设置 CONO_PROJECT_TRACKING_MODE=bind 回退（Synology Drive 将不同步）"
+    fi
+    tracking_mount="cono_project_tracking:/app/media/project_tracking"
+  fi
   # restart 不会切换到新镜像，必须 rm + run；-w /app/api 让 cono_api 包可导入
   dkr "rm -f cono_api >/dev/null 2>&1 || true"
   dkr "run -d --name cono_api --restart unless-stopped --network host \
@@ -273,7 +295,7 @@ sync_new() {
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_media:/app/media \
       -v /volume1/docker/cono_backups:/app/backups \
-      -v /volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking \
+      -v $tracking_mount \
       cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 
