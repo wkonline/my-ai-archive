@@ -105,6 +105,25 @@ ssh cono-nas 'sudo -n netstat -tlnp | grep 2049'
 如果暂时不能用 NFS，可设置 `CONO_PROJECT_TRACKING_MODE=bind` 回退到旧的 bind mount，
 但网站上传/改名/删除不会触发 Synology Drive 同步。
 
+### 清理 ~ 开头的缓存文件
+
+Office 打开文档时会在同目录生成 `~$xxx.docx`、`~WRL*.tmp` 等临时文件。
+`clean_tilde_cache.sh` 递归删除项目跟踪表下 basename 以 `~` 开头的普通文件，
+默认只预演：
+
+```bash
+./deploy/clean_tilde_cache.sh              # 只列出
+./deploy/clean_tilde_cache.sh --yes        # 实际删除
+```
+
+NAS 上执行：
+
+```bash
+sudo -n /volume1/docker/cono_app/projects/cono_new/deploy/clean_tilde_cache.sh --yes
+```
+
+定时清理：DSM 任务计划 → 用户定义的脚本 → 每天执行上面的 `--yes` 命令。
+
 ## 测试账号
 `USE_SQLITE=1 ./start.sh` 会建本地测试账号 **admin / admin123**。
 连生产库时用生产账号，密码与 192.168.1.201 的 cono 库一致。
