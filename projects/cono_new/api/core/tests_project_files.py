@@ -171,16 +171,46 @@ class ProjectFileTests(TestCase):
             unit=1, configuration='测试配置',
             effective_date=datetime.date(2026, 1, 1),
             delivery_date=datetime.date(2026, 2, 1))
-        models.Contract.objects.create(
+        other = models.Contract.objects.create(
             order_number=53, date=datetime.date(2026, 1, 1),
             customer=self.customer, contract_number='CN2026Z0404A',
+            quantity=1, total_price=100)
+        models.Plan.objects.create(
+            contract=other, productcategory=self.category,
+            product=self.product, quantity=1, production_man=self.user,
+            unit=1, configuration='测试配置',
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 2, 1))
+        models.Contract.objects.create(
+            order_number=54, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number='CN2026Z0405A',
             quantity=1, total_price=100)
         response = self.client.get('/api/project-folder/contracts/', **self.auth)
         self.assertEqual(response.status_code, 200, response.content)
         rows = response.json()
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]['contract_number'], 'CN2026Z0403A')
-        self.assertEqual(rows[0]['customer_name'], '洛阳中壹马机械设备有限公司')
+        self.assertEqual(
+            [r['contract_number'] for r in rows],
+            ['CN2026Z0404A', 'CN2026Z0403A'])
+        self.assertEqual(rows[1]['customer_name'], '洛阳中壹马机械设备有限公司')
+
+    def test_root_and_children(self):
+        ensure_contract_folder(self.contract)
+        response = self.client.get(
+            '/api/project-folder/root/?contract={}'.format(self.contract.id),
+            **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        root = response.json()
+        self.assertEqual(
+            root['name'], '052----CN2026Z0403A----洛阳中壹马机械设备有限公司')
+        self.assertFalse(root['leaf'])
+        response = self.client.get(
+            '/api/project-folder/children/?contract={}&folder={}'.format(
+                self.contract.id, root['relative_path']),
+            **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        children = response.json()
+        self.assertEqual({c['name'] for c in children}, set(SYSTEM_FOLDERS))
+        self.assertTrue(all(c['leaf'] for c in children))
 
     def test_download_requires_login(self):
         ensure_contract_folder(self.contract)

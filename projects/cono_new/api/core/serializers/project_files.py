@@ -5,17 +5,22 @@ from api.core import models
 
 class ProjectFolderSerializer(serializers.ModelSerializer):
     file_count = serializers.SerializerMethodField()
+    leaf = serializers.SerializerMethodField()
 
     class Meta:
         model = models.ProjectFolder
         fields = [
             'id', 'contract', 'relative_path', 'name', 'parent_path',
-            'is_system', 'file_count', 'create_time',
+            'is_system', 'file_count', 'leaf', 'create_time',
         ]
 
     def get_file_count(self, obj):
         return models.ProjectDocument.objects.filter(
             folder=obj, is_delete=False, missing=False).count()
+
+    def get_leaf(self, obj):
+        return not models.ProjectFolder.objects.filter(
+            parent_path=obj.relative_path, is_delete=False).exists()
 
 
 class ProjectDocumentSerializer(serializers.ModelSerializer):

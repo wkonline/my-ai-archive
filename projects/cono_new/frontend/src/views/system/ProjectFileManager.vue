@@ -56,10 +56,13 @@
           </template>
           <el-tree
             v-if="tree.length"
+            :key="treeKey"
             :data="tree"
             node-key="relative_path"
-            :props="{ label: 'name', children: 'children' }"
-            default-expand-all
+            :props="{ label: 'name', children: 'children', isLeaf: 'leaf' }"
+            lazy
+            :load="loadNode"
+            :default-expanded-keys="expandedKeys"
             highlight-current
             @node-click="onFolderClick"
           >
@@ -182,6 +185,8 @@ import { requirePerm } from '../../utils/perm'
 const contracts = ref([])
 const contractId = ref(null)
 const tree = ref([])
+const treeKey = ref(0)
+const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
 const loading = ref(false)
@@ -196,17 +201,7 @@ const renameTarget = ref(null)
 const renameKind = ref('file')
 const renameName = ref('')
 
-const currentNode = computed(() => {
-  const find = (nodes) => {
-    for (const node of nodes) {
-      if (node.relative_path === currentFolder.value) return node
-      const found = find(node.children || [])
-      if (found) return found
-    }
-    return null
-  }
-  return find(tree.value)
-})
+const expandedKeys = computed(() => tree.value.map(t => t.relative_path))
 
 const breadcrumb = computed(() => {
   const parts = currentFolder.value.split('/').filter(Boolean)
@@ -224,14 +219,40 @@ const fetchContracts = async () => {
   contracts.value = data.results || data
 }
 
-const fetchTree = async () => {
-  if (!contractId.value) return
-  tree.value = await request.get('/project-folder/tree/', {
+const loadNode = async (node, resolve) => {
+  if (!contractId.value) {
+    resolve([])
+    return
+  }
+  try {
+    if (node.level === 0) {
+      const main = await request.get('/project-folder/root/', {
+        params: { contract: contractId.value },
+      })
+      resolve(main ? [main] : [])
+      return
+    }
+    const children = await request.get('/project-folder/children/', {
+      params: { contract: contractId.value, folder: node.data.relative_path },
+    })
+    resolve(children)
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '加载目录失败')
+    resolve([])
+  }
+}
+
+const refreshTree = async () => {
+  treeKey.value++
+  if (!contractId.value) {
+    tree.value = []
+    return
+  }
+  const main = await request.get('/project-folder/root/', {
     params: { contract: contractId.value },
   })
-  if (!currentFolder.value && tree.value.length) {
-    currentFolder.value = tree.value[0].relative_path
-  }
+  tree.value = main ? [main] : []
+  await fetchDocuments()
 }
 
 const fetchDocuments = async () => {
@@ -283,19 +304,31 @@ const scan = async (silent = false) => {
 const loadContract = async () => {
   currentFolder.value = ''
   documents.value = []
+  currentNode.value = null
+  tree.value = []
+  treeKey.value++
   await scan(true)
-  await fetchTree()
-  await fetchDocuments()
+  const main = await request.get('/project-folder/root/', {
+    params: { contract: contractId.value },
+  })
+  if (main) {
+    tree.value = [main]
+    currentNode.value = main
+    currentFolder.value = main.relative_path
+    await fetchDocuments()
+  }
 }
 
 const onContractChange = () => loadContract()
 
 const onFolderClick = (node) => {
-  currentFolder.value = node.relative_path
+  currentNode.value = node.data
+  currentFolder.value = node.data.relative_path
   fetchDocuments()
 }
 
 const onBreadcrumbClick = (path) => {
+  currentNode.value = null
   currentFolder.value = path
   fetchDocuments()
 }
@@ -317,8 +350,7 @@ const handleUpload = async ({ file }) => {
   try {
     await request.post('/project-document/upload/', fd, { timeout: 120000 })
     ElMessage.success(`上传成功：${file.name}`)
-    await fetchDocuments()
-    await fetchTree()
+    await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '上传失败')
   } finally {
@@ -345,7 +377,7 @@ const createFolder = async () => {
     })
     ElMessage.success('新建成功')
     folderDialog.value = false
-    await fetchTree()
+    await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '新建失败')
   }
@@ -384,9 +416,9 @@ const doRename = async () => {
     renameDialog.value = false
     if (renameKind.value === 'folder' && currentFolder.value === oldPath) {
       currentFolder.value = data.relative_path
+      currentNode.value = data
     }
-    await fetchTree()
-    await fetchDocuments()
+    await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '重命名失败')
   }
@@ -409,8 +441,8 @@ const doFolderDelete = async () => {
     await request.delete(`/project-folder/${currentNode.value.id}/`)
     ElMessage.success('删除成功')
     currentFolder.value = parent
-    await fetchTree()
-    await fetchDocuments()
+    currentNode.value = null
+    await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '删除失败')
   }
@@ -430,8 +462,7 @@ const doDelete = async (row) => {
   try {
     await request.delete(`/project-document/${row.id}/`)
     ElMessage.success('删除成功')
-    await fetchDocuments()
-    await fetchTree()
+    await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '删除失败')
   }

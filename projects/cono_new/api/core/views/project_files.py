@@ -22,6 +22,8 @@ class ProjectFolderViewSet(BaseModelViewSet):
         'partial_update': ['project_file_edit'],
         'destroy': ['project_file_delete'],
         'tree': ['project_file_list'],
+        'root': ['project_file_list'],
+        'children': ['project_file_list'],
         'contracts': ['project_file_list'],
     }
 
@@ -44,11 +46,43 @@ class ProjectFolderViewSet(BaseModelViewSet):
         return Response(project_files.folder_tree(contract))
 
     @action(detail=False, methods=['get'])
+    def root(self, request):
+        contract = self._contract_or_error(request.query_params.get('contract'))
+        if isinstance(contract, Response):
+            return contract
+        relative = project_files.contract_folder(contract)
+        folder = models.ProjectFolder.objects.filter(
+            contract=contract, relative_path=relative, is_delete=False).first()
+        if folder is None:
+            return Response(None)
+        return Response(self.get_serializer(folder).data)
+
+    @action(detail=False, methods=['get'])
+    def children(self, request):
+        contract = self._contract_or_error(request.query_params.get('contract'))
+        if isinstance(contract, Response):
+            return contract
+        parent = request.query_params.get('folder') or ''
+        qs = models.ProjectFolder.objects.filter(
+            contract=contract, parent_path=parent, is_delete=False,
+        ).order_by('-is_system', 'relative_path')
+        return Response(self.get_serializer(qs, many=True).data)
+
+    def _contract_or_error(self, contract_id):
+        if not contract_id:
+            return Response({'detail': '请选择合同'}, status=400)
+        contract = models.Contract.objects.filter(
+            pk=contract_id, is_delete=False).first()
+        if contract is None:
+            return Response({'detail': '合同不存在'}, status=404)
+        return contract
+
+    @action(detail=False, methods=['get'])
     def contracts(self, request):
         """合同下拉：只返回有未删除生产计划的合同，用 project_file_list 权限。"""
         qs = models.Contract.objects.filter(
             is_delete=False, plans__is_delete=False,
-        ).distinct().select_related('customer').order_by('order_number')
+        ).distinct().select_related('customer').order_by('-order_number')
         keyword = (request.query_params.get('keyword') or '').strip()
         if keyword:
             qs = qs.filter(contract_number__icontains=keyword) | qs.filter(
