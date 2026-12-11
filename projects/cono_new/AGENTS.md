@@ -670,3 +670,14 @@ def warehouse_delete(request):
   （从 `projects/cono_new` 目录执行；API 测试用 `api/manage.py`，不要用根 `manage.py`，
   后者是旧系统设置，会把未认证请求 302 到旧登录页）。
 - 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端 index.html + QQimage + assets）。
+
+## 老版 Django（8000）性能与维护（2026-12）
+
+- 图表按月聚合统一走 `cono/tools/chart_data.py` 的 `monthly_series` / `monthly_series_by_year`；
+  禁止在视图里按 12 个月循环查询。合同、回款、发票、发货、售后列表的图表均已改用该工具。
+- 列表视图优先 `select_related` / `prefetch_related`；`Contract.total_collection()` /
+  `total_invoice()` 会优先读取 `collection_set` / `invoice_set` 的预取缓存，合同列表已预取，
+  避免每行再发聚合查询。
+- `cono/test_performance.py` 覆盖列表页查询数、图表聚合和合同统计缓存。运行：
+  `DJANGO_SETTINGS_MODULE=local_test_settings CONO_LOCAL_DB_PATH=/tmp/cono_old_test.sqlite3 api/.venv/bin/python manage.py test cono`
+- `/upload/` 旧 Excel 导入占位已废弃，重定向首页；如要恢复导入，另建管理命令，不要恢复注释块。
