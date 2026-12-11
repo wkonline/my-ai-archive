@@ -94,6 +94,14 @@ PRUNE=0   ./deploy/sync.sh old    # 保留远端多余文件
 
 验证：在网站上传/改名/删除文件，几秒内 Synology Drive 客户端应看到变化。
 
+如果部署时报 `connection refused`，先在 NAS 上确认 NFS 是否在监听：
+
+```bash
+ssh cono-nas 'sudo -n netstat -tlnp | grep 2049'
+```
+
+没有输出说明 NFS 服务没启用或没监听；到 DSM 启用 NFS，并勾选 NFSv4.1 支持。
+
 如果暂时不能用 NFS，可设置 `CONO_PROJECT_TRACKING_MODE=bind` 回退到旧的 bind mount，
 但网站上传/改名/删除不会触发 Synology Drive 同步。
 
