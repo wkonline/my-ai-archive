@@ -9,8 +9,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.core import models
 from api.core.project_files import (
-    SYSTEM_FOLDERS, contract_folder, create_folder, ensure_contract_folder,
-    scan_project_files)
+    SYSTEM_FOLDERS, contract_folder, create_folder, document_queryset,
+    ensure_contract_folder, scan_project_files)
 
 
 class ProjectFileTests(TestCase):
@@ -146,6 +146,27 @@ class ProjectFileTests(TestCase):
         deleted = self.client.delete(
             '/api/project-folder/{}/'.format(folder_id), **self.auth)
         self.assertEqual(deleted.status_code, 204, deleted.content)
+
+    def test_document_list_all_contract_files(self):
+        ensure_contract_folder(self.contract)
+        for name in ('装箱资料', '机构图纸'):
+            path = os.path.join(self._base(), name)
+            os.makedirs(path, exist_ok=True)
+            with open(os.path.join(path, name + '.pdf'), 'wb') as f:
+                f.write(b'%PDF-1.4')
+        scan_project_files(self.contract)
+        self.assertEqual(document_queryset(contract=self.contract).count(), 2)
+        self.assertEqual(
+            document_queryset(
+                contract=self.contract,
+                folder=contract_folder(self.contract) + '/装箱资料',
+            ).count(),
+            1,
+        )
+        doc = models.ProjectDocument.objects.get(filename='装箱资料.pdf')
+        from api.core.serializers.project_files import ProjectDocumentSerializer
+        data = ProjectDocumentSerializer(doc).data
+        self.assertTrue(data['folder_path'].endswith('装箱资料'))
 
     def test_create_folder_uses_actual_base(self):
         actual = '2026年度/052----CN2026Z0403A----旧客户名'

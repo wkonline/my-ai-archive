@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import serializers
 
 from api.core import models
@@ -16,7 +17,9 @@ class ProjectFolderSerializer(serializers.ModelSerializer):
 
     def get_file_count(self, obj):
         return models.ProjectDocument.objects.filter(
-            folder=obj, is_delete=False, missing=False).count()
+            Q(folder__relative_path=obj.relative_path) |
+            Q(folder__relative_path__startswith=obj.relative_path + '/'),
+            is_delete=False, missing=False).count()
 
     def get_leaf(self, obj):
         return not models.ProjectFolder.objects.filter(
@@ -26,14 +29,17 @@ class ProjectFolderSerializer(serializers.ModelSerializer):
 class ProjectDocumentSerializer(serializers.ModelSerializer):
     contract_number = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
+    folder_name = serializers.SerializerMethodField()
+    folder_path = serializers.SerializerMethodField()
     download_url = serializers.SerializerMethodField()
 
     class Meta:
         model = models.ProjectDocument
         fields = [
             'id', 'contract', 'contract_number', 'customer_name', 'folder',
-            'relative_path', 'filename', 'size', 'mtime', 'sha256',
-            'source', 'uploaded_by', 'missing', 'create_time', 'download_url',
+            'folder_name', 'folder_path', 'relative_path', 'filename',
+            'size', 'mtime', 'sha256', 'source', 'uploaded_by', 'missing',
+            'create_time', 'download_url',
         ]
 
     def get_contract_number(self, obj):
@@ -43,6 +49,12 @@ class ProjectDocumentSerializer(serializers.ModelSerializer):
         if obj.contract and obj.contract.customer:
             return obj.contract.customer.company_name
         return ''
+
+    def get_folder_name(self, obj):
+        return obj.folder.name if obj.folder else ''
+
+    def get_folder_path(self, obj):
+        return obj.folder.relative_path if obj.folder else ''
 
     def get_download_url(self, obj):
         return '/api/project-document/{}/download/'.format(obj.id)

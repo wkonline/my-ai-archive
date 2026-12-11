@@ -261,8 +261,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
-- 扫描：`scan_project_files`；页面“检测全部”一次扫描整个共享目录（`POST /api/project-document/scan/` 不带 `contract`），
-  不再按合同自动扫描。按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
+- 扫描：`scan_project_files`；页面“检测”扫描当前合同整个目录（递归所有子目录），
+  不按文件夹逐个检测。按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
+- 文件列表：选中合同主目录时默认列出该合同**所有层级**的文件（`/api/project-document/?contract=` 不传 `folder`），
+  并显示“所在目录”列；点具体子目录再按该目录过滤。
 - 上传：`POST /api/project-document/upload/`，同名默认加 `_YYYYmmdd_HHMMSS`，`overwrite=1` 才覆盖。
 - 下载：`GET /api/project-document/<id>/download/`，必须登录 + `project_file_download` 权限，
   用 `FileResponse` 处理中文文件名。

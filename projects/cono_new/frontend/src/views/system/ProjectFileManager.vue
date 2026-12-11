@@ -17,7 +17,7 @@
           />
         </el-select>
         <el-button type="primary" :loading="scanning" @click="scan(false)">
-          <el-icon><Refresh /></el-icon>&nbsp;检测全部
+          <el-icon><Refresh /></el-icon>&nbsp;检测
         </el-button>
         <el-button :disabled="!currentFolder" @click="openFolderDialog()">
           <el-icon><Plus /></el-icon>&nbsp;新建文件夹
@@ -97,6 +97,7 @@
                   <a class="crumb" @click="onBreadcrumbClick(item.path)">{{ item.name }}</a>
                 </el-breadcrumb-item>
               </el-breadcrumb>
+              <el-tag v-if="showAllFiles" size="small" type="info">全部文件</el-tag>
               <span class="spacer"></span>
               <el-checkbox v-model="overwrite">覆盖同名文件</el-checkbox>
               <el-upload
@@ -123,6 +124,14 @@
               <template #default="{ row }">
                 <span class="file-name"><el-icon><Document /></el-icon>{{ row.filename }}</span>
               </template>
+            </el-table-column>
+            <el-table-column
+              v-if="showAllFiles"
+              label="所在目录"
+              min-width="160"
+              show-overflow-tooltip
+            >
+              <template #default="{ row }">{{ folderDisplay(row) }}</template>
             </el-table-column>
             <el-table-column label="大小" width="100" align="right">
               <template #default="{ row }">{{ formatSize(row.size) }}</template>
@@ -159,7 +168,7 @@
           </el-table>
           <el-empty
             v-if="!loading && !documents.length"
-            description="当前文件夹没有文件"
+            :description="showAllFiles ? '当前合同没有文件' : '当前文件夹没有文件'"
             :image-size="70"
           />
         </el-card>
@@ -262,6 +271,7 @@ const contractId = ref(null)
 const tree = ref([])
 const treeKey = ref(0)
 const treeRef = ref(null)
+const rootPath = ref('')
 const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
@@ -291,6 +301,10 @@ const breadcrumb = computed(() => {
   }
   return items
 })
+
+const showAllFiles = computed(
+  () => !!rootPath.value && currentFolder.value === rootPath.value,
+)
 
 const fetchContracts = async () => {
   const data = await request.get('/project-folder/contracts/')
@@ -338,6 +352,7 @@ const refreshTree = async () => {
   }
   const root = await fetchRootWithChildren()
   tree.value = root ? [root] : []
+  rootPath.value = root ? root.relative_path : ''
   await fetchDocuments()
 }
 
@@ -348,13 +363,14 @@ const fetchDocuments = async () => {
   }
   loading.value = true
   try {
-    const data = await request.get('/project-document/', {
-      params: {
-        contract: contractId.value,
-        folder: currentFolder.value,
-        keyword: keyword.value || undefined,
-      },
-    })
+    const params = {
+      contract: contractId.value,
+      keyword: keyword.value || undefined,
+    }
+    if (currentFolder.value !== rootPath.value) {
+      params.folder = currentFolder.value
+    }
+    const data = await request.get('/project-document/', { params })
     documents.value = data.results || data
   } finally {
     loading.value = false
@@ -362,11 +378,12 @@ const fetchDocuments = async () => {
 }
 
 const scan = async (silent = false) => {
+  if (!contractId.value) return
   scanning.value = true
   try {
     const data = await request.post(
       '/project-document/scan/',
-      {},
+      { contract: contractId.value },
       { timeout: 600000, silent },
     )
     if (!silent) {
@@ -400,6 +417,7 @@ const loadContract = async () => {
   const root = await fetchRootWithChildren()
   if (root) {
     tree.value = [root]
+    rootPath.value = root.relative_path
     currentNode.value = root
     currentFolder.value = root.relative_path
     await fetchDocuments()
@@ -422,6 +440,14 @@ const onBreadcrumbClick = (path) => {
 }
 
 const onSearch = () => fetchDocuments()
+
+const folderDisplay = (row) => {
+  const path = row.folder_path || ''
+  if (rootPath.value && path.startsWith(rootPath.value + '/')) {
+    return path.slice(rootPath.value.length + 1)
+  }
+  return row.folder_name || path || '-'
+}
 
 const openContextMenu = (event, type, target = null) => {
   event.preventDefault()
