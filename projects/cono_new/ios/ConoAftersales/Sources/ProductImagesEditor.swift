@@ -81,13 +81,13 @@ struct ProductImagesEditor: View {
                 PhotoPicker { image in
                     photoSource = nil
                     guard let image else { return }
-                    Task { await upload(image) }
+                    Task.detached { @MainActor in await upload(image) }
                 }
             case .camera:
                 CameraPicker { image in
                     photoSource = nil
                     guard let image else { return }
-                    Task { await upload(image) }
+                    Task.detached { @MainActor in await upload(image) }
                 }
             }
         }
@@ -127,6 +127,8 @@ struct ProductImagesEditor: View {
                let list = dict["images"] as? [[String: Any]] {
                 images = list.compactMap { ProductImageItem(dict: $0) }
             }
+        } catch APIError.cancelled {
+            // 页面切换或任务取消时不要显示“网络连接失败”
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -143,8 +145,15 @@ struct ProductImagesEditor: View {
             return
         }
         do {
-            _ = try await APIClient.shared.uploadProductImage(productID: productID, data: data)
-            await load()
+            let payload = try await APIClient.shared.uploadProductImage(productID: productID, data: data)
+            if let item = ProductImageItem(dict: payload) {
+                images.append(item)
+                images.sort { $0.sort == $1.sort ? $0.id < $1.id : $0.sort < $1.sort }
+            } else {
+                await load()
+            }
+        } catch APIError.cancelled {
+            errorMessage = "上传已取消，请重试"
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -155,6 +164,7 @@ struct ProductImagesEditor: View {
             try await APIClient.shared.deleteProductImage(productID: productID, imageID: item.id)
             images.removeAll { $0.id == item.id }
             pendingDelete = nil
+        } catch APIError.cancelled {
         } catch {
             errorMessage = error.localizedDescription
         }

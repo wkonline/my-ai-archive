@@ -356,7 +356,7 @@ class ProductViewSet(BaseModelViewSet):
     serializer_class = ProductSerializer
     permission_codes = 'product_list'
     action_permission_codes = {
-        'upload_image': 'product_add',
+        'upload_image': 'product_edit',
         'delete_image': 'product_edit',
     }
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]

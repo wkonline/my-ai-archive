@@ -37,6 +37,39 @@
         </el-row>
       </el-form>
 
+      <el-divider content-position="left"><el-icon><Picture /></el-icon> 产品图片</el-divider>
+      <div v-if="!isEdit" class="images-empty">保存产品后，可在编辑页添加产品图片。</div>
+      <div v-else class="images-wrap">
+        <div class="image-list">
+          <div v-for="img in images" :key="img.id" class="image-item">
+            <el-image
+              :src="img.url"
+              :preview-src-list="images.map(i => i.url)"
+              fit="cover"
+              class="image-thumb"
+              preview-teleported
+            />
+            <el-button class="image-delete" type="danger" circle size="small" @click="handleDeleteImage(img)">
+              <el-icon><Close /></el-icon>
+            </el-button>
+          </div>
+          <el-upload
+            class="image-upload"
+            :show-file-list="false"
+            accept="image/*"
+            :http-request="handleUploadImage"
+            :disabled="uploading"
+          >
+            <div class="image-add">
+              <el-icon v-if="!uploading"><Plus /></el-icon>
+              <el-icon v-else class="is-loading"><Loading /></el-icon>
+              <span>{{ uploading ? '上传中…' : '添加图片' }}</span>
+            </div>
+          </el-upload>
+        </div>
+        <div class="images-hint">支持 PNG / JPG / WEBP，单张不超过 8MB；手机浏览器可直接拍照上传。</div>
+      </div>
+
       <div class="footer-actions">
         <el-button @click="goBack">取消</el-button>
         <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
@@ -48,8 +81,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Box } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Box, Picture, Plus, Close, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
 
 const route = useRoute()
@@ -60,6 +93,8 @@ const formRef = ref()
 const form = reactive({ id: null, productcategory: null, model: '', warehouse: null, description: '' })
 const categories = ref([])
 const warehouses = ref([])
+const images = ref([])
+const uploading = ref(false)
 
 const loadData = async () => {
   try {
@@ -73,7 +108,46 @@ const loadData = async () => {
       id: data.id, productcategory: data.productcategory || null, model: data.model || '',
       warehouse: data.warehouse || null, description: data.description || '',
     })
+    images.value = data.images || []
   } catch {}
+}
+
+const handleUploadImage = async (options) => {
+  const file = options?.file
+  if (!file || !form.id) return
+  if (file.size > 8 * 1024 * 1024) {
+    ElMessage.warning('图片不能超过 8MB')
+    return
+  }
+  uploading.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    const data = await request.post(`/product/${form.id}/images/`, fd, { timeout: 120000 })
+    images.value.push(data)
+    options.onSuccess?.(data)
+    ElMessage.success('图片已上传')
+  } catch (e) {
+    options.onError?.(e)
+    // request 拦截器已提示具体错误
+  } finally {
+    uploading.value = false
+  }
+}
+
+const handleDeleteImage = async (img) => {
+  try {
+    await ElMessageBox.confirm('确定删除这张产品图片吗？', '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+  } catch { return }
+  try {
+    await request.delete(`/product/${form.id}/images/${img.id}/`)
+    images.value = images.value.filter(item => item.id !== img.id)
+    ElMessage.success('图片已删除')
+  } catch (e) {
+    // request 拦截器已提示具体错误
+  }
 }
 
 const handleSave = async () => {
@@ -99,4 +173,14 @@ onMounted(loadData)
 .page-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
 .form-card { width: 100%; }
 .footer-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e4e7ed; display: flex; justify-content: flex-end; gap: 8px; }
+.images-empty { color: #909399; font-size: 13px; }
+.images-wrap { margin-bottom: 4px; }
+.image-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.image-item { position: relative; width: 104px; height: 104px; }
+.image-thumb { width: 104px; height: 104px; border-radius: 8px; border: 1px solid #e4e7ed; display: block; }
+.image-delete { position: absolute; top: -8px; right: -8px; }
+.image-upload { width: 104px; height: 104px; }
+.image-add { width: 104px; height: 104px; border: 1px dashed #c0c4cc; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #909399; font-size: 12px; background: #fafafa; transition: border-color .2s, color .2s; }
+.image-add:hover { border-color: #0078e0; color: #0078e0; }
+.images-hint { margin-top: 8px; font-size: 12px; color: #909399; }
 </style>

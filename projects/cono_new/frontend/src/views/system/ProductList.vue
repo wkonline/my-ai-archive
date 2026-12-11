@@ -50,6 +50,19 @@
         <el-table-column prop="model" label="产品型号" min-width="130" show-overflow-tooltip />
         <el-table-column prop="warehouse_name" label="仓库" min-width="110" />
         <el-table-column prop="description" label="产品描述" min-width="180" show-overflow-tooltip />
+        <el-table-column label="图片" width="84" align="center">
+          <template #default="{ row }">
+            <el-image
+              v-if="row.images && row.images.length"
+              :src="row.images[0].url"
+              :preview-src-list="row.images.map(i => i.url)"
+              fit="cover"
+              class="list-thumb"
+              preview-teleported
+            />
+            <span v-else class="list-thumb-empty">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" class-name="op-cell" width="150" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }"><el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
@@ -150,4 +163,6 @@ onMounted(() => { fetchList(); fetchStats(); fetchOptions() })
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.list-thumb { width: 40px; height: 40px; border-radius: 6px; border: 1px solid #e4e7ed; }
+.list-thumb-empty { color: #c0c4cc; }
 </style>

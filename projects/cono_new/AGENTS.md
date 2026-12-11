@@ -277,12 +277,16 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
   `[{id, url, sort, create_time}]`，`url` 是 `/media/...` 相对地址；列表已
   `prefetch_related('images')`，避免 N+1。
-- 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_add`），仅
+- 上传：`POST /api/product/<id>/images/`（multipart 字段 `file`，需要 `product_edit`），仅
   PNG/JPG/WEBP、≤8MB，Pillow 校验后保存；`sort` 取当前最大值 +1。删除：
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
+- Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除（`FormData` 上传到同一接口），
+  列表 `ProductList.vue` 显示首图缩略图并可预览；上传权限与编辑产品一致。
 - iOS：产品编辑页 `AdminFormView` 的「产品图片」区（`ProductImagesEditor.swift`），支持拍照
   （`CameraPicker.swift`，`Info.plist` 已加 `NSCameraUsageDescription`）或相册
   （`PhotoPicker`），上传前缩放到最长边 1600、JPEG 0.82；产品详情页 `AdminListView` 显示缩略图。
+  上传用 `Task.detached { @MainActor in ... }`，避免关闭相册/相机 sheet 时任务被取消；
+  `APIError.cancelled` 单独映射，不再把取消显示成「网络连接失败」。
 - Android：产品编辑页 `ModuleFormScreen` 的「产品图片」区，拍照走
   `MediaStore.ACTION_IMAGE_CAPTURE` + `FileProvider`（`res/xml/file_paths.xml`），相册走
   `GetContent`；`ApiClient.uploadProductImage` / `deleteProductImage`。

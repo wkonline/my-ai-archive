@@ -7,6 +7,7 @@ extension Notification.Name {
 enum APIError: LocalizedError {
     case invalidURL
     case unauthorized
+    case cancelled
     case http(Int, String)
     case decoding(String)
     case network(String)
@@ -18,6 +19,8 @@ enum APIError: LocalizedError {
             return "服务器地址无效，请在设置中检查。"
         case .unauthorized:
             return "登录已过期，请重新登录。"
+        case .cancelled:
+            return "请求已取消。"
         case let .http(_, message):
             return message
         case let .decoding(message):
@@ -114,6 +117,10 @@ final class APIClient {
             return (data, http)
         } catch let error as APIError {
             throw error
+        } catch is CancellationError {
+            throw APIError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            throw APIError.cancelled
         } catch {
             throw APIError.network(error.localizedDescription)
         }
