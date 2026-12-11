@@ -267,15 +267,24 @@ sync_new() {
     tracking_mount="/volume1/CompanyFiles/项目跟踪表:/app/media/project_tracking"
     echo "    !! 使用 bind mount：网站写入不会触发 Synology Drive 同步"
   else
+    local nfs_addr="${CONO_NFS_ADDR:-192.168.1.202}"
     local created_volume=0
+    if dkr "volume inspect cono_project_tracking >/dev/null 2>&1"; then
+      local vol_opts
+      vol_opts=$(dkr "volume inspect -f '{{ index .Options \"o\" }}' cono_project_tracking" 2>/dev/null || true)
+      if [ -n "$vol_opts" ] && ! printf '%s' "$vol_opts" | grep -q "addr=$nfs_addr"; then
+        echo "    现有 NFS 卷地址不是 $nfs_addr，重建 ..."
+        dkr "volume rm cono_project_tracking >/dev/null 2>&1 || true"
+      fi
+    fi
     if ! dkr "volume inspect cono_project_tracking >/dev/null 2>&1"; then
-      echo "    创建 NFS 卷 cono_project_tracking ..."
+      echo "    创建 NFS 卷 cono_project_tracking（addr=$nfs_addr）..."
       dkr "volume create --driver local \
           -o type=nfs \
-          -o o=addr=127.0.0.1,rw,nfsvers=4 \
+          -o o=addr=$nfs_addr,rw,nfsvers=4 \
           -o device=:/volume1/CompanyFiles/项目跟踪表 \
           cono_project_tracking" >/dev/null \
-        || die "NFS 卷创建失败：请先在 DSM 启用 NFS，并给 CompanyFiles 共享文件夹添加 127.0.0.1 读写权限"
+        || die "NFS 卷创建失败：请先在 DSM 启用 NFS，并给 CompanyFiles 共享文件夹添加 $nfs_addr 读写权限"
       created_volume=1
     fi
     local nfs_test
@@ -285,7 +294,7 @@ sync_new() {
       if [ "$created_volume" = 1 ]; then
         dkr "volume rm cono_project_tracking >/dev/null 2>&1 || true"
       fi
-      die "NFS 卷挂载/写入失败：请确认 DSM 已启用 NFS，且 CompanyFiles 的 NFS 权限同时包含 127.0.0.1 和 192.168.1.202（或 192.168.1.0/24），读写、Squash 无映射；也可先 sudo docker volume inspect cono_project_tracking 查看卷参数"
+      die "NFS 卷挂载/写入失败（addr=$nfs_addr）：连接被拒绝通常是 NFS 服务未启用或未监听该地址。请确认 DSM 已启用 NFS，且 CompanyFiles 的 NFS 权限包含 $nfs_addr，读写、Squash 无映射；如果卷是之前用 127.0.0.1 建的，先 sudo docker volume rm cono_project_tracking 再重试"
     fi
     tracking_mount="cono_project_tracking:/app/media/project_tracking"
   fi

@@ -87,7 +87,8 @@ PRUNE=0   ./deploy/sync.sh old    # 保留远端多余文件
 一次性配置（DSM）：
 1. 控制面板 → 文件服务 → NFS → 启用 NFS（NFSv4.1）。
 2. 控制面板 → 共享文件夹 → `CompanyFiles` → 编辑 → NFS 权限 → 新增：
-   主机 `127.0.0.1` 和 `192.168.1.202`（或 `192.168.1.0/24`），读写，Squash 选“无映射”。
+   主机 `192.168.1.202`（或 `192.168.1.0/24`），读写，Squash 选“无映射”。
+   新版默认用 `addr=192.168.1.202`；如 NFS 只监听回环，可用 `CONO_NFS_ADDR=127.0.0.1` 覆盖。
 3. 重新部署 `./deploy/sync.sh new`；脚本会自动创建并测试 `cono_project_tracking` 卷。
    如果之前建过同名卷但参数不对，先 `sudo docker volume rm cono_project_tracking` 再部署。
 
