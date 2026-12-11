@@ -20,11 +20,11 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
   Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
   Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
-  Histogram, HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock,
+  Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   Menu, Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, Picture,
   PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
-  UploadFilled, User, UserFilled, Van, View,
+  UploadFilled, User, UserFilled, Van, VideoCamera, View,
 } from '@element-plus/icons-vue'
 import './styles/tech-style.css'
 import App from './App.vue'
@@ -46,11 +46,11 @@ const icons = {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
   Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
   Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
-  Histogram, HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock,
+  Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   Menu, Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, Picture,
   PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
-  UploadFilled, User, UserFilled, Van, View,
+  UploadFilled, User, UserFilled, Van, VideoCamera, View,
 }
 
 const app = createApp(App)

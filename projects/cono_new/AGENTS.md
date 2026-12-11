@@ -257,8 +257,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   按 `order_number` 倒序。
 - 目录树一次性加载当前合同全部层级（`/project-folder/tree/`，`folder_tree` 返回整棵树，
   `file_count` 统计整个子树）；默认折叠，点击有子目录的节点展开并同步右侧内容。
-- 右侧内容：当前目录的子文件夹以卡片列出（点击进入，同时展开/选中左侧对应节点），
-  下方只显示当前目录的直接文件；不在右侧平铺整个合同的全部文件。
+- 右侧内容：当前目录的子文件夹和文件以图标网格列出（类似 File Station），
+  文件夹在前、文件在后；点击文件夹进入，单击文件选中、双击下载，右键菜单操作。
+  不在右侧平铺整个合同的全部文件。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
@@ -279,7 +280,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （5 类文件对应 4 个固定目录 + `其他资料`）。
 - 前端页面：`frontend/src/views/system/ProjectFileManager.vue`，路由 `/contract-file`
   （菜单“项目资料”）；新增了 `ElTree` / `ElBreadcrumb` / `ElBreadcrumbItem` 注册。
-- 右键操作：目录节点右键可新建子文件夹/上传到此目录/重命名/删除/刷新；文件行右键可下载/重命名/删除；
+- 右键操作：目录节点右键可新建子文件夹/上传到此目录/重命名/删除/刷新；文件图标右键可下载/重命名/删除；
   空白处右键可刷新/上传到当前目录/新建文件夹。复用现有权限码和接口，无新增后端接口。
 
 ## 公告附件

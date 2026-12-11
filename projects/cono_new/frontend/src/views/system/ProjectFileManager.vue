@@ -126,54 +126,46 @@
             </div>
           </div>
 
-          <el-table
-            :data="documents"
-            stripe
-            border
+          <div
+            v-if="currentSubfolders.length || documents.length"
             v-loading="loading"
-            @row-contextmenu="onRowContextMenu"
+            class="file-grid"
           >
-            <el-table-column prop="filename" label="文件名" min-width="240" show-overflow-tooltip>
-              <template #default="{ row }">
-                <span class="file-name"><el-icon><Document /></el-icon>{{ row.filename }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="大小" width="100" align="right">
-              <template #default="{ row }">{{ formatSize(row.size) }}</template>
-            </el-table-column>
-            <el-table-column label="修改时间" width="160">
-              <template #default="{ row }">{{ formatTime(row.mtime) }}</template>
-            </el-table-column>
-            <el-table-column label="来源" width="100" align="center">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.source === 'web' ? 'success' : 'info'">
-                  {{ row.source === 'web' ? '网站上传' : '扫描发现' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag v-if="row.missing" size="small" type="danger">已删除</el-tag>
-                <span v-else class="ok-text">正常</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="210" fixed="right">
-              <template #default="{ row }">
-                <el-button class="op-btn" size="small" @click="download(row)">
-                  <el-icon><Download /></el-icon>&nbsp;下载
-                </el-button>
-                <el-button class="op-btn" size="small" @click="openRename(row)">
-                  <el-icon><Edit /></el-icon>&nbsp;改名
-                </el-button>
-                <el-button class="op-btn" size="small" type="danger" @click="doDelete(row)">
-                  <el-icon><Delete /></el-icon>&nbsp;删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+            <div
+              v-for="folder in currentSubfolders"
+              :key="folder.relative_path"
+              class="grid-item"
+              :title="folder.name"
+              @click="enterFolder(folder)"
+              @contextmenu.prevent.stop="openContextMenu($event, 'folder', folder)"
+            >
+              <el-icon class="grid-icon folder-icon"><Folder /></el-icon>
+              <span class="grid-name">{{ folder.name }}</span>
+            </div>
+            <div
+              v-for="doc in documents"
+              :key="doc.id"
+              class="grid-item"
+              :class="{ selected: selectedDoc && selectedDoc.id === doc.id, missing: doc.missing }"
+              :title="`${doc.filename}\n${formatSize(doc.size)} · ${formatTime(doc.mtime)}`"
+              @click="selectedDoc = doc"
+              @dblclick="download(doc)"
+              @contextmenu.prevent.stop="openContextMenu($event, 'file', doc)"
+            >
+              <el-icon class="grid-icon" :style="{ color: fileColor(doc.filename) }">
+                <Picture v-if="fileKind(doc.filename) === 'image'" />
+                <VideoCamera v-else-if="fileKind(doc.filename) === 'video'" />
+                <Headset v-else-if="fileKind(doc.filename) === 'audio'" />
+                <Files v-else-if="fileKind(doc.filename) === 'archive'" />
+                <Grid v-else-if="fileKind(doc.filename) === 'excel'" />
+                <Document v-else />
+              </el-icon>
+              <span class="grid-name">{{ doc.filename }}</span>
+            </div>
+          </div>
           <el-empty
-            v-if="!loading && !documents.length"
-            description="当前文件夹没有文件"
+            v-if="!loading && !currentSubfolders.length && !documents.length"
+            description="当前文件夹没有内容"
             :image-size="70"
           />
         </el-card>
@@ -266,7 +258,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Folder, FolderOpened, Document, Upload, Plus, Search, Refresh,
-  Download, Edit, Delete,
+  Download, Edit, Delete, Picture, VideoCamera, Headset, Files, Grid,
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -279,6 +271,7 @@ const treeRef = ref(null)
 const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
+const selectedDoc = ref(null)
 const loading = ref(false)
 const scanning = ref(false)
 const uploading = ref(false)
@@ -358,6 +351,17 @@ const refreshTree = async () => {
   }
   tree.value = await fetchTree()
   currentNode.value = findFolder(tree.value, currentFolder.value)
+  nextTick(() => {
+    const path = currentFolder.value
+    const node = path ? treeRef.value?.getNode(path) : null
+    if (!node) return
+    let parent = node.parent
+    while (parent) {
+      parent.expand()
+      parent = parent.parent
+    }
+    treeRef.value?.setCurrentKey(path)
+  })
   await fetchDocuments()
 }
 
@@ -366,6 +370,7 @@ const fetchDocuments = async () => {
     documents.value = []
     return
   }
+  selectedDoc.value = null
   loading.value = true
   try {
     const data = await request.get('/project-document/', {
@@ -424,6 +429,10 @@ const loadContract = async () => {
   if (main) {
     currentNode.value = main
     currentFolder.value = main.relative_path
+    nextTick(() => {
+      treeRef.value?.setCurrentKey(main.relative_path)
+      treeRef.value?.getNode(main.relative_path)?.expand()
+    })
     await fetchDocuments()
   }
 }
@@ -463,10 +472,6 @@ const closeContextMenu = () => {
 const ctxAction = (fn) => {
   closeContextMenu()
   fn()
-}
-
-const onRowContextMenu = (row, _column, event) => {
-  openContextMenu(event, 'file', row)
 }
 
 const onGlobalKeydown = (event) => {
@@ -735,6 +740,38 @@ const formatTime = (value) => {
     `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+const fileExt = (name) => {
+  const parts = String(name || '').toLowerCase().split('.')
+  return parts.length > 1 ? parts.pop() : ''
+}
+
+const fileKind = (name) => {
+  const ext = fileExt(name)
+  if (['xls', 'xlsx', 'csv'].includes(ext)) return 'excel'
+  if (ext === 'pdf') return 'pdf'
+  if (['doc', 'docx'].includes(ext)) return 'word'
+  if (['ppt', 'pptx'].includes(ext)) return 'ppt'
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(ext)) return 'image'
+  if (['mp4', 'avi', 'mov', 'mkv', 'wmv'].includes(ext)) return 'video'
+  if (['mp3', 'wav', 'flac', 'aac'].includes(ext)) return 'audio'
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'archive'
+  if (['dwg', 'dxf', 'sldprt', 'sldasm', 'step', 'stp', 'igs', 'iges'].includes(ext)) return 'cad'
+  return 'other'
+}
+
+const fileColor = (name) => ({
+  excel: '#1d6f42',
+  pdf: '#d93025',
+  word: '#2b579a',
+  ppt: '#d24726',
+  image: '#7b61ff',
+  video: '#c2185b',
+  audio: '#00897b',
+  archive: '#b26a00',
+  cad: '#1565c0',
+  other: '#909399',
+}[fileKind(name)] || '#909399')
+
 onMounted(async () => {
   document.addEventListener('click', closeContextMenu)
   document.addEventListener('contextmenu', closeContextMenu)
@@ -767,24 +804,28 @@ onBeforeUnmount(() => {
 .tree-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-count { margin-left: 6px; font-size: 12px; color: var(--text-muted, #909399); }
 .file-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.subfolder-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.subfolder-item {
-  display: inline-flex;
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 2px 16px;
+  align-content: start;
+}
+.grid-item {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--el-border-color-lighter);
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
   border-radius: 4px;
   cursor: pointer;
-  background: var(--el-fill-color-blank);
 }
-.subfolder-item:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
-.subfolder-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.subfolder-count { font-size: 12px; color: var(--text-muted, #909399); }
+.grid-item:hover { background: var(--el-fill-color-light, #f5f7fa); }
+.grid-item.selected { background: var(--el-color-primary-light-9, #ecf5ff); }
+.grid-item.missing .grid-name { color: var(--el-text-color-disabled, #c0c4cc); text-decoration: line-through; }
+.grid-icon { flex: none; font-size: 18px; }
+.folder-icon { color: #f5c542; }
+.grid-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumb { cursor: pointer; color: var(--el-color-primary); }
-.file-name { display: inline-flex; align-items: center; gap: 4px; }
-.ok-text { color: var(--el-color-success); }
-.op-btn { padding: 4px 6px; }
 .ctx-menu {
   position: fixed;
   z-index: 3000;
