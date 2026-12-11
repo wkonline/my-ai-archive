@@ -59,16 +59,14 @@
             <span class="card-title"><el-icon><FolderOpened /></el-icon> 目录</span>
           </template>
           <el-tree
-            ref="treeRef"
             v-if="tree.length"
             :key="treeKey"
             :data="tree"
             node-key="relative_path"
-            :props="{ label: 'name', children: 'children', isLeaf: 'leaf' }"
+            :props="{ label: 'name', children: 'children' }"
             default-expand-all
             highlight-current
             @node-click="onFolderClick"
-            @node-expand="onNodeExpand"
           >
             <template #default="{ data }">
               <span
@@ -97,7 +95,6 @@
                   <a class="crumb" @click="onBreadcrumbClick(item.path)">{{ item.name }}</a>
                 </el-breadcrumb-item>
               </el-breadcrumb>
-              <el-tag v-if="showAllFiles" size="small" type="info">全部文件</el-tag>
               <span class="spacer"></span>
               <el-checkbox v-model="overwrite">覆盖同名文件</el-checkbox>
               <el-upload
@@ -124,14 +121,6 @@
               <template #default="{ row }">
                 <span class="file-name"><el-icon><Document /></el-icon>{{ row.filename }}</span>
               </template>
-            </el-table-column>
-            <el-table-column
-              v-if="showAllFiles"
-              label="所在目录"
-              min-width="160"
-              show-overflow-tooltip
-            >
-              <template #default="{ row }">{{ folderDisplay(row) }}</template>
             </el-table-column>
             <el-table-column label="大小" width="100" align="right">
               <template #default="{ row }">{{ formatSize(row.size) }}</template>
@@ -168,7 +157,7 @@
           </el-table>
           <el-empty
             v-if="!loading && !documents.length"
-            :description="showAllFiles ? '当前合同没有文件' : '当前文件夹没有文件'"
+            description="当前文件夹没有文件"
             :image-size="70"
           />
         </el-card>
@@ -270,8 +259,6 @@ const contracts = ref([])
 const contractId = ref(null)
 const tree = ref([])
 const treeKey = ref(0)
-const treeRef = ref(null)
-const rootPath = ref('')
 const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
@@ -302,47 +289,17 @@ const breadcrumb = computed(() => {
   return items
 })
 
-const showAllFiles = computed(
-  () => !!rootPath.value && currentFolder.value === rootPath.value,
-)
-
 const fetchContracts = async () => {
   const data = await request.get('/project-folder/contracts/')
   contracts.value = data.results || data
 }
 
-const fetchRootWithChildren = async () => {
-  const main = await request.get('/project-folder/root/', {
+const fetchTree = async () => {
+  const data = await request.get('/project-folder/tree/', {
     params: { contract: contractId.value },
   })
-  if (!main) return null
-  const children = await request.get('/project-folder/children/', {
-    params: { contract: contractId.value, folder: main.relative_path },
-  })
-  return { ...main, children }
+  return data || []
 }
-
-const ensureChildren = async (node) => {
-  const data = node.data
-  if (data.leaf) return
-  if (Array.isArray(data.children) && data.children.length) {
-    node.expand?.()
-    return
-  }
-  try {
-    const children = await request.get('/project-folder/children/', {
-      params: { contract: contractId.value, folder: data.relative_path },
-    })
-    data.children = children
-    data.leaf = children.length === 0
-    treeRef.value?.updateKeyChildren(data.relative_path, children)
-    if (!data.leaf) node.expand?.()
-  } catch (e) {
-    ElMessage.error(e?.response?.data?.detail || '加载目录失败')
-  }
-}
-
-const onNodeExpand = (node) => ensureChildren(node)
 
 const refreshTree = async () => {
   treeKey.value++
@@ -350,9 +307,7 @@ const refreshTree = async () => {
     tree.value = []
     return
   }
-  const root = await fetchRootWithChildren()
-  tree.value = root ? [root] : []
-  rootPath.value = root ? root.relative_path : ''
+  tree.value = await fetchTree()
   await fetchDocuments()
 }
 
@@ -363,14 +318,13 @@ const fetchDocuments = async () => {
   }
   loading.value = true
   try {
-    const params = {
-      contract: contractId.value,
-      keyword: keyword.value || undefined,
-    }
-    if (currentFolder.value !== rootPath.value) {
-      params.folder = currentFolder.value
-    }
-    const data = await request.get('/project-document/', { params })
+    const data = await request.get('/project-document/', {
+      params: {
+        contract: contractId.value,
+        folder: currentFolder.value,
+        keyword: keyword.value || undefined,
+      },
+    })
     documents.value = data.results || data
   } finally {
     loading.value = false
@@ -414,12 +368,12 @@ const loadContract = async () => {
   currentNode.value = null
   tree.value = []
   treeKey.value++
-  const root = await fetchRootWithChildren()
-  if (root) {
-    tree.value = [root]
-    rootPath.value = root.relative_path
-    currentNode.value = root
-    currentFolder.value = root.relative_path
+  if (!contractId.value) return
+  tree.value = await fetchTree()
+  const main = tree.value[0]
+  if (main) {
+    currentNode.value = main
+    currentFolder.value = main.relative_path
     await fetchDocuments()
   }
 }
@@ -429,7 +383,6 @@ const onContractChange = () => loadContract()
 const onFolderClick = (node) => {
   currentNode.value = node.data
   currentFolder.value = node.data.relative_path
-  ensureChildren(node)
   fetchDocuments()
 }
 
@@ -440,14 +393,6 @@ const onBreadcrumbClick = (path) => {
 }
 
 const onSearch = () => fetchDocuments()
-
-const folderDisplay = (row) => {
-  const path = row.folder_path || ''
-  if (rootPath.value && path.startsWith(rootPath.value + '/')) {
-    return path.slice(rootPath.value.length + 1)
-  }
-  return row.folder_name || path || '-'
-}
 
 const openContextMenu = (event, type, target = null) => {
   event.preventDefault()

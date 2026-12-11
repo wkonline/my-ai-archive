@@ -255,16 +255,14 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `ensure_contract_folder` 建主目录 + 4 个固定子目录；无合同的 `reserve_batch` 计划暂不建。
 - 合同下拉 `/api/project-folder/contracts/` 只返回有未删除生产计划（`plans__is_delete=False`）的合同，
   按 `order_number` 倒序。
-- 目录树按需加载：初始只加载合同主目录 + 4 个固定目录（`/project-folder/root/`、
-  `/project-folder/children/`），点开固定目录/自定义目录再加载下一级；`ProjectFolderSerializer`
-  的 `leaf` 控制是否还有子目录。
+- 目录树一次性加载当前合同全部层级（`/project-folder/tree/`，`folder_tree` 返回整棵树，
+  `file_count` 统计整个子树），不再按需加载两级。
+- 文件列表：右侧只显示当前选中目录的**直接文件**；子目录在左侧树中导航，不把全部文件平铺。
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
 - 扫描：`scan_project_files`；页面“检测”扫描当前合同整个目录（递归所有子目录），
   不按文件夹逐个检测。按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
-- 文件列表：选中合同主目录时默认列出该合同**所有层级**的文件（`/api/project-document/?contract=` 不传 `folder`），
-  并显示“所在目录”列；点具体子目录再按该目录过滤。
 - 上传：`POST /api/project-document/upload/`，同名默认加 `_YYYYmmdd_HHMMSS`，`overwrite=1` 才覆盖。
 - 下载：`GET /api/project-document/<id>/download/`，必须登录 + `project_file_download` 权限，
   用 `FileResponse` 处理中文文件名。

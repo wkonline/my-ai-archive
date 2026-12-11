@@ -356,6 +356,11 @@ def folder_tree(contract):
             contract=contract, is_delete=False, missing=False
         ).values('folder_id').annotate(total=Count('id'))
     }
+    totals = {f.relative_path: counts.get(f.id, 0) for f in folders}
+    for f in sorted(folders, key=lambda x: x.relative_path.count('/'),
+                    reverse=True):
+        if f.parent_path in totals:
+            totals[f.parent_path] += totals[f.relative_path]
     nodes = {
         f.relative_path: {
             'id': f.id,
@@ -363,7 +368,7 @@ def folder_tree(contract):
             'relative_path': f.relative_path,
             'parent_path': f.parent_path,
             'is_system': f.is_system,
-            'file_count': counts.get(f.id, 0),
+            'file_count': totals.get(f.relative_path, 0),
             'children': [],
         } for f in folders
     }
