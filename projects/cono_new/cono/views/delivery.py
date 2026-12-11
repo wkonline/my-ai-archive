@@ -1,34 +1,30 @@
 import pandas as pd
 import datetime
 import json
-from django.shortcuts import render, redirect, HttpResponse
-from django.db.models import Q, OuterRef, Exists, Sum
+from django.shortcuts import render, redirect
+from django.db.models import OuterRef, Exists, Sum
 from cono import models
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse
 from io import BytesIO
 from cono.tools.form import DeliveryForm,UploadFileForm
 from cono.tools.pagination import Pagination
+from cono.tools.chart_data import monthly_series
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.plan_status import refresh_plan_status
 
 def delivery_list(request):
-    queryset = models.ProductDelivery.objects.filter(is_delete=False).order_by('-date')
+    queryset = models.ProductDelivery.objects.filter(is_delete=False).select_related(
+        'customer', 'contract__contract', 'contract__reserve_batch',
+        'delivery_man').order_by('-date')
     page_object = Pagination(request, queryset)
     title = "发货流水单"
 
     today = datetime.date.today()
-    chart_months = []
-    chart_values = []
-    for month in range(1, 13):
-        month_start = datetime.date(today.year, month, 1)
-        month_end = datetime.date(today.year + 1, 1, 1) if month == 12 else datetime.date(today.year, month + 1, 1)
-        total = models.ProductDelivery.objects.filter(
-            is_delete=False,
-            date__gte=month_start,
-            date__lt=month_end,
-        ).aggregate(total=Sum('quantity'))['total'] or 0
-        chart_months.append('{}月'.format(month))
-        chart_values.append(int(total))
+    chart_months = ['{}月'.format(month) for month in range(1, 13)]
+    chart_values = [
+        int(value) for value in monthly_series(
+            models.ProductDelivery.objects.filter(is_delete=False), 'date', today.year, 'quantity')
+    ]
 
     context = {
         'title': title,

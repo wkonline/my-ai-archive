@@ -7,7 +7,8 @@ from cono.tools.pagination import Pagination
 
 def contract_file_list(request):
     title = "项目文件管理"
-    queryset =models.ContractFile.objects.filter(is_delete=False)
+    queryset =models.ContractFile.objects.filter(is_delete=False).select_related(
+        'contract__contract', 'contract__productcategory', 'contract__product')
     page_object = Pagination(request, queryset)
     context = {
         'title': title,

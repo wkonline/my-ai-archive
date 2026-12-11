@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render, redirect
 from cono import models
 from django.http import JsonResponse
 from cono.tools.form import ProductLabelModelForm
@@ -11,7 +11,9 @@ def productlabel_list(request):
     search_data = request.GET.get('q', "")
     if search_data:
         data_dict["product__model__icontains"] = search_data
-    queryset = models.ProductLabel.objects.filter(**data_dict).order_by("id")
+    queryset = models.ProductLabel.objects.filter(
+        is_delete=False, **data_dict).select_related(
+        'product__productcategory').order_by("id")
     page_object = Pagination(request, queryset)
     context = {
         "title": title,

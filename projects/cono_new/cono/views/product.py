@@ -1,11 +1,9 @@
-from django.core.exceptions import ValidationError
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render, redirect
 from cono import models
 from django.http import JsonResponse
 from cono.tools.form import ProductModelForm
 from cono.tools.hard_delete import delete_or_error
 from django.db.models import Q
-from cono.tools import form
 from cono.tools.pagination import Pagination
 
 
@@ -15,7 +13,8 @@ def product_list(request):
     if search_data:
         q_objects &= (Q(model__icontains=search_data.strip())|
                       Q(productcategory__name__icontains=search_data.strip()))
-    queryset=models.Product.objects.filter(q_objects).order_by('-id')
+    queryset=models.Product.objects.filter(q_objects).select_related(
+        'productcategory', 'warehouse').order_by('-id')
     page_object = Pagination(request, queryset)
     title = "产品型号列表"
     context = {

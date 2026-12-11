@@ -1,9 +1,6 @@
-from django.core.exceptions import ValidationError
 import pandas as pd
-from django.http import JsonResponse
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render, redirect
 from cono import models
-from django import forms
 from cono.tools.form import ProductCategoryModelForm,UploadFileForm
 from cono.tools.hard_delete import delete_or_error
 

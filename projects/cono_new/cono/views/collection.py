@@ -1,9 +1,10 @@
 import pandas as pd
-from django.db.models import Q, OuterRef, Exists, Sum, Case, When, F, DecimalField, Subquery
+from django.db.models import Q, OuterRef, Sum, Case, When, F, DecimalField, Subquery, Count
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.pagination import Pagination
+from cono.tools.chart_data import monthly_series
 from cono.tools.form import CollectionModelForm
 import datetime
 import json
@@ -23,24 +24,20 @@ def collection_list(request):
         q &= Q(date__lte=date_to)
     if keyword:
         q &= Q(customer__company_name__icontains=keyword) | Q(contract__contract_number__icontains=keyword)
-    queryset = models.Collection.objects.filter(q, is_delete=False).order_by("-date")
+    queryset = models.Collection.objects.filter(q, is_delete=False).select_related(
+        'customer__saler', 'contract__customer').prefetch_related(
+        'contract__collection_set').order_by("-date")
     page_object = Pagination(request, queryset)
-    total_collections_amount = queryset.aggregate(collections_amount=Sum('amount'))
-    total_collections_count = queryset.count()
+    summary = queryset.aggregate(collections_amount=Sum('amount'), total_count=Count('id'))
+    total_collections_amount = summary
+    total_collections_count = summary['total_count']
 
     today = datetime.date.today()
-    chart_months = []
-    chart_amounts = []
-    for month in range(1, 13):
-        month_start = datetime.date(today.year, month, 1)
-        month_end = datetime.date(today.year + 1, 1, 1) if month == 12 else datetime.date(today.year, month + 1, 1)
-        month_total = models.Collection.objects.filter(
-            is_delete=False,
-            date__gte=month_start,
-            date__lt=month_end,
-        ).aggregate(total=Sum('amount'))['total'] or 0
-        chart_months.append('{}月'.format(month))
-        chart_amounts.append(float(month_total))
+    chart_months = ['{}月'.format(month) for month in range(1, 13)]
+    chart_amounts = [
+        float(value) for value in monthly_series(
+            models.Collection.objects.filter(is_delete=False), 'date', today.year, 'amount')
+    ]
 
     quarter_month = ((today.month - 1) // 3) * 3 + 1
     quarter_start = datetime.date(today.year, quarter_month, 1)

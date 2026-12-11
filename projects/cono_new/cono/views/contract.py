@@ -1,17 +1,16 @@
 import pandas as pd
-from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse
+from django.shortcuts import render, redirect
 from io import BytesIO
 from django.db import transaction
 from decimal import Decimal, InvalidOperation
 from cono import models
 from cono.tools.pagination import Pagination
+from cono.tools.chart_data import monthly_series
 from django.http import JsonResponse, HttpResponse
-from django.db.models import Sum,Q,Max
+from django.db.models import Sum,Q,Max,Count
 from cono.tools.form import ContractModelForm,Product_FormSet,Product_FormSet_update,UploadFileForm,ContractProductModelForm
 import datetime
 import json
-from django.db.models import Count
 
 def contract_list(request):
     """合同列表"""
@@ -47,29 +46,23 @@ def contract_list(request):
         q_objects &= Q(payment_completed=(payment_completed == "True"))
     if invoice_completed:
         q_objects &= Q(invoice_completed=(invoice_completed == "True"))
-    contracts = models.Contract.objects.filter(q_objects, is_delete=False).order_by('-order_number')
-    total_amount=contracts.aggregate(contracts_amount=Sum('total_price'))
-    total_count = contracts.count()
+    contracts = models.Contract.objects.filter(q_objects, is_delete=False).select_related(
+        'customer', 'customer__saler').prefetch_related(
+        'collection_set', 'invoice_set').order_by('-order_number')
+    summary = contracts.aggregate(contracts_amount=Sum('total_price'), total_count=Count('id'))
+    total_amount = summary
+    total_count = summary['total_count']
     page_object = Pagination(request, contracts)
     title = "合同列表"
 
     today = datetime.date.today()
     year_start = datetime.date(today.year, 1, 1)
     next_year_start = datetime.date(today.year + 1, 1, 1)
-    chart_months = []
-    chart_amounts = []
-    for month_num in range(1, 13):
-        month_start = datetime.date(today.year, month_num, 1)
-        next_month_num = month_num + 1 if month_num < 12 else 1
-        next_year_num = today.year if month_num < 12 else today.year + 1
-        month_end = datetime.date(next_year_num, next_month_num, 1)
-        month_total = models.Contract.objects.filter(
-            is_delete=False,
-            date__gte=month_start,
-            date__lt=month_end,
-        ).aggregate(total=Sum('total_price'))['total'] or 0
-        chart_months.append('{}月'.format(month_num))
-        chart_amounts.append(float(month_total))
+    chart_months = ['{}月'.format(month) for month in range(1, 13)]
+    chart_amounts = [
+        float(value) for value in monthly_series(
+            models.Contract.objects.filter(is_delete=False), 'date', today.year, 'total_price')
+    ]
 
     top_customers = models.Contract.objects.filter(
         is_delete=False,

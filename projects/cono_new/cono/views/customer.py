@@ -15,7 +15,8 @@ def customer_list(request):
     if search_data:
         q_objects |= Q(contact_person__icontains=search_data.strip())
 
-    queryset = models.Customer.objects.filter(q_objects).order_by("-id")
+    queryset = models.Customer.objects.filter(q_objects, is_delete=False).select_related(
+        'saler').order_by("-id")
 
     page_object = Pagination(request, queryset)
     title = "客户列表"

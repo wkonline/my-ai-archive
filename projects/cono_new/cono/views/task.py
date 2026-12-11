@@ -3,9 +3,9 @@ from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from cono.tools.pagination import Pagination
 from django.http import JsonResponse
-from cono.tools.form import TaskModelForm,TaskModelForm
+from cono.tools.form import TaskModelForm
 from cono.tools import plan_status
-from django.db.models import Q, Exists, OuterRef, Sum
+from django.db.models import Q, Sum
 import datetime
 from io import BytesIO
 
@@ -21,7 +21,7 @@ def task_list(request):
         q &= Q(contract__contract__contract_number__icontains=contract_number.strip())
     if keyword:
         q &= Q(productcategory__icontains=keyword.strip()) | Q(product__icontains=keyword.strip())
-    queryset = models.ProductionTask.objects.filter(q).select_related(
+    queryset = models.ProductionTask.objects.filter(q, is_delete=False).select_related(
         'contract__contract__customer', 'production_man',
     ).order_by('-date')
     page_object = Pagination(request, queryset)

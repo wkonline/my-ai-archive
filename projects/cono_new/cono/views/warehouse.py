@@ -1,5 +1,4 @@
-from django.http import JsonResponse
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.form import WarehouseModelForm
 from cono.tools.hard_delete import delete_or_error

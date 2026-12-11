@@ -1,6 +1,5 @@
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Sum, F, ExpressionWrapper, FloatField
 import datetime
 import os
 import re
@@ -293,10 +292,16 @@ class Contract(ModelBase):
         return str(self.contract_number)
     # 计算合同已收金额（软删除的回款不计入）
     def total_collection(self):
+        cached = getattr(self, '_prefetched_objects_cache', {}).get('collection_set')
+        if cached is not None:
+            return sum((item.amount for item in cached if not item.is_delete), 0)
         return self.collection_set.filter(is_delete=False).aggregate(
             models.Sum('amount'))['amount__sum'] or 0
     # 合同已开发票金额（软删除的发票不计入）
     def total_invoice(self):
+        cached = getattr(self, '_prefetched_objects_cache', {}).get('invoice_set')
+        if cached is not None:
+            return sum((item.amount for item in cached if not item.is_delete), 0)
         return self.invoice_set.filter(is_delete=False).aggregate(
             models.Sum('amount'))['amount__sum'] or 0
 

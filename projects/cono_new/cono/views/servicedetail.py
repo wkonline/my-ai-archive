@@ -2,6 +2,7 @@ import pandas as pd
 from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from cono.tools.pagination import Pagination
+from cono.tools.chart_data import monthly_series, monthly_series_by_year
 from django.http import JsonResponse
 from cono.tools.form import ServiceDetailModelForm
 from cono.tools.repair_kb import build_knowledge
@@ -22,7 +23,8 @@ def servicedetail_list(request):
         q_objects &= Q(customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
     if keyword:
         q_objects &= (Q(product__model__icontains=keyword.strip())|Q(productcategory__name__icontains=keyword.strip()))
-    queryset = models.ServiceDetail.objects.filter(q_objects, is_delete=False).order_by("-id")
+    queryset = models.ServiceDetail.objects.filter(q_objects, is_delete=False).select_related(
+        'customer', 'productcategory', 'product', 'repairman', 'service').order_by("-id")
     page_object = Pagination(request, queryset)
 
     # querysets =models.ServiceDetail.objects.all()
@@ -32,39 +34,12 @@ def servicedetail_list(request):
     #     queryset.save()
     title = "维修记录列表"
     today = datetime.date.today()
-    chart_months = []
-    chart_month_values = []
-    for month in range(1, 13):
-        month_start = datetime.date(today.year, month, 1)
-        month_end = (
-            datetime.date(today.year + 1, 1, 1)
-            if month == 12
-            else datetime.date(today.year, month + 1, 1)
-        )
-        count = models.ServiceDetail.objects.filter(
-            is_delete=False,
-            repair_date__gte=month_start,
-            repair_date__lt=month_end,
-        ).count()
-        chart_months.append('{}月'.format(month))
-        chart_month_values.append(count)
-
-    chart_three_years = []
-    for year in (today.year - 2, today.year - 1, today.year):
-        values = []
-        for month in range(1, 13):
-            month_start = datetime.date(year, month, 1)
-            month_end = (
-                datetime.date(year + 1, 1, 1)
-                if month == 12
-                else datetime.date(year, month + 1, 1)
-            )
-            values.append(models.ServiceDetail.objects.filter(
-                is_delete=False,
-                repair_date__gte=month_start,
-                repair_date__lt=month_end,
-            ).count())
-        chart_three_years.append({'year': year, 'values': values})
+    chart_months = ['{}月'.format(month) for month in range(1, 13)]
+    chart_month_values = monthly_series(
+        models.ServiceDetail.objects.filter(is_delete=False), 'repair_date', today.year)
+    chart_three_years = monthly_series_by_year(
+        models.ServiceDetail.objects.filter(is_delete=False), 'repair_date',
+        (today.year - 2, today.year - 1, today.year))
 
     month_start = datetime.date(today.year, today.month, 1)
     next_month_start = (

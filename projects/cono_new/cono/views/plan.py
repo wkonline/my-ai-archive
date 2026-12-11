@@ -4,7 +4,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.pagination import Pagination
-from cono.tools.form import PlanModelForm,UploadFileForm
+from cono.tools.form import PlanModelForm
 from cono.tools import plan_status
 import datetime
 from datetime import  timedelta
@@ -29,7 +29,9 @@ def plan_list(request):
         q_objects &= Q(completed=(completed == "True"))
     if keyword:
         q_objects &= (Q(product__model__icontains=keyword.strip()) | Q(productcategory__name__icontains=keyword.strip()))
-    queryset = models.Plan.objects.filter(q_objects, is_delete=False).order_by("-effective_date")
+    queryset = models.Plan.objects.filter(q_objects, is_delete=False).select_related(
+        'contract__customer', 'reserve_batch', 'productcategory', 'product',
+        'production_man').order_by("-effective_date")
     page_object = Pagination(request, queryset)
     title = "生产计划列表"
     context = {

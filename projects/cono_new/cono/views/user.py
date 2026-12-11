@@ -12,7 +12,7 @@ from cono.tools.hard_delete import delete_or_error
 
 def user_list(request):
     """ 用户管理 """
-    queryset = models.User.objects.all()
+    queryset = models.User.objects.select_related('department').all()
     page_object = Pagination(request, queryset, page_size=15)
     title = "用户管理"
     context = {

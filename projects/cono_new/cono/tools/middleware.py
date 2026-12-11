@@ -1,10 +1,8 @@
 import re
 
-from django.conf import settings
 from django.http import HttpResponse
 from django.utils.deprecation import MiddlewareMixin
 from django.shortcuts import redirect
-from django.contrib.auth.models import AnonymousUser
 from cono import models
 from cono.tools.auth_profile import get_session_permissions
 from cono.tools.user_log_cleanup import cleanup_expired_user_logs_daily

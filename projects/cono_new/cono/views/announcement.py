@@ -7,7 +7,7 @@ import re
 from urllib.parse import quote
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -214,7 +214,7 @@ def announcement_attachment_download(request, token):
         raise Http404('附件文件已丢失')
 
     models.AnnouncementAttachment.objects.filter(pk=att.pk).update(
-        download_count=models.F('download_count') + 1)
+        download_count=F('download_count') + 1)
 
     name = att.name or att.file.name.rsplit('/', 1)[-1]
     resp = FileResponse(fh, as_attachment=True, filename=name)

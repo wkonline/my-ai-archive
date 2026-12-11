@@ -3,7 +3,7 @@ from django.shortcuts import render, redirect, HttpResponse
 from cono import models
 from cono.tools.pagination import Pagination
 from django.http import JsonResponse
-from cono.tools.form import ServiceDetailModelForm,ReturnProductModelForm
+from cono.tools.form import ReturnProductModelForm
 from django.db.models import Q, Exists,OuterRef
 import datetime
 from io import BytesIO
@@ -20,7 +20,8 @@ def return_product_list(request):
         q_objects &= Q(customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
     if service_number:
         q_objects &= Q(service__service_number__icontains = service_number.strip())
-    queryset = models.ReturnProduct.objects.filter(q_objects, is_delete=False).order_by("-date")
+    queryset = models.ReturnProduct.objects.filter(q_objects, is_delete=False).select_related(
+        'customer', 'service__productcategory', 'service__product', 'user').order_by("-date")
     page_object = Pagination(request, queryset)
     title = "售后返件列表"
     context = {

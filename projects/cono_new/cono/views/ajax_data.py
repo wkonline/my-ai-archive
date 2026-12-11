@@ -1,12 +1,6 @@
-import pandas as pd
-from django.db.models import Q, OuterRef, Exists, Sum
-from django.http import JsonResponse, HttpResponse
-from django.shortcuts import render, redirect
+from django.http import JsonResponse
+from django.db.models import Q
 from cono import models
-from cono.tools.pagination import Pagination
-from cono.tools.form import CollectionModelForm
-import datetime
-from io import BytesIO
 
 # 通过合同编号获取合同金额
 def contract_amount(request):

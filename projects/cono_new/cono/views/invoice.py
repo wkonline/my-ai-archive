@@ -1,5 +1,4 @@
-from django.db.models import Q, Exists, OuterRef
-from django.db.models import Sum
+from django.db.models import Q, Exists, OuterRef, Sum
 from django.db import transaction
 import datetime
 import json
@@ -7,6 +6,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.pagination import Pagination
+from cono.tools.chart_data import monthly_series
 from cono.tools.form import InvoiceModelForm,UploadFileForm
 from cono.tools.invoice_import import (
     InvoiceImportError,
@@ -31,7 +31,8 @@ def invoice_list(request):
         q &= (Q(customer__company_name__icontains=keyword) |
               Q(contract__contract_number__icontains=keyword) |
               Q(invoice_number__icontains=keyword))
-    queryset = models.Invoice.objects.filter(q).order_by("-date")
+    queryset = models.Invoice.objects.filter(q, is_delete=False).select_related(
+        'customer', 'contract', 'invoice_man').order_by("-date")
     page_object = Pagination(request, queryset)
 
     today = datetime.date.today()
@@ -44,22 +45,11 @@ def invoice_list(request):
         else datetime.date(today.year, today.month + 1, 1)
     )
 
-    chart_months = []
-    chart_amounts = []
-    for month in range(1, 13):
-        current_start = datetime.date(today.year, month, 1)
-        current_end = (
-            datetime.date(today.year + 1, 1, 1)
-            if month == 12
-            else datetime.date(today.year, month + 1, 1)
-        )
-        month_total = models.Invoice.objects.filter(
-            is_delete=False,
-            date__gte=current_start,
-            date__lt=current_end,
-        ).aggregate(total=Sum('amount'))['total'] or 0
-        chart_months.append('{}月'.format(month))
-        chart_amounts.append(float(month_total))
+    chart_months = ['{}月'.format(month) for month in range(1, 13)]
+    chart_amounts = [
+        float(value) for value in monthly_series(
+            models.Invoice.objects.filter(is_delete=False), 'date', today.year, 'amount')
+    ]
 
     top_customers = models.Invoice.objects.filter(
         is_delete=False,

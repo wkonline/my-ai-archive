@@ -41,7 +41,6 @@ class Pagination(object):
         :param plus: 显示当前页的 前或后几页（页码）
         """
 
-        from django.http.request import QueryDict
         import copy
         query_dict = copy.deepcopy(request.GET)
         query_dict._mutable = True

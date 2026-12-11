@@ -8,7 +8,6 @@ from cono.tools.helper import check_code
 from cono import models
 from cono.tools.bootstrap import BootStrapForm
 from cono.tools.form import RegisterUserModelForm
-from cono.tools.encrypt import md5
 from cono.tools.auth_profile import default_role_key
 from cono.tools.password import verify_password
 import hashlib

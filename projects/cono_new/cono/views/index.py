@@ -1,12 +1,9 @@
-from calendar import monthrange
 import json
-from django.db.models import Q, OuterRef, Exists, Sum
+from django.db.models import Q, Sum
 from django.db.models import Count
 from cono import models
-from django.http import JsonResponse
 from django.shortcuts import render
-from datetime import date, timedelta
-
+from datetime import date
 from cono.tools.auth_profile import (
     filter_allowed_menus,
     get_effective_menus,

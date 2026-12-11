@@ -1,11 +1,12 @@
 from datetime import datetime
 
-from django.db.models import Sum,Q,DecimalField,F,Value
+from django.db.models import Sum,Q,DecimalField,F,Value,OuterRef,Subquery
 from django.db.models.functions import Coalesce
 from django.shortcuts import render
 from django.http import JsonResponse
-from django.db.models.functions import TruncMonth,TruncYear
+from django.db.models.functions import TruncYear
 from cono import models
+from cono.tools.chart_data import monthly_series_by_year
 
 
 def _salesperson_list():
@@ -24,12 +25,25 @@ def _salesperson_list():
 def chart_list(request):
     title = "应收账款"
     """ 开票应收页面：展示开票未付款 / 未开票未付款合同，支持按客户名称、业务员筛选。"""
+    invoiced_sub = models.Invoice.objects.filter(
+        contract=OuterRef('pk'), is_delete=False,
+    ).values('contract').annotate(total=Sum('amount')).values('total')[:1]
+    collected_sub = models.Collection.objects.filter(
+        contract=OuterRef('pk'), is_delete=False,
+    ).values('contract').annotate(total=Sum('amount')).values('total')[:1]
+    money_field = DecimalField(max_digits=12, decimal_places=2)
     base_contracts = (
         models.Contract.objects.filter(is_delete=False)
         .select_related('customer', 'customer__saler')
         .annotate(
-            invoiced_amount=Coalesce(Sum('invoice__amount'), Value(0, output_field=DecimalField(max_digits=10, decimal_places=2))),
-            collected_amount=Coalesce(Sum('collection__amount'), Value(0, output_field=DecimalField(max_digits=10, decimal_places=2))),
+            invoiced_amount=Coalesce(
+                Subquery(invoiced_sub, output_field=money_field),
+                Value(0, output_field=money_field),
+            ),
+            collected_amount=Coalesce(
+                Subquery(collected_sub, output_field=money_field),
+                Value(0, output_field=money_field),
+            ),
         )
     )
 
@@ -55,13 +69,13 @@ def chart_list(request):
     # 开票未付款：已开票但回款不足
     invoiced_unpaid = base_contracts.filter(
         invoiced_amount__gt=0,
-        collected_amount__lt=models.F('total_price')
+        collected_amount__lt=F('total_price')
     ).order_by('-date', '-order_number')
 
     # 未开票未付款：未开票且回款不足
     uninvoiced_unpaid = base_contracts.filter(
         invoiced_amount__exact=0,
-        collected_amount__lt=models.F('total_price')
+        collected_amount__lt=F('total_price')
     ).order_by('-date', '-order_number')
 
     # 各表应收合计
@@ -72,6 +86,9 @@ def chart_list(request):
         s=Sum(F('total_price') - F('collected_amount'))
     )['s'] or 0
 
+    invoiced_unpaid = list(invoiced_unpaid)
+    uninvoiced_unpaid = list(uninvoiced_unpaid)
+
     return render(
         request,
         'chart_list.html',
@@ -79,8 +96,8 @@ def chart_list(request):
             'title': title,
             'invoiced_unpaid': invoiced_unpaid,
             'uninvoiced_unpaid': uninvoiced_unpaid,
-            'invoiced_unpaid_count': invoiced_unpaid.count(),
-            'uninvoiced_unpaid_count': uninvoiced_unpaid.count(),
+            'invoiced_unpaid_count': len(invoiced_unpaid),
+            'uninvoiced_unpaid_count': len(uninvoiced_unpaid),
             'total_invoiced_outstanding': total_invoiced_outstanding,
             'total_uninvoiced_outstanding': total_uninvoiced_outstanding,
             'salespeople': salespeople,
@@ -91,65 +108,17 @@ def chart_list(request):
 
 def chart_bar(request):
     """ 构造柱状图的数据 """
-    db_data_list = models.Contract.objects.filter(date__range= ["2022-01-01", "2022-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2022 = []
-    for item in db_data_list:
-        data_list_2022.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range= ["2023-01-01", "2023-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2023 = []
-    for item in db_data_list:
-        data_list_2023.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range=["2024-01-01", "2024-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2024 = []
-    for item in db_data_list:
-        data_list_2024.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range= ["2025-01-01", "2025-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2025 = []
-    for item in db_data_list:
-        data_list_2025.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range=["2026-01-01", "2026-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2026 = []
-    for item in db_data_list:
-        data_list_2026.append(item['total_moth_price'])
-    # 数据可以去数据库中获取
-    legend = ["2022","2023", "2024","2025","2026"]
+    years = (2022, 2023, 2024, 2025, 2026)
     series_list = [
         {
-            "name": '2022',
+            "name": str(item['year']),
             "type": 'bar',
-            "data": data_list_2022
-        },
-        {
-            "name": '2023',
-            "type": 'bar',
-            "data": data_list_2023
-        },
-        {
-            "name": '2024',
-            "type": 'bar',
-            "data": data_list_2024
-        },
-        {
-            "name": '2025',
-            "type": 'bar',
-            "data": data_list_2025
-        },
-        {
-            "name": '2026',
-            "type": 'bar',
-            "data": data_list_2026
-        },
+            "data": item['values'],
+        }
+        for item in monthly_series_by_year(
+            models.Contract.objects.filter(is_delete=False), 'date', years, 'total_price')
     ]
+    legend = [str(year) for year in years]
     x_axis = ['1月', '2月', '3月','4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
 
     result = {
@@ -165,7 +134,8 @@ def chart_bar(request):
 def chart_bar2(request):
     """ 构造柱状图的数据 """
     data_list = []
-    db_data_list = models.Contract.objects.filter(date__range=["2013-01-01", "2026-12-31"]).annotate(
+    db_data_list = models.Contract.objects.filter(
+        is_delete=False, date__range=["2013-01-01", "2026-12-31"]).annotate(
         year=TruncYear('date')).values('year').annotate(
         total_year_price=Sum('total_price')).order_by('year')
     for item in db_data_list:
@@ -207,7 +177,12 @@ def chart_pie(request):
     sales_saler_list = models.User.objects.filter(username__in=saler_names).annotate(
         total_sales_2026=Sum(
             'customer__contract__total_price',
-            filter= Q(customer__contract__date__gte=start_of_2026, customer__contract__date__lte=end_of_2026)
+            filter=Q(
+                customer__is_delete=False,
+                customer__contract__is_delete=False,
+                customer__contract__date__gte=start_of_2026,
+                customer__contract__date__lte=end_of_2026,
+            )
         )
     ).order_by('username')
     db_data_list = [
@@ -227,81 +202,18 @@ def chart_pie(request):
 
 
 def chart_line(request):
-    db_data_list = models.Contract.objects.filter(date__range= ["2021-01-01", "2021-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2021 = []
-    for item in db_data_list:
-        data_list_2021.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range= ["2022-01-01", "2022-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2022 = []
-    for item in db_data_list:
-        data_list_2022.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range= ["2023-01-01", "2023-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2023 = []
-    for item in db_data_list:
-        data_list_2023.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range=["2024-01-01", "2024-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2024 = []
-    for item in db_data_list:
-        data_list_2024.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range=["2025-01-01", "2025-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2025 = []
-    for item in db_data_list:
-        data_list_2025.append(item['total_moth_price'])
-    db_data_list = models.Contract.objects.filter(date__range=["2026-01-01", "2026-12-31"]).annotate(
-        month=TruncMonth('date')).values('month').annotate(
-        total_moth_price=Sum('total_price')).order_by('month')
-    data_list_2026 = []
-    for item in db_data_list:
-        data_list_2026.append(item['total_moth_price'])
-    legend = ["2021","2022","2023", "2024","2025","2026"]
+    years = (2021, 2022, 2023, 2024, 2025, 2026)
     series_list = [
         {
-            "name": '2021',
+            "name": str(item['year']),
             "type": 'line',
             "stack": 'Total',
-            "data": data_list_2021
-        },
-        {
-            "name": '2022',
-            "type": 'line',
-            "stack": 'Total',
-            "data": data_list_2022
-        },
-        {
-            "name": '2023',
-            "type": 'line',
-            "stack": 'Total',
-            "data": data_list_2023
-        },
-        {
-            "name": '2024',
-            "type": 'line',
-            "stack": 'Total',
-            "data": data_list_2024
-        },
-        {
-            "name": '2025',
-            "type": 'line',
-            "stack": 'Total',
-            "data": data_list_2025
-        },
-        {
-            "name": '2026',
-            "type": 'line',
-            "stack": 'Total',
-            "data": data_list_2026
+            "data": item['values'],
         }
+        for item in monthly_series_by_year(
+            models.Contract.objects.filter(is_delete=False), 'date', years, 'total_price')
     ]
+    legend = [str(year) for year in years]
     x_axis = ['1月', '2月', '3月','4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
 
     result = {

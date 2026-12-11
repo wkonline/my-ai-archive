@@ -1,10 +1,10 @@
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render
 from cono import models
 from cono.tools.pagination import Pagination
 
 
 def log_list(request):
-    queryset = models.UserLog.objects.all().order_by('-id')
+    queryset = models.UserLog.objects.select_related('user').all().order_by('-id')
     page_object = Pagination(request, queryset)
     title = '操作日志列表'
     context = {

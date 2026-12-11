@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect, HttpResponse
+from django.shortcuts import render, redirect
 from cono import models
 from django.http import JsonResponse
 from cono.tools.form import DepartmentModelForm
