@@ -516,6 +516,11 @@ class ProductImageTests(TestCase):
         self.assertEqual(media.status_code, 200, media.content)
         self.assertEqual(media['Content-Type'], 'image/jpeg')
 
+        json_media = self.client.get(payload['url'], {'format': 'json'})
+        self.assertEqual(json_media.status_code, 200, json_media.content)
+        self.assertTrue(
+            json_media.json()['data_url'].startswith('data:image/jpeg;base64,'))
+
         detail = self.client.get(
             '/api/product/{}/'.format(self.product.id), **self.auth)
         self.assertEqual(detail.status_code, 200)

@@ -82,7 +82,12 @@
           <el-icon><ArrowLeft /></el-icon>
         </el-button>
         <div class="viewer-main">
-          <el-image :src="mediaUrl(imageDialogImages[imageIndex].url)" fit="contain" class="viewer-image" />
+          <el-image
+            :src="imageDialogImages[imageIndex].fallbackSrc || mediaUrl(imageDialogImages[imageIndex].url)"
+            fit="contain"
+            class="viewer-image"
+            @error="loadImageFallback(imageDialogImages[imageIndex])"
+          />
           <div class="viewer-count">{{ imageIndex + 1 }} / {{ imageDialogImages.length }}</div>
         </div>
         <el-button class="viewer-arrow" :disabled="imageIndex >= imageDialogImages.length - 1" circle @click="nextImage">
@@ -93,11 +98,12 @@
         <el-image
           v-for="(img, i) in imageDialogImages"
           :key="img.id"
-          :src="mediaUrl(img.url)"
+          :src="img.fallbackSrc || mediaUrl(img.url)"
           fit="cover"
           class="viewer-thumb"
           :class="{ active: i === imageIndex }"
           @click="imageIndex = i"
+          @error="loadImageFallback(img)"
         />
       </div>
     </el-dialog>
@@ -111,7 +117,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { requirePerm } from '../../utils/perm'
-import { mediaUrl } from '../../utils/media'
+import { mediaUrl, mediaFallback } from '../../utils/media'
 
 const router = useRouter()
 const settingStore = useSystemSettingStore()
@@ -167,6 +173,18 @@ const resetFilter = () => {
   filterCategory.value = null
   filterWarehouse.value = null
   onSearch()
+}
+const loadImageFallback = async (img) => {
+  if (!img?.url || img.fallbackSrc || img.fallbackLoading) return
+  img.fallbackLoading = true
+  try {
+    const dataUrl = await mediaFallback(img.url)
+    if (dataUrl) img.fallbackSrc = dataUrl
+  } catch (e) {
+    // 保留占位
+  } finally {
+    img.fallbackLoading = false
+  }
 }
 const openImages = (row) => {
   const images = row.images || []

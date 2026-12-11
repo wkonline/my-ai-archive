@@ -1,3 +1,5 @@
+import request from '../api/request'
+
 export function mediaUrl(url) {
   if (!url) return ''
   try {
@@ -10,4 +12,17 @@ export function mediaUrl(url) {
   } catch {
     return url
   }
+}
+
+export async function mediaFallback(url) {
+  if (!url) return ''
+  const path = url
+    .replace(/^https?:\/\/[^/]+/, '')
+    .replace(/^\/api\/media\//, '/media/')
+  const res = await request.get(path, {
+    params: { format: 'json' },
+    timeout: 120000,
+    silent: true,
+  })
+  return res?.data_url || ''
 }

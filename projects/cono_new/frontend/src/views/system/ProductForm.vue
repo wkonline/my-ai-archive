@@ -43,11 +43,12 @@
         <div class="image-list">
           <div v-for="img in images" :key="img.id" class="image-item">
             <el-image
-              :src="mediaUrl(img.url)"
-              :preview-src-list="images.map(i => mediaUrl(i.url))"
+              :src="img.fallbackSrc || mediaUrl(img.url)"
+              :preview-src-list="images.map(i => i.fallbackSrc || mediaUrl(i.url))"
               fit="cover"
               class="image-thumb"
               preview-teleported
+              @error="loadImageFallback(img)"
             />
             <el-button class="image-delete" type="danger" circle size="small" @click="handleDeleteImage(img)">
               <el-icon><Close /></el-icon>
@@ -84,7 +85,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Box, Picture, Plus, Close, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { mediaUrl } from '../../utils/media'
+import { mediaUrl, mediaFallback } from '../../utils/media'
 
 const route = useRoute()
 const router = useRouter()
@@ -111,6 +112,19 @@ const loadData = async () => {
     })
     images.value = data.images || []
   } catch {}
+}
+
+const loadImageFallback = async (img) => {
+  if (!img?.url || img.fallbackSrc || img.fallbackLoading) return
+  img.fallbackLoading = true
+  try {
+    const dataUrl = await mediaFallback(img.url)
+    if (dataUrl) img.fallbackSrc = dataUrl
+  } catch (e) {
+    // 保留占位，不打断页面
+  } finally {
+    img.fallbackLoading = false
+  }
 }
 
 const handleUploadImage = async (options) => {

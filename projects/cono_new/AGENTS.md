@@ -286,6 +286,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - Web：产品管理编辑页 `ProductForm.vue` 支持上传/删除，缩略图统一用 `utils/media.js` 的
   `mediaUrl()`（把 `/media/` 和 `/api/media/` 都归一到当前站点）；列表 `ProductList.vue`
   图片列只显示「查看」链接（多张显示数量），弹窗内用左右按钮/缩略图切换多张图片。
+  图片加载失败时 `mediaFallback()` 自动请求 `/api/media/...?format=json` 取 base64 兜底。
 - iOS / Android：直接使用接口返回的 `/api/media/...` 地址，iOS `absoluteURL`、Android
   `serverUrl + url` 拼出完整地址；产品图片不再依赖 Nginx `/media/`。
 - iOS：产品编辑页和详情页都嵌入 `ProductImagesEditor`（详情页 `canEdit: module.canEdit`，
