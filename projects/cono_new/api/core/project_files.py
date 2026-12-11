@@ -59,11 +59,35 @@ def contract_folder(contract):
     )
 
 
+def contract_base(contract):
+    """合同在共享目录里的实际主目录。
+
+    优先用精确路径；其次找已索引的“合同 + 年度”主目录；再退回到文件系统里
+    按合同号匹配，避免序号/客户名与目录名不一致时上传、建目录被拒。
+    """
+    computed = contract_folder(contract)
+    if models.ProjectFolder.objects.filter(
+            contract=contract, relative_path=computed, is_delete=False).exists():
+        return computed
+    year = os.path.dirname(computed)
+    folder = models.ProjectFolder.objects.filter(
+        contract=contract, parent_path=year, is_delete=False,
+    ).order_by('relative_path').first()
+    if folder is not None:
+        return folder.relative_path
+    year_abs = safe_join(year)
+    if os.path.isdir(year_abs):
+        for entry in os.scandir(year_abs):
+            if entry.is_dir() and _match_contract(entry.name) == contract:
+                return '{}/{}'.format(year, entry.name)
+    return computed
+
+
 def ensure_contract_folder(contract, user=None):
     """建合同主目录 + 4 个固定子目录，并同步索引。幂等。"""
     if contract is None:
         return None
-    relative = contract_folder(contract)
+    relative = contract_base(contract)
     os.makedirs(safe_join(relative), exist_ok=True)
     main, _ = models.ProjectFolder.objects.update_or_create(
         relative_path=relative,
@@ -215,7 +239,7 @@ def _unique_name(folder_abs, filename):
 
 
 def upload_file(contract, folder_relative, upload, overwrite=False, user=None):
-    base = contract_folder(contract)
+    base = contract_base(contract)
     relative_folder = (folder_relative or base).replace('\\', '/').strip('/')
     if not (relative_folder == base or relative_folder.startswith(base + '/')):
         raise ValueError('目录不属于该合同')
@@ -249,7 +273,7 @@ def upload_file(contract, folder_relative, upload, overwrite=False, user=None):
 
 
 def create_folder(contract, parent_relative, name, user=None):
-    base = contract_folder(contract)
+    base = contract_base(contract)
     parent_relative = (parent_relative or base).replace('\\', '/').strip('/')
     if not (parent_relative == base or parent_relative.startswith(base + '/')):
         raise ValueError('目录不属于该合同')

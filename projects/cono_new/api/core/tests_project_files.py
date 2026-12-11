@@ -9,7 +9,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.core import models
 from api.core.project_files import (
-    SYSTEM_FOLDERS, contract_folder, ensure_contract_folder,
+    SYSTEM_FOLDERS, contract_folder, create_folder, ensure_contract_folder,
     scan_project_files)
 
 
@@ -145,6 +145,18 @@ class ProjectFileTests(TestCase):
         deleted = self.client.delete(
             '/api/project-folder/{}/'.format(folder_id), **self.auth)
         self.assertEqual(deleted.status_code, 204, deleted.content)
+
+    def test_create_folder_uses_actual_base(self):
+        actual = '2026年度/052----CN2026Z0403A----旧客户名'
+        os.makedirs(os.path.join(self.tmp_root, actual), exist_ok=True)
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=actual,
+            name='052----CN2026Z0403A----旧客户名',
+            parent_path='2026年度', is_system=True)
+        folder = create_folder(self.contract, actual, '自定义目录')
+        self.assertEqual(folder.relative_path, actual + '/自定义目录')
+        self.assertTrue(os.path.isdir(
+            os.path.join(self.tmp_root, actual, '自定义目录')))
 
     def test_system_folder_cannot_delete(self):
         ensure_contract_folder(self.contract)

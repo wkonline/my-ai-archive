@@ -61,7 +61,7 @@ export const SIDEBAR_ITEMS = [
     children: [
       { path: '/plan', title: '生产计划', icon: Calendar },
       { path: '/task', title: '派任务单', icon: Postcard },
-      { path: '/contract-file', title: '资料上传', icon: Upload },
+      { path: '/contract-file', title: '项目资料', icon: Upload },
       { path: '/product-label', title: '产品铭牌', icon: Reading },
       { path: '/delivery', title: '发货信息', icon: Van },
     ],

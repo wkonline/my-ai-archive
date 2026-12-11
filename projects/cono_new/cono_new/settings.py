@@ -175,7 +175,7 @@ CONO_MENU = {
         {"title":"回款登记", "url": "/collection/"},
         {"title":"发票登记", "url": "/invoice/"},
         {"title":"生产计划","url":"/plan/" },
-        {"title":"资料上传", "url": "/contract_file/"},
+        {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
         {"title": "产品铭牌", "url": "/productlabel/"},
         {"title":"发货信息", "url": "/delivery/"},
@@ -212,7 +212,7 @@ CONO_MENU = {
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
-        {"title":"资料上传","url":"/contract_file/" },
+        {"title":"项目资料","url":"/contract_file/" },
         {"title":"产品铭牌","url":"/productlabel/" },
         {"title":"发货信息","url":"/delivery/" },
         {"title":"发票登记","url":"/invoice/" },
@@ -229,14 +229,14 @@ CONO_MENU = {
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
-        {"title":"资料上传","url":"/contract_file/" },
+        {"title":"项目资料","url":"/contract_file/" },
         {"title":"产品铭牌","url":"/productlabel/" },
         {"title":"发货信息","url":"/delivery/" },
         {"title":"发票登记","url":"/invoice/" },
     ],
     "upkeeper":[
         {"title":"生产计划","url":"/plan/" },
-        {"title":"资料上传", "url": "/contract_file/"},
+        {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
         {"title": "产品铭牌", "url": "/productlabel/"},
         {"title":"发货信息", "url": "/delivery/"},
@@ -263,7 +263,7 @@ CONO_MENU = {
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
-        {"title":"资料上传","url":"/contract_file/" },
+        {"title":"项目资料","url":"/contract_file/" },
         {"title":"产品铭牌","url":"/productlabel/" },
         {"title":"发货信息","url":"/delivery/" },
         {"title":"发票登记","url":"/invoice/" },
@@ -298,7 +298,7 @@ CONO_PERMISSION = {
         'search_companys','search_warehouses','get_category_list','load_products',#搜索客户
         #生产计划
         'plan_list','plan_add','plan_edit','plan_delete','media','plan_download_excel','print_plan',
-        #资料上传
+        #项目资料
         'edit_contract_file','delete_contract_file','contract_file_list','electrical_file','mechanical_file','bill_file',
         'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
@@ -386,7 +386,7 @@ CONO_PERMISSION = {
         'search_companys','search_warehouses','get_category_list','load_products',#搜索客户
         #生产计划
         'plan_list',
-        #资料上传
+        #项目资料
         'edit_contract_file','delete_contract_file','contract_file_list','electrical_file','mechanical_file','bill_file',
         'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
@@ -425,7 +425,7 @@ CONO_PERMISSION = {
         'get_collection_contracts', 'get_collection_customers', 'get_contract_amount',
         'search_companys','search_warehouses','category_list','load_products',#搜索客户
         'plan_list',#生产计划
-        'contract_file','contract_file_list','edit_contract_file',#资料上传
+        'contract_file','contract_file_list','edit_contract_file',#项目资料
         'productlabel_list',#产品铭牌
         'delivery_list','delivery_download_excel',#发货信息
         'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts'#发票登记

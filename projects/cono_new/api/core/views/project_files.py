@@ -191,6 +191,8 @@ class ProjectDocumentViewSet(BaseModelViewSet):
                 pk=contract_id, is_delete=False).first()
             if contract is None:
                 return Response({'detail': '合同不存在'}, status=404)
+            # 合同目录/固定子目录缺失时补建，保证树里始终能看到二级目录
+            project_files.ensure_contract_folder(contract, request.user)
         stats, unmatched = project_files.scan_project_files(contract=contract)
         return Response({'stats': stats, 'unmatched': unmatched})
 

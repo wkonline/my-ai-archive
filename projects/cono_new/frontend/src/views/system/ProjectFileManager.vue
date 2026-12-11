@@ -229,13 +229,18 @@ const fetchRootWithChildren = async () => {
 
 const ensureChildren = async (node) => {
   const data = node.data
-  if (data.leaf || (Array.isArray(data.children) && data.children.length)) return
+  if (data.leaf) return
+  if (Array.isArray(data.children) && data.children.length) {
+    node.expand?.()
+    return
+  }
   try {
     const children = await request.get('/project-folder/children/', {
       params: { contract: contractId.value, folder: data.relative_path },
     })
     data.children = children
     data.leaf = children.length === 0
+    if (!data.leaf) node.expand?.()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '加载目录失败')
   }

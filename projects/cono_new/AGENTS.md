@@ -245,7 +245,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 老系统部署走 `./deploy/sync.sh old`（tar 上传 + `docker restart cono_web`，不重建镜像）；
   新系统部署走 `./deploy/sync.sh new`。
 
-## 项目跟踪表（资料上传）
+## 项目跟踪表（项目资料）
 
 - 共享目录 `/volume1/CompanyFiles/项目跟踪表` 由另一套 Synology Drive 程序共用，**只读写、不改结构**。
 - 目录约定：`<年度>年度/<序号:03d>----<合同号>----<客户名称>/`，下含 4 个固定子目录：
@@ -277,7 +277,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 旧 `ContractFile` 迁移：`python manage.py migrate_contract_files [--dry-run]`
   （5 类文件对应 4 个固定目录 + `其他资料`）。
 - 前端页面：`frontend/src/views/system/ProjectFileManager.vue`，路由 `/contract-file`
-  （菜单“资料上传”）；新增了 `ElTree` / `ElBreadcrumb` / `ElBreadcrumbItem` 注册。
+  （菜单“项目资料”）；新增了 `ElTree` / `ElBreadcrumb` / `ElBreadcrumbItem` 注册。
 
 ## 公告附件
 
@@ -494,7 +494,7 @@ def warehouse_delete(request):
 - 合同金额由明细“数量 × 单价”计算，前端 `total > 0` 才允许保存，后端也会重算。
 - 合同产品名称使用可搜索选择页；选中产品名称后按 `productcategory` 重新拉该分类的型号
   （最多 200 条），不再只依赖启动时 `allProducts()` 的前 200 条，避免选了产品名称却看不到型号。
-- 我的页面新增「更多功能」：客户、产品分类、产品、仓库、产品铭牌、资料上传、
+- 我的页面新增「更多功能」：客户、产品分类、产品、仓库、产品铭牌、项目资料、
   合同产品、部门、用户、权限、公告、操作日志、账号密码、应收应付、公司信息、
   系统设置、数据备份；通用实现见 `AdminModels.swift` / `AdminStore.swift` /
   `AdminListView.swift`，按 `permissionCodes` 控制入口。
@@ -530,7 +530,7 @@ def warehouse_delete(request):
 - 生产顶部标签为生产计划、派任务单、发货管理。
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
 - 基础资料分组与网站侧边栏一致：基础资料=客户管理/产品管理/产品分类/仓库管理/部门管理/公司信息；
-  生产交付=资料上传/产品铭牌；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
+  生产交付=项目资料/产品铭牌；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
 - 公司信息用 `CompanyInfoView` 直接展示并编辑 10 个字段（公司名称/税号/银行账号/开户行/银行行号/
   电话/地址/传真/邮箱/网址），走 `company/` 的 GET/POST/PUT；客户详情补税号/开户行/账号/开户行号。
 - 用户管理显示身份证号/入职时间，权限管理显示权限数/菜单数。

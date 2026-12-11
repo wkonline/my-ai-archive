@@ -12,7 +12,7 @@ MENU_ICONS = {
     '回款登记': 'glyphicon-piggy-bank',
     '发票登记': 'glyphicon-list-alt',
     '生产计划': 'glyphicon-cog',
-    '资料上传': 'glyphicon-cloud-upload',
+    '项目资料': 'glyphicon-cloud-upload',
     '派任务单': 'glyphicon-send',
     '产品铭牌': 'glyphicon-barcode',
     '发货信息': 'glyphicon-shopping-cart',
