@@ -19,16 +19,16 @@
         <el-button type="primary" :loading="scanning" @click="scan(false)">
           <el-icon><Refresh /></el-icon>&nbsp;检测
         </el-button>
-        <el-button :disabled="!currentFolder" @click="openFolderDialog">
+        <el-button :disabled="!currentFolder" @click="openFolderDialog()">
           <el-icon><Plus /></el-icon>&nbsp;新建文件夹
         </el-button>
-        <el-button :disabled="!currentNode || currentNode.is_system" @click="openFolderRename">
+        <el-button :disabled="!currentNode || currentNode.is_system" @click="openFolderRename()">
           <el-icon><Edit /></el-icon>&nbsp;重命名文件夹
         </el-button>
         <el-button
           :disabled="!currentNode || currentNode.is_system"
           type="danger"
-          @click="doFolderDelete"
+          @click="doFolderDelete()"
         >
           <el-icon><Delete /></el-icon>&nbsp;删除文件夹
         </el-button>
@@ -50,11 +50,16 @@
 
     <el-row :gutter="12">
       <el-col :span="6">
-        <el-card shadow="never" class="tree-card">
+        <el-card
+          shadow="never"
+          class="tree-card"
+          @contextmenu.prevent.stop="openContextMenu($event, 'blank')"
+        >
           <template #header>
             <span class="card-title"><el-icon><FolderOpened /></el-icon> 目录</span>
           </template>
           <el-tree
+            ref="treeRef"
             v-if="tree.length"
             :key="treeKey"
             :data="tree"
@@ -66,7 +71,10 @@
             @node-expand="onNodeExpand"
           >
             <template #default="{ data }">
-              <span class="tree-node">
+              <span
+                class="tree-node"
+                @contextmenu.prevent.stop="openContextMenu($event, 'folder', data)"
+              >
                 <el-icon><Folder /></el-icon>
                 <span class="tree-label">{{ data.name }}</span>
                 <span v-if="data.file_count" class="tree-count">{{ data.file_count }}</span>
@@ -78,7 +86,10 @@
       </el-col>
 
       <el-col :span="18">
-        <el-card shadow="never">
+        <el-card
+          shadow="never"
+          @contextmenu.prevent.stop="openContextMenu($event, 'blank')"
+        >
           <template #header>
             <div class="file-header">
               <el-breadcrumb separator="/">
@@ -101,7 +112,13 @@
             </div>
           </template>
 
-          <el-table :data="documents" stripe border v-loading="loading">
+          <el-table
+            :data="documents"
+            stripe
+            border
+            v-loading="loading"
+            @row-contextmenu="onRowContextMenu"
+          >
             <el-table-column prop="filename" label="文件名" min-width="240" show-overflow-tooltip>
               <template #default="{ row }">
                 <span class="file-name"><el-icon><Document /></el-icon>{{ row.filename }}</span>
@@ -149,6 +166,65 @@
       </el-col>
     </el-row>
 
+    <input ref="fileInput" type="file" multiple style="display:none" @change="onFilePicked" />
+
+    <div
+      v-if="ctx.visible"
+      class="ctx-menu"
+      :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }"
+      @click.stop
+      @contextmenu.prevent.stop
+    >
+      <template v-if="ctx.type === 'folder'">
+        <div class="ctx-item" @click="ctxNewSubfolder">
+          <el-icon><Plus /></el-icon>新建子文件夹
+        </div>
+        <div class="ctx-item" @click="ctxUploadHere">
+          <el-icon><Upload /></el-icon>上传到此目录
+        </div>
+        <div
+          class="ctx-item"
+          :class="{ disabled: ctxFolderSystem }"
+          @click="ctxRenameFolder"
+        >
+          <el-icon><Edit /></el-icon>重命名文件夹
+        </div>
+        <div
+          class="ctx-item danger"
+          :class="{ disabled: ctxFolderSystem }"
+          @click="ctxDeleteFolder"
+        >
+          <el-icon><Delete /></el-icon>删除文件夹
+        </div>
+        <div class="ctx-divider"></div>
+        <div class="ctx-item" @click="ctxRefresh">
+          <el-icon><Refresh /></el-icon>刷新
+        </div>
+      </template>
+      <template v-else-if="ctx.type === 'file'">
+        <div class="ctx-item" @click="ctxDownload">
+          <el-icon><Download /></el-icon>下载
+        </div>
+        <div class="ctx-item" @click="ctxRenameFile">
+          <el-icon><Edit /></el-icon>重命名
+        </div>
+        <div class="ctx-item danger" @click="ctxDeleteFile">
+          <el-icon><Delete /></el-icon>删除
+        </div>
+      </template>
+      <template v-else>
+        <div class="ctx-item" @click="ctxRefresh">
+          <el-icon><Refresh /></el-icon>刷新
+        </div>
+        <div class="ctx-item" @click="ctxUploadCurrent">
+          <el-icon><Upload /></el-icon>上传到当前目录
+        </div>
+        <div class="ctx-item" @click="ctxNewFolderCurrent">
+          <el-icon><Plus /></el-icon>新建文件夹
+        </div>
+      </template>
+    </div>
+
     <el-dialog v-model="folderDialog" title="新建文件夹" width="420px">
       <el-input v-model="folderName" placeholder="文件夹名称" @keyup.enter="createFolder" />
       <template #footer>
@@ -172,7 +248,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Folder, FolderOpened, Document, Upload, Plus, Search, Refresh,
@@ -185,6 +261,7 @@ const contracts = ref([])
 const contractId = ref(null)
 const tree = ref([])
 const treeKey = ref(0)
+const treeRef = ref(null)
 const currentNode = ref(null)
 const currentFolder = ref('')
 const documents = ref([])
@@ -199,6 +276,10 @@ const renameDialog = ref(false)
 const renameTarget = ref(null)
 const renameKind = ref('file')
 const renameName = ref('')
+const fileInput = ref(null)
+const folderParent = ref('')
+const pendingUploadFolder = ref('')
+const ctx = ref({ visible: false, x: 0, y: 0, type: '', target: null })
 
 const breadcrumb = computed(() => {
   const parts = currentFolder.value.split('/').filter(Boolean)
@@ -240,6 +321,7 @@ const ensureChildren = async (node) => {
     })
     data.children = children
     data.leaf = children.length === 0
+    treeRef.value?.updateKeyChildren(data.relative_path, children)
     if (!data.leaf) node.expand?.()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '加载目录失败')
@@ -342,20 +424,104 @@ const onBreadcrumbClick = (path) => {
 
 const onSearch = () => fetchDocuments()
 
+const openContextMenu = (event, type, target = null) => {
+  event.preventDefault()
+  event.stopPropagation()
+  const width = 200
+  const height = type === 'folder' ? 250 : 140
+  ctx.value = {
+    visible: true,
+    x: Math.max(4, Math.min(event.clientX, window.innerWidth - width)),
+    y: Math.max(4, Math.min(event.clientY, window.innerHeight - height)),
+    type,
+    target,
+  }
+}
+
+const closeContextMenu = () => {
+  ctx.value.visible = false
+}
+
+const ctxAction = (fn) => {
+  closeContextMenu()
+  fn()
+}
+
+const onRowContextMenu = (row, _column, event) => {
+  openContextMenu(event, 'file', row)
+}
+
+const onGlobalKeydown = (event) => {
+  if (event.key === 'Escape') closeContextMenu()
+}
+
+const ctxFolderSystem = computed(() => !!ctx.value.target?.is_system)
+
+const ctxNewSubfolder = () => {
+  const target = ctx.value.target
+  ctxAction(() => openFolderDialog(target.relative_path))
+}
+
+const ctxUploadHere = () => {
+  const target = ctx.value.target
+  ctxAction(() => pickFiles(target.relative_path))
+}
+
+const ctxRenameFolder = () => {
+  const target = ctx.value.target
+  ctxAction(() => openFolderRename(target))
+}
+
+const ctxDeleteFolder = () => {
+  const target = ctx.value.target
+  ctxAction(() => doFolderDelete(target))
+}
+
+const ctxRefresh = () => ctxAction(() => refreshTree())
+
+const ctxDownload = () => {
+  const target = ctx.value.target
+  ctxAction(() => download(target))
+}
+
+const ctxRenameFile = () => {
+  const target = ctx.value.target
+  ctxAction(() => openRename(target))
+}
+
+const ctxDeleteFile = () => {
+  const target = ctx.value.target
+  ctxAction(() => doDelete(target))
+}
+
+const ctxUploadCurrent = () => {
+  const folder = currentFolder.value
+  ctxAction(() => pickFiles(folder))
+}
+
+const ctxNewFolderCurrent = () => {
+  const folder = currentFolder.value
+  ctxAction(() => openFolderDialog(folder))
+}
+
+const uploadOne = async (file, folder) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('contract', String(contractId.value))
+  fd.append('folder', folder)
+  if (overwrite.value) fd.append('overwrite', '1')
+  await request.post('/project-document/upload/', fd, { timeout: 120000 })
+}
+
 const handleUpload = async ({ file }) => {
   if (!requirePerm('project_file_upload', '上传文件')) return
   if (!contractId.value || !currentFolder.value) {
     ElMessage.warning('请先选择合同和文件夹')
     return
   }
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('contract', String(contractId.value))
-  fd.append('folder', currentFolder.value)
-  if (overwrite.value) fd.append('overwrite', '1')
   uploading.value = true
   try {
-    await request.post('/project-document/upload/', fd, { timeout: 120000 })
+    await uploadOne(file, currentFolder.value)
     ElMessage.success(`上传成功：${file.name}`)
     await refreshTree()
   } catch (e) {
@@ -365,8 +531,42 @@ const handleUpload = async ({ file }) => {
   }
 }
 
-const openFolderDialog = () => {
+const pickFiles = (folder) => {
+  if (!requirePerm('project_file_upload', '上传文件')) return
+  if (!contractId.value || !folder) {
+    ElMessage.warning('请先选择合同和文件夹')
+    return
+  }
+  pendingUploadFolder.value = folder
+  fileInput.value?.click()
+}
+
+const onFilePicked = async (event) => {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  const folder = pendingUploadFolder.value
+  if (!files.length || !folder) return
+  uploading.value = true
+  try {
+    for (const file of files) {
+      try {
+        await uploadOne(file, folder)
+        ElMessage.success(`上传成功：${file.name}`)
+      } catch (e) {
+        ElMessage.error(`${file.name}：${e?.response?.data?.detail || '上传失败'}`)
+      }
+    }
+    currentFolder.value = folder
+    currentNode.value = null
+    await refreshTree()
+  } finally {
+    uploading.value = false
+  }
+}
+
+const openFolderDialog = (parent = currentFolder.value) => {
   if (!requirePerm('project_file_upload', '新建文件夹')) return
+  folderParent.value = parent || ''
   folderName.value = ''
   folderDialog.value = true
 }
@@ -379,7 +579,7 @@ const createFolder = async () => {
   try {
     await request.post('/project-folder/', {
       contract: contractId.value,
-      parent: currentFolder.value,
+      parent: folderParent.value,
       name: folderName.value.trim(),
     })
     ElMessage.success('新建成功')
@@ -398,12 +598,12 @@ const openRename = (row) => {
   renameDialog.value = true
 }
 
-const openFolderRename = () => {
+const openFolderRename = (target = currentNode.value) => {
   if (!requirePerm('project_file_edit', '重命名文件夹')) return
-  if (!currentNode.value || currentNode.value.is_system) return
+  if (!target || target.is_system) return
   renameKind.value = 'folder'
-  renameTarget.value = currentNode.value
-  renameName.value = currentNode.value.name
+  renameTarget.value = target
+  renameName.value = target.name
   renameDialog.value = true
 }
 
@@ -421,9 +621,14 @@ const doRename = async () => {
     )
     ElMessage.success('重命名成功')
     renameDialog.value = false
-    if (renameKind.value === 'folder' && currentFolder.value === oldPath) {
-      currentFolder.value = data.relative_path
-      currentNode.value = data
+    if (renameKind.value === 'folder') {
+      if (currentFolder.value === oldPath) {
+        currentFolder.value = data.relative_path
+        currentNode.value = data
+      } else if (currentFolder.value.startsWith(oldPath + '/')) {
+        currentFolder.value = data.relative_path + currentFolder.value.slice(oldPath.length)
+        currentNode.value = null
+      }
     }
     await refreshTree()
   } catch (e) {
@@ -431,12 +636,12 @@ const doRename = async () => {
   }
 }
 
-const doFolderDelete = async () => {
+const doFolderDelete = async (target = currentNode.value) => {
   if (!requirePerm('project_file_delete', '删除文件夹')) return
-  if (!currentNode.value || currentNode.value.is_system) return
+  if (!target || target.is_system) return
   try {
     await ElMessageBox.confirm(
-      `确定删除文件夹「${currentNode.value.name}」吗？共享目录里的文件夹也会被删除。`,
+      `确定删除文件夹「${target.name}」吗？共享目录里的文件夹也会被删除。`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -444,11 +649,15 @@ const doFolderDelete = async () => {
     return
   }
   try {
-    const parent = currentNode.value.parent_path || ''
-    await request.delete(`/project-folder/${currentNode.value.id}/`)
+    const parent = target.parent_path || ''
+    const isCurrent = currentFolder.value === target.relative_path ||
+      currentFolder.value.startsWith(target.relative_path + '/')
+    await request.delete(`/project-folder/${target.id}/`)
     ElMessage.success('删除成功')
-    currentFolder.value = parent
-    currentNode.value = null
+    if (isCurrent) {
+      currentFolder.value = parent
+      currentNode.value = null
+    }
     await refreshTree()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '删除失败')
@@ -509,11 +718,24 @@ const formatTime = (value) => {
 }
 
 onMounted(async () => {
+  document.addEventListener('click', closeContextMenu)
+  document.addEventListener('contextmenu', closeContextMenu)
+  document.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('scroll', closeContextMenu, true)
+  window.addEventListener('resize', closeContextMenu)
   await fetchContracts()
   if (contracts.value.length) {
     contractId.value = contracts.value[0].id
     await loadContract()
   }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeContextMenu)
+  document.removeEventListener('contextmenu', closeContextMenu)
+  document.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('scroll', closeContextMenu, true)
+  window.removeEventListener('resize', closeContextMenu)
 })
 </script>
 
@@ -531,4 +753,30 @@ onMounted(async () => {
 .file-name { display: inline-flex; align-items: center; gap: 4px; }
 .ok-text { color: var(--el-color-success); }
 .op-btn { padding: 4px 6px; }
+.ctx-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 170px;
+  padding: 4px;
+  background: var(--el-bg-color-overlay, #fff);
+  border: 1px solid var(--el-border-color-light, #e4e7ed);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--text-main, #303133);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctx-item:hover { background: var(--el-fill-color-light, #f5f7fa); }
+.ctx-item.danger { color: var(--el-color-danger, #f56c6c); }
+.ctx-item.disabled { color: var(--el-text-color-disabled, #c0c4cc); cursor: not-allowed; }
+.ctx-item.disabled:hover { background: transparent; }
+.ctx-divider { height: 1px; margin: 4px 0; background: var(--el-border-color-lighter, #ebeef5); }
 </style>

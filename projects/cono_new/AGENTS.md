@@ -278,6 +278,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （5 类文件对应 4 个固定目录 + `其他资料`）。
 - 前端页面：`frontend/src/views/system/ProjectFileManager.vue`，路由 `/contract-file`
   （菜单“项目资料”）；新增了 `ElTree` / `ElBreadcrumb` / `ElBreadcrumbItem` 注册。
+- 右键操作：目录节点右键可新建子文件夹/上传到此目录/重命名/删除/刷新；文件行右键可下载/重命名/删除；
+  空白处右键可刷新/上传到当前目录/新建文件夹。复用现有权限码和接口，无新增后端接口。
 
 ## 公告附件
 
