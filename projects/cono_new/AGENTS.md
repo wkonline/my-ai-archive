@@ -111,8 +111,13 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   新增 `<Xxx />` 图标时，必须把 `Xxx` 补进图标导入和 `icons` 映射。
   漏加**不会构建报错**，但运行时该组件/图标不渲染（控制台提示 Failed to resolve component）。
 - `v-loading` 由 `app.use(ElLoading)` 注册；用到其它 Element Plus 指令时同样要显式注册。
-- 快速核对模板里用到哪些组件/图标：扫描 `src` 下 `.vue` 的 `<el-([a-z0-9-]+)` 与
-  `<([A-Z][A-Za-z0-9]*)`，再和 `@element-plus/icons-vue` 的导出名求交集。
+- 用 `npm run check:components`（`frontend/scripts/check-components.mjs`）核对：
+  它按上面两条规则扫所有 `.vue` 的模板，列出漏注册的组件/图标并以退出码 1 结束；
+  `npm run build` 前的 `prebuild` 会自动跑，漏注册直接构建失败。
+- 2026-12 的「产品管理点查看图片、编辑页缩略图全空白」就是这个坑：`<el-image>` 一直没注册，
+  接口和图片地址都正常（`/api/media/...` 直接访问 200），页面却什么都不显示，
+  连带 `ArrowLeft`/`ArrowRight`/`Picture` 三个图标也是空占位。排查这类「数据对但不渲染」
+  先看控制台有没有 `Failed to resolve component`，不要先去怀疑媒体路由或 base64 兜底。
 
 ## 样式约定与陷阱
 

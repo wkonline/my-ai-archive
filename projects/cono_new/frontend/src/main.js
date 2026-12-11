@@ -9,20 +9,20 @@ import {
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
-  ElIcon, ElInput, ElInputNumber, ElLink, ElLoading, ElMain, ElMenu,
+  ElIcon, ElImage, ElInput, ElInputNumber, ElLink, ElLoading, ElMain, ElMenu,
   ElMenuItem, ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio,
   ElRadioButton, ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch,
   ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
 } from 'element-plus'
 import {
-  ArrowDown, ArrowUp, Back, Bell, Box, Briefcase, Calendar, CircleCheck,
-  CircleClose, Clock, Close, CopyDocument, CreditCard, Delete, Document,
-  Download, Edit, Files, Folder, FolderOpened, Goods, Grid, Histogram,
-  HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock, Menu,
-  Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, PieChart, Plus,
-  PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search, Setting, Sort,
-  Switch, Ticket, Tickets, Tools, TrendCharts, Upload, UploadFilled, User,
-  UserFilled, Van, View,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
+  Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
+  Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
+  Histogram, HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock,
+  Menu, Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, Picture,
+  PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
+  Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
+  UploadFilled, User, UserFilled, Van, View,
 } from '@element-plus/icons-vue'
 import './styles/tech-style.css'
 import App from './App.vue'
@@ -33,21 +33,21 @@ const components = [
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
-  ElIcon, ElInput, ElInputNumber, ElLink, ElMain, ElMenu, ElMenuItem,
+  ElIcon, ElImage, ElInput, ElInputNumber, ElLink, ElMain, ElMenu, ElMenuItem,
   ElOption, ElPageHeader, ElPagination, ElProgress, ElRadio, ElRadioButton,
   ElRadioGroup, ElRow, ElSelect, ElSubMenu, ElSwitch, ElTabPane, ElTable,
   ElTableColumn, ElTabs, ElTag, ElTooltip, ElUpload,
 ]
 
 const icons = {
-  ArrowDown, ArrowUp, Back, Bell, Box, Briefcase, Calendar, CircleCheck,
-  CircleClose, Clock, Close, CopyDocument, CreditCard, Delete, Document,
-  Download, Edit, Files, Folder, FolderOpened, Goods, Grid, Histogram,
-  HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock, Menu,
-  Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, PieChart, Plus,
-  PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search, Setting, Sort,
-  Switch, Ticket, Tickets, Tools, TrendCharts, Upload, UploadFilled, User,
-  UserFilled, Van, View,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
+  Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
+  Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
+  Histogram, HomeFilled, InfoFilled, Key, Link, List, Loading, Location, Lock,
+  Menu, Money, Monitor, OfficeBuilding, Paperclip, PhoneFilled, Picture,
+  PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
+  Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
+  UploadFilled, User, UserFilled, Van, View,
 }
 
 const app = createApp(App)
