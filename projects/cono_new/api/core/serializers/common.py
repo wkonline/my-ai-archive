@@ -334,7 +334,7 @@ class CollectionSerializer(serializers.ModelSerializer):
         # 编辑时先把本条原有金额从已收里扣掉，再判断是否超出合同总额
         paid = models.Collection.objects.filter(
             contract=contract, is_delete=False).aggregate(
-            total=models.Sum('amount'))['total'] or 0
+            total=Sum('amount'))['total'] or 0
         if self.instance is not None:
             paid -= self.instance.amount
         if paid + amount > contract.total_price:
@@ -392,7 +392,7 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
             return attrs
         invoiced = models.Invoice.objects.filter(
             contract=contract, is_delete=False).aggregate(
-            total=models.Sum('amount'))['total'] or 0
+            total=Sum('amount'))['total'] or 0
         if self.instance is not None:
             invoiced -= self.instance.amount
         if invoiced + amount > contract.total_price:

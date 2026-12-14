@@ -201,7 +201,7 @@ class PlanViewSet(BaseModelViewSet):
             tasked_total=Coalesce(Subquery(tasked, output_field=IntegerField()),
                                   Value(0), output_field=IntegerField()),
         )
-        return qs.filter(quantity__gt=models.F('tasked_total'))
+        return qs.filter(quantity__gt=F('tasked_total'))
 
     @action(detail=False, methods=['get'], url_path='pending-contracts')
     def pending_contracts(self, request):

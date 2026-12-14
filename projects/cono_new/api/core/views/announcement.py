@@ -8,7 +8,7 @@ import os
 import re
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, F
 from django.http import FileResponse, Http404
 from rest_framework import status
 from rest_framework.decorators import action
@@ -159,7 +159,7 @@ class AnnouncementViewSet(BaseModelViewSet):
 
         if not getattr(settings, 'CONO_READ_ONLY', False):
             models.AnnouncementAttachment.objects.filter(pk=att.pk).update(
-                download_count=models.F('download_count') + 1)
+                download_count=F('download_count') + 1)
 
         name = att.name or os.path.basename(att.file.name)
         resp = FileResponse(fh, as_attachment=True, filename=name)
