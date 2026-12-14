@@ -20,7 +20,12 @@ logger = logging.getLogger(__name__)
 ELECTRICAL_FOLDER = '电气图纸及装箱打印资料'
 MECHANICAL_FOLDER = '机构图纸'
 # 兼容旧目录名/人工建的目录；顺序只影响短路判断，不影响结果。
-ELECTRICAL_FOLDER_NAMES = (ELECTRICAL_FOLDER, '电气图纸')
+ELECTRICAL_FOLDER_NAMES = (
+    ELECTRICAL_FOLDER, '电气图纸', '电气图纸及装箱资料', '电气原理图')
+MECHANICAL_FOLDER_NAMES = (
+    MECHANICAL_FOLDER, '机械图纸', '机械图纸及装箱资料')
+MECHANICAL_FOLDER_KEYWORDS = ('机构', '机械')
+ELECTRICAL_FOLDER_KEYWORDS = ('电气',)
 
 SYSTEM_FOLDERS = (
     ELECTRICAL_FOLDER,
@@ -64,6 +69,13 @@ def contract_folder(contract):
     )
 
 
+def _folder_matches_contract(contract, folder_name):
+    if _match_contract(folder_name) == contract:
+        return True
+    number = contract.contract_number or ''
+    return bool(number and number in folder_name)
+
+
 def contract_base(contract):
     """合同在共享目录里的实际主目录。
 
@@ -83,8 +95,17 @@ def contract_base(contract):
     year_abs = safe_join(year)
     if os.path.isdir(year_abs):
         for entry in os.scandir(year_abs):
-            if entry.is_dir() and _match_contract(entry.name) == contract:
+            if entry.is_dir() and _folder_matches_contract(contract, entry.name):
                 return '{}/{}'.format(year, entry.name)
+    # 合同日期跨年时 computed 年份可能不是实际目录年份，最后再扫一遍年度目录。
+    if root() and os.path.isdir(safe_join('')):
+        for year_entry in os.scandir(safe_join('')):
+            if not (year_entry.is_dir() and year_entry.name.endswith('年度')):
+                continue
+            for entry in os.scandir(year_entry.path):
+                if entry.is_dir() and _folder_matches_contract(
+                        contract, entry.name):
+                    return '{}/{}'.format(year_entry.name, entry.name)
     return computed
 
 
@@ -194,19 +215,48 @@ def _folder_info(contract, folder_name):
     return _document_folder_info(contract, relative)
 
 
+def _keyword_folder_info(contract, keywords):
+    """固定目录名不存在时，按关键字找实际图纸目录。"""
+    if contract is None:
+        return False, None
+    try:
+        base_abs = safe_join(contract_base(contract))
+    except ValueError:
+        return False, None
+    if not os.path.isdir(base_abs):
+        return False, None
+    has_files = False
+    latest = None
+    for entry in os.scandir(base_abs):
+        if not entry.is_dir():
+            continue
+        if not any(keyword in entry.name for keyword in keywords):
+            continue
+        found, value = _folder_info(contract, entry.name)
+        has_files = has_files or found
+        if value is not None and (latest is None or value > latest):
+            latest = value
+    return has_files, latest
+
+
 def _normalize_folder_names(folder_names):
     if isinstance(folder_names, str):
         return (folder_names,)
     return tuple(folder_names)
 
 
-def folder_files_info(contract, folder_names):
+def folder_files_info(contract, folder_names, keywords=()):
     """合并多个候选目录：任意一个有文件即 has_files，并取最新修改时间。"""
     has_files = False
     latest = None
     for folder_name in _normalize_folder_names(folder_names):
         found, value = _folder_info(contract, folder_name)
         has_files = has_files or found
+        if value is not None and (latest is None or value > latest):
+            latest = value
+    if not has_files and keywords:
+        found, value = _keyword_folder_info(contract, keywords)
+        has_files = found
         if value is not None and (latest is None or value > latest):
             latest = value
     return has_files, latest

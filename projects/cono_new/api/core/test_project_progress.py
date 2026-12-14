@@ -72,6 +72,7 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_percent'], 20)
         self.assertFalse(row['has_electrical'])
         self.assertFalse(row['has_mechanical'])
+        self.assertEqual(row['missing_drawings'], ['电气图纸', '机构图纸'])
         self.assertEqual(row['missing_items'], ['电气图纸', '机构图纸'])
         self.assertTrue(row['has_contract'])
         self.assertEqual(row['customer_id'], self.customer.id)
@@ -189,6 +190,24 @@ class ProjectProgressTests(APITestCase):
         row = self._row()
         self.assertFalse(row['has_electrical'])
         self.assertIn('电气图纸', row['missing_items'])
+
+    def test_detects_alternate_drawing_folder_names(self):
+        self._write('电气图纸')
+        self._write('机械图纸')
+
+        row = self._row()
+        self.assertTrue(row['has_electrical'])
+        self.assertTrue(row['has_mechanical'])
+        self.assertEqual(row['missing_drawings'], [])
+
+    def test_detects_renamed_drawing_folders_by_keyword(self):
+        self._write('电气图纸-新')
+        self._write('机械图纸-新')
+
+        row = self._row()
+        self.assertTrue(row['has_electrical'])
+        self.assertTrue(row['has_mechanical'])
+        self.assertEqual(row['missing_drawings'], [])
 
     def test_customer_id_fallback_when_name_missing(self):
         customer = models.Customer.objects.create(

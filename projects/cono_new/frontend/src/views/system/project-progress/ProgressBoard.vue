@@ -16,9 +16,14 @@
         >
           <div class="card-top">
             <span class="plan-number">{{ row.plan_number }}</span>
-            <el-tag v-if="!row.has_contract" size="small" type="warning" effect="plain">
-              未关联合同
-            </el-tag>
+            <div class="card-tags">
+              <el-tag v-if="!row.has_contract" size="small" type="warning" effect="plain">
+                未关联合同
+              </el-tag>
+              <el-tag v-if="row.missing_drawings?.length" size="small" type="danger" effect="plain">
+                缺图纸
+              </el-tag>
+            </div>
           </div>
           <div class="customer">{{ customerLabel(row) }}</div>
           <div class="product">
@@ -176,6 +181,11 @@ const deliveryHint = (row) => {
   justify-content: space-between;
   gap: 6px;
 }
+.card-tags {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
 .plan-number {
   overflow: hidden;
   color: #303133;
@@ -234,10 +244,11 @@ const deliveryHint = (row) => {
 .delivery-hint { color: #e6a23c; }
 .delivery-hint.danger { color: #f56c6c; font-weight: 600; }
 .missing {
-  overflow: hidden;
+  flex: 1;
   color: #f56c6c;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  text-align: right;
+  white-space: normal;
 }
 @media (max-width: 1200px) {
   .board { grid-template-columns: repeat(5, 220px); }

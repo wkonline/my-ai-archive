@@ -21,7 +21,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="客户名称" min-width="150" show-overflow-tooltip>
+      <el-table-column label="客户ID" min-width="150" show-overflow-tooltip>
         <template #default="{ row }">{{ customerLabel(row) }}</template>
       </el-table-column>
       <el-table-column label="产品" min-width="160" show-overflow-tooltip>

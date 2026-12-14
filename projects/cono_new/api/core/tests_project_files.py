@@ -9,8 +9,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.core import models
 from api.core.project_files import (
-    SYSTEM_FOLDERS, contract_folder, create_folder, document_queryset,
-    ensure_contract_folder, scan_project_files)
+    SYSTEM_FOLDERS, contract_base, contract_folder, create_folder,
+    document_queryset, ensure_contract_folder, scan_project_files)
 
 
 class ProjectFileTests(TestCase):
@@ -167,6 +167,12 @@ class ProjectFileTests(TestCase):
         from api.core.serializers.project_files import ProjectDocumentSerializer
         data = ProjectDocumentSerializer(doc).data
         self.assertTrue(data['folder_path'].endswith('装箱资料'))
+
+    def test_contract_base_finds_folder_in_other_year(self):
+        actual = '2027年度/052----CN2026Z0403A----旧客户名'
+        os.makedirs(os.path.join(self.tmp_root, actual), exist_ok=True)
+
+        self.assertEqual(contract_base(self.contract), actual)
 
     def test_create_folder_uses_actual_base(self):
         actual = '2026年度/052----CN2026Z0403A----旧客户名'

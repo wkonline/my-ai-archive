@@ -596,6 +596,7 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
     progress_status_display = serializers.SerializerMethodField()
     progress_percent = serializers.SerializerMethodField()
     milestones = serializers.SerializerMethodField()
+    missing_drawings = serializers.SerializerMethodField()
     missing_items = serializers.SerializerMethodField()
     is_overdue = serializers.SerializerMethodField()
     days_to_delivery = serializers.SerializerMethodField()
@@ -609,7 +610,7 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
             'production_man_name', 'has_electrical', 'has_mechanical',
             'has_task', 'has_delivery', 'progress_status',
             'progress_status_display', 'progress_percent', 'milestones',
-            'missing_items', 'is_overdue', 'days_to_delivery',
+            'missing_drawings', 'missing_items', 'is_overdue', 'days_to_delivery',
         )
 
     def get_has_contract(self, obj):
@@ -632,11 +633,15 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
         cache = self.context.setdefault('_progress_contract_info', {})
         if obj.contract_id not in cache:
             from api.core.project_files import (
-                ELECTRICAL_FOLDER_NAMES, MECHANICAL_FOLDER, folder_files_info)
+                ELECTRICAL_FOLDER_KEYWORDS, ELECTRICAL_FOLDER_NAMES,
+                MECHANICAL_FOLDER_KEYWORDS, MECHANICAL_FOLDER_NAMES,
+                folder_files_info)
             electrical, electrical_at = folder_files_info(
-                obj.contract, ELECTRICAL_FOLDER_NAMES)
+                obj.contract, ELECTRICAL_FOLDER_NAMES,
+                ELECTRICAL_FOLDER_KEYWORDS)
             mechanical, mechanical_at = folder_files_info(
-                obj.contract, MECHANICAL_FOLDER)
+                obj.contract, MECHANICAL_FOLDER_NAMES,
+                MECHANICAL_FOLDER_KEYWORDS)
             cache[obj.contract_id] = (
                 electrical, electrical_at, mechanical, mechanical_at)
         return cache[obj.contract_id]
@@ -713,7 +718,7 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
             'delivery_created': iso(getattr(obj, 'delivery_date_actual', None)),
         }
 
-    def get_missing_items(self, obj):
+    def get_missing_drawings(self, obj):
         electrical, _electrical_at, mechanical, _mechanical_at = (
             self._contract_info(obj))
         missing = []
@@ -721,6 +726,10 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
             missing.append('电气图纸')
         if not mechanical:
             missing.append('机构图纸')
+        return missing
+
+    def get_missing_items(self, obj):
+        missing = self.get_missing_drawings(obj)
         if missing:
             return missing
         if not self.get_has_task(obj):
