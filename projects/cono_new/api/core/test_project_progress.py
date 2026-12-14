@@ -19,6 +19,7 @@ class ProjectProgressTests(APITestCase):
         self.tmp_root = tempfile.mkdtemp(prefix='cono-project-progress-')
         self.override = override_settings(PROJECT_FILES_ROOT=self.tmp_root)
         self.override.enable()
+        self.year = timezone.localdate().year
 
         department = models.Department.objects.create(title='项目进度测试部')
         self.user = models.User.objects.create(
@@ -41,8 +42,8 @@ class ProjectProgressTests(APITestCase):
         self.plan = models.Plan.objects.create(
             contract=self.contract, productcategory=category, product=product,
             quantity=1, production_man=self.user, configuration='测试配置',
-            effective_date=datetime.date(2026, 1, 1),
-            delivery_date=datetime.date(2026, 2, 1))
+            effective_date=datetime.date(self.year, 1, 1),
+            delivery_date=datetime.date(self.year, 2, 1))
         ensure_contract_folder(self.contract)
         self.client.force_authenticate(self.user)
 
@@ -90,25 +91,27 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['missing_items'], ['派任务单'])
 
         models.ProductionTask.objects.create(
-            contract=self.plan, date=datetime.date(2026, 1, 2),
+            contract=self.plan, date=datetime.date(self.year, 1, 2),
             productcategory='项目进度产品', product='PP-TEST-001',
             quantity=1, production_man=self.user)
         row = self._row()
         self.assertEqual(row['progress_status'], 'producing')
         self.assertEqual(row['progress_percent'], 80)
         self.assertTrue(row['has_task'])
-        self.assertEqual(row['milestones']['task_created'], '2026-01-02')
+        self.assertEqual(
+            row['milestones']['task_created'], f'{self.year}-01-02')
         self.assertEqual(row['missing_items'], ['发货信息'])
 
         models.ProductDelivery.objects.create(
-            customer=self.customer, date=datetime.date(2026, 2, 2),
+            customer=self.customer, date=datetime.date(self.year, 2, 2),
             contract=self.plan, productcategory='项目进度产品',
             product='PP-TEST-001', quantity=1, delivery_man=self.user)
         row = self._row()
         self.assertEqual(row['progress_status'], 'completed')
         self.assertEqual(row['progress_percent'], 100)
         self.assertTrue(row['has_delivery'])
-        self.assertEqual(row['milestones']['delivery_created'], '2026-02-02')
+        self.assertEqual(
+            row['milestones']['delivery_created'], f'{self.year}-02-02')
         self.assertEqual(row['missing_items'], [])
         self.assertFalse(row['is_overdue'])
 
@@ -119,8 +122,8 @@ class ProjectProgressTests(APITestCase):
             productcategory=self.plan.productcategory,
             product=self.plan.product, quantity=1,
             production_man=self.user, configuration='备用配置',
-            effective_date=datetime.date(2026, 1, 1),
-            delivery_date=datetime.date(2026, 2, 1))
+            effective_date=datetime.date(self.year, 1, 1),
+            delivery_date=datetime.date(self.year, 2, 1))
 
         response = self.client.get('/api/project-progress/', {'all': 1})
         self.assertEqual(response.status_code, 200, response.content)
@@ -140,6 +143,25 @@ class ProjectProgressTests(APITestCase):
         response = self.client.get(
             '/api/project-progress/', {'all': 1, 'missing': 1})
         self.assertEqual(response.json()['count'], 2)
+
+    def test_only_current_year_plans_loaded(self):
+        models.Plan.objects.create(
+            contract=self.contract,
+            productcategory=self.plan.productcategory,
+            product=self.plan.product, quantity=1,
+            production_man=self.user, configuration='上一年度配置',
+            effective_date=datetime.date(self.year - 1, 12, 1),
+            delivery_date=datetime.date(self.year, 2, 1))
+
+        response = self.client.get('/api/project-progress/', {'all': 1})
+        data = response.json()
+        self.assertEqual(data['count'], 1)
+        self.assertEqual(data['summary']['total'], 1)
+        self.assertEqual(data['summary']['year'], self.year)
+
+        response = self.client.get(
+            '/api/project-progress/', {'all': 1, 'year': self.year - 1})
+        self.assertEqual(response.json()['count'], 1)
 
     def test_overdue_flag(self):
         today = timezone.localdate()

@@ -474,6 +474,8 @@ class ProjectProgressViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        year = _parse_year(self.request.query_params.get('year'))
+        qs = qs.filter(effective_date__year=year)
         task_exists = models.ProductionTask.objects.filter(
             contract_id=OuterRef('pk'), is_delete=False)
         delivery_exists = models.ProductDelivery.objects.filter(
@@ -517,6 +519,7 @@ class ProjectProgressViewSet(BaseModelViewSet):
             if not (row['has_electrical'] and row['has_mechanical']):
                 missing_drawings += 1
         return {
+            'year': _parse_year(self.request.query_params.get('year')),
             'total': len(rows),
             'by_status': by_status,
             'overdue': overdue,

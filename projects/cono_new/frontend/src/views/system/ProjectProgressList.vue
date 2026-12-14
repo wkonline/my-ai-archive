@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>项目进度</h2>
-        <p class="page-sub">按项目跟踪图纸、派任务单和发货节点</p>
+        <p class="page-sub">按项目跟踪图纸、派任务单和发货节点 · 仅显示本年度生产计划</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchData">
@@ -129,7 +129,13 @@ const settingStore = useSystemSettingStore()
 const pageSize = computed(() => Number(settingStore.pageSize) || 20)
 
 const rows = ref([])
-const summary = ref({ total: 0, by_status: {}, overdue: 0, missing_drawings: 0 })
+const summary = ref({
+  year: new Date().getFullYear(),
+  total: 0,
+  by_status: {},
+  overdue: 0,
+  missing_drawings: 0,
+})
 const loading = ref(false)
 const loadError = ref('')
 const page = ref(1)
@@ -152,8 +158,9 @@ const statusOptions = [
 
 const statCards = computed(() => {
   const byStatus = summary.value.by_status || {}
+  const year = summary.value.year || new Date().getFullYear()
   return [
-    { key: 'all', label: '全部项目', value: summary.value.total || 0, color: '#1f5fbf' },
+    { key: 'all', label: `${year} 年项目`, value: summary.value.total || 0, color: '#1f5fbf' },
     { key: 'pending', label: '待排产', value: byStatus.pending || 0, color: '#909399', status: 'pending' },
     { key: 'electrical', label: '电气图纸', value: byStatus.electrical || 0, color: '#409eff', status: 'electrical' },
     { key: 'mechanical', label: '机构图纸', value: byStatus.mechanical || 0, color: '#36cfc9', status: 'mechanical' },
@@ -196,6 +203,7 @@ const fetchData = async () => {
     })
     rows.value = data.results || []
     summary.value = data.summary || {
+      year: new Date().getFullYear(),
       total: rows.value.length,
       by_status: {},
       overdue: 0,
@@ -203,7 +211,13 @@ const fetchData = async () => {
     }
   } catch (error) {
     rows.value = []
-    summary.value = { total: 0, by_status: {}, overdue: 0, missing_drawings: 0 }
+    summary.value = {
+      year: new Date().getFullYear(),
+      total: 0,
+      by_status: {},
+      overdue: 0,
+      missing_drawings: 0,
+    }
     const status = error?.response?.status
     if (!status) {
       loadError.value = '项目进度加载超时或无法连接 API，请检查后端服务是否运行。'
