@@ -301,6 +301,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 文件检测以共享目录为准，目录存在时递归检查实际文件并忽略隐藏/Office 临时文件；目录不可访问时
   回退 `ProjectDocument` 索引。实现见 `api/core/project_files.py` 的 `folder_files_info`。
 - 进度状态不落库，每次按计划、图纸目录、任务单、发货记录实时推导，避免多张单据增删后状态不同步。
+- 依赖 `reserve_batch` 表与 `plan.reserve_batch_id` 列（迁移 0057 起）。旧库未迁移时查询会报
+  `no such table: reserve_batch`，页面表现为“没有数据”；部署或切换旧 SQLite 副本后先执行
+  `python manage.py migrate`，再访问 `/api/project-progress/?all=1` 确认返回 `count/summary`。
 - 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切时间轴/列表；
   组件在 `frontend/src/views/system/project-progress/`。点击卡片打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。

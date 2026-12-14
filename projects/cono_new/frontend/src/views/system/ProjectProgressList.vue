@@ -12,6 +12,15 @@
       </div>
     </div>
 
+    <el-alert
+      v-if="loadError"
+      :title="loadError"
+      type="error"
+      show-icon
+      :closable="false"
+      class="load-error"
+    />
+
     <div class="stat-grid">
       <button
         v-for="card in statCards"
@@ -122,6 +131,7 @@ const pageSize = computed(() => Number(settingStore.pageSize) || 20)
 const rows = ref([])
 const summary = ref({ total: 0, by_status: {}, overdue: 0, missing_drawings: 0 })
 const loading = ref(false)
+const loadError = ref('')
 const page = ref(1)
 const view = ref('board')
 const dateRange = ref([])
@@ -169,6 +179,7 @@ const pagedRows = computed(() => {
 
 const fetchData = async () => {
   loading.value = true
+  loadError.value = ''
   try {
     const params = { all: 1 }
     if (dateRange.value?.length === 2) {
@@ -187,6 +198,12 @@ const fetchData = async () => {
       overdue: 0,
       missing_drawings: 0,
     }
+  } catch (error) {
+    rows.value = []
+    summary.value = { total: 0, by_status: {}, overdue: 0, missing_drawings: 0 }
+    loadError.value = error?.response?.status === 500
+      ? '项目进度加载失败：数据库可能未完成迁移，请检查 API 日志或执行 python manage.py migrate。'
+      : '项目进度加载失败，请稍后重试。'
   } finally {
     loading.value = false
   }
@@ -234,6 +251,7 @@ onMounted(() => {
 
 <style scoped>
 .progress-page { padding-bottom: 12px; }
+.load-error { margin-bottom: 12px; }
 .page-head {
   display: flex;
   align-items: flex-start;
