@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from api.core.views.auth import (
-    LoginView, RegisterView, ChangePasswordView,
+    LoginView, RegisterView, ChangePasswordView, UserContextView,
 )
 from api.core.views.captcha_view import CreateCaptchaView
 from api.core.views.home import HomeView
@@ -91,6 +91,7 @@ urlpatterns = [
     path('auth/login/', LoginView.as_view(), name='api_login'),
     path('auth/register/', RegisterView.as_view(), name='api_register'),
     path('auth/captcha/', CreateCaptchaView.as_view(), name='api_captcha'),
+    path('auth/menus/', UserContextView.as_view(), name='api_user_context'),
     path('auth/change-password/', ChangePasswordView.as_view(), name='api_change_password'),
     path('site-title/', SiteTitleView.as_view(), name='api_site_title'),
     path('home/', HomeView.as_view(), name='api_home'),

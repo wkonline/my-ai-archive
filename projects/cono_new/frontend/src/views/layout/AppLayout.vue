@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../../stores/user'
 import { legacyAppUrl } from '../../utils/legacyApp'
@@ -96,6 +96,12 @@ const userStore = useUserStore()
 const user = computed(() => userStore.user)
 const mobileMenuOpen = ref(false)
 
+const refreshAuthContext = () => {
+  userStore.refreshContext().catch(() => { /* 网络异常时沿用当前菜单 */ })
+}
+onMounted(() => window.addEventListener('focus', refreshAuthContext))
+onBeforeUnmount(() => window.removeEventListener('focus', refreshAuthContext))
+
 const toggleMobileMenu = () => { mobileMenuOpen.value = !mobileMenuOpen.value }
 const closeMobileMenu = () => { mobileMenuOpen.value = false }
 
@@ -103,7 +109,8 @@ const closeMobileMenu = () => { mobileMenuOpen.value = false }
 
 const allowedTitles = computed(() => {
   const s = new Set()
-  ;(user.value?.menus || userStore.menus || []).forEach(m => {
+  const menus = userStore.menus?.length ? userStore.menus : (user.value?.menus || [])
+  menus.forEach(m => {
     const t = typeof m === 'string' ? m : m?.title || m?.url
     if (t) s.add(t)
   })

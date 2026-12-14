@@ -237,6 +237,35 @@ class RegisterView(APIView):
         })
 
 
+class UserContextView(APIView):
+    """当前登录用户的最新权限和菜单。
+
+    前端登录时会把权限/菜单缓存在 storage 里；管理员新增栏目或调整权限后，
+    已登录用户需要刷新页面即可生效，不必退出再登录。
+    """
+    authentication_classes = [CoreUserJWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        perms = get_effective_permissions(user)
+        menus = get_effective_menus(user)
+        return Response({
+            'permissions': sorted(perms) if perms is not None else [],
+            'menus': menus,
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'name': user.username,
+                'role': user.role,
+                'role_display': user.role_display,
+                'permissions': sorted(perms) if perms is not None else [],
+                'menus': menus,
+                'avatar': user.avatar or '',
+            },
+        })
+
+
 class ChangePasswordView(APIView):
     """修改密码：校验旧密码后更新，成功后需重新登录。"""
     authentication_classes = [CoreUserJWTAuthentication]

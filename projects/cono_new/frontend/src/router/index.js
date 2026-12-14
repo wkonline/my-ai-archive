@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useSystemSettingStore } from '../stores/systemSetting'
+import { useUserStore } from '../stores/user'
 import request from '../api/request'
 
 const routes = [
@@ -176,6 +177,12 @@ function actionPermRequired(path) {
 function allowed(codes, user, perms) {
   return (user?.role || '') === 'admin' || codes.some(c => perms.includes(c))
 }
+
+// 登录后权限/菜单会缓存在 storage；管理员新增栏目或改权限后，
+// 已登录用户刷新页面时应自动取最新值，不必退出重登。
+let lastContextRefresh = 0
+const CONTEXT_REFRESH_TTL = 30 * 1000
+
 router.beforeEach(async (to, from, next) => {
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev')) {
     next()
@@ -201,6 +208,12 @@ router.beforeEach(async (to, from, next) => {
     }
     next('/login')
     return
+  }
+  if (to.path !== '/login' && Date.now() - lastContextRefresh > CONTEXT_REFRESH_TTL) {
+    try {
+      await useUserStore().refreshContext()
+      lastContextRefresh = Date.now()
+    } catch { /* 网络异常时继续使用缓存，避免阻断页面 */ }
   }
   const required = routePermRequired(to.path)
   if (required) {

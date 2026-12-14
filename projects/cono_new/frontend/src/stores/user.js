@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login as apiLogin } from '../api/auth'
+import { login as apiLogin, getMenus } from '../api/auth'
 
 const EXPIRY_KEY_PREFIX = 'token_expiry_'
 const TOKEN_KEYS = ['access_token', 'refresh_token', 'user_info', 'user_permissions', 'user_menus']
@@ -99,6 +99,17 @@ export const useUserStore = defineStore('user', {
       this.permissions = []
       this.menus = []
       removeTokens()
+    },
+    async refreshContext() {
+      const data = await getMenus()
+      this.permissions = data.permissions || []
+      this.menus = data.menus || []
+      if (data.user) this.user = data.user
+      const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage
+      if (data.user) storage.setItem('user_info', JSON.stringify(this.user))
+      storage.setItem('user_permissions', JSON.stringify(this.permissions))
+      storage.setItem('user_menus', JSON.stringify(this.menus))
+      return data
     },
   },
 })
