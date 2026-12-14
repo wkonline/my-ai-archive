@@ -34,6 +34,7 @@ SYSTEM_FOLDERS = (
     '装箱资料',
 )
 CONTRACT_DIR_RE = re.compile(r'^(?P<seq>\d+)----(?P<number>.+?)----(?P<customer>.+)$')
+ORDER_NUMBER_RE = re.compile(r'(?<!\d)(\d{10})(?!\d)')
 _INVALID_CHARS_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
@@ -107,6 +108,63 @@ def contract_base(contract):
                         contract, entry.name):
                     return '{}/{}'.format(year_entry.name, entry.name)
     return computed
+
+
+def _order_number_in_folder(abs_path):
+    """取电气图纸目录下一级子文件夹名里的 10 位连续数字。"""
+    try:
+        with os.scandir(abs_path) as entries:
+            folders = sorted(
+                (entry for entry in entries
+                 if entry.is_dir() and not entry.name.startswith('.')),
+                key=lambda entry: entry.name)
+    except OSError:
+        return ''
+    for entry in folders:
+        match = ORDER_NUMBER_RE.search(entry.name)
+        if match:
+            return match.group(1)
+    return ''
+
+
+def electrical_order_number(contract):
+    """从项目资料的电气图纸目录提取订单号，找不到返回空串。"""
+    if contract is None or not root():
+        return ''
+    try:
+        base = safe_join(contract_base(contract))
+    except (OSError, ValueError):
+        return ''
+    if not os.path.isdir(base):
+        return ''
+    candidates = []
+    for name in ELECTRICAL_FOLDER_NAMES:
+        path = os.path.join(base, name)
+        if os.path.isdir(path):
+            candidates.append(path)
+    if not candidates:
+        try:
+            with os.scandir(base) as entries:
+                candidates = [
+                    entry.path for entry in entries
+                    if entry.is_dir() and any(
+                        keyword in entry.name
+                        for keyword in ELECTRICAL_FOLDER_KEYWORDS)
+                ]
+        except OSError:
+            return ''
+    for path in candidates:
+        value = _order_number_in_folder(path)
+        if value:
+            return value
+    return ''
+
+
+def project_order_number(contract):
+    """项目订单号：优先读电气图纸子文件夹，缺失时回退合同顺序号。"""
+    if contract is None:
+        return ''
+    return electrical_order_number(contract) or str(contract.order_number or '')
 
 
 def ensure_contract_folder(contract, user=None):

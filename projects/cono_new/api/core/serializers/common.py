@@ -907,7 +907,8 @@ class ProjectNameplateSerializer(serializers.ModelSerializer):
         if 'order_number' in attrs:
             attrs['order_number'] = (attrs['order_number'] or '').strip()
         elif self.instance is None and plan is not None and plan.contract_id:
-            attrs['order_number'] = str(plan.contract.order_number)
+            from api.core.project_files import project_order_number
+            attrs['order_number'] = project_order_number(plan.contract)
         return attrs
 
 

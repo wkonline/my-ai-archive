@@ -342,6 +342,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `GET /api/project-nameplate/options/` 按合同分组，返回该项目下的产品列表和是否已有铭牌；
   一个项目两个产品时分 tab，一个产品直接显示表单。产品没有铭牌库记录时显示
   「请到铭牌管理中添加产品铭牌信息」并禁用保存。
+- 订单号优先从 `<合同目录>/电气图纸及装箱打印资料` 的一级子文件夹名中提取第一个
+  10 位连续数字（如 `订单 2026123456`），找不到时回退合同顺序号。选项接口和创建接口
+  共用 `api/core/project_files.py` 的 `project_order_number()`，不要在前端另写解析。
 - 保存时只提交 `plan/content/order_number/factory_date`，后端 `validate_plan`
   会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌。
 - 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转

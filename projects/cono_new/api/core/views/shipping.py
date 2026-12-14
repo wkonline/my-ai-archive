@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from api.core import models
+from api.core.project_files import project_order_number
 from api.core.serializers.common import ProjectNameplateSerializer
 from api.core.views.base import BaseModelViewSet
 
@@ -51,13 +52,17 @@ class ProjectNameplateViewSet(BaseModelViewSet):
             is_delete=False).values_list('plan_id', 'id'))
 
         projects = {}
+        order_numbers = {}
         for plan in qs:
             project_number = plan.plan_number
             if not project_number:
                 continue
+            if plan.contract_id not in order_numbers:
+                order_numbers[plan.contract_id] = project_order_number(
+                    plan.contract)
             project = projects.setdefault(project_number, {
                 'project_number': project_number,
-                'order_number': str(plan.contract.order_number) if plan.contract_id else '',
+                'order_number': order_numbers[plan.contract_id],
                 'customer_name': (
                     plan.contract.customer.company_name
                     if plan.contract_id and plan.contract.customer_id else ''),
