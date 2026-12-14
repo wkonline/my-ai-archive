@@ -304,8 +304,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 依赖 `reserve_batch` 表与 `plan.reserve_batch_id` 列（迁移 0057 起）。旧库未迁移时查询会报
   `no such table: reserve_batch`，页面表现为“没有数据”；部署或切换旧 SQLite 副本后先执行
   `python manage.py migrate`，再访问 `/api/project-progress/?all=1` 确认返回 `count/summary`。
-- 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切时间轴/列表；
-  组件在 `frontend/src/views/system/project-progress/`。点击卡片打开详情抽屉，可带
+- 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切节点进度条/列表；
+  组件在 `frontend/src/views/system/project-progress/`。点击卡片或进度条节点打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。
 - 产品铭牌菜单已从“生产交付”移到“基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、
   `PERMISSION_GROUPS` 三处要同步。
