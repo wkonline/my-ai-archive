@@ -89,3 +89,30 @@ class MenuColumn(ModelBase):
 
     def __str__(self):
         return '{} ({})'.format(self.title, self.path)
+
+
+class ProjectNameplate(ModelBase):
+    """项目铭牌：记录某个项目产品的铭牌内容。
+
+    其它铭牌参数（功率、频率、压力等）实时从 ProductLabel 读取，不复制到本表；
+    这里只保存项目、铭牌内容、订单号和出厂日期。
+    """
+    plan = models.ForeignKey(
+        Plan, on_delete=models.PROTECT, related_name='project_nameplates',
+        verbose_name='项目产品')
+    content = models.TextField(blank=True, default='', verbose_name='铭牌内容')
+    order_number = models.CharField(
+        max_length=50, blank=True, default='', verbose_name='订单号')
+    factory_date = models.DateField(
+        null=True, blank=True, verbose_name='出厂日期')
+
+    class Meta:
+        db_table = 'project_nameplate'
+        ordering = ['-id']
+        verbose_name = '项目铭牌'
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return '{} / {}'.format(
+            self.plan.plan_number if self.plan_id else '',
+            self.plan.product.model if self.plan_id and self.plan.product_id else '')

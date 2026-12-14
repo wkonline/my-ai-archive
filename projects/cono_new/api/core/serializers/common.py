@@ -850,6 +850,67 @@ class ProductLabelSerializer(serializers.ModelSerializer):
         return ''
 
 
+class ProjectNameplateSerializer(serializers.ModelSerializer):
+    project_number = serializers.SerializerMethodField()
+    product_name = serializers.SerializerMethodField()
+    product_model = serializers.SerializerMethodField()
+    label_available = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.ProjectNameplate
+        fields = (
+            'id', 'plan', 'project_number', 'product_name', 'product_model',
+            'content', 'order_number', 'factory_date', 'label_available',
+            'create_time', 'update_time',
+        )
+        read_only_fields = (
+            'project_number', 'product_name', 'product_model', 'label_available',
+            'create_time', 'update_time',
+        )
+
+    def get_project_number(self, obj):
+        return obj.plan.plan_number if obj.plan_id else ''
+
+    def get_product_name(self, obj):
+        if obj.plan_id and obj.plan.productcategory_id:
+            return obj.plan.productcategory.name
+        return ''
+
+    def get_product_model(self, obj):
+        if obj.plan_id and obj.plan.product_id:
+            return obj.plan.product.model
+        return ''
+
+    def get_label_available(self, obj):
+        if not obj.plan_id or not obj.plan.product_id:
+            return False
+        return models.ProductLabel.objects.filter(
+            product_id=obj.plan.product_id, is_delete=False).exists()
+
+    def validate_plan(self, plan):
+        if plan.is_delete:
+            raise serializers.ValidationError('项目已删除')
+        if not models.ProductLabel.objects.filter(
+                product_id=plan.product_id, is_delete=False).exists():
+            raise serializers.ValidationError(
+                '请到铭牌管理中添加产品铭牌信息')
+        qs = models.ProjectNameplate.objects.filter(
+            plan=plan, is_delete=False)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('该项目产品已存在项目铭牌')
+        return plan
+
+    def validate(self, attrs):
+        plan = attrs.get('plan') or getattr(self.instance, 'plan', None)
+        if 'order_number' in attrs:
+            attrs['order_number'] = (attrs['order_number'] or '').strip()
+        elif self.instance is None and plan is not None and plan.contract_id:
+            attrs['order_number'] = str(plan.contract.order_number)
+        return attrs
+
+
 class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('delivery_man',)
     customer_name = serializers.CharField(source='customer.company_name', read_only=True)

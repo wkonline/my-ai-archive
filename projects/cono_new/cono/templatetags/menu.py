@@ -31,6 +31,7 @@ MENU_ICONS = {
     '公司信息': 'glyphicon-tower',
     '账号密码': 'glyphicon-lock',
     '权限管理': 'glyphicon-lock',
+    '发货资料': 'glyphicon-file',
 }
 
 
@@ -40,7 +41,7 @@ def menu_icon(title):
 
 # 售后流转、系统设置只在新版前端提供，老系统没有对应路由；
 # CONO_MENU 两版共用，这里过滤掉，避免老系统渲染出 404 死链接。
-LEGACY_HIDDEN_MENUS = {'售后流转', '系统设置', '栏目管理', '电源型号选型', '项目进度'}
+LEGACY_HIDDEN_MENUS = {'售后流转', '系统设置', '栏目管理', '发货资料', '电源型号选型', '项目进度'}
 
 
 @register.inclusion_tag("menu.html")

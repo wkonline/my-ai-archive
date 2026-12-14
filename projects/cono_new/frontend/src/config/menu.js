@@ -24,6 +24,7 @@ export const MENU_PERM = {
   '/flow/archive': ['flow_archive_list', 'flow_out_list', 'flow_return_list'],
   '/task': ['task_list'],
   '/product-label': ['productlabel_list'],
+  '/shipping-docs': ['projectnameplate_list'],
   '/contract-file': ['project_file_list'],
   '/warehouse': ['warehouse_list'],
   '/department': ['department_list'],
@@ -70,6 +71,15 @@ export const SIDEBAR_ITEMS = [
     ],
   },
   {
+    path: 'group:shipping',
+    title: '发货资料',
+    icon: Files,
+    children: [
+      { path: '/shipping-docs', title: '发货资料', icon: Van },
+      { path: '/product-label', title: '产品铭牌', icon: Reading },
+    ],
+  },
+  {
     path: 'group:service',
     title: '售后服务',
     icon: Tools,
@@ -89,7 +99,6 @@ export const SIDEBAR_ITEMS = [
       { path: '/product', title: '产品管理', icon: Goods },
       { path: '/power-model', title: '电源型号选型', icon: Monitor },
       { path: '/product-category', title: '产品分类', icon: Files },
-      { path: '/product-label', title: '产品铭牌', icon: Reading },
       { path: '/warehouse', title: '仓库管理', icon: Box },
       { path: '/department', title: '部门管理', icon: OfficeBuilding },
       { path: '/company', title: '公司信息', icon: InfoFilled },

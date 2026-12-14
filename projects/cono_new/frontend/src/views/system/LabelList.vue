@@ -3,6 +3,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增铭牌</el-button>
+        <el-button class="btn-add" @click="openProjectNameplate"><el-icon><Plus /></el-icon>&nbsp;新增项目铭牌</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
         <span class="spacer"></span>
         <el-select v-model="category" placeholder="产品名称" clearable style="width:180px" @change="onCategoryChange">
@@ -93,6 +94,10 @@ const exportData = () => {
   return download('/product-label/export/', params, 'product_label_data.xlsx')
 }
 const openAdd = () => { if (!requirePerm(['productlabel_add'], '新增产品铭牌')) return; router.push('/product-label/new') }
+const openProjectNameplate = () => {
+  if (!requirePerm(['projectnameplate_add'], '新增项目铭牌')) return
+  router.push('/shipping-docs/new')
+}
 const openEdit = (row) => { if (!requirePerm(['productlabel_edit'], '编辑产品铭牌')) return; router.push(`/product-label/edit/${row.id}`) }
 const handleDelete = async (row) => {
   if (!requirePerm(['productlabel_delete'], '删除产品铭牌')) return

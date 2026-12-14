@@ -25,6 +25,7 @@ from api.core.views.production import (
     ContractFileViewSet, ProductLabelViewSet, ProductDeliveryViewSet,
     ProjectProgressViewSet,
 )
+from api.core.views.shipping import ProjectNameplateViewSet
 from api.core.views import backup as views
 from api.core.views.system import (
     CompanyViewSet, UserLogViewSet, AuthRoleViewSet, AccountVaultViewSet,
@@ -66,6 +67,7 @@ router.register('project-progress', ProjectProgressViewSet, basename='project-pr
 router.register('task', ProductionTaskViewSet)
 router.register('contract-file', ContractFileViewSet)
 router.register('product-label', ProductLabelViewSet)
+router.register('project-nameplate', ProjectNameplateViewSet, basename='project-nameplate')
 router.register('delivery', ProductDeliveryViewSet)
 router.register('company', CompanyViewSet)
 router.register('system-setting', SystemSettingViewSet, basename='system-setting')

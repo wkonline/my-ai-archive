@@ -319,13 +319,34 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `no such table: reserve_batch`，页面表现为“没有数据”；部署或切换旧 SQLite 副本后先执行
   `python manage.py migrate`，再访问 `/api/project-progress/?all=1` 确认返回 `count/summary`。
 - 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切节点进度条/列表；
-  时间轴固定 8 个节点：生产计划制定、生产BOM确认、电气图纸上传、机构图纸上传、采购确认、
-  生产进行中、包装入库、客户发货。BOM确认、采购确认、包装入库不单独维护，分别随电气图纸上传、
-  派任务单、客户发货自动确认。客户名称不展示，统一走 `project-progress/customer.js` 显示“客户 #ID”。
+  时间轴固定 6 个主节点：生产计划制定、项目筹备中、采购确认、生产进行中、包装入库、客户发货；
+  项目筹备中的生产BOM确认、电气图纸确认、机械图纸确认是并行分支。BOM确认、采购确认、包装入库
+  不单独维护，分别随电气图纸/机械图纸确认、派任务单、客户发货自动确认。客户名称不展示，统一走 `project-progress/customer.js` 显示“客户 #ID”。
   组件在 `frontend/src/views/system/project-progress/`。点击卡片或进度条节点打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。
-- 产品铭牌菜单已从“生产交付”移到“基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、
-  `PERMISSION_GROUPS` 三处要同步。
+- 产品铭牌菜单已从“基础资料”移到“发货资料”分组；产品铭牌库仍是
+  `frontend/src/views/system/LabelList.vue`，对应 `frontend/src/config/menu.js`、
+  `MENU_GROUPS`、`PERMISSION_GROUPS` 三处要同步。
+
+## 发货资料与项目铭牌
+
+- 「发货资料」是侧边栏二级分组，包含 `/shipping-docs`（发货资料/项目铭牌列表）和
+  `/product-label`（产品铭牌库）。`MenuColumn` 的默认分组是 `group:shipping`；
+  迁移 `0006_project_nameplate` 会把已有的 `/product-label` 从 `group:master`
+  改挂到 `group:shipping`。
+- 项目铭牌表 `project_nameplate`（`api/core/models.py` 的 `ProjectNameplate`）按
+  `plan` 一对一使用（同一计划只允许一个未删除记录）。`content`、`order_number`、
+  `factory_date` 是本表字段；其它铭牌参数不落库，接口 `GET /api/product-label/lookup/`
+  按产品实时从 `ProductLabel` 读取，前端只展示。
+- 新增/编辑页 `/shipping-docs/new`、`/shipping-docs/edit/:id`：先选项目，项目下拉由
+  `GET /api/project-nameplate/options/` 按合同分组，返回该项目下的产品列表和是否已有铭牌；
+  一个项目两个产品时分 tab，一个产品直接显示表单。产品没有铭牌库记录时显示
+  「请到铭牌管理中添加产品铭牌信息」并禁用保存。
+- 保存时只提交 `plan/content/order_number/factory_date`，后端 `validate_plan`
+  会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌。
+- 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转
+  `/shipping-docs/new`；权限码为 `projectnameplate_list/add/edit/delete`，
+  已加入 `cono/tools/auth_profile.py` 与 `cono_new/settings.py` 的 admin/upkeeper 权限。
 
 ## 公告附件
 

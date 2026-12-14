@@ -178,6 +178,7 @@ CONO_MENU = {
         {"title":"项目进度","url":"/project-progress/" },
         {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
+        {"title":"发货资料","url":"/shipping-docs/" },
         {"title": "产品铭牌", "url": "/productlabel/"},
         {"title":"发货信息", "url": "/delivery/"},
         {"title":"仓库管理","url":"/warehouse/" },
@@ -244,6 +245,7 @@ CONO_MENU = {
         {"title":"项目进度","url":"/project-progress/" },
         {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
+        {"title":"发货资料","url":"/shipping-docs/" },
         {"title": "产品铭牌", "url": "/productlabel/"},
         {"title":"发货信息", "url": "/delivery/"},
         {"title":"仓库管理","url":"/warehouse/" },
@@ -314,6 +316,8 @@ CONO_PERMISSION = {
         'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
         'productlabel_list','productlabel_add','productlabel_delete','productlabel_edit',
+        #项目铭牌
+        'projectnameplate_list', 'projectnameplate_add', 'projectnameplate_edit', 'projectnameplate_delete',
         #excel上传
         'upload_excel','upload_excel',
         #发货信息
@@ -405,6 +409,8 @@ CONO_PERMISSION = {
         'project_file_list','project_file_upload','project_file_edit','project_file_delete','project_file_download',
         #产品铭牌
         'productlabel_list',
+        #项目铭牌
+        'projectnameplate_list', 'projectnameplate_add', 'projectnameplate_edit', 'projectnameplate_delete',
         #excel上传
         'upload_excel','upload_excel',
         #发货信息
@@ -441,6 +447,7 @@ CONO_PERMISSION = {
         'plan_list',#生产计划
         'contract_file','contract_file_list','edit_contract_file',#项目资料
         'productlabel_list',#产品铭牌
+        'projectnameplate_list',#项目铭牌
         'delivery_list','delivery_download_excel',#发货信息
         'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts'#发票登记
     }
