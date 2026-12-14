@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from api.core.models import ProjectDocument
 from api.core.project_files import (
     ELECTRICAL_FOLDER, MECHANICAL_FOLDER, contract_folder,
     ensure_contract_folder,
@@ -71,8 +72,10 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_percent'], 20)
         self.assertFalse(row['has_electrical'])
         self.assertFalse(row['has_mechanical'])
-        self.assertEqual(row['missing_items'], ['电气图纸'])
+        self.assertEqual(row['missing_items'], ['电气图纸', '机构图纸'])
         self.assertTrue(row['has_contract'])
+        self.assertEqual(row['customer_id'], self.customer.id)
+        self.assertEqual(row['customer_name'], '项目进度客户')
         self.assertIsNone(row['milestones']['electrical_uploaded'])
 
         self._write(ELECTRICAL_FOLDER + '/子目录')
@@ -162,6 +165,40 @@ class ProjectProgressTests(APITestCase):
         response = self.client.get(
             '/api/project-progress/', {'all': 1, 'year': self.year - 1})
         self.assertEqual(response.json()['count'], 1)
+
+    def test_stale_document_index_does_not_hide_missing_drawing(self):
+        ProjectDocument.objects.create(
+            contract=self.contract,
+            relative_path='{}/{}/old.pdf'.format(
+                contract_folder(self.contract), ELECTRICAL_FOLDER),
+            filename='old.pdf', size=1, mtime=timezone.now(),
+            missing=False)
+
+        row = self._row()
+        self.assertFalse(row['has_electrical'])
+        self.assertIn('电气图纸', row['missing_items'])
+
+    def test_customer_id_fallback_when_name_missing(self):
+        customer = models.Customer.objects.create(
+            company_name='', saler=self.user)
+        contract = models.Contract.objects.create(
+            order_number=2, date=datetime.date(self.year, 1, 1),
+            customer=customer, contract_number='CN2026P0002',
+            quantity=1, total_price=100)
+        plan = models.Plan.objects.create(
+            contract=contract,
+            productcategory=self.plan.productcategory,
+            product=self.plan.product, quantity=1,
+            production_man=self.user, configuration='无客户名称配置',
+            effective_date=datetime.date(self.year, 1, 1),
+            delivery_date=datetime.date(self.year, 2, 1))
+
+        response = self.client.get('/api/project-progress/', {'all': 1})
+        row = next(
+            item for item in response.json()['results']
+            if item['id'] == plan.id)
+        self.assertEqual(row['customer_id'], customer.id)
+        self.assertEqual(row['customer_name'], f'客户 #{customer.id}')
 
     def test_overdue_flag(self):
         today = timezone.localdate()

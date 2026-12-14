@@ -136,6 +136,30 @@ def _document_folder_info(contract, relative):
     return bool(value['count']), value['latest']
 
 
+def _verified_folder_info(contract, relative):
+    """索引有记录时，至少确认一个文件仍在共享目录里。
+
+    不能只看索引：外部删除文件后索引可能尚未重新扫描，直接把旧记录当成
+    “已上传”会让缺图纸项目漏检。确认过再返回，可避免每次递归遍历整个目录。
+    """
+    value = models.ProjectDocument.objects.filter(
+        contract=contract, is_delete=False, missing=False,
+        relative_path__startswith=relative + '/',
+    ).aggregate(latest=Max('mtime'), count=Count('id'))
+    if not value['count']:
+        return None
+    for doc in models.ProjectDocument.objects.filter(
+            contract=contract, is_delete=False, missing=False,
+            relative_path__startswith=relative + '/',
+    ).only('relative_path').order_by('-mtime')[:10]:
+        try:
+            if os.path.isfile(safe_join(doc.relative_path)):
+                return True, value['latest']
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def _folder_info(contract, folder_name):
     """返回 (目录内是否有文件, 最新文件修改时间)。"""
     if contract is None:
@@ -148,9 +172,8 @@ def _folder_info(contract, folder_name):
         except ValueError:
             abs_path = ''
         if abs_path and os.path.isdir(abs_path):
-            # 文件索引已有记录时直接返回，避免每次打开进度页都递归遍历 NFS。
-            indexed = _document_folder_info(contract, relative)
-            if indexed[0]:
+            indexed = _verified_folder_info(contract, relative)
+            if indexed is not None:
                 return indexed
             latest = None
             for dirpath, _dirnames, filenames in os.walk(abs_path):
@@ -164,8 +187,10 @@ def _folder_info(contract, folder_name):
                     value = timezone.make_aware(datetime.fromtimestamp(mtime))
                     if latest is None or value > latest:
                         latest = value
-            result = (latest is not None, latest)
-            return result
+            return latest is not None, latest
+        # 根目录可访问但合同目录不存在时，索引里的旧记录不能当作“已上传”。
+        if os.path.isdir(root()):
+            return False, None
     return _document_folder_info(contract, relative)
 
 

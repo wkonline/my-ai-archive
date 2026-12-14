@@ -580,6 +580,7 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
     plan_number = serializers.CharField(read_only=True)
     contract_id = serializers.IntegerField(read_only=True, allow_null=True)
     has_contract = serializers.SerializerMethodField()
+    customer_id = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
     productcategory_name = serializers.CharField(
         source='productcategory.name', read_only=True)
@@ -603,7 +604,7 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
         model = models.Plan
         fields = (
             'id', 'plan_number', 'contract_id', 'has_contract',
-            'customer_name', 'productcategory_name', 'product_model',
+            'customer_id', 'customer_name', 'productcategory_name', 'product_model',
             'quantity', 'unit_display', 'effective_date', 'delivery_date',
             'production_man_name', 'has_electrical', 'has_mechanical',
             'has_task', 'has_delivery', 'progress_status',
@@ -614,9 +615,15 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
     def get_has_contract(self, obj):
         return bool(obj.contract_id)
 
+    def get_customer_id(self, obj):
+        return obj.contract.customer_id if obj.contract_id else None
+
     def get_customer_name(self, obj):
-        if obj.contract and obj.contract.customer:
-            return obj.contract.customer.company_name
+        if obj.contract_id:
+            customer_id = obj.contract.customer_id
+            if obj.contract.customer:
+                return obj.contract.customer.company_name or f'客户 #{customer_id}'
+            return f'客户 #{customer_id}'
         return ''
 
     def _contract_info(self, obj):
@@ -704,13 +711,20 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
         }
 
     def get_missing_items(self, obj):
-        return {
-            'pending': ['电气图纸'],
-            'electrical': ['机构图纸'],
-            'mechanical': ['派任务单'],
-            'producing': ['发货信息'],
-            'completed': [],
-        }[self._status(obj)]
+        electrical, _electrical_at, mechanical, _mechanical_at = (
+            self._contract_info(obj))
+        missing = []
+        if not electrical:
+            missing.append('电气图纸')
+        if not mechanical:
+            missing.append('机构图纸')
+        if missing:
+            return missing
+        if not self.get_has_task(obj):
+            return ['派任务单']
+        if not self.get_has_delivery(obj):
+            return ['发货信息']
+        return []
 
     def get_is_overdue(self, obj):
         if self.get_has_delivery(obj):

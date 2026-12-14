@@ -18,7 +18,7 @@
             <span class="status-tag">{{ row.progress_status_display }}</span>
           </div>
           <div class="head-meta">
-            <span>{{ row.customer_name || '未关联客户' }}</span>
+            <span>{{ customerLabel(row) }}</span>
             <span class="meta-sep">·</span>
             <span>{{ row.productcategory_name }} / {{ row.product_model }}</span>
           </div>
@@ -70,6 +70,8 @@
 </template>
 
 <script setup>
+import { customerLabel } from './customer'
+
 const props = defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },

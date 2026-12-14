@@ -300,6 +300,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   派任务单、发货时间，图纸时间取目录内最新文件 mtime。
 - 文件检测以共享目录为准，目录存在时递归检查实际文件并忽略隐藏/Office 临时文件；目录不可访问时
   回退 `ProjectDocument` 索引。实现见 `api/core/project_files.py` 的 `folder_files_info`。
+- `ProjectDocument` 索引只能加速已确认存在的文件：检测时会抽查索引中的文件是否仍在共享目录，
+  外部删除后尚未重新扫描的旧记录不会把缺图纸项目误判为“已上传”。
+- `missing_items` 会同时列出缺失的电气图纸和机构图纸，即使任务单/发货单已经创建；图纸齐全后
+  才提示“派任务单”或“发货信息”。
 - 进度状态不落库，每次按计划、图纸目录、任务单、发货记录实时推导，避免多张单据增删后状态不同步。
 - 默认只统计 `effective_date` 落在当前年度的生产计划；接口支持 `?year=YYYY` 覆盖年份，页面不传时
   固定为当前年度，因此跨年旧计划不会出现在看板、节点进度条和列表里。
@@ -307,6 +311,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `no such table: reserve_batch`，页面表现为“没有数据”；部署或切换旧 SQLite 副本后先执行
   `python manage.py migrate`，再访问 `/api/project-progress/?all=1` 确认返回 `count/summary`。
 - 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切节点进度条/列表；
+  客户名称统一走 `project-progress/customer.js`，名称为空时显示“客户 #ID”。
   组件在 `frontend/src/views/system/project-progress/`。点击卡片或进度条节点打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。
 - 产品铭牌菜单已从“生产交付”移到“基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、

@@ -20,7 +20,7 @@
               未关联合同
             </el-tag>
           </div>
-          <div class="customer">{{ row.customer_name || '未关联客户' }}</div>
+          <div class="customer">{{ customerLabel(row) }}</div>
           <div class="product">
             <span>{{ row.productcategory_name }}</span>
             <span class="model">{{ row.product_model }}</span>
@@ -55,6 +55,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { customerLabel } from './customer'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },

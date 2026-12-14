@@ -5,7 +5,7 @@
         <div class="head-main">
           <h3>{{ project.plan_number }}</h3>
           <div class="head-sub">
-            {{ project.customer_name || '未关联客户' }}
+            {{ customerLabel(project) }}
             <el-tag v-if="!project.has_contract" size="small" type="warning" effect="plain">
               未关联合同
             </el-tag>
@@ -79,6 +79,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { customerLabel } from './customer'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },

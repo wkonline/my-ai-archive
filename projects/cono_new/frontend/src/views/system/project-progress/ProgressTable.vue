@@ -21,7 +21,9 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="customer_name" label="客户名称" min-width="150" show-overflow-tooltip />
+      <el-table-column label="客户名称" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">{{ customerLabel(row) }}</template>
+      </el-table-column>
       <el-table-column label="产品" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">
           {{ row.productcategory_name }} / {{ row.product_model }}
@@ -80,6 +82,8 @@
 </template>
 
 <script setup>
+import { customerLabel } from './customer'
+
 defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
