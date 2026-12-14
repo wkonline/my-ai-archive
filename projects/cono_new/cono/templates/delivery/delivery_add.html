@@ -54,8 +54,6 @@
                         {% for contract in contracts %}
                             <option value="{{ contract.pk }}"
                                     data-customer="{{ contract.contract.customer_id }}"
-                                    data-contact="{{ contract.contract.customer.contact_person }}"
-                                    data-phone="{{ contract.contract.customer.phone }}"
                                     data-address="{{ contract.contract.customer.address }}">
                                 {{ contract.contract.contract_number }}
                             </option>
@@ -129,9 +127,6 @@
                         if (!$("#id_quantity").val()) {
                             $("#id_quantity").val(product.quantity);
                         }
-                        $("#id_receiver").val(product.contract__customer__contact_person || '');
-                        $("#id_receiver_phone").val(product.contract__customer__phone || '');
-                        $("#id_receiver_address").val(product.contract__customer__address || '');
                     });
                     // 合同带出的客户可能变了，重新拉联系人列表刷新选择器
                     DeliveryReceiver.reset();

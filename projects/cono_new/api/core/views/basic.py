@@ -278,7 +278,7 @@ class CustomerViewSet(BaseModelViewSet):
     serializer_class = CustomerSerializer
     permission_codes = 'customer_list'
     filter_backends = [filters.SearchFilter]
-    search_fields = ['company_name', 'contact_person', 'contacts__name', 'contacts__phone']
+    search_fields = ['company_name', 'contacts__name', 'contacts__phone']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -287,7 +287,6 @@ class CustomerViewSet(BaseModelViewSet):
             # 联系人子表联查会放大结果集，必须去重
             qs = qs.filter(
                 Q(company_name__icontains=keyword) |
-                Q(contact_person__icontains=keyword) |
                 Q(contacts__name__icontains=keyword) |
                 Q(contacts__phone__icontains=keyword) |
                 Q(saler__username__icontains=keyword)).distinct()
@@ -316,8 +315,8 @@ class CustomerViewSet(BaseModelViewSet):
 
         data = [{
             '客户名称': c.company_name,
-            '联系人': c.contact_person or '',
-            '电话': c.phone or '',
+            '联系人': c.primary_contact_name,
+            '电话': c.primary_contact_phone,
             '全部联系人': all_contacts(c),
             '地址': c.address or '',
             '业务员': c.saler.username if c.saler else '',

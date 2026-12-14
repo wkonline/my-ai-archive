@@ -104,8 +104,6 @@ def get_product_model(request):
                 'productcategory__name',
                 'product__model',
                 'quantity',
-                'contract__customer__contact_person',
-                'contract__customer__phone',
                 'contract__customer__address',
             )
         else:

@@ -138,6 +138,25 @@ class Customer(ModelBase):
         # 返回客户名称
         return self.company_name
 
+    @property
+    def primary_contact(self):
+        # contacts 默认按 -is_primary, id 排序，有预取时直接走缓存
+        return self.contacts.first()
+
+    @property
+    def primary_contact_name(self):
+        contact = self.primary_contact
+        if contact:
+            return contact.name or ''
+        return self.contact_person or ''
+
+    @property
+    def primary_contact_phone(self):
+        contact = self.primary_contact
+        if contact:
+            return contact.phone or ''
+        return self.phone or ''
+
 #客户联系人
 class CustomerContactManager(models.Manager):
     """默认过滤掉软删除的联系人，调用方无需关心 is_delete。"""

@@ -162,10 +162,7 @@ class CustomerSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         fields = '__all__'
 
     def _write_contacts(self, customer, contacts):
-        """整体替换联系人列表，并把主联系人镜像回客户表字段。
-
-        客户表的 contact_person / phone 是主联系人的镜像，老系统（发货单、Dify、
-        客户列表）只读这两个字段，所以每次改动都要同步，否则两边会对不上。
+        """整体替换联系人列表。
 
         删除采用软删除（is_delete=True）：发货单的收货人快照虽然独立保存，但
         仍需保留联系人本身的追溯记录，误删也能恢复。
@@ -201,10 +198,6 @@ class CustomerSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
                 contact.is_delete = True
                 contact.is_primary = False
                 contact.save(update_fields=['is_delete', 'is_primary'])
-
-        customer.contact_person = primary.name if primary else ''
-        customer.phone = (primary.phone or '') if primary else ''
-        customer.save(update_fields=['contact_person', 'phone'])
 
     def create(self, validated_data):
         contacts = validated_data.pop('contacts', None)
@@ -704,13 +697,31 @@ class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer
         return obj.contract.quantity if obj.contract else None
 
     def get_contact_person(self, obj):
-        return obj.receiver or (obj.customer.contact_person if obj.customer else '')
+        return obj.receiver or (obj.customer.primary_contact_name if obj.customer else '')
 
     def get_phone(self, obj):
-        return obj.receiver_phone or (obj.customer.phone if obj.customer else '')
+        return obj.receiver_phone or (obj.customer.primary_contact_phone if obj.customer else '')
 
     def get_address(self, obj):
         return obj.receiver_address or (obj.customer.address if obj.customer else '')
+
+    def validate(self, attrs):
+        customer = attrs.get('customer') or getattr(self.instance, 'customer', None)
+        if not customer:
+            return attrs
+
+        fallbacks = {
+            'receiver': customer.primary_contact_name,
+            'receiver_phone': customer.primary_contact_phone,
+            'receiver_address': customer.address or '',
+        }
+        for field, fallback in fallbacks.items():
+            if field in attrs:
+                if not attrs[field]:
+                    attrs[field] = fallback
+            elif self.instance is None:
+                attrs[field] = fallback
+        return attrs
 
 
 class CompanySerializer(serializers.ModelSerializer):

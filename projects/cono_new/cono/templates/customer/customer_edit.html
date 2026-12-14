@@ -1,47 +1,126 @@
 {% extends 'layout.html' %}
 {% block title %}{{ title }}{% endblock %}
-{% load static %}
-
-{% block css %}
-    <link rel="stylesheet" href="{% static 'plugins/bootstrap-datepicker/css/bootstrap-datepicker.min.css' %}">
-{% endblock %}
-
-
 {% block content %}
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"> 合同编辑</h3>
-            </div>
-            <div class="panel-body">
-                <form method="post" novalidate>
-                    {% csrf_token %}
-
-                    {% for field in form %}
-                        <div class="form-group">
-                            <label>{{ field.label }}</label>
-                            {{ field }}
-                            <span style="color: red;">{{ field.errors.0 }}</span>
-                        </div>
-                    {% endfor %}
-
-                    <button type="submit" class="btn btn-primary">提 交</button>
-                </form>
-            </div>
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <h3 class="panel-title">{{ title }}</h3>
         </div>
-{% endblock %}
+        <div class="panel-body">
+            <form method="post" novalidate autocomplete="off" id="customer-form">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>
+                {% endif %}
+                {% for field in form %}
+                    <div class="form-group">
+                        <label>{{ field.label }}</label>
+                        {{ field }}
+                        <span style="color: red;">{{ field.errors.0 }}</span>
+                    </div>
+                {% endfor %}
 
+                <hr>
+                <div class="clearfix m-b-10">
+                    <div class="pull-left">
+                        <strong>联系人</strong>
+                        <span class="text-muted">主联系人用于发货时默认带出收货人和电话</span>
+                    </div>
+                    <button type="button" class="btn btn-success btn-sm pull-right" id="add-contact">
+                        <span class="glyphicon glyphicon-plus-sign" aria-hidden="true"></span>
+                        新增联系人
+                    </button>
+                </div>
+                <div class="cono-table-scroll">
+                    <table class="table table-bordered" id="contact-table">
+                        <thead>
+                        <tr>
+                            <th style="width: 56px;">主</th>
+                            <th>姓名</th>
+                            <th>电话</th>
+                            <th>职务</th>
+                            <th>备注</th>
+                            <th style="width: 70px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in contact_rows %}
+                            <tr class="contact-row">
+                                <td class="text-center">
+                                    <input type="radio" name="contact_primary" value="{{ forloop.counter0 }}"
+                                           {% if row.is_primary %}checked{% endif %}>
+                                </td>
+                                <td>
+                                    <input type="hidden" name="contact_id" value="{{ row.id }}">
+                                    <input type="text" name="contact_name" class="form-control"
+                                           value="{{ row.name }}" placeholder="联系人姓名">
+                                </td>
+                                <td>
+                                    <input type="text" name="contact_phone" class="form-control"
+                                           value="{{ row.phone }}" placeholder="手机/座机">
+                                </td>
+                                <td>
+                                    <input type="text" name="contact_title" class="form-control"
+                                           value="{{ row.title }}" placeholder="选填">
+                                </td>
+                                <td>
+                                    <input type="text" name="contact_remark" class="form-control"
+                                           value="{{ row.remark }}" placeholder="选填">
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-danger btn-xs contact-remove">删除</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="footer-actions m-t-15">
+                    <a class="btn btn-default" href="/customer/list/">取 消</a>
+                    <button type="submit" class="btn btn-primary">提 交</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
 {% block js %}
-    <script src="{% static 'plugins/bootstrap-datepicker/js/bootstrap-datepicker.js' %}"></script>
-    <script src="{% static 'plugins/bootstrap-datepicker/locales/bootstrap-datepicker.zh-CN.min.js' %}"></script>
     <script>
         $(function () {
-            $('#id_collection_time').datepicker({
-                format: 'yyyy-mm-dd',
-                startDate: '-333333',
-                language: "zh-CN",
-                autoclose: true
+            var $tbody = $('#contact-table tbody');
+
+            function contactRowHtml() {
+                return '<tr class="contact-row">' +
+                    '<td class="text-center"><input type="radio" name="contact_primary" value=""></td>' +
+                    '<td><input type="hidden" name="contact_id" value="">' +
+                    '<input type="text" name="contact_name" class="form-control" value="" placeholder="联系人姓名"></td>' +
+                    '<td><input type="text" name="contact_phone" class="form-control" value="" placeholder="手机/座机"></td>' +
+                    '<td><input type="text" name="contact_title" class="form-control" value="" placeholder="选填"></td>' +
+                    '<td><input type="text" name="contact_remark" class="form-control" value="" placeholder="选填"></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-danger btn-xs contact-remove">删除</button></td>' +
+                    '</tr>';
+            }
+
+            function renumber() {
+                $tbody.find('.contact-row').each(function (index) {
+                    $(this).find('input[name="contact_primary"]').val(index);
+                });
+            }
+
+            $('#add-contact').on('click', function () {
+                var $row = $(contactRowHtml());
+                $tbody.append($row);
+                renumber();
+                if (!$tbody.find('input[name="contact_primary"]:checked').length) {
+                    $row.find('input[name="contact_primary"]').prop('checked', true);
+                }
             });
 
-        })
+            $tbody.on('click', '.contact-remove', function () {
+                $(this).closest('tr').remove();
+                renumber();
+            });
+
+            renumber();
+        });
     </script>
 {% endblock %}

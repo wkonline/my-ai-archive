@@ -70,11 +70,11 @@ class CollectionModelForm(BootStrapModelForm):
         # exclude = ["customer", "contract"]
         fields = ['date', 'amount', 'collection_method']
 
-# 客户表单
+# 客户表单（联系人/电话已迁到 CustomerContact 子表）
 class CustomerModelForm(BootStrapModelForm):
     class Meta:
         model = models.Customer
-        fields = ['company_name', 'contact_person', 'phone', 'address', 'saler']
+        fields = ['company_name', 'address', 'saler']
 
 # 仓库表单
 class WarehouseModelForm(BootStrapModelForm):

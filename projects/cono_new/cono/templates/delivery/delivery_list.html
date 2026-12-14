@@ -110,8 +110,8 @@
                     <td>{{ obj.productcategory }}</td>
                     <td>{{ obj.product }}</td>
                     <td>{{ obj.quantity }}</td>
-                    <td>{{ obj.receiver|default:obj.customer.contact_person }}</td>
-                    <td>{{ obj.receiver_phone|default:obj.customer.phone }}</td>
+                    <td>{{ obj.receiver|default:obj.customer.primary_contact_name }}</td>
+                    <td>{{ obj.receiver_phone|default:obj.customer.primary_contact_phone }}</td>
                     <td>{{ obj.receiver_address|default:obj.customer.address }}</td>
                     <td>{{ obj.delivery_man }}</td>
                     <td>

@@ -13,7 +13,12 @@
             return $('#' + id);
         }
 
-        function fill(name, phone) {
+        function fill(name, phone, force) {
+            // 编辑历史发货单时保留原快照，只有用户主动选择联系人才覆盖
+            if (!force && window.DELIVERY_PRESERVE_RECEIVER &&
+                (el('id_receiver').val() || '').trim()) {
+                return;
+            }
             el('id_receiver').val(name || '');
             el('id_receiver_phone').val(phone || '');
         }
@@ -23,7 +28,7 @@
             bound = true;
             el('id_receiver_contact').on('change', function () {
                 var $option = $(this).find('option:selected');
-                fill($option.attr('data-name'), $option.attr('data-phone'));
+                fill($option.attr('data-name'), $option.attr('data-phone'), true);
             });
         }
 

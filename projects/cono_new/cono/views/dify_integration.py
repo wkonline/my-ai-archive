@@ -126,12 +126,17 @@ def search(request):
         )]
     if 'customers' in modules:
         customers = models.Customer.objects.filter(
-            _match_terms(['company_name', 'contact_person', 'phone'], terms),
+            _match_terms(['company_name', 'contacts__name', 'contacts__phone'], terms),
             is_delete=False,
-        ).order_by('company_name')[:8]
-        response['customers'] = [_clean_row(row) for row in customers.values(
-            'id', 'company_name', 'contact_person', 'phone', 'address', 'saler__username'
-        )]
+        ).prefetch_related('contacts').distinct().order_by('company_name')[:8]
+        response['customers'] = [_clean_row({
+            'id': customer.id,
+            'company_name': customer.company_name,
+            'contact_person': customer.primary_contact_name,
+            'phone': customer.primary_contact_phone,
+            'address': customer.address,
+            'saler__username': customer.saler.username if customer.saler else '',
+        }) for customer in customers]
     if 'collections' in modules:
         collections = models.Collection.objects.filter(
             _match_terms(['customer__company_name', 'contract__contract_number'], terms),

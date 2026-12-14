@@ -645,7 +645,7 @@ class ProductLabelViewSet(BaseModelViewSet):
 class ProductDeliveryViewSet(BaseModelViewSet):
     queryset = models.ProductDelivery.objects.select_related(
         'customer', 'contract', 'contract__contract', 'contract__productcategory',
-        'contract__product', 'delivery_man').all()
+        'contract__product', 'delivery_man').prefetch_related('customer__contacts').all()
     serializer_class = ProductDeliverySerializer
     permission_codes = 'delivery_list'
     action_permission_codes = {
@@ -715,7 +715,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         contract_id = request.query_params.get('contract')
         if not contract_id:
             return Response({'detail': '请提供项目号'}, status=400)
-        contract = models.Contract.objects.filter(pk=contract_id).select_related('customer').first()
+        contract = models.Contract.objects.filter(pk=contract_id).select_related(
+            'customer').prefetch_related('customer__contacts').first()
         if contract is None:
             return Response({'detail': '项目号不存在'}, status=404)
 
@@ -759,8 +760,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             'contract_number': contract.contract_number,
             'customer': customer.id,
             'customer_name': customer.company_name,
-            'contact_person': customer.contact_person or '',
-            'phone': customer.phone or '',
+            'contact_person': customer.primary_contact_name,
+            'phone': customer.primary_contact_phone,
             'address': customer.address or '',
             'contacts': contacts,
             'items': items,
@@ -823,6 +824,12 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         receiver = (request.data.get('receiver') or '').strip()
         receiver_phone = (request.data.get('receiver_phone') or '').strip()
         receiver_address = (request.data.get('receiver_address') or '').strip()
+        if not receiver:
+            receiver = customer.primary_contact_name
+        if not receiver_phone:
+            receiver_phone = customer.primary_contact_phone
+        if not receiver_address:
+            receiver_address = customer.address or ''
         # 收货人只落单据快照，不默认改动客户档案；用户明确勾选才回写联系人
         save_as_contact = _truthy(request.data.get('save_as_contact'))
 
@@ -889,9 +896,9 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                 '产品名称': d.productcategory or '',
                 '产品型号': d.product or '',
                 '数量': d.quantity,
-                '收货人': d.customer.contact_person if d.customer else '',
-                '收货人联系电话': d.customer.phone if d.customer else '',
-                '收货地址': d.customer.address if d.customer else '',
+                '收货人': d.receiver or (d.customer.primary_contact_name if d.customer else ''),
+                '收货人联系电话': d.receiver_phone or (d.customer.primary_contact_phone if d.customer else ''),
+                '收货地址': d.receiver_address or (d.customer.address if d.customer else ''),
                 '发货人': d.delivery_man.username if d.delivery_man else '',
             })
         df = pd.DataFrame(data)

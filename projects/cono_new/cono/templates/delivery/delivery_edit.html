@@ -48,8 +48,6 @@
                         {% for contract in contracts %}
                             <option value="{{ contract.pk }}"
                                 data-customer="{{ contract.contract.customer_id }}"
-                                data-contact="{{ contract.contract.customer.contact_person|default:'' }}"
-                                data-phone="{{ contract.contract.customer.phone|default:'' }}"
                                 data-address="{{ contract.contract.customer.address|default:'' }}"
                                 {% if row_object and row_object.contract_id == contract.pk %}selected{% endif %}>
                                 {{ contract.contract.contract_number }}
@@ -75,13 +73,13 @@
                 <div class="form-group">
                     <label for="id_receiver">收货人</label>
                     <input type="text" name="receiver" class="form-control" placeholder="收货人"
-                           id="id_receiver" value="{{ row_object.receiver|default:row_object.customer.contact_person|default:'' }}">
+                           id="id_receiver" value="{{ row_object.receiver|default:row_object.customer.primary_contact_name|default:'' }}">
                 </div>
                 {% include 'delivery/_receiver_contacts.html' %}
                 <div class="form-group">
                     <label for="id_receiver_phone">收货人联系电话</label>
                     <input type="text" name="receiver_phone" class="form-control" placeholder="收货人联系电话"
-                           id="id_receiver_phone" value="{{ row_object.receiver_phone|default:row_object.customer.phone|default:'' }}">
+                           id="id_receiver_phone" value="{{ row_object.receiver_phone|default:row_object.customer.primary_contact_phone|default:'' }}">
                 </div>
                 <div class="form-group">
                     <label for="id_receiver_address">收货地址</label>
@@ -105,6 +103,9 @@
         </div>
     </div>
     <script>
+        window.DELIVERY_PRESERVE_RECEIVER = {% if row_object.receiver or row_object.receiver_phone %}true{% else %}false{% endif %};
+        window.DELIVERY_INITIAL_CUSTOMER = '{{ row_object.customer_id }}';
+
         $('#contract').change(function () {
             var contract = $(this).val();
             var customerId = $(this).find(':selected').data('customer');
@@ -124,9 +125,6 @@
                         if (!$("#id_quantity").val()) {
                             $("#id_quantity").val(product.quantity || '');
                         }
-                        $("#id_receiver").val(product.contract__customer__contact_person || '');
-                        $("#id_receiver_phone").val(product.contract__customer__phone || '');
-                        $("#id_receiver_address").val(product.contract__customer__address || '');
                     });
                     // 合同带出的客户可能变了，重新拉联系人列表刷新选择器
                     DeliveryReceiver.reset();
@@ -149,9 +147,14 @@
                 data: {'customer': customerId},
                 dataType: 'json',
                 success: function (data) {
-                    $("#id_receiver").val(data.contact_person || '');
-                    $("#id_receiver_phone").val(data.phone || '');
-                    $("#id_receiver_address").val(data.address || '');
+                    if (String(customerId) !== String(window.DELIVERY_INITIAL_CUSTOMER)) {
+                        window.DELIVERY_PRESERVE_RECEIVER = false;
+                    }
+                    if (!window.DELIVERY_PRESERVE_RECEIVER) {
+                        $("#id_receiver").val(data.contact_person || '');
+                        $("#id_receiver_phone").val(data.phone || '');
+                        $("#id_receiver_address").val(data.address || '');
+                    }
                     DeliveryReceiver.render(data);
                 }
             });

@@ -11,7 +11,7 @@
             <form method="get">
                 <div class="input-group">
                     <input type="text" name="q" class="form-control" placeholder="搜索客户名称或联系人..."
-                           value="{{ q|default:'' }}">
+                           value="{{ search_data|default:'' }}">
                     <span class="input-group-btn">
                         <button class="btn btn-success" type="submit">
                             <span class="glyphicon glyphicon-search" aria-hidden="true"></span>
@@ -35,8 +35,6 @@
             <tr>
                 <th>ID</th>
                 <th>客户名称</th>
-                <th>联系人</th>
-                <th>电话</th>
                 <th>地址</th>
                 <th>业务经理</th>
                 <th>操作</th>
@@ -47,8 +45,6 @@
                 <tr>
                 <th>{{ obj.id }}</th>
                 <td>{{ obj.company_name }}</td>
-                <td>{{ obj.contact_person }}</td>
-                <td>{{ obj.phone }}</td>
                 <td style=" max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ obj.address }}</td>
                 <td>{{ obj.saler }}</td>
                 <td>

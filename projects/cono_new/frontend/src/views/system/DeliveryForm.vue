@@ -216,6 +216,9 @@ const onCustomerChange = async (cid) => {
   items.value = []
   contacts.value = []
   selectedContact.value = null
+  form.receiver = ''
+  form.receiver_phone = ''
+  form.receiver_address = ''
   await loadContracts(cid)
 }
 

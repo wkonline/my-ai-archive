@@ -15,7 +15,7 @@ from cono.tools.plan_status import refresh_plan_status
 def delivery_list(request):
     queryset = models.ProductDelivery.objects.filter(is_delete=False).select_related(
         'customer', 'contract__contract', 'contract__reserve_batch',
-        'delivery_man').order_by('-date')
+        'delivery_man').prefetch_related('customer__contacts').order_by('-date')
     page_object = Pagination(request, queryset)
     title = "发货流水单"
 
@@ -96,6 +96,10 @@ def delivery_add(request):
         instance.product = request.POST.get('product')
         instance.quantity = delivery_quantity
         instance.delivery_man_id = request.info_dict_useid
+        if not receiver:
+            receiver = customer.primary_contact_name
+        if not receiver_phone:
+            receiver_phone = customer.primary_contact_phone
         instance.receiver = receiver
         instance.receiver_phone = receiver_phone
         instance.receiver_address = receiver_address
@@ -122,7 +126,7 @@ def customer_info(request):
     """按客户 ID 返回收货信息，附带该客户的全部联系人。
 
     一个客户可能有多位联系人，前端据此让用户挑选收货人；只有一位时不显示
-    选择器，直接用客户表上的主联系人（老数据未迁移时也能正常工作）。
+    选择器，直接用主联系人。已有发货单保留自己的快照，不被这里覆盖。
     """
     customer = models.Customer.objects.filter(
         pk=request.GET.get('customer') or None,
@@ -130,8 +134,8 @@ def customer_info(request):
     if not customer:
         return JsonResponse({'contact_person': '', 'phone': '', 'address': '', 'contacts': []})
     return JsonResponse({
-        'contact_person': customer.contact_person or '',
-        'phone': customer.phone or '',
+        'contact_person': customer.primary_contact_name,
+        'phone': customer.primary_contact_phone,
         'address': customer.address or '',
         'contacts': [
             {
@@ -159,7 +163,8 @@ def delivery_delete(request):
 
 def delivery_edit(request, nid):
     title = "编辑发货单"
-    row_object = models.ProductDelivery.objects.filter(id=nid).first()
+    row_object = models.ProductDelivery.objects.filter(id=nid).select_related(
+        'customer').prefetch_related('customer__contacts').first()
     if row_object is None:
         return redirect('/delivery/list/')
     customers = models.Customer.objects.filter(
@@ -222,6 +227,10 @@ def delivery_edit(request, nid):
         instance.productcategory = request.POST.get('productcategory')
         instance.product = request.POST.get('product')
         instance.quantity = delivery_quantity
+        if not receiver:
+            receiver = customer.primary_contact_name
+        if not receiver_phone:
+            receiver_phone = customer.primary_contact_phone
         instance.receiver = receiver
         instance.receiver_phone = receiver_phone
         instance.receiver_address = receiver_address
@@ -278,7 +287,9 @@ def delivery_multi(request):
     return redirect("/delivery/list/")
 
 def delivery_download_excel(request):
-    deliveries = models.ProductDelivery.objects.select_related('customer', 'contract', 'delivery_man').all().order_by('-date')
+    deliveries = models.ProductDelivery.objects.select_related(
+        'customer', 'contract', 'delivery_man').prefetch_related(
+        'customer__contacts').all().order_by('-date')
     data = [{
         '客户名称': delivery.customer.company_name,
         '发货日期': delivery.date,
@@ -286,9 +297,9 @@ def delivery_download_excel(request):
         '产品名称': delivery.productcategory,
         '产品型号': delivery.product,
         '数量': delivery.quantity,
-        '收货人': delivery.customer.contact_person,
-        '收货人联系电话': delivery.customer.phone,
-        '收货地址等': delivery.customer.address,
+        '收货人': delivery.receiver or delivery.customer.primary_contact_name,
+        '收货人联系电话': delivery.receiver_phone or delivery.customer.primary_contact_phone,
+        '收货地址等': delivery.receiver_address or delivery.customer.address,
         '发货人': delivery.delivery_man.username,
     } for delivery in deliveries]
     df = pd.DataFrame(data)

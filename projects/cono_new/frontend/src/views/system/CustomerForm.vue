@@ -16,11 +16,6 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="联系人">
-              <el-input :model-value="primaryContactText" disabled placeholder="由下方主联系人自动带出" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
             <el-form-item label="业务经理">
               <el-select v-model="form.saler" filterable style="width:100%">
                 <el-option v-for="u in users" :key="u.id" :label="u.username" :value="u.id" />
@@ -122,7 +117,7 @@ const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
 const formRef = ref()
 const form = reactive({
-  id: null, company_name: '', contact_person: '', phone: '', address: '', saler: null,
+  id: null, company_name: '', address: '', saler: null,
   tax_number: '', bank_account: '', bank_name: '', bank_code: '',
   contacts: [],
 })
@@ -137,12 +132,6 @@ const primaryIndex = computed({
   set: (key) => {
     form.contacts.forEach(c => { c.is_primary = c._key === key })
   },
-})
-
-const primaryContactText = computed(() => {
-  const row = form.contacts.find(c => c.is_primary)
-  if (!row) return ''
-  return row.phone ? `${row.name} ${row.phone}` : row.name
 })
 
 const addContact = () => {
@@ -165,8 +154,7 @@ const loadData = async () => {
   try {
     const data = await request.get(`/customer/${route.params.id}/`)
     Object.assign(form, {
-      id: data.id, company_name: data.company_name || '', contact_person: data.contact_person || '',
-      phone: data.phone || '', address: data.address || '', saler: data.saler || null,
+      id: data.id, company_name: data.company_name || '', address: data.address || '', saler: data.saler || null,
       tax_number: data.tax_number || '', bank_account: data.bank_account || '',
       bank_name: data.bank_name || '', bank_code: data.bank_code || '',
       contacts: (data.contacts || []).map(c => ({
