@@ -470,15 +470,25 @@ class ProjectProgressViewSet(BaseModelViewSet):
     permission_codes = 'plan_list'
     http_method_names = ['get', 'head', 'options']
 
+    STATUS_KEYS = ('pending', 'electrical', 'mechanical', 'producing', 'completed')
+
     def get_queryset(self):
         qs = super().get_queryset()
         task_exists = models.ProductionTask.objects.filter(
             contract_id=OuterRef('pk'), is_delete=False)
         delivery_exists = models.ProductDelivery.objects.filter(
             contract_id=OuterRef('pk'), is_delete=False)
+        task_date = models.ProductionTask.objects.filter(
+            contract_id=OuterRef('pk'), is_delete=False,
+        ).order_by('date').values('date')[:1]
+        delivery_date = models.ProductDelivery.objects.filter(
+            contract_id=OuterRef('pk'), is_delete=False,
+        ).order_by('date').values('date')[:1]
         qs = qs.annotate(
             task_exists=Exists(task_exists),
             delivery_exists=Exists(delivery_exists),
+            task_date=Subquery(task_date),
+            delivery_date_actual=Subquery(delivery_date),
         )
 
         start_date = self.request.query_params.get('start_date')
@@ -494,6 +504,59 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 Q(product__model__icontains=keyword) |
                 Q(productcategory__name__icontains=keyword))
         return qs.order_by('-id')
+
+    def _summary(self, rows):
+        by_status = {key: 0 for key in self.STATUS_KEYS}
+        overdue = 0
+        missing_drawings = 0
+        for row in rows:
+            by_status[row['progress_status']] = by_status.get(
+                row['progress_status'], 0) + 1
+            if row['is_overdue']:
+                overdue += 1
+            if not (row['has_electrical'] and row['has_mechanical']):
+                missing_drawings += 1
+        return {
+            'total': len(rows),
+            'by_status': by_status,
+            'overdue': overdue,
+            'missing_drawings': missing_drawings,
+        }
+
+    def list(self, request, *args, **kwargs):
+        # 状态依赖图纸目录实时检测，无法直接在 SQL 里过滤；先序列化再筛，
+        # 同时得到看板需要的统计数字。项目数量在可控范围内。
+        queryset = self.filter_queryset(self.get_queryset())
+        rows = list(self.get_serializer(queryset, many=True).data)
+        summary = self._summary(rows)
+
+        if _truthy(request.query_params.get('overdue')):
+            rows = [row for row in rows if row['is_overdue']]
+        if _truthy(request.query_params.get('missing')):
+            rows = [
+                row for row in rows
+                if not (row['has_electrical'] and row['has_mechanical'])
+            ]
+        statuses = {
+            item.strip() for item in
+            (request.query_params.get('status') or '').split(',')
+            if item.strip()
+        }
+        if statuses:
+            rows = [row for row in rows if row['progress_status'] in statuses]
+
+        if _truthy(request.query_params.get('all')):
+            return Response({
+                'count': len(rows), 'results': rows, 'summary': summary,
+            })
+        page = self.paginate_queryset(rows)
+        if page is not None:
+            response = self.get_paginated_response(page)
+            response.data['summary'] = summary
+            return response
+        return Response({
+            'count': len(rows), 'results': rows, 'summary': summary,
+        })
 
 
 class ProductionTaskViewSet(BaseModelViewSet):

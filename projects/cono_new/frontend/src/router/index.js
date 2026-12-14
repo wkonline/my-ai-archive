@@ -119,6 +119,7 @@ const ROUTE_PERM = {
   '/collection': ['collection_list'],
   '/invoice': ['invoice_list'],
   '/plan': ['plan_list'],
+  '/project-progress': ['plan_list'],
   '/delivery': ['delivery_list'],
   '/customer': ['customer_list'],
   '/product-category': ['productcategory_list'],

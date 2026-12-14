@@ -291,16 +291,21 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 ## 项目进度表
 
 - 页面 `/project-progress`（菜单“项目进度”，归在“生产交付”下），接口 `GET /api/project-progress/`，
-  权限复用 `plan_list`；按生产计划一行，返回当前进度、完成度和各节点布尔值。
-- 状态推导：计划存在即“待排产”；`电气图纸及装箱打印资料`（或旧名 `电气图纸`）与 `装箱资料`
-  （或 `装箱打印资料`）两个目录都有文件后进入“电气图纸已上传”；`机构图纸` 有文件后进入
-  “机构图纸已上传”；有未删除派任务单进入“生产中”；有未删除发货记录进入“已完成”。
+  权限复用 `plan_list`；按生产计划一行，返回当前进度、完成度、里程碑、缺资料和逾期信息。
+- 状态推导：计划存在即“待排产”；`电气图纸及装箱打印资料`（或旧名 `电气图纸`）有文件后进入
+  “电气图纸已上传”；`机构图纸` 有文件后进入“机构图纸已上传”；有未删除派任务单进入“生产中”；
+  有未删除发货记录进入“已完成”。
+- 接口支持 `all=1`（看板/时间轴一次取全量）、`status`、`overdue=1`、`missing=1`、日期和关键词筛选；
+  `summary` 返回各状态数量、逾期数、缺图纸数。`milestones` 含计划创建、电气/机构图纸上传、
+  派任务单、发货时间，图纸时间取目录内最新文件 mtime。
 - 文件检测以共享目录为准，目录存在时递归检查实际文件并忽略隐藏/Office 临时文件；目录不可访问时
-  回退 `ProjectDocument` 索引。实现见 `api/core/project_files.py` 的 `folder_has_files` /
-  `any_folder_has_files`。
+  回退 `ProjectDocument` 索引。实现见 `api/core/project_files.py` 的 `folder_files_info`。
 - 进度状态不落库，每次按计划、图纸目录、任务单、发货记录实时推导，避免多张单据增删后状态不同步。
-- 前端页面 `frontend/src/views/system/ProjectProgressList.vue`；产品铭牌菜单已从“生产交付”移到
-  “基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、`PERMISSION_GROUPS` 三处要同步。
+- 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切时间轴/列表；
+  组件在 `frontend/src/views/system/project-progress/`。点击卡片打开详情抽屉，可带
+  `/contract-file?contract=<id>` 跳到对应合同的项目资料。
+- 产品铭牌菜单已从“生产交付”移到“基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、
+  `PERMISSION_GROUPS` 三处要同步。
 
 ## 公告附件
 

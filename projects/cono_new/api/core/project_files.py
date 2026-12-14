@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 
 from django.conf import settings
-from django.db.models import Count
+from django.db.models import Count, Max
 from django.utils import timezone
 
 from api.core import models
@@ -21,11 +21,6 @@ ELECTRICAL_FOLDER = '电气图纸及装箱打印资料'
 MECHANICAL_FOLDER = '机构图纸'
 # 兼容旧目录名/人工建的目录；顺序只影响短路判断，不影响结果。
 ELECTRICAL_FOLDER_NAMES = (ELECTRICAL_FOLDER, '电气图纸')
-PACKING_FOLDER_NAMES = (
-    '装箱资料', '装箱打印资料',
-    ELECTRICAL_FOLDER + '/装箱资料',
-    ELECTRICAL_FOLDER + '/装箱打印资料',
-)
 
 SYSTEM_FOLDERS = (
     ELECTRICAL_FOLDER,
@@ -133,14 +128,10 @@ def _countable_file(filename):
     return name.lower() not in ('thumbs.db', 'desktop.ini')
 
 
-def folder_has_files(contract, folder_name):
-    """判断合同目录下指定子目录里是否有文件。
-
-    共享目录是事实来源；目录存在时以实际文件为准。目录不可访问时退回数据库索引，
-    避免容器没有挂载共享目录时把已上传的图纸误判成未上传。
-    """
+def _folder_info(contract, folder_name):
+    """返回 (目录内是否有文件, 最新文件修改时间)。"""
     if contract is None:
-        return False
+        return False, None
     base = contract_base(contract)
     relative = '{}/{}'.format(base, folder_name)
     if root():
@@ -149,19 +140,42 @@ def folder_has_files(contract, folder_name):
         except ValueError:
             abs_path = ''
         if abs_path and os.path.isdir(abs_path):
-            for _dirpath, _dirnames, filenames in os.walk(abs_path):
-                if any(_countable_file(name) for name in filenames):
-                    return True
-            return False
-    return models.ProjectDocument.objects.filter(
+            latest = None
+            for dirpath, _dirnames, filenames in os.walk(abs_path):
+                for name in filenames:
+                    if not _countable_file(name):
+                        continue
+                    try:
+                        mtime = os.path.getmtime(os.path.join(dirpath, name))
+                    except OSError:
+                        continue
+                    value = timezone.make_aware(datetime.fromtimestamp(mtime))
+                    if latest is None or value > latest:
+                        latest = value
+            return latest is not None, latest
+    value = models.ProjectDocument.objects.filter(
         contract=contract, is_delete=False, missing=False,
         relative_path__startswith=relative + '/',
-    ).exists()
+    ).aggregate(latest=Max('mtime'), count=Count('id'))
+    return bool(value['count']), value['latest']
 
 
-def any_folder_has_files(contract, folder_names):
-    """多个候选目录中任意一个有文件即返回 True。"""
-    return any(folder_has_files(contract, name) for name in folder_names)
+def _normalize_folder_names(folder_names):
+    if isinstance(folder_names, str):
+        return (folder_names,)
+    return tuple(folder_names)
+
+
+def folder_files_info(contract, folder_names):
+    """合并多个候选目录：任意一个有文件即 has_files，并取最新修改时间。"""
+    has_files = False
+    latest = None
+    for folder_name in _normalize_folder_names(folder_names):
+        found, value = _folder_info(contract, folder_name)
+        has_files = has_files or found
+        if value is not None and (latest is None or value > latest):
+            latest = value
+    return has_files, latest
 
 
 def _file_sha256(path):

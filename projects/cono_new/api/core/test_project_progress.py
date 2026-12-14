@@ -4,6 +4,7 @@ import shutil
 import tempfile
 
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from api.core.project_files import (
@@ -68,27 +69,25 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_status'], 'pending')
         self.assertEqual(row['progress_percent'], 20)
         self.assertFalse(row['has_electrical'])
-        self.assertFalse(row['has_packing'])
         self.assertFalse(row['has_mechanical'])
+        self.assertEqual(row['missing_items'], ['电气图纸'])
+        self.assertTrue(row['has_contract'])
+        self.assertIsNone(row['milestones']['electrical_uploaded'])
 
         self._write(ELECTRICAL_FOLDER + '/子目录')
         row = self._row()
-        self.assertEqual(row['progress_status'], 'pending')
-        self.assertTrue(row['has_electrical'])
-        self.assertFalse(row['has_packing'])
-
-        self._write('装箱资料')
-        row = self._row()
         self.assertEqual(row['progress_status'], 'electrical')
         self.assertEqual(row['progress_percent'], 40)
-        self.assertTrue(row['has_packing'])
-        self.assertFalse(row['has_mechanical'])
+        self.assertTrue(row['has_electrical'])
+        self.assertIsNotNone(row['milestones']['electrical_uploaded'])
+        self.assertEqual(row['missing_items'], ['机构图纸'])
 
         self._write(MECHANICAL_FOLDER)
         row = self._row()
         self.assertEqual(row['progress_status'], 'mechanical')
         self.assertEqual(row['progress_percent'], 60)
         self.assertTrue(row['has_mechanical'])
+        self.assertEqual(row['missing_items'], ['派任务单'])
 
         models.ProductionTask.objects.create(
             contract=self.plan, date=datetime.date(2026, 1, 2),
@@ -98,6 +97,8 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_status'], 'producing')
         self.assertEqual(row['progress_percent'], 80)
         self.assertTrue(row['has_task'])
+        self.assertEqual(row['milestones']['task_created'], '2026-01-02')
+        self.assertEqual(row['missing_items'], ['发货信息'])
 
         models.ProductDelivery.objects.create(
             customer=self.customer, date=datetime.date(2026, 2, 2),
@@ -107,6 +108,49 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_status'], 'completed')
         self.assertEqual(row['progress_percent'], 100)
         self.assertTrue(row['has_delivery'])
+        self.assertEqual(row['milestones']['delivery_created'], '2026-02-02')
+        self.assertEqual(row['missing_items'], [])
+        self.assertFalse(row['is_overdue'])
+
+    def test_summary_filters_and_reserve_plan(self):
+        reserve = models.ReserveBatch.objects.create(code='B2026001')
+        models.Plan.objects.create(
+            reserve_batch=reserve,
+            productcategory=self.plan.productcategory,
+            product=self.plan.product, quantity=1,
+            production_man=self.user, configuration='备用配置',
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 2, 1))
+
+        response = self.client.get('/api/project-progress/', {'all': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['count'], 2)
+        self.assertEqual(data['summary']['total'], 2)
+        self.assertEqual(data['summary']['by_status']['pending'], 2)
+        reserve_row = next(
+            row for row in data['results'] if row['plan_number'] == 'B2026001')
+        self.assertFalse(reserve_row['has_contract'])
+        self.assertIsNone(reserve_row['contract_id'])
+
+        response = self.client.get(
+            '/api/project-progress/', {'status': 'completed'})
+        self.assertEqual(response.json()['results'], [])
+
+        response = self.client.get(
+            '/api/project-progress/', {'all': 1, 'missing': 1})
+        self.assertEqual(response.json()['count'], 2)
+
+    def test_overdue_flag(self):
+        today = timezone.localdate()
+        self.plan.delivery_date = today - datetime.timedelta(days=3)
+        self.plan.save(update_fields=['delivery_date'])
+        row = self._row()
+        self.assertTrue(row['is_overdue'])
+        self.assertEqual(row['days_to_delivery'], -3)
+        response = self.client.get(
+            '/api/project-progress/', {'all': 1, 'overdue': 1})
+        self.assertEqual(response.json()['count'], 1)
 
     def test_ignores_hidden_files_when_checking_drawings(self):
         self._write(ELECTRICAL_FOLDER, '.DS_Store')

@@ -1,162 +1,192 @@
 <template>
-  <div>
+  <div class="progress-page">
     <div class="page-head">
-      <h2>项目进度表</h2>
+      <div>
+        <h2>项目进度</h2>
+        <p class="page-sub">按项目跟踪图纸、派任务单和发货节点</p>
+      </div>
       <div class="page-actions">
-        <el-button @click="fetchList">
+        <el-button :loading="loading" @click="fetchData">
           <el-icon><Refresh /></el-icon>&nbsp;刷新
         </el-button>
       </div>
     </div>
 
+    <div class="stat-grid">
+      <button
+        v-for="card in statCards"
+        :key="card.key"
+        class="stat-card"
+        :class="{ active: isActive(card) }"
+        :style="{ '--accent': card.color }"
+        @click="selectStat(card)"
+      >
+        <span class="stat-value">{{ card.value }}</span>
+        <span class="stat-label">{{ card.label }}</span>
+        <span class="stat-bar" />
+      </button>
+    </div>
+
     <el-card shadow="never" class="filter-card">
-      <template #header>
-        <div class="filter-head">
-          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-          <el-link type="primary" :underline="false" @click="resetFilter">
-            <el-icon><Refresh /></el-icon>&nbsp;清空条件
-          </el-link>
-        </div>
-      </template>
-      <div class="filter-body">
-        <el-form inline @submit.prevent="onSearch">
-          <el-form-item label="开始日期">
-            <el-date-picker v-model="startDate" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" style="width:160px" />
-          </el-form-item>
-          <el-form-item label="结束日期">
-            <el-date-picker v-model="endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width:160px" />
-          </el-form-item>
-          <el-form-item label="快速检索">
-            <el-input v-model="keyword" placeholder="项目编号、客户、产品名称或型号" clearable style="width:300px" @keyup.enter="onSearch" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon>&nbsp;查询</el-button>
-          </el-form-item>
-        </el-form>
+      <div class="filter-row">
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          style="width: 240px"
+        />
+        <el-input
+          v-model="keyword"
+          placeholder="项目编号、客户、产品名称或型号"
+          clearable
+          style="width: 260px"
+          @keyup.enter="onSearch"
+        />
+        <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 135px" @change="onSearch">
+          <el-option label="全部状态" value="" />
+          <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+        <el-checkbox v-model="onlyOverdue" @change="onSearch">仅看逾期</el-checkbox>
+        <el-checkbox v-model="onlyMissing" @change="onSearch">仅看缺图纸</el-checkbox>
+        <el-button type="primary" @click="onSearch">
+          <el-icon><Search /></el-icon>&nbsp;查询
+        </el-button>
+        <el-button @click="resetFilter">清空</el-button>
       </div>
     </el-card>
 
-    <el-card shadow="never">
-      <template #header>
-        <div class="progress-head">
-          <span class="card-title"><el-icon><TrendCharts /></el-icon> 项目进度</span>
-          <span class="progress-tip">生产计划保存后自动进入待排产，图纸和单据状态自动检测</span>
-        </div>
-      </template>
+    <div class="view-bar">
+      <el-radio-group v-model="view">
+        <el-radio-button value="board">看板</el-radio-button>
+        <el-radio-button value="timeline">时间轴</el-radio-button>
+        <el-radio-button value="list">列表</el-radio-button>
+      </el-radio-group>
+      <span class="view-summary">当前 {{ rows.length }} 个项目</span>
+    </div>
 
-      <el-table :data="list" stripe border v-loading="loading" row-key="id">
-        <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
-        <el-table-column prop="plan_number" label="项目编号" min-width="160" fixed show-overflow-tooltip />
-        <el-table-column prop="customer_name" label="客户名称" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="productcategory_name" label="产品名称" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="product_model" label="产品型号" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="quantity" label="数量" width="70" align="center" />
-        <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
-        <el-table-column prop="delivery_date" label="交货日期" width="105" align="center" />
-        <el-table-column label="当前进度" width="145" align="center">
-          <template #default="{ row }">
-            <el-tag :type="statusType(row.progress_status)" effect="dark">
-              {{ row.progress_status_display }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="完成度" width="145">
-          <template #default="{ row }">
-            <el-progress
-              :percentage="row.progress_percent"
-              :status="row.progress_status === 'completed' ? 'success' : ''"
-              :stroke-width="8"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="待排产" width="80" align="center">
-          <template #default>
-            <el-icon class="step-done"><CircleCheck /></el-icon>
-          </template>
-        </el-table-column>
-        <el-table-column label="电气图纸" width="95" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.has_electrical" type="success" effect="plain">已上传</el-tag>
-            <el-tag v-else type="info" effect="plain">未上传</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="装箱资料" width="95" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.has_packing" type="success" effect="plain">已上传</el-tag>
-            <el-tag v-else type="info" effect="plain">未上传</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="机构图纸" width="95" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.has_mechanical" type="success" effect="plain">已上传</el-tag>
-            <el-tag v-else type="info" effect="plain">未上传</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="生产中" width="95" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.has_task" type="success" effect="plain">已提交</el-tag>
-            <el-tag v-else type="info" effect="plain">未提交</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="已完成" width="95" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.has_delivery" type="success" effect="plain">已提交</el-tag>
-            <el-tag v-else type="info" effect="plain">未提交</el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
-
+    <ProgressBoard
+      v-if="view === 'board'"
+      :rows="rows"
+      :loading="loading"
+      @select="openDetail"
+    />
+    <ProgressTimeline
+      v-else-if="view === 'timeline'"
+      :rows="rows"
+      :loading="loading"
+      @select="openDetail"
+    />
+    <template v-else>
+      <ProgressTable
+        :rows="pagedRows"
+        :loading="loading"
+        :start-index="(page - 1) * pageSize"
+        @select="openDetail"
+      />
       <div class="pagination-row">
         <el-pagination
           v-model:current-page="page"
-          :page-size="page_size"
-          :total="total"
+          :page-size="pageSize"
+          :total="rows.length"
           layout="total, prev, pager, next, jumper"
-          @current-change="fetchList"
         />
       </div>
-    </el-card>
+    </template>
+
+    <ProgressDrawer
+      v-model="drawerVisible"
+      :project="selected"
+      @view-files="goProjectFiles"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { Search, Refresh, TrendCharts, CircleCheck } from '@element-plus/icons-vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Refresh, Search } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
+import ProgressBoard from './project-progress/ProgressBoard.vue'
+import ProgressTimeline from './project-progress/ProgressTimeline.vue'
+import ProgressTable from './project-progress/ProgressTable.vue'
+import ProgressDrawer from './project-progress/ProgressDrawer.vue'
 
+const router = useRouter()
 const settingStore = useSystemSettingStore()
-const list = ref([])
-const total = ref(0)
-const page = ref(1)
-const page_size = computed(() => settingStore.pageSize)
+const pageSize = computed(() => Number(settingStore.pageSize) || 20)
+
+const rows = ref([])
+const summary = ref({ total: 0, by_status: {}, overdue: 0, missing_drawings: 0 })
 const loading = ref(false)
-const startDate = ref('')
-const endDate = ref('')
+const page = ref(1)
+const view = ref('board')
+const dateRange = ref([])
 const keyword = ref('')
+const statusFilter = ref('')
+const onlyOverdue = ref(false)
+const onlyMissing = ref(false)
+const drawerVisible = ref(false)
+const selected = ref(null)
 
-const statusType = (status) => ({
-  pending: 'info',
-  electrical: 'warning',
-  mechanical: 'warning',
-  producing: 'primary',
-  completed: 'success',
-}[status] || 'info')
+const statusOptions = [
+  { value: 'pending', label: '待排产' },
+  { value: 'electrical', label: '电气图纸已上传' },
+  { value: 'mechanical', label: '机构图纸已上传' },
+  { value: 'producing', label: '生产中' },
+  { value: 'completed', label: '已完成' },
+]
 
-const fetchList = async () => {
+const statCards = computed(() => {
+  const byStatus = summary.value.by_status || {}
+  return [
+    { key: 'all', label: '全部项目', value: summary.value.total || 0, color: '#1f5fbf' },
+    { key: 'pending', label: '待排产', value: byStatus.pending || 0, color: '#909399', status: 'pending' },
+    { key: 'electrical', label: '电气图纸', value: byStatus.electrical || 0, color: '#409eff', status: 'electrical' },
+    { key: 'mechanical', label: '机构图纸', value: byStatus.mechanical || 0, color: '#36cfc9', status: 'mechanical' },
+    { key: 'producing', label: '生产中', value: byStatus.producing || 0, color: '#e6a23c', status: 'producing' },
+    { key: 'completed', label: '已完成', value: byStatus.completed || 0, color: '#67c23a', status: 'completed' },
+    { key: 'overdue', label: '逾期', value: summary.value.overdue || 0, color: '#f56c6c', overdue: true },
+    { key: 'missing', label: '缺图纸', value: summary.value.missing_drawings || 0, color: '#ff9f43', missing: true },
+  ]
+})
+
+const isActive = (card) => {
+  if (card.key === 'all') return !statusFilter.value && !onlyOverdue.value && !onlyMissing.value
+  if (card.status) return statusFilter.value === card.status && !onlyOverdue.value && !onlyMissing.value
+  if (card.overdue) return onlyOverdue.value
+  if (card.missing) return onlyMissing.value
+  return false
+}
+
+const pagedRows = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return rows.value.slice(start, start + pageSize.value)
+})
+
+const fetchData = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, page_size: page_size.value }
-    if (startDate.value) params.start_date = startDate.value
-    if (endDate.value) params.end_date = endDate.value
+    const params = { all: 1 }
+    if (dateRange.value?.length === 2) {
+      params.start_date = dateRange.value[0]
+      params.end_date = dateRange.value[1]
+    }
     if (keyword.value.trim()) params.keyword = keyword.value.trim()
+    if (statusFilter.value) params.status = statusFilter.value
+    if (onlyOverdue.value) params.overdue = 1
+    if (onlyMissing.value) params.missing = 1
     const data = await request.get('/project-progress/', { params })
-    const results = data.results || data
-    list.value = results.map((item, index) => ({
-      ...item,
-      order_number: (page.value - 1) * page_size.value + index + 1,
-    }))
-    total.value = data.count ?? list.value.length
+    rows.value = data.results || []
+    summary.value = data.summary || {
+      total: rows.value.length,
+      by_status: {},
+      overdue: 0,
+      missing_drawings: 0,
+    }
   } finally {
     loading.value = false
   }
@@ -164,34 +194,127 @@ const fetchList = async () => {
 
 const onSearch = () => {
   page.value = 1
-  fetchList()
+  fetchData()
 }
 
 const resetFilter = () => {
-  startDate.value = ''
-  endDate.value = ''
+  dateRange.value = []
   keyword.value = ''
-  page.value = 1
-  fetchList()
+  statusFilter.value = ''
+  onlyOverdue.value = false
+  onlyMissing.value = false
+  onSearch()
 }
 
-onMounted(fetchList)
+const selectStat = (card) => {
+  statusFilter.value = card.status || ''
+  onlyOverdue.value = Boolean(card.overdue)
+  onlyMissing.value = Boolean(card.missing)
+  onSearch()
+}
+
+const openDetail = (row) => {
+  selected.value = row
+  drawerVisible.value = true
+}
+
+const goProjectFiles = () => {
+  if (!selected.value?.contract_id) return
+  drawerVisible.value = false
+  router.push({
+    path: '/contract-file',
+    query: { contract: selected.value.contract_id },
+  })
+}
+
+onMounted(() => {
+  fetchData()
+})
 </script>
 
 <style scoped>
-.progress-head {
+.progress-page { padding-bottom: 12px; }
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.page-head h2 { margin: 0; color: #303133; font-size: 20px; }
+.page-sub { margin: 5px 0 0; color: #909399; font-size: 12px; }
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(95px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  overflow: hidden;
+  padding: 12px 14px 13px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.stat-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 7%);
+  transform: translateY(-1px);
+}
+.stat-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.stat-value {
+  color: var(--accent);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat-label { color: #606266; font-size: 12px; }
+.stat-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.filter-card { margin-bottom: 12px; }
+.filter-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
-.progress-tip {
-  color: #909399;
-  font-size: 12px;
+.view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
 }
-.step-done {
-  color: #67c23a;
-  font-size: 18px;
-  vertical-align: middle;
+.view-summary { color: #909399; font-size: 12px; }
+.pagination-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 0 2px;
+}
+@media (max-width: 1200px) {
+  .stat-grid { grid-template-columns: repeat(4, minmax(95px, 1fr)); }
+}
+@media (max-width: 700px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(95px, 1fr)); }
+  .filter-row :deep(.el-date-editor),
+  .filter-row :deep(.el-input) { width: 100% !important; }
 }
 </style>

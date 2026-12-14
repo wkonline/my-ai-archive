@@ -240,6 +240,7 @@
 
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Folder, FolderOpened, Document, Upload, Plus, Search, Refresh,
@@ -272,6 +273,7 @@ const fileInput = ref(null)
 const folderParent = ref('')
 const pendingUploadFolder = ref('')
 const ctx = ref({ visible: false, x: 0, y: 0, type: '', target: null })
+const route = useRoute()
 
 const breadcrumb = computed(() => {
   const parts = currentFolder.value.split('/').filter(Boolean)
@@ -771,7 +773,9 @@ onMounted(async () => {
   window.addEventListener('resize', closeContextMenu)
   await fetchContracts()
   if (contracts.value.length) {
-    contractId.value = contracts.value[0].id
+    const requested = Number(route.query.contract)
+    const target = contracts.value.find(item => item.id === requested)
+    contractId.value = target ? target.id : contracts.value[0].id
     await loadContract()
   }
 })

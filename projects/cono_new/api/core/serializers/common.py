@@ -1,6 +1,7 @@
 import re
 
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
 
@@ -577,6 +578,8 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
     """项目进度表：生产计划 + 图纸/派单/发货状态。"""
 
     plan_number = serializers.CharField(read_only=True)
+    contract_id = serializers.IntegerField(read_only=True, allow_null=True)
+    has_contract = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
     productcategory_name = serializers.CharField(
         source='productcategory.name', read_only=True)
@@ -585,52 +588,57 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
     production_man_name = serializers.CharField(
         source='production_man.username', read_only=True)
     has_electrical = serializers.SerializerMethodField()
-    has_packing = serializers.SerializerMethodField()
     has_mechanical = serializers.SerializerMethodField()
     has_task = serializers.SerializerMethodField()
     has_delivery = serializers.SerializerMethodField()
     progress_status = serializers.SerializerMethodField()
     progress_status_display = serializers.SerializerMethodField()
     progress_percent = serializers.SerializerMethodField()
+    milestones = serializers.SerializerMethodField()
+    missing_items = serializers.SerializerMethodField()
+    is_overdue = serializers.SerializerMethodField()
+    days_to_delivery = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Plan
         fields = (
-            'id', 'plan_number', 'customer_name', 'productcategory_name',
-            'product_model', 'quantity', 'unit_display', 'effective_date',
-            'delivery_date', 'production_man_name', 'has_electrical',
-            'has_packing', 'has_mechanical', 'has_task', 'has_delivery',
-            'progress_status', 'progress_status_display', 'progress_percent',
+            'id', 'plan_number', 'contract_id', 'has_contract',
+            'customer_name', 'productcategory_name', 'product_model',
+            'quantity', 'unit_display', 'effective_date', 'delivery_date',
+            'production_man_name', 'has_electrical', 'has_mechanical',
+            'has_task', 'has_delivery', 'progress_status',
+            'progress_status_display', 'progress_percent', 'milestones',
+            'missing_items', 'is_overdue', 'days_to_delivery',
         )
+
+    def get_has_contract(self, obj):
+        return bool(obj.contract_id)
 
     def get_customer_name(self, obj):
         if obj.contract and obj.contract.customer:
             return obj.contract.customer.company_name
         return ''
 
-    def _drawing_flags(self, obj):
+    def _contract_info(self, obj):
         if not obj.contract_id:
-            return False, False, False
-        cache = self.context.setdefault('_progress_drawing_flags', {})
+            return False, None, False, None
+        cache = self.context.setdefault('_progress_contract_info', {})
         if obj.contract_id not in cache:
             from api.core.project_files import (
-                ELECTRICAL_FOLDER_NAMES, MECHANICAL_FOLDER,
-                PACKING_FOLDER_NAMES, any_folder_has_files, folder_has_files)
+                ELECTRICAL_FOLDER_NAMES, MECHANICAL_FOLDER, folder_files_info)
+            electrical, electrical_at = folder_files_info(
+                obj.contract, ELECTRICAL_FOLDER_NAMES)
+            mechanical, mechanical_at = folder_files_info(
+                obj.contract, MECHANICAL_FOLDER)
             cache[obj.contract_id] = (
-                any_folder_has_files(obj.contract, ELECTRICAL_FOLDER_NAMES),
-                any_folder_has_files(obj.contract, PACKING_FOLDER_NAMES),
-                folder_has_files(obj.contract, MECHANICAL_FOLDER),
-            )
+                electrical, electrical_at, mechanical, mechanical_at)
         return cache[obj.contract_id]
 
     def get_has_electrical(self, obj):
-        return self._drawing_flags(obj)[0]
-
-    def get_has_packing(self, obj):
-        return self._drawing_flags(obj)[1]
+        return self._contract_info(obj)[0]
 
     def get_has_mechanical(self, obj):
-        return self._drawing_flags(obj)[2]
+        return self._contract_info(obj)[2]
 
     def get_has_task(self, obj):
         value = getattr(obj, 'task_exists', None)
@@ -651,8 +659,9 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
             return 'completed'
         if self.get_has_task(obj):
             return 'producing'
-        electrical, packing, mechanical = self._drawing_flags(obj)
-        if not (electrical and packing):
+        electrical, _electrical_at, mechanical, _mechanical_at = (
+            self._contract_info(obj))
+        if not electrical:
             return 'pending'
         if not mechanical:
             return 'electrical'
@@ -678,6 +687,40 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
             'producing': 80,
             'completed': 100,
         }[self._status(obj)]
+
+    def get_milestones(self, obj):
+        _electrical, electrical_at, _mechanical, mechanical_at = (
+            self._contract_info(obj))
+
+        def iso(value):
+            return value.isoformat() if value else None
+
+        return {
+            'plan_created': iso(obj.create_time),
+            'electrical_uploaded': iso(electrical_at),
+            'mechanical_uploaded': iso(mechanical_at),
+            'task_created': iso(getattr(obj, 'task_date', None)),
+            'delivery_created': iso(getattr(obj, 'delivery_date_actual', None)),
+        }
+
+    def get_missing_items(self, obj):
+        return {
+            'pending': ['电气图纸'],
+            'electrical': ['机构图纸'],
+            'mechanical': ['派任务单'],
+            'producing': ['发货信息'],
+            'completed': [],
+        }[self._status(obj)]
+
+    def get_is_overdue(self, obj):
+        if self.get_has_delivery(obj):
+            return False
+        return bool(obj.delivery_date and obj.delivery_date < timezone.localdate())
+
+    def get_days_to_delivery(self, obj):
+        if not obj.delivery_date:
+            return None
+        return (obj.delivery_date - timezone.localdate()).days
 
 
 class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
