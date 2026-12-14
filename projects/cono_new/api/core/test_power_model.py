@@ -5,6 +5,21 @@ from cono import models
 from cono.tools.power_model import create_version
 
 
+class PowerModelBaseSeedTests(APITestCase):
+    def test_base_parameters_and_initial_version_are_seeded(self):
+        self.assertEqual(models.PowerType.objects.count(), 3)
+        self.assertEqual(models.PowerMultiRule.objects.count(), 1)
+        self.assertEqual(models.PowerRating.objects.count(), 3)
+        self.assertEqual(models.PowerTopology.objects.count(), 5)
+        self.assertEqual(models.PowerControlMode.objects.count(), 2)
+        self.assertEqual(models.PowerOutputParameter.objects.count(), 2)
+        self.assertEqual(models.PowerRegulationMode.objects.count(), 3)
+        self.assertEqual(models.PowerModelRule.objects.count(), 10)
+        version = models.PowerModelRuleVersion.objects.get(is_current=True)
+        self.assertEqual(len(version.rule_snapshot['power_types']), 3)
+        self.assertEqual(len(version.rule_snapshot['attachments']), 49)
+
+
 class PowerModelAPITests(APITestCase):
     @classmethod
     def setUpTestData(cls):
