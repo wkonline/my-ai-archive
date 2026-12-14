@@ -190,7 +190,10 @@ const fetchData = async () => {
     if (statusFilter.value) params.status = statusFilter.value
     if (onlyOverdue.value) params.overdue = 1
     if (onlyMissing.value) params.missing = 1
-    const data = await request.get('/project-progress/', { params })
+    const data = await request.get('/project-progress/', {
+      params,
+      timeout: 60000,
+    })
     rows.value = data.results || []
     summary.value = data.summary || {
       total: rows.value.length,
@@ -201,9 +204,18 @@ const fetchData = async () => {
   } catch (error) {
     rows.value = []
     summary.value = { total: 0, by_status: {}, overdue: 0, missing_drawings: 0 }
-    loadError.value = error?.response?.status === 500
-      ? '项目进度加载失败：数据库可能未完成迁移，请检查 API 日志或执行 python manage.py migrate。'
-      : '项目进度加载失败，请稍后重试。'
+    const status = error?.response?.status
+    if (!status) {
+      loadError.value = '项目进度加载超时或无法连接 API，请检查后端服务是否运行。'
+    } else if (status === 404) {
+      loadError.value = '项目进度接口不存在，请部署新版 API 并重启 cono_api。'
+    } else if (status === 403) {
+      loadError.value = '没有项目进度查看权限（plan_list）。'
+    } else if (status === 500) {
+      loadError.value = '项目进度加载失败：数据库可能未完成迁移，请检查 API 日志或执行 python manage.py migrate。'
+    } else {
+      loadError.value = `项目进度加载失败（HTTP ${status}），请查看后端日志。`
+    }
   } finally {
     loading.value = false
   }

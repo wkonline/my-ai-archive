@@ -128,6 +128,14 @@ def _countable_file(filename):
     return name.lower() not in ('thumbs.db', 'desktop.ini')
 
 
+def _document_folder_info(contract, relative):
+    value = models.ProjectDocument.objects.filter(
+        contract=contract, is_delete=False, missing=False,
+        relative_path__startswith=relative + '/',
+    ).aggregate(latest=Max('mtime'), count=Count('id'))
+    return bool(value['count']), value['latest']
+
+
 def _folder_info(contract, folder_name):
     """返回 (目录内是否有文件, 最新文件修改时间)。"""
     if contract is None:
@@ -140,6 +148,10 @@ def _folder_info(contract, folder_name):
         except ValueError:
             abs_path = ''
         if abs_path and os.path.isdir(abs_path):
+            # 文件索引已有记录时直接返回，避免每次打开进度页都递归遍历 NFS。
+            indexed = _document_folder_info(contract, relative)
+            if indexed[0]:
+                return indexed
             latest = None
             for dirpath, _dirnames, filenames in os.walk(abs_path):
                 for name in filenames:
@@ -152,12 +164,9 @@ def _folder_info(contract, folder_name):
                     value = timezone.make_aware(datetime.fromtimestamp(mtime))
                     if latest is None or value > latest:
                         latest = value
-            return latest is not None, latest
-    value = models.ProjectDocument.objects.filter(
-        contract=contract, is_delete=False, missing=False,
-        relative_path__startswith=relative + '/',
-    ).aggregate(latest=Max('mtime'), count=Count('id'))
-    return bool(value['count']), value['latest']
+            result = (latest is not None, latest)
+            return result
+    return _document_folder_info(contract, relative)
 
 
 def _normalize_folder_names(folder_names):
