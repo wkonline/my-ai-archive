@@ -3,7 +3,7 @@ import {
   Document, Money, List, Calendar, TrendCharts, Upload, Postcard, Van,
   Tools, Setting, RefreshLeft, Switch, Files, Goods, OfficeBuilding, Box,
   User, InfoFilled, Key, Tickets, Memo, Reading, Coin, Clock, Bell, Lock,
-  UserFilled, Monitor,
+  UserFilled, Monitor, Menu as MenuIcon,
 } from '@element-plus/icons-vue'
 
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
@@ -30,6 +30,7 @@ export const MENU_PERM = {
   '/user': ['user_list'],
   '/accounts': ['chart_list', 'chart_bar', 'chart_bar2', 'chart_pie', 'chart_line', 'highcharts'],
   '/system-setting': ['systemsetting_show'],
+  '/menu-columns': ['systemsetting_edit'],
   '/backup': ['backup_database', 'restore_database'],
   '/log': ['get_log'],
   '/company': ['company_show'],
@@ -100,6 +101,7 @@ export const SIDEBAR_ITEMS = [
     icon: Setting,
     children: [
       { path: '/system-setting', title: '基本设置', menuTitle: '系统设置', icon: Setting },
+      { path: '/menu-columns', title: '栏目管理', icon: MenuIcon },
       { path: '/user', title: '用户管理', icon: UserFilled },
       { path: '/auth/role', title: '权限管理', icon: Lock },
       { path: '/announcement', title: '公告管理', icon: Bell },
@@ -109,3 +111,29 @@ export const SIDEBAR_ITEMS = [
     ],
   },
 ]
+
+
+// 把后端保存的栏目名称/顺序/显示状态合并到静态菜单定义上。
+// 静态菜单仍是路由、图标和权限码的唯一来源；配置只覆盖 title/sort/is_visible。
+export function applyMenuColumns(items, rows) {
+  const byPath = new Map((rows || []).map(row => [row.path, row]))
+  const walk = (list) => {
+    const out = []
+    list.forEach((item, index) => {
+      const config = byPath.get(item.path)
+      if (config && config.is_visible === false) return
+      const children = item.children ? walk(item.children) : undefined
+      if (item.children && (!children || !children.length)) return
+      out.push({
+        ...item,
+        title: (config?.title || '').trim() || item.title,
+        // 权限校验始终使用后端 CONO_MENU 的原始标题，改名不影响角色授权。
+        menuTitle: item.menuTitle || item.title,
+        sort: config?.sort ?? (index + 1) * 10,
+        children,
+      })
+    })
+    return out.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+  }
+  return walk(items)
+}

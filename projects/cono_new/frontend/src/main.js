@@ -6,7 +6,7 @@ import 'element-plus/dist/index.css'
 // 列表；新增 <Xxx /> 图标时把 Xxx 补进图标导入与 icons 映射。
 import {
   ElAlert, ElAside, ElAvatar, ElBadge, ElBreadcrumb, ElBreadcrumbItem,
-  ElButton, ElCard, ElCheckbox, ElCol,
+  ElButton, ElButtonGroup, ElCard, ElCheckbox, ElCol,
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDrawer, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,
@@ -32,7 +32,7 @@ import router from './router'
 
 const components = [
   ElAlert, ElAside, ElAvatar, ElBadge, ElBreadcrumb, ElBreadcrumbItem,
-  ElButton, ElCard, ElCheckbox, ElCol,
+  ElButton, ElButtonGroup, ElCard, ElCheckbox, ElCol,
   ElCollapseTransition, ElConfigProvider, ElContainer, ElDatePicker,
   ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDrawer, ElDropdown,
   ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElHeader,

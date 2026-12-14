@@ -88,18 +88,23 @@ import {
   HomeFilled, ArrowDown, Switch, Menu, Search,
 } from '@element-plus/icons-vue'
 import AnnouncementBell from '../../components/AnnouncementBell.vue'
-import { SIDEBAR_ITEMS, MENU_PERM as menuPerm } from '../../config/menu'
+import { SIDEBAR_ITEMS, MENU_PERM as menuPerm, applyMenuColumns } from '../../config/menu'
+import { useMenuColumnsStore } from '../../stores/menuColumns'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
+const menuColumnsStore = useMenuColumnsStore()
 const user = computed(() => userStore.user)
 const mobileMenuOpen = ref(false)
 
 const refreshAuthContext = () => {
   userStore.refreshContext().catch(() => { /* 网络异常时沿用当前菜单 */ })
 }
-onMounted(() => window.addEventListener('focus', refreshAuthContext))
+onMounted(() => {
+  window.addEventListener('focus', refreshAuthContext)
+  menuColumnsStore.load().catch(() => { /* 配置接口异常时沿用静态菜单 */ })
+})
 onBeforeUnmount(() => window.removeEventListener('focus', refreshAuthContext))
 
 const toggleMobileMenu = () => { mobileMenuOpen.value = !mobileMenuOpen.value }
@@ -146,7 +151,8 @@ const filterMenu = (m) => {
   return children.length ? { ...m, children } : null
 }
 
-const permittedMenus = computed(() => SIDEBAR_ITEMS.map(filterMenu).filter(Boolean))
+const sidebarItems = computed(() => applyMenuColumns(SIDEBAR_ITEMS, menuColumnsStore.rows))
+const permittedMenus = computed(() => sidebarItems.value.map(filterMenu).filter(Boolean))
 
 const visibleMenus = computed(() => {
   const kw = menuKeyword.value.trim().toLowerCase()
@@ -168,7 +174,7 @@ const visibleMenus = computed(() => {
 // el-menu 的 default-openeds 只在初始化时读一次，路由切换不会重读，
 // 所以改用其暴露的 open() 主动展开。
 const menuRef = ref(null)
-const groupOf = (p) => SIDEBAR_ITEMS.find(
+const groupOf = (p) => sidebarItems.value.find(
   m => m.children && m.children.some(c => p === c.path || p.startsWith(c.path + '/')))
 
 const openGroup = (m) => nextTick(() => menuRef.value?.open(subIndex(m)))

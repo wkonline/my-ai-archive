@@ -12,7 +12,7 @@ from api.core import models
 from api.core.serializers.common import (
     CompanySerializer, UserLogSerializer,
     AuthRoleSerializer, AccountVaultSerializer,
-    SystemSettingSerializer,
+    MenuColumnSerializer, SystemSettingSerializer,
 )
 from api.core.http_utils import client_ip
 from api.core.views.base import BaseModelViewSet
@@ -87,6 +87,67 @@ class SystemSettingViewSet(BaseModelViewSet):
         return Response(
             {'detail': '系统设置不支持删除。'},
             status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class MenuColumnViewSet(BaseModelViewSet):
+    """网站栏目管理：读取配置、改名、显示开关和同级排序。
+
+    栏目路径是前端路由和权限码的锚点，不能改；管理页只调整显示名称、顺序和
+    是否显示。列表对所有登录用户开放，侧边栏才能拿到统一配置；写入需要
+    systemsetting_edit。
+    """
+    queryset = models.MenuColumn.objects.all()
+    serializer_class = MenuColumnSerializer
+    pagination_class = None
+    permission_codes = 'systemsetting_show'
+    action_permission_codes = {
+        'list': [],
+        'retrieve': [],
+        'update': ['systemsetting_edit'],
+        'partial_update': ['systemsetting_edit'],
+        'reorder': ['systemsetting_edit'],
+    }
+
+    def get_queryset(self):
+        from api.core.menu_defaults import ensure_default_menu_columns
+        ensure_default_menu_columns()
+        return super().get_queryset()
+
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {'detail': '栏目路径由系统预置，不能新增。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {'detail': '栏目由系统预置，不能删除；不需要时可设为隐藏。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    @action(detail=False, methods=['post'], url_path='reorder')
+    def reorder(self, request):
+        """按同级栏目的完整 id 顺序重排，避免前端自己算 sort 出现重复值。"""
+        parent_path = request.data.get('parent_path') or ''
+        ids = request.data.get('ids') or []
+        if not isinstance(ids, list) or not ids:
+            return Response({'detail': '请提供栏目顺序。'}, status=400)
+        try:
+            ids = [int(item) for item in ids]
+        except (TypeError, ValueError):
+            return Response({'detail': '栏目 id 格式不正确。'}, status=400)
+        rows = list(self.get_queryset().filter(parent_path=parent_path))
+        if set(ids) != {row.id for row in rows}:
+            return Response(
+                {'detail': '栏目顺序必须包含该级全部栏目。'}, status=400)
+        by_id = {row.id: row for row in rows}
+        for index, pk in enumerate(ids):
+            row = by_id[pk]
+            row.sort = (index + 1) * 10
+            row.save(update_fields=['sort', 'update_time'])
+        return Response({
+            'items': MenuColumnSerializer(
+                self.get_queryset().filter(parent_path=parent_path),
+                many=True).data,
+        })
 
 
 class SiteTitleView(APIView):

@@ -28,7 +28,7 @@ from api.core.views.production import (
 from api.core.views import backup as views
 from api.core.views.system import (
     CompanyViewSet, UserLogViewSet, AuthRoleViewSet, AccountVaultViewSet,
-    SystemSettingViewSet, SiteTitleView,
+    MenuColumnViewSet, SystemSettingViewSet, SiteTitleView,
 )
 from api.core.views.announcement import AnnouncementViewSet
 from api.core.views.project_files import (
@@ -69,6 +69,7 @@ router.register('product-label', ProductLabelViewSet)
 router.register('delivery', ProductDeliveryViewSet)
 router.register('company', CompanyViewSet)
 router.register('system-setting', SystemSettingViewSet, basename='system-setting')
+router.register('menu-columns', MenuColumnViewSet, basename='menu-columns')
 router.register('log', UserLogViewSet)
 router.register('auth-role', AuthRoleViewSet)
 router.register('account-vault', AccountVaultViewSet)

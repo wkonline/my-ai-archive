@@ -69,3 +69,23 @@ class ProjectDocument(ModelBase):
 
     def __str__(self):
         return self.relative_path
+
+
+class MenuColumn(ModelBase):
+    """网站栏目配置：只覆盖显示名称、同级排序和可见性，路径与权限保持稳定。"""
+    path = models.CharField(
+        max_length=100, unique=True, verbose_name='栏目路径')
+    parent_path = models.CharField(
+        max_length=100, blank=True, default='', verbose_name='父栏目路径')
+    title = models.CharField(max_length=50, verbose_name='栏目名称')
+    sort = models.IntegerField(default=0, verbose_name='排序')
+    is_visible = models.BooleanField(default=True, verbose_name='是否显示')
+
+    class Meta:
+        db_table = 'menu_column'
+        ordering = ['sort', 'id']
+        verbose_name = '网站栏目'
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return '{} ({})'.format(self.title, self.path)

@@ -437,6 +437,26 @@ def warehouse_delete(request):
   路由守卫里 `to.path === '/login'` 时跳过 `settingStore.load()`，否则每次打开登录页都白打一个 401。
 - 老系统（8000）标题仍硬编码在 `cono/templates/layout.html` 等模板里，改这个字段不会影响老系统。
 
+## 网站栏目管理
+
+- 页面 `/menu-columns`（系统设置 → 栏目管理），接口 `GET/PATCH /api/menu-columns/`、
+  `POST /api/menu-columns/reorder/`；读接口对所有登录用户开放，改名/排序/显示开关需要
+  `systemsetting_edit`。
+- 数据表 `menu_column`（`api/core/models.py` 的 `MenuColumn`，迁移 `0005_menu_column`）：
+  `path` 是稳定锚点，`parent_path` 表示分组，`title` 是显示名，`sort` 只在同级内比较，
+  `is_visible=False` 时侧边栏隐藏。路径不可改、栏目不可新增/删除，避免出现没有路由的入口。
+- 默认栏目在 `api/core/menu_defaults.py`，首次 GET 时补齐；只补缺失行，不覆盖管理员已改的值。
+  新增侧边栏入口时必须同时更新：`frontend/src/config/menu.js` 的 `SIDEBAR_ITEMS` / `MENU_PERM`、
+  `frontend/src/router/index.js` 的 `ROUTE_PERM`、`api/core/menu_defaults.py`、
+  `cono_new/settings.py` 的 `CONO_MENU['admin']`、`cono/tools/auth_profile.py` 的
+  `MENU_PERMISSIONS` / `MENU_GROUPS`。
+- 前端 `stores/menuColumns.js` 拉取配置，`applyMenuColumns()` 按 `path` 合并到静态菜单；
+  静态菜单仍是路由、图标和权限码的唯一来源，配置只覆盖名称/顺序/可见性。
+- 权限校验使用 `menuTitle`（后端 `CONO_MENU` 的原始标题），不是显示名；因此管理员改名不会
+  影响角色菜单授权。`/system-setting` 的显示名是「基本设置」，`menuTitle` 仍是「系统设置」。
+- 老系统（8000）没有该页面，`cono/templatetags/menu.py` 的 `LEGACY_HIDDEN_MENUS` 已把
+  「栏目管理」隐藏，避免老侧边栏出现 404 链接。
+
 ## 列表分页
 
 - `system_setting.page_size` 控制新版列表默认每页条数；列表页必须把 `page_size` 传给 API，

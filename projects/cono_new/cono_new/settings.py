@@ -196,6 +196,7 @@ CONO_MENU = {
         {"title":"操作日志","url":"/log/" },
         {"title":"公司信息","url":"/company/" },
         {"title":"系统设置","url":"/system_setting/" },
+        {"title":"栏目管理","url":"/menu-columns/" },
         {"title":"账号密码","url":"/account_vault/" },
         {"title":"权限管理","url":"/auth/role/" },
         {"title":"公告管理","url":"/announcement/" },

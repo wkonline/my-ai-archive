@@ -988,6 +988,21 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             announcement=obj, user=user).exists()
 
 
+class MenuColumnSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.MenuColumn
+        fields = ('id', 'path', 'parent_path', 'title', 'sort', 'is_visible')
+        read_only_fields = ('path', 'parent_path', 'sort')
+
+    def validate_title(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('栏目名称不能为空')
+        if len(value) > 50:
+            raise serializers.ValidationError('栏目名称最多 50 个字符')
+        return value
+
+
 class SystemSettingSerializer(serializers.ModelSerializer):
     """系统设置。限制 page_size 取值范围，避免误填 0 或超大值拖垮列表页。"""
 
