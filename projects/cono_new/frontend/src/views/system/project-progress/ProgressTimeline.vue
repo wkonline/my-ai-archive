@@ -49,7 +49,21 @@
                 @click.stop="$emit('select', row)"
                 @keyup.enter.stop="$emit('select', row)"
               />
-              <span class="step-date">{{ step.auto ? (step.done ? '自动' : '待自动') : (step.date || '待完成') }}</span>
+              <span class="step-date">{{ stepDate(step) }}</span>
+              <div v-if="step.children" class="prep-branches">
+                <div
+                  v-for="child in step.children"
+                  :key="child.key"
+                  class="prep-child"
+                  :class="{ done: child.done, current: child.current }"
+                >
+                  <span class="prep-dot" />
+                  <span class="prep-copy">
+                    <span class="prep-label">{{ child.label }}</span>
+                    <span class="prep-date">{{ stepDate(child) }}</span>
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -91,21 +105,63 @@ const STATUS_COLORS = {
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
 
-const steps = (row) => {
+const preparationItems = (row) => {
   const electricalAt = formatDate(row.milestones?.electrical_uploaded)
   const mechanicalAt = formatDate(row.milestones?.mechanical_uploaded)
+  return [
+    {
+      key: 'bom',
+      label: '生产BOM确认',
+      date: formatDate(row.milestones?.bom_confirmed),
+      done: !!row.milestones?.bom_confirmed,
+      auto: true,
+    },
+    {
+      key: 'electrical',
+      label: '电气图纸确认',
+      date: electricalAt,
+      done: !!row.has_electrical,
+    },
+    {
+      key: 'mechanical',
+      label: '机械图纸确认',
+      date: mechanicalAt,
+      done: !!row.has_mechanical,
+    },
+  ]
+}
+
+const withPendingState = (items) => items.map(item => ({
+  ...item,
+  // 三项确认是并行关系，未完成项都算当前待办，不分先后。
+  current: !item.done,
+}))
+
+const steps = (row) => {
+  const preparation = withPendingState(preparationItems(row))
+  const preparationDone = preparation.every(item => item.done)
   const taskAt = formatDate(row.milestones?.task_created)
   const deliveryAt = formatDate(row.milestones?.delivery_created)
   return [
     { key: 'plan', label: '生产计划制定', date: formatDate(row.effective_date), done: true },
-    { key: 'bom', label: '生产BOM确认', date: electricalAt, done: !!row.has_electrical, auto: true },
-    { key: 'electrical', label: '电气图纸上传', date: electricalAt, done: !!row.has_electrical },
-    { key: 'mechanical', label: '机构图纸上传', date: mechanicalAt, done: !!row.has_mechanical },
+    {
+      key: 'preparation',
+      label: '项目筹备中',
+      done: preparationDone,
+      summary: `${preparation.filter(item => item.done).length}/3`,
+      children: preparation,
+    },
     { key: 'purchase', label: '采购确认', date: taskAt, done: !!row.has_task, auto: true },
     { key: 'producing', label: '生产进行中', date: taskAt, done: !!row.has_task },
     { key: 'packaged', label: '包装入库', date: deliveryAt, done: !!row.has_delivery, auto: true },
     { key: 'shipped', label: '客户发货', date: deliveryAt, done: !!row.has_delivery },
   ]
+}
+
+const stepDate = (step) => {
+  if (step.summary) return step.summary
+  if (step.auto) return step.done ? '自动' : '待自动'
+  return step.date || '待完成'
 }
 
 const activeIndex = (row) => {
@@ -189,15 +245,15 @@ const fillWidth = (row) => {
 .stepper {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(8, minmax(92px, 1fr));
+  grid-template-columns: repeat(6, minmax(110px, 1fr));
   min-width: 760px;
   padding: 0 4px;
 }
 .stepper-line {
   position: absolute;
   top: 36px;
-  right: 6.25%;
-  left: 6.25%;
+  right: calc(100% / 12);
+  left: calc(100% / 12);
   height: 4px;
   overflow: hidden;
   background: #ebeef5;
@@ -250,6 +306,79 @@ const fillWidth = (row) => {
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 项目筹备中的三个确认项是并行关系，用同一个分支框承载，不串成一条线。 */
+.prep-branches {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 5px 5px;
+  margin-top: 9px;
+  background: #f5f9ff;
+  border: 1px dashed #cfe3ff;
+  border-radius: 7px;
+}
+.prep-branches::before {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 2px;
+  height: 9px;
+  background: #cfe3ff;
+  content: '';
+}
+.prep-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  color: #c0c4cc;
+  line-height: 1.25;
+}
+.prep-child + .prep-child { margin-top: 5px; }
+.prep-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  background: #e4e7ed;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #dcdfe6;
+}
+.prep-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.prep-label {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prep-date {
+  color: #c0c4cc;
+  font-size: 9.5px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.prep-child.done .prep-label { color: #606266; }
+.prep-child.current .prep-label,
+.prep-child.current .prep-date {
+  color: var(--accent);
+  font-weight: 600;
+}
+.prep-child.done .prep-dot,
+.prep-child.current .prep-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.prep-child.current .prep-dot {
+  box-shadow: 0 0 0 3px rgb(64 158 255 / 16%);
 }
 .step.done .step-label,
 .step.current .step-label {
@@ -305,6 +434,6 @@ const fillWidth = (row) => {
     text-align: left;
   }
   .timeline-list { overflow-x: auto; }
-  .progress-card { min-width: 820px; }
+  .progress-card { min-width: 860px; }
 }
 </style>

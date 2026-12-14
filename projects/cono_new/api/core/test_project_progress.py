@@ -131,6 +131,15 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['missing_items'], [])
         self.assertFalse(row['is_overdue'])
 
+    def test_bom_confirms_from_mechanical_drawing(self):
+        self._write(MECHANICAL_FOLDER)
+        row = self._row()
+        self.assertTrue(row['has_mechanical'])
+        self.assertIsNone(row['milestones']['electrical_uploaded'])
+        self.assertEqual(
+            row['milestones']['bom_confirmed'],
+            row['milestones']['mechanical_uploaded'])
+
     def test_summary_filters_and_reserve_plan(self):
         reserve = models.ReserveBatch.objects.create(code='B2026001')
         models.Plan.objects.create(

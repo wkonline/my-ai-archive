@@ -103,11 +103,12 @@ const statusType = (status) => ({
 const milestoneList = computed(() => {
   const milestones = props.project?.milestones || {}
   return [
-    { key: 'plan_created', label: '计划创建', color: '#909399', date: milestones.plan_created },
-    { key: 'electrical_uploaded', label: '电气图纸', color: '#409eff', date: milestones.electrical_uploaded },
-    { key: 'mechanical_uploaded', label: '机构图纸', color: '#36cfc9', date: milestones.mechanical_uploaded },
-    { key: 'task_created', label: '派任务单', color: '#e6a23c', date: milestones.task_created },
-    { key: 'delivery_created', label: '发货信息', color: '#67c23a', date: milestones.delivery_created },
+    { key: 'plan_created', label: '生产计划制定', color: '#909399', date: milestones.plan_created },
+    { key: 'bom_confirmed', label: '生产BOM确认', color: '#909399', date: milestones.bom_confirmed },
+    { key: 'electrical_uploaded', label: '电气图纸确认', color: '#409eff', date: milestones.electrical_uploaded },
+    { key: 'mechanical_uploaded', label: '机械图纸确认', color: '#36cfc9', date: milestones.mechanical_uploaded },
+    { key: 'task_created', label: '采购确认 / 派任务单', color: '#e6a23c', date: milestones.task_created },
+    { key: 'delivery_created', label: '客户发货', color: '#67c23a', date: milestones.delivery_created },
   ]
 })
 

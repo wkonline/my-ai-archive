@@ -707,9 +707,14 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
         def iso(value):
             return value.isoformat() if value else None
 
+        # BOM 没有独立台账，项目筹备阶段一旦有图纸确认就视为 BOM 已确认；
+        # 取电气/机械中较早的时间，避免 BOM 被错误地串在电气图纸之后。
+        preparation_times = [
+            value for value in (electrical_at, mechanical_at) if value]
+        bom_at = min(preparation_times) if preparation_times else None
         return {
             'plan_created': iso(obj.create_time),
-            'bom_confirmed': iso(electrical_at),
+            'bom_confirmed': iso(bom_at),
             'electrical_uploaded': iso(electrical_at),
             'mechanical_uploaded': iso(mechanical_at),
             'purchase_confirmed': iso(getattr(obj, 'task_date', None)),
