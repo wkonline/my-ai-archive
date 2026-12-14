@@ -321,6 +321,11 @@ class TaskModelForm(BootStrapModelForm):
 
 # 平台账号密码表单
 class AccountVaultModelForm(BootStrapModelForm):
+    category = forms.ChoiceField(
+        label="分类",
+        choices=models.AccountVault.CATEGORY_CHOICES,
+        required=True,
+    )
     password = forms.CharField(
         label="登录密码",
         required=False,
@@ -333,6 +338,17 @@ class AccountVaultModelForm(BootStrapModelForm):
         widgets = {
             'remark': forms.Textarea(attrs={'rows': 4}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = list(models.AccountVault.CATEGORY_CHOICES)
+        current = self.instance.category if self.instance and self.instance.pk else None
+        # 兼容历史自由文本分类，避免编辑旧记录时被迫丢失原值
+        if current and current not in {value for value, _ in choices}:
+            choices.append((current, current))
+        self.fields['category'].choices = choices
+        if not current:
+            self.fields['category'].initial = models.AccountVault.DEFAULT_CATEGORY
 
 
 # 修改密码表单

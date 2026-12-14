@@ -801,7 +801,14 @@ class AuthUserProfile(models.Model):
 
 class AccountVault(ModelBase):
     """ 平台账号密码备忘 """
-    # 分类，如：网站平台、银行、邮箱、服务器
+    CATEGORY_MYSELF = 'myself'
+    CATEGORY_CONO = 'cono'
+    CATEGORY_CHOICES = (
+        (CATEGORY_MYSELF, 'myself'),
+        (CATEGORY_CONO, 'cono'),
+    )
+    DEFAULT_CATEGORY = CATEGORY_MYSELF
+    # 分类，内置 myself / cono；历史自由文本仍保留兼容
     category = models.CharField(verbose_name="分类", max_length=32, blank=True, null=True)
     # 平台名称
     name = models.CharField(verbose_name="平台名称", max_length=64)

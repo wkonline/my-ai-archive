@@ -671,6 +671,12 @@ def warehouse_delete(request):
   后者是旧系统设置，会把未认证请求 302 到旧登录页）。
 - 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端 index.html + QQimage + assets）。
 
+## 账号密码分类（2026-12）
+
+- `AccountVault.category` 内置 `myself` / `cono` 两种，新增默认 `myself`。
+- 老版 `AccountVaultModelForm` 使用下拉框；新版 `VaultForm.vue` 使用 `el-select`，两边保持一致。
+- 历史自由文本分类在编辑时临时加入选项，避免旧记录被迫丢失原值；新增只展示两个内置分类。
+
 ## 老版 Django（8000）性能与维护（2026-12）
 
 - 图表按月聚合统一走 `cono/tools/chart_data.py` 的 `monthly_series` / `monthly_series_by_year`；

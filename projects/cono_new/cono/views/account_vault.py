@@ -14,22 +14,6 @@ def _can_view_password(request):
     return PASSWORD_PERMISSION in permissions
 
 
-def _category_options():
-    """已有分类，用于表单提示，避免分类名称写乱导致搜不到。"""
-    return list(
-        models.AccountVault.objects.filter(is_delete=False)
-        .exclude(category__isnull=True)
-        .exclude(category='')
-        .values_list('category', flat=True)
-        .distinct()
-    )
-
-
-def _fill_form(form):
-    form.fields['category'].widget.attrs['list'] = 'category_options'
-    return form
-
-
 def account_vault_list(request):
     title = "账号密码"
     keyword = (request.GET.get('keyword') or '').strip()
@@ -51,7 +35,6 @@ def account_vault_list(request):
         "keyword": keyword,
         "total_count": queryset.count(),
         "can_view_password": _can_view_password(request),
-        "category_options": _category_options(),
     }
     return render(request, 'account_vault/account_vault_list.html', context)
 
@@ -59,15 +42,15 @@ def account_vault_list(request):
 def account_vault_add(request):
     title = "新增平台账号"
     if request.method == "GET":
-        form = _fill_form(AccountVaultModelForm())
+        form = AccountVaultModelForm()
         return render(request, 'account_vault/account_vault_form.html',
-                      {"form": form, "title": title, "category_options": _category_options()})
-    form = _fill_form(AccountVaultModelForm(data=request.POST))
+                      {"form": form, "title": title})
+    form = AccountVaultModelForm(data=request.POST)
     if form.is_valid():
         form.save()
         return redirect('/account_vault/list/')
     return render(request, 'account_vault/account_vault_form.html',
-                  {"form": form, "title": title, "category_options": _category_options()})
+                  {"form": form, "title": title})
 
 
 def account_vault_edit(request, nid):
@@ -77,16 +60,16 @@ def account_vault_edit(request, nid):
         return redirect('/account_vault/list/')
 
     if request.method == "GET":
-        form = _fill_form(AccountVaultModelForm(instance=row_object))
+        form = AccountVaultModelForm(instance=row_object)
         return render(request, 'account_vault/account_vault_form.html',
-                      {"form": form, "title": title, "category_options": _category_options()})
+                      {"form": form, "title": title})
 
-    form = _fill_form(AccountVaultModelForm(data=request.POST, instance=row_object))
+    form = AccountVaultModelForm(data=request.POST, instance=row_object)
     if form.is_valid():
         form.save()
         return redirect('/account_vault/list/')
     return render(request, 'account_vault/account_vault_form.html',
-                  {"form": form, "title": title, "category_options": _category_options()})
+                  {"form": form, "title": title})
 
 
 def account_vault_delete(request):

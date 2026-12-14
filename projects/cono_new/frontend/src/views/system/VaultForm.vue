@@ -11,8 +11,10 @@
         <el-divider content-position="left"><el-icon><Key /></el-icon> 账号信息</el-divider>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="分类">
-              <el-input v-model="form.category" placeholder="选填，如：银行、邮箱" />
+            <el-form-item label="分类" required>
+              <el-select v-model="form.category" placeholder="请选择分类">
+                <el-option v-for="item in categoryOptions" :key="item" :label="item" :value="item" />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -63,14 +65,19 @@ const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
 const formRef = ref()
-const form = reactive({ id: null, category: '', name: '', url: '', account: '', password: '', remark: '' })
+const categoryOptions = ref(['myself', 'cono'])
+const form = reactive({ id: null, category: 'myself', name: '', url: '', account: '', password: '', remark: '' })
 
 const loadData = async () => {
   if (!isEdit.value) return
   try {
     const data = await request.get(`/account-vault/${route.params.id}/`)
+    if (data.category && !categoryOptions.value.includes(data.category)) {
+      // 兼容历史自由文本分类，编辑旧记录时仍能看到原值
+      categoryOptions.value.push(data.category)
+    }
     Object.assign(form, {
-      id: data.id, category: data.category || '', name: data.name || '',
+      id: data.id, category: data.category || 'myself', name: data.name || '',
       url: data.url || '', account: data.account || '',
       password: data.password || '', remark: data.remark || '',
     })
@@ -78,6 +85,7 @@ const loadData = async () => {
 }
 
 const handleSave = async () => {
+  if (!form.category) { ElMessage.warning('请选择分类'); return }
   if (!form.name) { ElMessage.warning('请填写平台名称'); return }
   saving.value = true
   try {

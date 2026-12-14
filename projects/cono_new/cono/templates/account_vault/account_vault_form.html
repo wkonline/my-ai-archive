@@ -36,6 +36,8 @@
                         <span style="color: red;">{{ field.errors.0 }}</span>
                         {% if field.name == 'url' %}
                             <div class="vault-hint">直接粘贴浏览器地址栏里的网址即可，例如 https://www.example.com</div>
+                        {% elif field.name == 'category' %}
+                            <div class="vault-hint">内置分类：myself（个人）/ cono（公司），新增默认选中 myself。</div>
                         {% elif field.name == 'remark' %}
                             <div class="vault-hint">可记录密保问题、绑定的手机/邮箱、注册时间等任意文字。</div>
                         {% endif %}

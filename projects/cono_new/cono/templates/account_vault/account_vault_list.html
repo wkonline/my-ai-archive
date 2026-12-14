@@ -121,11 +121,6 @@
 
     <div class="copy-tip" id="copyTip"></div>
     {% include 'delete.html' %}
-    <datalist id="category_options">
-        {% for item in category_options %}
-            <option value="{{ item }}"></option>
-        {% endfor %}
-    </datalist>
 {% endblock %}
 {% block js %}
     <script>
