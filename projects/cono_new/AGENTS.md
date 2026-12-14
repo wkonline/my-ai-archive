@@ -678,6 +678,8 @@ def warehouse_delete(request):
 - 列表视图优先 `select_related` / `prefetch_related`；`Contract.total_collection()` /
   `total_invoice()` 会优先读取 `collection_set` / `invoice_set` 的预取缓存，合同列表已预取，
   避免每行再发聚合查询。
+- 列表表格统一放在 `.cono-table-scroll`（历史页面为 `.scrollablr-table`）中，低分辨率下横向滚动；
+  固定布局表格（如维修记录）额外设置 `min-width`，避免列被压扁。
 - `cono/test_performance.py` 覆盖列表页查询数、图表聚合和合同统计缓存。运行：
   `DJANGO_SETTINGS_MODULE=local_test_settings CONO_LOCAL_DB_PATH=/tmp/cono_old_test.sqlite3 api/.venv/bin/python manage.py test cono`
 - `/upload/` 旧 Excel 导入占位已废弃，重定向首页；如要恢复导入，另建管理命令，不要恢复注释块。

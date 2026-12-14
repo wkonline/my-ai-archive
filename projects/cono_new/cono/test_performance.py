@@ -171,3 +171,9 @@ class ListQueryCountTests(TestCase):
                     '/chart/pie/', '/chart/line/']:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, url)
+
+    def test_extra_list_pages_render(self):
+        for url in ['/department/list/', '/warehouse/list/',
+                    '/contract/product_list/', '/account_vault/list/']:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)

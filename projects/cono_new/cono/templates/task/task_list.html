@@ -22,7 +22,7 @@
         .group-title { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
         .group-number { color: #17363e; font-size: 15px; font-weight: 700; }
         .badge-light { display: inline-block; padding: 4px 9px; border-radius: 999px; background: #eaf7f6; color: #086f78; font-size: 12px; font-weight: 700; }
-        .group-body .table { margin: 0; table-layout: fixed; }
+        .group-body .table { margin: 0; table-layout: fixed; min-width: 1100px; }
         .group-body .table th:nth-child(1) { width: 150px; }
         .group-body .table th:nth-child(2) { width: 190px; }
         .group-body .table th:nth-child(3) { width: 90px; }
@@ -95,6 +95,7 @@
                     <span class="badge-light">{{ group.rows|length }} 项产品</span>
                 </div>
                 <div class="group-body">
+                    <div class="cono-table-scroll">
                     <table class="table table-bordered">
                         <thead>
                             <tr>
@@ -130,6 +131,7 @@
                             {% endfor %}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
         {% empty %}

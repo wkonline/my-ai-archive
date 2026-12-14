@@ -49,10 +49,44 @@ a {
     border: 1px solid #e1eeef;
     background: linear-gradient(135deg, #f7fcfc, #eef8f7);
 }
-.scrollablr-table{
+.scrollablr-table,
+.cono-table-scroll {
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
-    width: auto;
-    white-space: nowrap;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #a9c4c8 #eef5f6;
+}
+
+.scrollablr-table > .table,
+.cono-table-scroll > .table {
+    margin-bottom: 0;
+    min-width: max-content;
+}
+
+.scrollablr-table::-webkit-scrollbar,
+.cono-table-scroll::-webkit-scrollbar {
+    height: 10px;
+    -webkit-appearance: none;
+}
+
+.scrollablr-table::-webkit-scrollbar-track,
+.cono-table-scroll::-webkit-scrollbar-track {
+    border-radius: 5px;
+    background: #eef5f6;
+}
+
+.scrollablr-table::-webkit-scrollbar-thumb,
+.cono-table-scroll::-webkit-scrollbar-thumb {
+    border-radius: 5px;
+    background: #a9c4c8;
+}
+
+.scrollablr-table::-webkit-scrollbar-thumb:hover,
+.cono-table-scroll::-webkit-scrollbar-thumb:hover {
+    background: #7fa8ad;
 }
 
 :root {
