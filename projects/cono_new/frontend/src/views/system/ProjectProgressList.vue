@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>项目进度</h2>
-        <p class="page-sub">按项目跟踪图纸、派任务单和发货节点 · 仅显示本年度生产计划</p>
+        <p class="page-sub">按项目跟踪筹备、生产、包装和发货节点 · 仅显示本年度生产计划</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchData">
