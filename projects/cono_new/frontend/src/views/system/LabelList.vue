@@ -5,6 +5,9 @@
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增铭牌</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
         <span class="spacer"></span>
+        <el-select v-model="category" placeholder="产品名称" clearable style="width:180px" @change="onCategoryChange">
+          <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
+        </el-select>
         <el-input v-model="search" placeholder="搜索型号..." clearable style="width:240px" @keyup.enter="onSearch">
           <template #append><el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon></el-button></template>
         </el-input>
@@ -13,7 +16,7 @@
 
     <el-card shadow="never">
       <template #header>
-        <span class="card-title"><el-icon><List /></el-icon> 产品铭牌列表</span>
+        <span class="card-title"><el-icon><List /></el-icon> 产品铭牌库</span>
       </template>
       <el-table :data="list" stripe border v-loading="loading">
         <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
@@ -59,12 +62,22 @@ const page = ref(1)
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const search = ref('')
+const category = ref(null)
+const categories = ref([])
+
+const loadOptions = async () => {
+  try {
+    const data = await request.get('/product-label/options/', { silent: true })
+    categories.value = data.categories || []
+  } catch { /* 选项加载失败时仍可查看列表 */ }
+}
 
 const fetchList = async () => {
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
     if (search.value) params.q = search.value
+    if (category.value) params.productcategory = category.value
     const d = await request.get('/product-label/', { params })
     list.value = (d.results || d).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = d.count || list.value.length
@@ -72,9 +85,11 @@ const fetchList = async () => {
 }
 
 const onSearch = () => { page.value = 1; fetchList() }
+const onCategoryChange = () => { page.value = 1; fetchList() }
 const exportData = () => {
   const params = {}
   if (search.value) params.q = search.value
+  if (category.value) params.productcategory = category.value
   return download('/product-label/export/', params, 'product_label_data.xlsx')
 }
 const openAdd = () => { if (!requirePerm(['productlabel_add'], '新增产品铭牌')) return; router.push('/product-label/new') }
@@ -93,7 +108,10 @@ const handleDelete = async (row) => {
   }
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  loadOptions()
+  fetchList()
+})
 </script>
 <style scoped>
 .toolbar-card { margin-bottom: 12px; }

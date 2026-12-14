@@ -8,15 +8,31 @@
 
     <el-card shadow="never" class="form-card">
       <el-form :model="form" ref="formRef" label-width="140px">
-        <el-divider content-position="left"><el-icon><PriceTag /></el-icon> 产品铭牌信息</el-divider>
+        <el-divider content-position="left"><el-icon><PriceTag /></el-icon> 铭牌库选择</el-divider>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="产品型号" required>
-              <el-select v-model="form.product" filterable style="width:100%">
-                <el-option v-for="p in products" :key="p.id" :label="p.model" :value="p.id" />
+            <el-form-item label="产品名称" required>
+              <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
+                <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
               </el-select>
             </el-form-item>
           </el-col>
+          <el-col :span="12">
+            <el-form-item label="产品型号" required>
+              <el-select v-model="form.product" filterable :disabled="!form.productcategory" style="width:100%" @change="onProductChange">
+                <el-option v-for="p in filteredProducts" :key="p.id" :label="p.model" :value="p.id">
+                  <span>{{ p.model }}</span>
+                  <span v-if="p.label_id" class="label-tag">已有铭牌</span>
+                </el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-alert v-if="lookupState === 'found'" title="已加载该产品型号的铭牌参数，可直接修改后保存" type="success" :closable="false" show-icon class="lookup-alert" />
+        <el-alert v-else-if="lookupState === 'new'" title="该产品型号还没有铭牌，请填写参数后保存" type="info" :closable="false" show-icon class="lookup-alert" />
+
+        <el-divider content-position="left"><el-icon><PriceTag /></el-icon> 铭牌参数内容</el-divider>
+        <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="电源功率(kW)"><el-input v-model="form.power" /></el-form-item>
           </el-col>
@@ -65,39 +81,102 @@ import { ElMessage } from 'element-plus'
 import { PriceTag } from '@element-plus/icons-vue'
 import request from '../../api/request'
 
+const LABEL_FIELDS = [
+  'power', 'frequency', 'sup_capacity', 'sup_voltage', 'sup_frequency',
+  'sup_current', 'max_in_temp', 'max_pressure', 'min_flow', 'min_pressure',
+]
+
 const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
 const formRef = ref()
 const form = reactive({
-  id: null, product: null, power: '', frequency: '', sup_capacity: '', sup_voltage: '',
-  sup_frequency: '', sup_current: '', max_in_temp: '', max_pressure: '', min_flow: '', min_pressure: '',
+  id: null, productcategory: null, product: null,
+  power: '', frequency: '', sup_capacity: '', sup_voltage: '',
+  sup_frequency: '', sup_current: '', max_in_temp: '', max_pressure: '',
+  min_flow: '', min_pressure: '',
 })
+const categories = ref([])
 const products = ref([])
+const lookupState = ref('')
+
+const filteredProducts = computed(() => products.value.filter(
+  p => p.productcategory === form.productcategory))
+
+const assignLabel = (data) => {
+  form.id = data.id || null
+  for (const field of LABEL_FIELDS) form[field] = data[field] || ''
+}
+
+const clearLabel = () => {
+  form.id = null
+  for (const field of LABEL_FIELDS) form[field] = ''
+}
+
+const loadOptions = async () => {
+  try {
+    const data = await request.get('/product-label/options/', { silent: true })
+    categories.value = data.categories || []
+    products.value = data.products || []
+  } catch { /* 选项加载失败时保留空列表 */ }
+}
+
+const loadLabel = async (productId) => {
+  if (!productId) {
+    clearLabel()
+    lookupState.value = ''
+    return
+  }
+  try {
+    const data = await request.get('/product-label/lookup/', {
+      params: { product: productId }, silent: true,
+    })
+    if (data?.id) {
+      assignLabel(data)
+      lookupState.value = 'found'
+    } else {
+      clearLabel()
+      lookupState.value = 'new'
+    }
+  } catch {
+    clearLabel()
+    lookupState.value = ''
+  }
+}
+
+const onCategoryChange = () => {
+  form.product = null
+  clearLabel()
+  lookupState.value = ''
+}
+
+const onProductChange = (productId) => {
+  loadLabel(productId)
+}
 
 const loadData = async () => {
-  try {
-    products.value = (await request.get('/product/?page_size=200', { silent: true })).results || []
-  } catch {}
+  await loadOptions()
   if (!isEdit.value) return
   try {
     const data = await request.get(`/product-label/${route.params.id}/`)
-    Object.assign(form, {
-      id: data.id, product: data.product || null, power: data.power || '', frequency: data.frequency || '',
-      sup_capacity: data.sup_capacity || '', sup_voltage: data.sup_voltage || '', sup_frequency: data.sup_frequency || '',
-      sup_current: data.sup_current || '', max_in_temp: data.max_in_temp || '', max_pressure: data.max_pressure || '',
-      min_flow: data.min_flow || '', min_pressure: data.min_pressure || '',
-    })
+    assignLabel(data)
+    form.product = data.product || null
+    const product = products.value.find(p => p.id === form.product)
+    form.productcategory = product?.productcategory || null
+    lookupState.value = 'found'
   } catch {}
 }
 
 const handleSave = async () => {
+  if (!form.productcategory) { ElMessage.warning('请选择产品名称'); return }
   if (!form.product) { ElMessage.warning('请选择产品型号'); return }
   saving.value = true
   try {
-    if (form.id) await request.put(`/product-label/${form.id}/`, form)
-    else await request.post('/product-label/', form)
+    const payload = { product: form.product }
+    for (const field of LABEL_FIELDS) payload[field] = form[field]
+    if (form.id) await request.put(`/product-label/${form.id}/`, payload)
+    else await request.post('/product-label/', payload)
     ElMessage.success('保存成功')
     router.push('/product-label')
   } finally { saving.value = false }
@@ -112,5 +191,7 @@ onMounted(loadData)
 .page-header { margin-bottom: 16px; }
 .page-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
 .form-card { width: 100%; }
+.lookup-alert { margin-bottom: 14px; }
+.label-tag { float: right; color: #67c23a; font-size: 12px; }
 .footer-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e4e7ed; display: flex; justify-content: flex-end; gap: 8px; }
 </style>

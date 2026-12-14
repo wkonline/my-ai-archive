@@ -605,7 +605,50 @@ class ProductLabelViewSet(BaseModelViewSet):
         q = self.request.query_params.get('q')
         if q:
             qs = qs.filter(product__model__icontains=q.strip())
+        product_id = self.request.query_params.get('product')
+        if product_id:
+            qs = qs.filter(product_id=product_id)
+        category_id = self.request.query_params.get('productcategory')
+        if category_id:
+            qs = qs.filter(product__productcategory_id=category_id)
         return qs.order_by('id')
+
+    @action(detail=False, methods=['get'], url_path='options')
+    def options(self, request):
+        """铭牌库选项：产品名称、型号及已有铭牌。
+
+        独立返回给铭牌表单使用，避免要求 product_list / productcategory_list
+        权限；有 productlabel_list 权限就能维护铭牌。
+        """
+        categories = [
+            {'id': row['id'], 'name': row['name']}
+            for row in models.ProductCategory.objects.order_by('name').values('id', 'name')
+        ]
+        label_ids = dict(models.ProductLabel.objects.filter(
+            is_delete=False).values_list('product_id', 'id'))
+        products = [{
+            'id': row.id,
+            'model': row.model,
+            'productcategory': row.productcategory_id,
+            'productcategory_name': row.productcategory.name if row.productcategory else '',
+            'label_id': label_ids.get(row.id),
+        } for row in models.Product.objects.select_related(
+            'productcategory').order_by('model')]
+        return Response({'categories': categories, 'products': products})
+
+    @action(detail=False, methods=['get'], url_path='lookup')
+    def lookup(self, request):
+        """按产品型号读取铭牌参数；没有铭牌时返回 null。"""
+        product_id = request.query_params.get('product')
+        try:
+            product_id = int(product_id)
+        except (TypeError, ValueError):
+            return Response({'detail': '缺少产品型号'}, status=400)
+        label = self.get_queryset().filter(
+            product_id=product_id).order_by('-update_time', '-id').first()
+        if label is None:
+            return Response({})
+        return Response(self.get_serializer(label).data)
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
