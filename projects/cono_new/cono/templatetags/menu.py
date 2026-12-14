@@ -40,7 +40,7 @@ def menu_icon(title):
 
 # 售后流转、系统设置只在新版前端提供，老系统没有对应路由；
 # CONO_MENU 两版共用，这里过滤掉，避免老系统渲染出 404 死链接。
-LEGACY_HIDDEN_MENUS = {'售后流转', '系统设置', '电源型号选型'}
+LEGACY_HIDDEN_MENUS = {'售后流转', '系统设置', '电源型号选型', '项目进度'}
 
 
 @register.inclusion_tag("menu.html")

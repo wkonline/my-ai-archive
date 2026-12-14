@@ -79,6 +79,7 @@ PERMISSION_GROUPS = {
         'customer_',
         'product_',
         'productcategory_',
+        'productlabel_',
         'warehouse_',
         'search_',
         'load_products',
@@ -91,7 +92,6 @@ PERMISSION_GROUPS = {
         'electrical_file',
         'mechanical_file',
         'bill_file',
-        'productlabel_',
         'delivery_',
         'task_',
         'service_',
@@ -342,6 +342,7 @@ MENU_PERMISSIONS = {
     '回款登记': ('collection_list',),
     '发票登记': ('invoice_list',),
     '生产计划': ('plan_list',),
+    '项目进度': ('plan_list',),
     '项目资料': ('project_file_list',),
     '派任务单': ('task_list',),
     '产品铭牌': ('productlabel_list',),
@@ -432,9 +433,9 @@ MENU_GROUP_ORDER = [
 # 值为完整菜单标题，按精确匹配分组（不是前缀匹配）。
 MENU_GROUPS = {
     '业务单据': ['合同管理', '回款登记', '发票登记', '应收应付'],
-    '生产交付': ['生产计划', '派任务单', '项目资料', '产品铭牌', '发货信息'],
+    '生产交付': ['生产计划', '项目进度', '派任务单', '项目资料', '发货信息'],
     '售后服务': ['售后服务', '维修服务', '售后返件', '售后流转'],
-    '基础资料': ['客户管理', '产品管理', '产品分类', '电源型号选型', '仓库管理', '部门管理', '公司信息'],
+    '基础资料': ['客户管理', '产品管理', '产品分类', '电源型号选型', '产品铭牌', '仓库管理', '部门管理', '公司信息'],
     '系统设置': ['系统设置', '用户管理', '权限管理', '公告管理', '操作日志', '数据备份', '账号密码'],
 }
 

@@ -288,6 +288,20 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 右键操作：目录节点右键可新建子文件夹/上传到此目录/重命名/删除/刷新；文件图标右键可下载/重命名/删除；
   空白处右键可刷新/上传到当前目录/新建文件夹。复用现有权限码和接口，无新增后端接口。
 
+## 项目进度表
+
+- 页面 `/project-progress`（菜单“项目进度”，归在“生产交付”下），接口 `GET /api/project-progress/`，
+  权限复用 `plan_list`；按生产计划一行，返回当前进度、完成度和各节点布尔值。
+- 状态推导：计划存在即“待排产”；`电气图纸及装箱打印资料`（或旧名 `电气图纸`）与 `装箱资料`
+  （或 `装箱打印资料`）两个目录都有文件后进入“电气图纸已上传”；`机构图纸` 有文件后进入
+  “机构图纸已上传”；有未删除派任务单进入“生产中”；有未删除发货记录进入“已完成”。
+- 文件检测以共享目录为准，目录存在时递归检查实际文件并忽略隐藏/Office 临时文件；目录不可访问时
+  回退 `ProjectDocument` 索引。实现见 `api/core/project_files.py` 的 `folder_has_files` /
+  `any_folder_has_files`。
+- 进度状态不落库，每次按计划、图纸目录、任务单、发货记录实时推导，避免多张单据增删后状态不同步。
+- 前端页面 `frontend/src/views/system/ProjectProgressList.vue`；产品铭牌菜单已从“生产交付”移到
+  “基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、`PERMISSION_GROUPS` 三处要同步。
+
 ## 公告附件
 
 - 附件表 `announcement_attachment`，下载地址用 `token`（uuid4）而非公告 id——公告未保存时

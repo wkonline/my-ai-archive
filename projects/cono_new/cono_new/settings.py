@@ -175,6 +175,7 @@ CONO_MENU = {
         {"title":"回款登记", "url": "/collection/"},
         {"title":"发票登记", "url": "/invoice/"},
         {"title":"生产计划","url":"/plan/" },
+        {"title":"项目进度","url":"/project-progress/" },
         {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
         {"title": "产品铭牌", "url": "/productlabel/"},
@@ -239,6 +240,7 @@ CONO_MENU = {
     ],
     "upkeeper":[
         {"title":"生产计划","url":"/plan/" },
+        {"title":"项目进度","url":"/project-progress/" },
         {"title":"项目资料", "url": "/contract_file/"},
         {"title":"派任务单","url":"/task/" },
         {"title": "产品铭牌", "url": "/productlabel/"},

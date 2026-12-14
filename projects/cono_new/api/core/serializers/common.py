@@ -573,6 +573,113 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+class ProjectProgressSerializer(serializers.ModelSerializer):
+    """项目进度表：生产计划 + 图纸/派单/发货状态。"""
+
+    plan_number = serializers.CharField(read_only=True)
+    customer_name = serializers.SerializerMethodField()
+    productcategory_name = serializers.CharField(
+        source='productcategory.name', read_only=True)
+    product_model = serializers.CharField(source='product.model', read_only=True)
+    unit_display = serializers.CharField(source='get_unit_display', read_only=True)
+    production_man_name = serializers.CharField(
+        source='production_man.username', read_only=True)
+    has_electrical = serializers.SerializerMethodField()
+    has_packing = serializers.SerializerMethodField()
+    has_mechanical = serializers.SerializerMethodField()
+    has_task = serializers.SerializerMethodField()
+    has_delivery = serializers.SerializerMethodField()
+    progress_status = serializers.SerializerMethodField()
+    progress_status_display = serializers.SerializerMethodField()
+    progress_percent = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.Plan
+        fields = (
+            'id', 'plan_number', 'customer_name', 'productcategory_name',
+            'product_model', 'quantity', 'unit_display', 'effective_date',
+            'delivery_date', 'production_man_name', 'has_electrical',
+            'has_packing', 'has_mechanical', 'has_task', 'has_delivery',
+            'progress_status', 'progress_status_display', 'progress_percent',
+        )
+
+    def get_customer_name(self, obj):
+        if obj.contract and obj.contract.customer:
+            return obj.contract.customer.company_name
+        return ''
+
+    def _drawing_flags(self, obj):
+        if not obj.contract_id:
+            return False, False, False
+        cache = self.context.setdefault('_progress_drawing_flags', {})
+        if obj.contract_id not in cache:
+            from api.core.project_files import (
+                ELECTRICAL_FOLDER_NAMES, MECHANICAL_FOLDER,
+                PACKING_FOLDER_NAMES, any_folder_has_files, folder_has_files)
+            cache[obj.contract_id] = (
+                any_folder_has_files(obj.contract, ELECTRICAL_FOLDER_NAMES),
+                any_folder_has_files(obj.contract, PACKING_FOLDER_NAMES),
+                folder_has_files(obj.contract, MECHANICAL_FOLDER),
+            )
+        return cache[obj.contract_id]
+
+    def get_has_electrical(self, obj):
+        return self._drawing_flags(obj)[0]
+
+    def get_has_packing(self, obj):
+        return self._drawing_flags(obj)[1]
+
+    def get_has_mechanical(self, obj):
+        return self._drawing_flags(obj)[2]
+
+    def get_has_task(self, obj):
+        value = getattr(obj, 'task_exists', None)
+        if value is not None:
+            return bool(value)
+        return models.ProductionTask.objects.filter(
+            contract=obj, is_delete=False).exists()
+
+    def get_has_delivery(self, obj):
+        value = getattr(obj, 'delivery_exists', None)
+        if value is not None:
+            return bool(value)
+        return models.ProductDelivery.objects.filter(
+            contract=obj, is_delete=False).exists()
+
+    def _status(self, obj):
+        if self.get_has_delivery(obj):
+            return 'completed'
+        if self.get_has_task(obj):
+            return 'producing'
+        electrical, packing, mechanical = self._drawing_flags(obj)
+        if not (electrical and packing):
+            return 'pending'
+        if not mechanical:
+            return 'electrical'
+        return 'mechanical'
+
+    def get_progress_status(self, obj):
+        return self._status(obj)
+
+    def get_progress_status_display(self, obj):
+        return {
+            'pending': '待排产',
+            'electrical': '电气图纸已上传',
+            'mechanical': '机构图纸已上传',
+            'producing': '生产中',
+            'completed': '已完成',
+        }[self._status(obj)]
+
+    def get_progress_percent(self, obj):
+        return {
+            'pending': 20,
+            'electrical': 40,
+            'mechanical': 60,
+            'producing': 80,
+            'completed': 100,
+        }[self._status(obj)]
+
+
 class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('production_man',)
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)

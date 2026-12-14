@@ -17,9 +17,19 @@ from api.core import models
 
 logger = logging.getLogger(__name__)
 
+ELECTRICAL_FOLDER = '电气图纸及装箱打印资料'
+MECHANICAL_FOLDER = '机构图纸'
+# 兼容旧目录名/人工建的目录；顺序只影响短路判断，不影响结果。
+ELECTRICAL_FOLDER_NAMES = (ELECTRICAL_FOLDER, '电气图纸')
+PACKING_FOLDER_NAMES = (
+    '装箱资料', '装箱打印资料',
+    ELECTRICAL_FOLDER + '/装箱资料',
+    ELECTRICAL_FOLDER + '/装箱打印资料',
+)
+
 SYSTEM_FOLDERS = (
-    '电气图纸及装箱打印资料',
-    '机构图纸',
+    ELECTRICAL_FOLDER,
+    MECHANICAL_FOLDER,
     '生产任务单技术说明',
     '装箱资料',
 )
@@ -113,6 +123,45 @@ def ensure_contract_folder(contract, user=None):
                 'is_delete': False,
             })
     return main
+
+
+def _countable_file(filename):
+    """忽略目录同步工具产生的隐藏文件/临时文件。"""
+    name = (filename or '').strip()
+    if not name or name.startswith('.') or name.startswith('~$'):
+        return False
+    return name.lower() not in ('thumbs.db', 'desktop.ini')
+
+
+def folder_has_files(contract, folder_name):
+    """判断合同目录下指定子目录里是否有文件。
+
+    共享目录是事实来源；目录存在时以实际文件为准。目录不可访问时退回数据库索引，
+    避免容器没有挂载共享目录时把已上传的图纸误判成未上传。
+    """
+    if contract is None:
+        return False
+    base = contract_base(contract)
+    relative = '{}/{}'.format(base, folder_name)
+    if root():
+        try:
+            abs_path = safe_join(relative)
+        except ValueError:
+            abs_path = ''
+        if abs_path and os.path.isdir(abs_path):
+            for _dirpath, _dirnames, filenames in os.walk(abs_path):
+                if any(_countable_file(name) for name in filenames):
+                    return True
+            return False
+    return models.ProjectDocument.objects.filter(
+        contract=contract, is_delete=False, missing=False,
+        relative_path__startswith=relative + '/',
+    ).exists()
+
+
+def any_folder_has_files(contract, folder_names):
+    """多个候选目录中任意一个有文件即返回 True。"""
+    return any(folder_has_files(contract, name) for name in folder_names)
 
 
 def _file_sha256(path):

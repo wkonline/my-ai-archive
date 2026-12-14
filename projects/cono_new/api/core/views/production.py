@@ -5,7 +5,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import (
-    Sum, Count, Q, OuterRef, Subquery, Value, IntegerField, F,
+    Sum, Count, Q, OuterRef, Subquery, Value, IntegerField, F, Exists,
 )
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
@@ -18,6 +18,7 @@ from api.core import models
 from api.core.serializers.common import (
     PlanSerializer, ProductionTaskSerializer,
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
+    ProjectProgressSerializer,
 )
 from api.core.views.base import BaseModelViewSet
 from api.core.project_files import ensure_contract_folder
@@ -457,6 +458,42 @@ class PlanViewSet(BaseModelViewSet):
             'batch': batch.code,
             'contract': contract.contract_number,
         })
+
+
+class ProjectProgressViewSet(BaseModelViewSet):
+    """项目进度表：按生产计划汇总图纸、派单和发货节点。"""
+
+    queryset = models.Plan.objects.select_related(
+        'contract', 'contract__customer', 'reserve_batch',
+        'productcategory', 'product', 'production_man').all()
+    serializer_class = ProjectProgressSerializer
+    permission_codes = 'plan_list'
+    http_method_names = ['get', 'head', 'options']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        task_exists = models.ProductionTask.objects.filter(
+            contract_id=OuterRef('pk'), is_delete=False)
+        delivery_exists = models.ProductDelivery.objects.filter(
+            contract_id=OuterRef('pk'), is_delete=False)
+        qs = qs.annotate(
+            task_exists=Exists(task_exists),
+            delivery_exists=Exists(delivery_exists),
+        )
+
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+        if start_date and end_date:
+            qs = qs.filter(effective_date__range=(start_date, end_date))
+        keyword = (self.request.query_params.get('keyword') or '').strip()
+        if keyword:
+            qs = qs.filter(
+                Q(contract__contract_number__icontains=keyword) |
+                Q(contract__customer__company_name__icontains=keyword) |
+                Q(reserve_batch__code__icontains=keyword) |
+                Q(product__model__icontains=keyword) |
+                Q(productcategory__name__icontains=keyword))
+        return qs.order_by('-id')
 
 
 class ProductionTaskViewSet(BaseModelViewSet):

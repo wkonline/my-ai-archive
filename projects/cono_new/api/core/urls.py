@@ -23,6 +23,7 @@ from api.core.views.flow import (
 from api.core.views.production import (
     PlanViewSet, ProductionTaskViewSet,
     ContractFileViewSet, ProductLabelViewSet, ProductDeliveryViewSet,
+    ProjectProgressViewSet,
 )
 from api.core.views import backup as views
 from api.core.views.system import (
@@ -61,6 +62,7 @@ router.register('flow-archive', ProductArchiveViewSet)
 router.register('flow-out', FlowOutViewSet)
 router.register('flow-return', FlowReturnViewSet)
 router.register('plan', PlanViewSet)
+router.register('project-progress', ProjectProgressViewSet, basename='project-progress')
 router.register('task', ProductionTaskViewSet)
 router.register('contract-file', ContractFileViewSet)
 router.register('product-label', ProductLabelViewSet)
