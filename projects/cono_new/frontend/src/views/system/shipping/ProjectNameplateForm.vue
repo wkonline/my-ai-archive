@@ -107,8 +107,27 @@ const tabLabel = (product) => {
 }
 
 const loadOptions = async () => {
-  const data = await request.get('/project-nameplate/options/', { silent: true })
-  projects.value = data.projects || []
+  try {
+    const data = await request.get('/project-nameplate/options/', { silent: true })
+    projects.value = data.projects || []
+  } catch {
+    projects.value = []
+    ElMessage.error('项目列表加载失败，请刷新重试')
+  }
+}
+
+const loadOrderNumber = async (projectNumber) => {
+  const planId = project.value?.products?.[0]?.plan_id
+  if (!planId) return
+  try {
+    const data = await request.get('/project-nameplate/order-number/', {
+      params: { plan: planId }, silent: true,
+    })
+    if (selectedProject.value !== projectNumber) return
+    Object.values(forms).forEach(form => {
+      if (!form.id) form.order_number = data.order_number || form.order_number
+    })
+  } catch { /* 读取失败时保留选项接口返回的合同顺序号 */ }
 }
 
 const hydrateForm = async (product) => {
@@ -166,6 +185,7 @@ const onProjectChange = async (value, preferredPlanId = null) => {
   loading.value = true
   try {
     await Promise.all(project.value.products.map(hydrateForm))
+    await loadOrderNumber(value)
   } finally {
     loading.value = false
   }

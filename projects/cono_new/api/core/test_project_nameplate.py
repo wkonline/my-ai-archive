@@ -78,14 +78,12 @@ class ProjectNameplateTests(APITestCase):
         other = next(p for p in project['products'] if p['product_model'] == 'PN-800')
         self.assertFalse(other['has_label'])
 
-    def test_options_extracts_order_number_from_electrical_folder(self):
+    def test_order_number_endpoint_extracts_from_electrical_folder(self):
         self._electrical_folder('订单 2026123456')
-        response = self.client.get('/api/project-nameplate/options/')
+        response = self.client.get(
+            '/api/project-nameplate/order-number/', {'plan': self.plan.id})
         self.assertEqual(response.status_code, 200)
-        project = next(
-            p for p in response.json()['projects']
-            if p['project_number'] == 'CN2026P9001')
-        self.assertEqual(project['order_number'], '2026123456')
+        self.assertEqual(response.json()['order_number'], '2026123456')
 
     def test_create_defaults_order_number_from_electrical_folder(self):
         self._electrical_folder('2026123456')

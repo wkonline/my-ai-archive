@@ -1,5 +1,6 @@
 """发货资料：项目铭牌。"""
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -52,17 +53,15 @@ class ProjectNameplateViewSet(BaseModelViewSet):
             is_delete=False).values_list('plan_id', 'id'))
 
         projects = {}
-        order_numbers = {}
         for plan in qs:
             project_number = plan.plan_number
             if not project_number:
                 continue
-            if plan.contract_id not in order_numbers:
-                order_numbers[plan.contract_id] = project_order_number(
-                    plan.contract)
             project = projects.setdefault(project_number, {
                 'project_number': project_number,
-                'order_number': order_numbers[plan.contract_id],
+                'order_number': (
+                    str(plan.contract.order_number)
+                    if plan.contract_id else ''),
                 'customer_name': (
                     plan.contract.customer.company_name
                     if plan.contract_id and plan.contract.customer_id else ''),
@@ -82,3 +81,14 @@ class ProjectNameplateViewSet(BaseModelViewSet):
                 'nameplate_id': nameplate_by_plan.get(plan.id),
             })
         return Response({'projects': list(projects.values())})
+
+    @action(detail=False, methods=['get'], url_path='order-number')
+    def order_number(self, request):
+        """按项目读取订单号，避免下拉接口逐个扫描共享目录。"""
+        plan_id = request.query_params.get('plan')
+        if not plan_id:
+            return Response({'detail': '缺少项目参数'}, status=400)
+        plan = get_object_or_404(
+            models.Plan.objects.select_related('contract'),
+            pk=plan_id, is_delete=False)
+        return Response({'order_number': project_order_number(plan.contract)})
