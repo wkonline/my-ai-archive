@@ -52,8 +52,9 @@ class ProjectProgressTests(APITestCase):
         self.override.disable()
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
-    def _row(self):
-        response = self.client.get('/api/project-progress/')
+    def _row(self, **params):
+        response = self.client.get(
+            '/api/project-progress/', {'all': 1, **params})
         self.assertEqual(response.status_code, 200, response.content)
         results = response.json()['results']
         self.assertEqual(len(results), 1)
@@ -119,7 +120,10 @@ class ProjectProgressTests(APITestCase):
             customer=self.customer, date=datetime.date(self.year, 2, 2),
             contract=self.plan, productcategory='项目进度产品',
             product='PP-TEST-001', quantity=1, delivery_man=self.user)
-        row = self._row()
+        response = self.client.get('/api/project-progress/', {'all': 1})
+        self.assertEqual(response.json()['count'], 0)
+        self.assertEqual(response.json()['summary']['total'], 0)
+        row = self._row(include_delivered=1)
         self.assertEqual(row['progress_status'], 'completed')
         self.assertEqual(row['progress_percent'], 100)
         self.assertTrue(row['has_delivery'])

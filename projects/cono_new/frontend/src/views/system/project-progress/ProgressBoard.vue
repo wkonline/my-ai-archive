@@ -73,7 +73,6 @@ const columns = [
   { key: 'electrical', label: '电气图纸', color: '#409eff' },
   { key: 'mechanical', label: '机构图纸', color: '#36cfc9' },
   { key: 'producing', label: '生产中', color: '#e6a23c' },
-  { key: 'completed', label: '已完成', color: '#67c23a' },
 ]
 
 const grouped = computed(() => {
@@ -112,7 +111,7 @@ const deliveryHint = (row) => {
 <style scoped>
 .board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(230px, 1fr));
+  grid-template-columns: repeat(4, minmax(230px, 1fr));
   gap: 12px;
   align-items: start;
   overflow-x: auto;
@@ -251,6 +250,6 @@ const deliveryHint = (row) => {
   white-space: normal;
 }
 @media (max-width: 1200px) {
-  .board { grid-template-columns: repeat(5, 220px); }
+  .board { grid-template-columns: repeat(4, 220px); }
 }
 </style>

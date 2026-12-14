@@ -492,6 +492,9 @@ class ProjectProgressViewSet(BaseModelViewSet):
             task_date=Subquery(task_date),
             delivery_date_actual=Subquery(delivery_date),
         )
+        # 项目进度只跟未发货项目；include_delivered 仅用于排查/导出历史数据。
+        if not _truthy(self.request.query_params.get('include_delivered')):
+            qs = qs.filter(delivery_exists=False)
 
         start_date = self.request.query_params.get('start_date')
         end_date = self.request.query_params.get('end_date')

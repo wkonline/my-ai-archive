@@ -300,6 +300,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 状态推导：计划存在即“待排产”；`电气图纸及装箱打印资料`（或旧名 `电气图纸`）有文件后进入
   “电气图纸已上传”；`机构图纸` 有文件后进入“机构图纸已上传”；有未删除派任务单进入“生产中”；
   有未删除发货记录进入“已完成”。
+- 项目进度默认只加载**未发货**计划：`get_queryset()` 在 `delivery_exists` 注解后过滤
+  `delivery_exists=False`，已发货项目不再出现在看板、时间轴和列表。排查历史数据可传
+  `include_delivered=1`；前端不传，页面也不再提供“已完成”筛选卡片。
 - 接口支持 `all=1`（看板/时间轴一次取全量）、`status`、`overdue=1`、`missing=1`、日期和关键词筛选；
   `summary` 返回各状态数量、逾期数、缺图纸数。`milestones` 含计划创建、BOM 确认、
   电气/机械图纸确认、派任务单/采购确认、发货时间，图纸时间取目录内最新文件 mtime。

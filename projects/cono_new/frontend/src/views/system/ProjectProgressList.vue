@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>项目进度</h2>
-        <p class="page-sub">按项目跟踪筹备、生产、包装和发货节点 · 仅显示本年度生产计划</p>
+        <p class="page-sub">按项目跟踪筹备、生产、包装和发货节点 · 仅显示本年度未发货生产计划</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchData">
@@ -153,7 +153,6 @@ const statusOptions = [
   { value: 'electrical', label: '电气图纸已上传' },
   { value: 'mechanical', label: '机构图纸已上传' },
   { value: 'producing', label: '生产中' },
-  { value: 'completed', label: '已完成' },
 ]
 
 const statCards = computed(() => {
@@ -165,7 +164,6 @@ const statCards = computed(() => {
     { key: 'electrical', label: '电气图纸', value: byStatus.electrical || 0, color: '#409eff', status: 'electrical' },
     { key: 'mechanical', label: '机构图纸', value: byStatus.mechanical || 0, color: '#36cfc9', status: 'mechanical' },
     { key: 'producing', label: '生产中', value: byStatus.producing || 0, color: '#e6a23c', status: 'producing' },
-    { key: 'completed', label: '已完成', value: byStatus.completed || 0, color: '#67c23a', status: 'completed' },
     { key: 'overdue', label: '逾期', value: summary.value.overdue || 0, color: '#f56c6c', overdue: true },
     { key: 'missing', label: '缺图纸', value: summary.value.missing_drawings || 0, color: '#ff9f43', missing: true },
   ]
