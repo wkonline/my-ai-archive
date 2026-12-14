@@ -311,7 +311,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `no such table: reserve_batch`，页面表现为“没有数据”；部署或切换旧 SQLite 副本后先执行
   `python manage.py migrate`，再访问 `/api/project-progress/?all=1` 确认返回 `count/summary`。
 - 前端页面 `frontend/src/views/system/ProjectProgressList.vue`，默认看板，可切节点进度条/列表；
-  客户名称统一走 `project-progress/customer.js`，名称为空时显示“客户 #ID”。
+  时间轴固定 8 个节点：生产计划制定、生产BOM确认、电气图纸上传、机构图纸上传、采购确认、
+  生产进行中、包装入库、客户发货。BOM确认、采购确认、包装入库不单独维护，分别随电气图纸上传、
+  派任务单、客户发货自动确认。客户名称统一走 `project-progress/customer.js`，名称为空时显示“客户 #ID”。
   组件在 `frontend/src/views/system/project-progress/`。点击卡片或进度条节点打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。
 - 产品铭牌菜单已从“生产交付”移到“基础资料”，对应 `frontend/src/config/menu.js`、`MENU_GROUPS`、

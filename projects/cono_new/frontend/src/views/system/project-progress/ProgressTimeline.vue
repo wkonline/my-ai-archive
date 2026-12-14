@@ -24,30 +24,33 @@
           </div>
         </header>
 
-        <div class="stepper">
-          <div class="stepper-line">
-            <span class="stepper-fill" :style="{ width: fillWidth(row) }" />
-          </div>
-          <div
-            v-for="(step, index) in steps(row)"
-            :key="step.key"
-            class="step"
-            :class="{
-              done: index < activeIndex(row),
-              current: index === activeIndex(row),
-              future: index > activeIndex(row),
-            }"
-          >
-            <span class="step-label">{{ step.label }}</span>
-            <span
-              class="step-dot"
-              role="button"
-              tabindex="0"
-              :title="`${step.label}${step.date ? '：' + step.date : '：待完成'}，点击查看详情`"
-              @click.stop="$emit('select', row)"
-              @keyup.enter.stop="$emit('select', row)"
-            />
-            <span class="step-date">{{ step.date || '待完成' }}</span>
+        <div class="stepper-wrap">
+          <div class="stepper">
+            <div class="stepper-line">
+              <span class="stepper-fill" :style="{ width: fillWidth(row) }" />
+            </div>
+            <div
+              v-for="(step, index) in steps(row)"
+              :key="step.key"
+              class="step"
+              :class="{
+                done: step.done,
+                current: !step.done && index === activeIndex(row),
+                future: !step.done && index !== activeIndex(row),
+                auto: step.auto,
+              }"
+            >
+              <span class="step-label">{{ step.label }}</span>
+              <span
+                class="step-dot"
+                role="button"
+                tabindex="0"
+                :title="`${step.label}${step.auto ? '（自动确认）' : ''}${step.date ? '：' + step.date : '：待完成'}，点击查看详情`"
+                @click.stop="$emit('select', row)"
+                @keyup.enter.stop="$emit('select', row)"
+              />
+              <span class="step-date">{{ step.auto ? (step.done ? '自动' : '待自动') : (step.date || '待完成') }}</span>
+            </div>
           </div>
         </div>
 
@@ -78,14 +81,6 @@ const props = defineProps({
 })
 defineEmits(['select'])
 
-const STATUS_ORDER = {
-  pending: 0,
-  electrical: 1,
-  mechanical: 2,
-  producing: 3,
-  completed: 4,
-}
-
 const STATUS_COLORS = {
   pending: '#909399',
   electrical: '#409eff',
@@ -96,17 +91,30 @@ const STATUS_COLORS = {
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
 
-const activeIndex = (row) => STATUS_ORDER[row.progress_status] ?? 0
+const steps = (row) => {
+  const electricalAt = formatDate(row.milestones?.electrical_uploaded)
+  const mechanicalAt = formatDate(row.milestones?.mechanical_uploaded)
+  const taskAt = formatDate(row.milestones?.task_created)
+  const deliveryAt = formatDate(row.milestones?.delivery_created)
+  return [
+    { key: 'plan', label: '生产计划制定', date: formatDate(row.effective_date), done: true },
+    { key: 'bom', label: '生产BOM确认', date: electricalAt, done: !!row.has_electrical, auto: true },
+    { key: 'electrical', label: '电气图纸上传', date: electricalAt, done: !!row.has_electrical },
+    { key: 'mechanical', label: '机构图纸上传', date: mechanicalAt, done: !!row.has_mechanical },
+    { key: 'purchase', label: '采购确认', date: taskAt, done: !!row.has_task, auto: true },
+    { key: 'producing', label: '生产进行中', date: taskAt, done: !!row.has_task },
+    { key: 'packaged', label: '包装入库', date: deliveryAt, done: !!row.has_delivery, auto: true },
+    { key: 'shipped', label: '客户发货', date: deliveryAt, done: !!row.has_delivery },
+  ]
+}
+
+const activeIndex = (row) => {
+  const items = steps(row)
+  const index = items.findIndex(step => !step.done)
+  return index === -1 ? items.length - 1 : index
+}
 
 const accent = (row) => STATUS_COLORS[row.progress_status] || '#409eff'
-
-const steps = (row) => [
-  { key: 'plan', label: '计划', date: formatDate(row.effective_date) },
-  { key: 'electrical', label: '电气', date: formatDate(row.milestones?.electrical_uploaded) },
-  { key: 'mechanical', label: '机构', date: formatDate(row.milestones?.mechanical_uploaded) },
-  { key: 'producing', label: '生产', date: formatDate(row.milestones?.task_created) },
-  { key: 'completed', label: '发货', date: formatDate(row.milestones?.delivery_created) },
-]
 
 const fillWidth = (row) => {
   const index = activeIndex(row)
@@ -174,18 +182,22 @@ const fillWidth = (row) => {
   text-align: right;
 }
 .meta-sep { color: #dcdfe6; }
+.stepper-wrap {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
 .stepper {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  min-width: 460px;
+  grid-template-columns: repeat(8, minmax(92px, 1fr));
+  min-width: 760px;
   padding: 0 4px;
 }
 .stepper-line {
   position: absolute;
-  top: 33px;
-  right: 10%;
-  left: 10%;
+  top: 36px;
+  right: 6.25%;
+  left: 6.25%;
   height: 4px;
   overflow: hidden;
   background: #ebeef5;
@@ -209,7 +221,7 @@ const fillWidth = (row) => {
 .step-label {
   height: 18px;
   color: #c0c4cc;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 18px;
   white-space: nowrap;
 }
@@ -293,6 +305,6 @@ const fillWidth = (row) => {
     text-align: left;
   }
   .timeline-list { overflow-x: auto; }
-  .progress-card { min-width: 540px; }
+  .progress-card { min-width: 820px; }
 }
 </style>

@@ -77,6 +77,9 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['customer_id'], self.customer.id)
         self.assertEqual(row['customer_name'], '项目进度客户')
         self.assertIsNone(row['milestones']['electrical_uploaded'])
+        self.assertIsNone(row['milestones']['bom_confirmed'])
+        self.assertIsNone(row['milestones']['purchase_confirmed'])
+        self.assertIsNone(row['milestones']['packaged'])
 
         self._write(ELECTRICAL_FOLDER + '/子目录')
         row = self._row()
@@ -84,6 +87,9 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_percent'], 40)
         self.assertTrue(row['has_electrical'])
         self.assertIsNotNone(row['milestones']['electrical_uploaded'])
+        self.assertEqual(
+            row['milestones']['bom_confirmed'],
+            row['milestones']['electrical_uploaded'])
         self.assertEqual(row['missing_items'], ['机构图纸'])
 
         self._write(MECHANICAL_FOLDER)
@@ -103,6 +109,9 @@ class ProjectProgressTests(APITestCase):
         self.assertTrue(row['has_task'])
         self.assertEqual(
             row['milestones']['task_created'], f'{self.year}-01-02')
+        self.assertEqual(
+            row['milestones']['purchase_confirmed'],
+            row['milestones']['task_created'])
         self.assertEqual(row['missing_items'], ['发货信息'])
 
         models.ProductDelivery.objects.create(
@@ -115,6 +124,9 @@ class ProjectProgressTests(APITestCase):
         self.assertTrue(row['has_delivery'])
         self.assertEqual(
             row['milestones']['delivery_created'], f'{self.year}-02-02')
+        self.assertEqual(
+            row['milestones']['packaged'],
+            row['milestones']['delivery_created'])
         self.assertEqual(row['missing_items'], [])
         self.assertFalse(row['is_overdue'])
 

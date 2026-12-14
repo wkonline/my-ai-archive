@@ -704,9 +704,12 @@ class ProjectProgressSerializer(serializers.ModelSerializer):
 
         return {
             'plan_created': iso(obj.create_time),
+            'bom_confirmed': iso(electrical_at),
             'electrical_uploaded': iso(electrical_at),
             'mechanical_uploaded': iso(mechanical_at),
+            'purchase_confirmed': iso(getattr(obj, 'task_date', None)),
             'task_created': iso(getattr(obj, 'task_date', None)),
+            'packaged': iso(getattr(obj, 'delivery_date_actual', None)),
             'delivery_created': iso(getattr(obj, 'delivery_date_actual', None)),
         }
 
