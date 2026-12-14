@@ -15,8 +15,9 @@ class PowerModelAPITests(APITestCase):
             id_number='110101199001019999', phone='13800009999',
             address='测试地址', department=department, create_date='2026-01-01')
         industry = models.PowerIndustry.objects.get(code='L')
-        models.PowerIndustryAttachment.objects.create(
-            industry=industry, code='01', name='标准、单工位、触摸屏', sort=1)
+        models.PowerIndustryAttachment.objects.update_or_create(
+            industry=industry, code='01',
+            defaults={'name': '标准、单工位、触摸屏', 'sort': 1})
         create_version(change_note='测试附件')
 
     def setUp(self):
@@ -36,6 +37,41 @@ class PowerModelAPITests(APITestCase):
         }
         data.update(overrides)
         return data
+
+    def test_excel_industries_and_attachments_are_seeded(self):
+        self.assertEqual(models.PowerIndustry.objects.count(), 10)
+        self.assertEqual(models.PowerIndustryAttachment.objects.count(), 49)
+        self.assertEqual(
+            models.PowerIndustryAttachment.objects.filter(industry__code='H').count(), 19)
+        self.assertEqual(
+            models.PowerIndustryAttachment.objects.filter(industry__code='L').count(), 12)
+
+    def test_attachment_config_crud(self):
+        industry = models.PowerIndustry.objects.get(code='H')
+        create = self.client.post(
+            '/api/power-model/config/attachments/',
+            {'industry': industry.id, 'code': '20', 'name': '测试附件', 'sort': 20, 'is_active': True},
+            format='json')
+        self.assertEqual(create.status_code, 201)
+        attachment_id = create.data['id']
+
+        listed = self.client.get(
+            '/api/power-model/config/attachments/',
+            {'industry': 'H', 'active': 1, 'page_size': 500})
+        self.assertEqual(listed.status_code, 200)
+        self.assertIn('20', [row['code'] for row in listed.data['results']])
+
+        update = self.client.put(
+            '/api/power-model/config/attachments/{}/'.format(attachment_id),
+            {'industry': industry.id, 'code': '20', 'name': '测试附件-修改', 'sort': 20, 'is_active': True},
+            format='json')
+        self.assertEqual(update.status_code, 200)
+        self.assertEqual(update.data['name'], '测试附件-修改')
+
+        delete = self.client.delete(
+            '/api/power-model/config/attachments/{}/'.format(attachment_id))
+        self.assertEqual(delete.status_code, 204)
+        self.assertFalse(models.PowerIndustryAttachment.objects.get(pk=attachment_id).is_active)
 
     def test_bootstrap_returns_configuration(self):
         response = self.client.get('/api/power-model/bootstrap/')
