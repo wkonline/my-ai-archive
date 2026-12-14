@@ -3,7 +3,7 @@ import {
   Document, Money, List, Calendar, TrendCharts, Upload, Postcard, Van,
   Tools, Setting, RefreshLeft, Switch, Files, Goods, OfficeBuilding, Box,
   User, InfoFilled, Key, Tickets, Memo, Reading, Coin, Clock, Bell, Lock,
-  UserFilled,
+  UserFilled, Monitor,
 } from '@element-plus/icons-vue'
 
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
@@ -17,6 +17,7 @@ export const MENU_PERM = {
   '/customer': ['customer_list'],
   '/product-category': ['productcategory_list'],
   '/product': ['product_list'],
+  '/power-model': ['power_model_list', 'power_model_generate', 'power_config_view'],
   '/servicedetail': ['servicedetail_list'],
   '/return-product': ['return_product_list'],
   '/flow/archive': ['flow_archive_list', 'flow_out_list', 'flow_return_list'],
@@ -84,6 +85,7 @@ export const SIDEBAR_ITEMS = [
     children: [
       { path: '/customer', title: '客户管理', icon: User },
       { path: '/product', title: '产品管理', icon: Goods },
+      { path: '/power-model', title: '电源型号选型', icon: Monitor },
       { path: '/product-category', title: '产品分类', icon: Files },
       { path: '/warehouse', title: '仓库管理', icon: Box },
       { path: '/department', title: '部门管理', icon: OfficeBuilding },

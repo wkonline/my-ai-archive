@@ -185,6 +185,7 @@ CONO_MENU = {
         {"title":"客户管理","url":"/customer/" },
         {"title":"产品分类","url":"/productcategory/" },
         {"title":"产品管理","url":"/product/" },
+        {"title":"电源型号选型","url":"/power-model/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
         {"title":"售后返件","url":"/return_product/" },
@@ -209,6 +210,7 @@ CONO_MENU = {
         {"title":"客户管理","url":"/customer/" },
         {"title":"产品分类","url":"/productcategory/" },
         {"title":"产品管理","url":"/product/" },
+        {"title":"电源型号选型","url":"/power-model/" },
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
@@ -226,6 +228,7 @@ CONO_MENU = {
         {"title":"客户管理","url":"/customer/" },
         {"title":"产品分类","url":"/productcategory/" },
         {"title":"产品管理","url":"/product/" },
+        {"title":"电源型号选型","url":"/power-model/" },
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
@@ -245,6 +248,7 @@ CONO_MENU = {
         {"title":"客户管理","url":"/customer/" },
         {"title":"产品分类","url":"/productcategory/" },
         {"title":"产品管理","url":"/product/" },
+        {"title":"电源型号选型","url":"/power-model/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
         {"title":"售后返件","url":"/return_product/" },
@@ -260,6 +264,7 @@ CONO_MENU = {
         {"title":"客户管理","url":"/customer/" },
         {"title":"产品分类","url":"/productcategory/" },
         {"title":"产品管理","url":"/product/" },
+        {"title":"电源型号选型","url":"/power-model/" },
         {"title":"部门管理","url":"/department/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
@@ -275,6 +280,9 @@ CONO_PERMISSION = {
         'department_list', 'department_add', 'department_edit', 'department_delete',
         #产品型号
         'product_list', 'product_add', 'product_edit', 'product_delete',
+        #电源型号选型
+        'power_model_list', 'power_model_generate', 'power_model_save', 'power_model_export',
+        'power_config_view', 'power_config_edit', 'power_config_audit',
         #产品名称
         'productcategory_list', 'productcategory_add', 'productcategory_edit', 'productcategory_delete','productcategory_multi',
         #仓库管理
@@ -337,6 +345,7 @@ CONO_PERMISSION = {
     'saler': {
         'department_list', 'department_add', 'department_edit', 'department_delete',
         'product_list', 'product_add', 'product_edit', 'product_delete',
+        'power_model_list', 'power_model_generate', 'power_model_save', 'power_model_export',
         'productcategory_list', 'productcategory_add', 'productcategory_edit', 'productcategory_delete',
         'warehouse_list', 'warehouse_add', 'warehouse_edit', 'warehouse_delete',
         'service_list', 'service_add', 'service_edit', 'service_delete', 'service_detail',
@@ -349,6 +358,7 @@ CONO_PERMISSION = {
     'servicer': {
         'department_list', 'department_add', 'department_edit', 'department_delete',
         'product_list', 'product_add', 'product_edit', 'product_delete',
+        'power_model_list', 'power_model_generate', 'power_model_save', 'power_model_export',
         'productcategory_list', 'productcategory_add', 'productcategory_edit', 'productcategory_delete',
         'warehouse_list', 'warehouse_add', 'warehouse_edit', 'warehouse_delete',
         'service_list', 'service_add', 'service_edit', 'service_delete', 'service_detail',
@@ -363,6 +373,7 @@ CONO_PERMISSION = {
         'department_list',
         #产品型号
         'product_list',
+        'power_model_list',
         #产品名称
         'productcategory_list',
         #仓库管理

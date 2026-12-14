@@ -82,6 +82,7 @@ PERMISSION_GROUPS = {
         'warehouse_',
         'search_',
         'load_products',
+        'power_',
     ],
     '生产与售后': [
         'plan_',
@@ -319,6 +320,13 @@ PERMISSION_LABELS = {
     'announcement_add': '公告管理 - 发布公告',
     'announcement_edit': '公告管理 - 编辑公告',
     'announcement_delete': '公告管理 - 删除公告',
+    'power_model_list': '电源型号选型 - 查看栏目和历史',
+    'power_model_generate': '电源型号选型 - 使用生成向导',
+    'power_model_save': '电源型号选型 - 保存型号记录',
+    'power_model_export': '电源型号选型 - 导出历史',
+    'power_config_view': '电源型号配置 - 查看配置',
+    'power_config_edit': '电源型号配置 - 编辑配置',
+    'power_config_audit': '电源型号配置 - 查看审计日志',
 }
 
 
@@ -344,6 +352,7 @@ MENU_PERMISSIONS = {
     '客户管理': ('customer_list',),
     '产品分类': ('productcategory_list',),
     '产品管理': ('product_list',),
+    '电源型号选型': ('power_model_list', 'power_model_generate', 'power_config_view'),
     '售后服务': ('service_list',),
     '维修服务': ('servicedetail_list',),
     '售后返件': ('return_product_list',),
@@ -425,7 +434,7 @@ MENU_GROUPS = {
     '业务单据': ['合同管理', '回款登记', '发票登记', '应收应付'],
     '生产交付': ['生产计划', '派任务单', '项目资料', '产品铭牌', '发货信息'],
     '售后服务': ['售后服务', '维修服务', '售后返件', '售后流转'],
-    '基础资料': ['客户管理', '产品管理', '产品分类', '仓库管理', '部门管理', '公司信息'],
+    '基础资料': ['客户管理', '产品管理', '产品分类', '电源型号选型', '仓库管理', '部门管理', '公司信息'],
     '系统设置': ['系统设置', '用户管理', '权限管理', '公告管理', '操作日志', '数据备份', '账号密码'],
 }
 

@@ -1129,3 +1129,293 @@ class SystemSetting(models.Model):
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+# ===== 电源型号选型 =====#
+class PowerType(models.Model):
+    """电源类型，如 IGBT 电源。"""
+    name = models.CharField(verbose_name='名称', max_length=64)
+    code = models.CharField(verbose_name='编码', max_length=16, unique=True)
+    description = models.CharField(verbose_name='描述', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_types'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.code)
+
+
+class PowerMultiRule(models.Model):
+    """一拖多数量格式规则。数量为 1 时可省略整段。"""
+    name = models.CharField(verbose_name='名称', max_length=64)
+    code_format = models.CharField(verbose_name='编码格式', max_length=32, default='{count}-')
+    min_count = models.PositiveSmallIntegerField(verbose_name='最小数量', default=2)
+    max_count = models.PositiveSmallIntegerField(verbose_name='最大数量', default=99)
+    digit_length = models.PositiveSmallIntegerField(
+        verbose_name='固定位数', default=0, help_text='0 表示不补零')
+    padding_char = models.CharField(verbose_name='补位字符', max_length=1, blank=True, default='')
+    omit_when_one = models.BooleanField(verbose_name='一拖一时省略', default=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_multi_rules'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return self.name
+
+
+class PowerRating(models.Model):
+    """额定功率字典。"""
+    name = models.CharField(verbose_name='功率名称', max_length=64)
+    code = models.CharField(verbose_name='编码', max_length=32, unique=True)
+    unit = models.CharField(verbose_name='单位', max_length=16, default='kW')
+    allow_custom = models.BooleanField(verbose_name='是否允许自定义', default=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_ratings'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} {}'.format(self.name, self.unit)
+
+
+class PowerTopology(models.Model):
+    """拓扑结构，如并联、串联、直流。"""
+    name = models.CharField(verbose_name='名称', max_length=64)
+    code = models.CharField(verbose_name='编码', max_length=16, unique=True)
+    description = models.CharField(verbose_name='描述', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_topologies'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.code)
+
+
+class PowerControlMode(models.Model):
+    """控制方式，A=模拟控制，D=数字控制。"""
+    name = models.CharField(verbose_name='名称', max_length=64)
+    code = models.CharField(verbose_name='编码', max_length=16, unique=True)
+    description = models.CharField(verbose_name='描述', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_control_modes'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.code)
+
+
+class PowerOutputParameter(models.Model):
+    """最高频率/最大电流参数说明；50 只是示例值，不落库。"""
+    PARAMETER_TYPE_CHOICES = (
+        ('frequency', '频率'),
+        ('current', '电流'),
+    )
+    parameter_type = models.CharField(
+        verbose_name='参数类型', max_length=16, choices=PARAMETER_TYPE_CHOICES)
+    name = models.CharField(verbose_name='参数名称', max_length=64)
+    unit = models.CharField(verbose_name='单位', max_length=16)
+    allow_custom = models.BooleanField(verbose_name='是否允许自定义', default=True)
+    description = models.CharField(verbose_name='说明', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_output_parameters'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.unit)
+
+
+class PowerRegulationMode(models.Model):
+    """调功方式，C=斩波，P=相控，I=逆变。"""
+    name = models.CharField(verbose_name='名称', max_length=64)
+    code = models.CharField(verbose_name='编码', max_length=16, unique=True)
+    description = models.CharField(verbose_name='描述', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_regulation_modes'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.code)
+
+
+class PowerIndustry(models.Model):
+    """应用行业。"""
+    name = models.CharField(verbose_name='行业名称', max_length=64)
+    code = models.CharField(verbose_name='行业编码', max_length=16, unique=True)
+    description = models.CharField(verbose_name='说明', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_industries'
+        ordering = ['sort', 'id']
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.code)
+
+
+class PowerIndustryAttachment(models.Model):
+    """行业附件编码。"""
+    industry = models.ForeignKey(
+        verbose_name='所属行业', to='PowerIndustry', on_delete=models.PROTECT,
+        related_name='attachments')
+    code = models.CharField(verbose_name='附件编码', max_length=2)
+    name = models.CharField(verbose_name='附件名称', max_length=128)
+    description = models.CharField(verbose_name='说明', max_length=255, blank=True, null=True)
+    sort = models.IntegerField(verbose_name='排序', default=0)
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_industry_attachments'
+        unique_together = (('industry', 'code'),)
+        ordering = ['industry__sort', 'sort', 'id']
+
+    def __str__(self):
+        return '{} {}'.format(self.code, self.name)
+
+
+class PowerModelRule(models.Model):
+    """型号组成字段规则，当前配置立即生效。"""
+    DATA_SOURCE_CHOICES = (
+        ('constant', '固定值'),
+        ('power_type', '电源类型'),
+        ('multi_rule', '一拖多数量'),
+        ('rating', '额定功率'),
+        ('topology', '拓扑结构'),
+        ('control_mode', '控制方式'),
+        ('output_parameter', '输出参数'),
+        ('regulation_mode', '调功方式'),
+        ('industry', '应用行业'),
+        ('industry_attachment', '行业附件'),
+        ('manual', '手工输入'),
+    )
+    field_key = models.CharField(verbose_name='字段标识', max_length=32, unique=True)
+    field_name = models.CharField(verbose_name='字段名称', max_length=64)
+    sequence = models.PositiveSmallIntegerField(verbose_name='拼接顺序', blank=True, null=True)
+    is_encoded = models.BooleanField(verbose_name='是否进入型号', default=True)
+    data_source = models.CharField(
+        verbose_name='数据来源', max_length=32, choices=DATA_SOURCE_CHOICES)
+    is_required = models.BooleanField(verbose_name='是否必填', default=True)
+    format_rule = models.JSONField(verbose_name='格式规则', default=dict, blank=True)
+    condition = models.JSONField(verbose_name='适用条件', default=dict, blank=True)
+    placeholder = models.CharField(verbose_name='输入提示', max_length=128, blank=True, default='')
+    help_text = models.CharField(verbose_name='帮助说明', max_length=255, blank=True, default='')
+    is_active = models.BooleanField(verbose_name='是否启用', default=True)
+    create_time = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name='更新时间', auto_now=True)
+
+    class Meta:
+        db_table = 'power_model_rules'
+        ordering = ['sequence', 'id']
+
+    def __str__(self):
+        return '{} {}'.format(self.sequence or '', self.field_name)
+
+
+class PowerModelRuleVersion(models.Model):
+    """配置变更后自动生成的规则快照。"""
+    version_no = models.CharField(verbose_name='版本号', max_length=32, unique=True)
+    is_current = models.BooleanField(verbose_name='是否当前版本', default=False)
+    rule_snapshot = models.JSONField(verbose_name='规则快照', default=dict, blank=True)
+    change_note = models.CharField(verbose_name='变更说明', max_length=255, blank=True, default='')
+    created_by = models.ForeignKey(
+        verbose_name='创建人', to='User', on_delete=models.PROTECT,
+        blank=True, null=True, related_name='power_model_versions')
+    created_at = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+
+    class Meta:
+        db_table = 'power_model_rule_versions'
+        ordering = ['-id']
+
+    def __str__(self):
+        return self.version_no
+
+
+class PowerModelRecord(models.Model):
+    """生成的电源型号记录；同一型号只允许一条。"""
+    model_code = models.CharField(verbose_name='完整型号', max_length=64, unique=True)
+    industry_code = models.CharField(
+        verbose_name='应用行业编码', max_length=16, blank=True, default='', db_index=True)
+    parameter_snapshot = models.JSONField(verbose_name='参数快照', default=dict, blank=True)
+    rule_version = models.ForeignKey(
+        verbose_name='规则版本', to='PowerModelRuleVersion', on_delete=models.PROTECT,
+        related_name='records')
+    created_by = models.ForeignKey(
+        verbose_name='创建人', to='User', on_delete=models.PROTECT,
+        blank=True, null=True, related_name='power_model_records')
+    created_at = models.DateTimeField(verbose_name='创建时间', auto_now_add=True)
+    remark = models.CharField(verbose_name='备注', max_length=255, blank=True, default='')
+    source = models.CharField(verbose_name='来源', max_length=16, default='wizard')
+
+    class Meta:
+        db_table = 'power_model_records'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return self.model_code
+
+
+class PowerModelAuditLog(models.Model):
+    """电源型号配置变更审计。"""
+    OPERATION_CHOICES = (
+        ('create', '新增'),
+        ('update', '修改'),
+        ('disable', '停用'),
+        ('enable', '启用'),
+        ('import', '导入'),
+    )
+    operator = models.ForeignKey(
+        verbose_name='操作人', to='User', on_delete=models.PROTECT,
+        blank=True, null=True, related_name='power_model_audit_logs')
+    operation_type = models.CharField(verbose_name='操作类型', max_length=16, choices=OPERATION_CHOICES)
+    target_type = models.CharField(verbose_name='对象类型', max_length=32)
+    target_id = models.CharField(verbose_name='对象 ID', max_length=64, blank=True, default='')
+    before_data = models.JSONField(verbose_name='修改前', default=dict, blank=True)
+    after_data = models.JSONField(verbose_name='修改后', default=dict, blank=True)
+    remark = models.CharField(verbose_name='说明', max_length=255, blank=True, default='')
+    ip = models.CharField(verbose_name='操作 IP', max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(verbose_name='操作时间', auto_now_add=True)
+
+    class Meta:
+        db_table = 'power_model_audit_logs'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return '{} {}'.format(self.operation_type, self.target_type)

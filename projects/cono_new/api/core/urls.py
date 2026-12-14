@@ -33,6 +33,15 @@ from api.core.views.announcement import AnnouncementViewSet
 from api.core.views.project_files import (
     ProjectFolderViewSet, ProjectDocumentViewSet,
 )
+from api.core.views.power_model import (
+    PowerTypeViewSet, PowerMultiRuleViewSet, PowerRatingViewSet,
+    PowerTopologyViewSet, PowerControlModeViewSet,
+    PowerOutputParameterViewSet, PowerRegulationModeViewSet,
+    PowerIndustryViewSet, PowerIndustryAttachmentViewSet,
+    PowerModelRuleViewSet, PowerModelRuleVersionViewSet,
+    PowerModelRecordViewSet, PowerModelAuditLogViewSet,
+    PowerModelBootstrapView, PowerModelPreviewView,
+)
 
 router = DefaultRouter()
 router.register('department', DepartmentViewSet)
@@ -64,6 +73,19 @@ router.register('account-vault', AccountVaultViewSet)
 router.register('announcement', AnnouncementViewSet)
 router.register('project-folder', ProjectFolderViewSet)
 router.register('project-document', ProjectDocumentViewSet)
+router.register('power-model/config/power-types', PowerTypeViewSet)
+router.register('power-model/config/multi-rules', PowerMultiRuleViewSet)
+router.register('power-model/config/ratings', PowerRatingViewSet)
+router.register('power-model/config/topologies', PowerTopologyViewSet)
+router.register('power-model/config/control-modes', PowerControlModeViewSet)
+router.register('power-model/config/output-parameters', PowerOutputParameterViewSet)
+router.register('power-model/config/regulation-modes', PowerRegulationModeViewSet)
+router.register('power-model/config/industries', PowerIndustryViewSet)
+router.register('power-model/config/attachments', PowerIndustryAttachmentViewSet)
+router.register('power-model/config/rules', PowerModelRuleViewSet)
+router.register('power-model/config/versions', PowerModelRuleVersionViewSet)
+router.register('power-model/config/audit', PowerModelAuditLogViewSet)
+router.register('power-model/records', PowerModelRecordViewSet)
 
 urlpatterns = [
     path('auth/login/', LoginView.as_view(), name='api_login'),
@@ -72,6 +94,8 @@ urlpatterns = [
     path('auth/change-password/', ChangePasswordView.as_view(), name='api_change_password'),
     path('site-title/', SiteTitleView.as_view(), name='api_site_title'),
     path('home/', HomeView.as_view(), name='api_home'),
+    path('power-model/bootstrap/', PowerModelBootstrapView.as_view(), name='power_model_bootstrap'),
+    path('power-model/preview/', PowerModelPreviewView.as_view(), name='power_model_preview'),
     path('media/<path:path>', serve_media, name='serve_media'),
     path('backup/list/', views.backup_list, name='backup_list'),
     path('backup/create/', views.backup_create, name='backup_create'),
