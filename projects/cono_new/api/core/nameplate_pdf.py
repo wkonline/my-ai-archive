@@ -21,13 +21,11 @@ from api.core.project_files import (
     safe_component,
     safe_join,
 )
+from api.core.template_files import template_path
 
 logger = logging.getLogger(__name__)
 
-TEMPLATE_PATH = (
-    Path(__file__).resolve().parent
-    / 'resources' / 'nameplate' / 'nameplate_template.xlsx'
-)
+TEMPLATE_PATH = template_path('nameplate', 'nameplate_template.xlsx')
 LABEL_FIELDS = (
     ('power', 'D11'),
     ('frequency', 'D12'),

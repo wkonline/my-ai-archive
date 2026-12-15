@@ -10,9 +10,10 @@ from rest_framework.test import APITestCase
 
 from cono import models
 from api.core.models import ProjectDocument, ProjectNameplate
-from api.core.nameplate_pdf import _fill_workbook
+from api.core.nameplate_pdf import TEMPLATE_PATH, _fill_workbook
 from api.core.project_files import (
     ELECTRICAL_FOLDER, PACKING_FOLDER, contract_folder)
+from api.core.template_files import template_path
 
 
 class ProjectNameplateTests(APITestCase):
@@ -147,6 +148,11 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['count'], 1)
         self.assertEqual(response.json()['results'][0]['plan'], self.plan.id)
+
+    def test_nameplate_template_uses_shared_template_directory(self):
+        self.assertEqual(
+            TEMPLATE_PATH, template_path('nameplate', 'nameplate_template.xlsx'))
+        self.assertTrue(TEMPLATE_PATH.is_file())
 
     def test_fill_workbook_maps_cells_and_wraps_content(self):
         nameplate = ProjectNameplate.objects.create(
