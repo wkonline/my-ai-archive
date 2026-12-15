@@ -279,11 +279,31 @@ const parseProjectParameters = async () => {
   } catch { return }
   parsing.value = true
   try {
-    const { data } = await request.post('/plan/parse-project-parameters/')
-    ElMessage.success(`识别完成：新增 ${data.created} 个、更新 ${data.updated} 个、跳过 ${data.skipped} 个`)
+    const { data } = await request.post('/plan/parse-project-parameters/', {}, {
+      timeout: 120000,
+      silent: true,
+    })
+    const summary = `识别完成：处理 ${data.processed} 个项目，新增 ${data.created} 个、更新 ${data.updated} 个、跳过 ${data.skipped} 个`
+    if (data.failed) {
+      ElMessage.warning(`${summary}，失败 ${data.failed} 个`)
+    } else {
+      ElMessage.success(summary)
+    }
     await fetchList()
   } catch (e) {
-    ElMessage.error(e?.response?.data?.detail || '识别失败')
+    if (e?.code === 'ECONNABORTED') {
+      ElMessage.error('识别失败：请求超时，请稍后重试')
+    } else if (e?.response?.status) {
+      const data = e.response.data
+      let detail = data?.detail
+      if (!detail && data && typeof data === 'object') {
+        const first = Object.values(data)[0]
+        detail = Array.isArray(first) ? first[0] : first
+      }
+      ElMessage.error(`识别失败（HTTP ${e.response.status}）：${detail || '请查看后端日志'}`)
+    } else {
+      ElMessage.error(`识别失败：${e?.message || '网络异常'}`)
+    }
   } finally { parsing.value = false }
 }
 

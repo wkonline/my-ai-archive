@@ -2,7 +2,7 @@
 import datetime
 import logging
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.db.models import (
     Sum, Count, Q, OuterRef, Subquery, Value, IntegerField, F, Exists,
@@ -384,11 +384,26 @@ class PlanViewSet(BaseModelViewSet):
     @action(detail=False, methods=['post'], url_path='parse-project-parameters')
     def parse_project_parameters(self, request):
         """按项目汇总生产计划备注，批量识别并补全项目参数。"""
+        try:
+            return self._parse_project_parameters(request)
+        except DatabaseError:
+            logger.exception('批量识别备注失败：数据库错误')
+            return Response({
+                'detail': '识别失败：数据库结构可能未更新，请先执行数据库迁移。',
+            }, status=500)
+        except Exception as exc:
+            logger.exception('批量识别备注失败')
+            return Response({
+                'detail': '识别失败：{}'.format(str(exc)[:200]),
+            }, status=500)
+
+    def _parse_project_parameters(self, request):
         plans = models.Plan.objects.filter(
             is_delete=False).order_by('id').values_list(
             'contract_id', 'reserve_batch_id', 'configuration')
-        contract_id = request.data.get('contract')
-        reserve_batch_id = request.data.get('reserve_batch')
+        data = request.data if isinstance(request.data, dict) else {}
+        contract_id = data.get('contract')
+        reserve_batch_id = data.get('reserve_batch')
         if contract_id:
             plans = plans.filter(contract_id=contract_id)
         if reserve_batch_id:
@@ -405,27 +420,40 @@ class PlanViewSet(BaseModelViewSet):
                 continue
             groups.setdefault(key, []).append(configuration)
 
-        created = updated = skipped = 0
+        created = updated = skipped = failed = 0
+        errors = []
         for (kind, project_id), remarks in groups.items():
-            parsed = merge_parsed_parameters(
-                [parse_remark_parameters(remark) for remark in remarks])
-            defaults = (
-                {'contract_id': project_id} if kind == 'contract'
-                else {'reserve_batch_id': project_id})
-            parameter, is_created = models.PlanProjectParameter.objects.get_or_create(
-                **defaults)
-            changed = apply_parsed_parameters(parameter, parsed)
-            if is_created:
-                created += 1
-            elif changed:
-                updated += 1
-            else:
-                skipped += 1
+            try:
+                parsed = merge_parsed_parameters(
+                    [parse_remark_parameters(remark) for remark in remarks])
+                defaults = (
+                    {'contract_id': project_id} if kind == 'contract'
+                    else {'reserve_batch_id': project_id})
+                parameter, is_created = models.PlanProjectParameter.objects.get_or_create(
+                    **defaults)
+                changed = apply_parsed_parameters(parameter, parsed)
+                if is_created:
+                    created += 1
+                elif changed:
+                    updated += 1
+                else:
+                    skipped += 1
+            except DatabaseError:
+                raise
+            except Exception as exc:
+                failed += 1
+                logger.exception('项目 %s 识别备注失败', project_id)
+                errors.append({
+                    'project': '{}:{}'.format(kind, project_id),
+                    'error': str(exc)[:200],
+                })
         return Response({
             'processed': len(groups),
             'created': created,
             'updated': updated,
             'skipped': skipped,
+            'failed': failed,
+            'errors': errors[:20],
         })
 
     @action(detail=False, methods=['get'], url_path='product-power-info')

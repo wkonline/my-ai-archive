@@ -19,11 +19,16 @@ CABLE_RE = re.compile(
 )
 CABLE_SET_RE = re.compile(r'总套数\s*:?\s*(\d+)\s*套')
 
+MAX_SPEC_LENGTH = 50
+MAX_LENGTH = Decimal('999999.99')
+MAX_COUNT = 32767
+MAX_SET_COUNT = 32767
+
 
 def _normalize(text):
     return (text or '').replace(
         '：', ':').replace('；', ';').replace('，', ',').replace(
-        '（', '(').replace('）', ')').replace('\r', '\n')
+        '（', '(').replace('）', ')').replace('\x00', '').replace('\r', '\n')
 
 
 def _direction(value):
@@ -101,17 +106,23 @@ def _parse_cables(text):
         cable_type, specification, length, count = match.groups()
         try:
             length_value = Decimal(length)
-        except InvalidOperation:
+            count_value = int(count)
+        except (InvalidOperation, ValueError):
             continue
-        key = (cable_type, specification.strip(), length_value, int(count))
+        if not 0 < length_value <= MAX_LENGTH:
+            continue
+        if not 0 < count_value <= MAX_COUNT:
+            continue
+        specification = specification.replace('\x00', '').strip(' :')[:MAX_SPEC_LENGTH]
+        key = (cable_type, specification, length_value, count_value)
         if key in seen:
             continue
         seen.add(key)
         cables.append({
             'cable_type': CABLE_TYPES[cable_type],
-            'specification': specification.strip(' :'),
+            'specification': specification,
             'length': length_value,
-            'count': int(count),
+            'count': count_value,
             'remark': '',
         })
     return cables
@@ -142,8 +153,10 @@ def parse_project_parameters(text):
     if cables:
         result['cables'] = cables
     set_match = CABLE_SET_RE.search(normalized)
-    if set_match and int(set_match.group(1)) > 0:
-        result['cable_set_count'] = int(set_match.group(1))
+    if set_match:
+        set_count = int(set_match.group(1))
+        if 0 < set_count <= MAX_SET_COUNT:
+            result['cable_set_count'] = set_count
     return result
 
 

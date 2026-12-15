@@ -758,6 +758,13 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(parsed['cables'][0]['length'], Decimal('12.5'))
         self.assertEqual(parsed['cables'][0]['count'], 2)
 
+    def test_parse_project_parameters_limits_cable_values(self):
+        parsed = parse_project_parameters(
+            '负载线 {} 5米×2根；总套数：99999套'.format('X' * 80))
+
+        self.assertEqual(len(parsed['cables'][0]['specification']), 50)
+        self.assertNotIn('cable_set_count', parsed)
+
     def test_parse_project_parameters_uses_defaults_for_missing_fields(self):
         self._remark_plan('柜体颜色：RAL7045-灰')
 
