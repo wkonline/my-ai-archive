@@ -27,25 +27,61 @@
         <span class="card-title"><el-icon><List /></el-icon> 项目铭牌</span>
       </template>
       <el-table :data="list" stripe border v-loading="loading">
-        <el-table-column label="序号" width="60" align="center">
+        <el-table-column label="序号" width="64" align="center">
           <template #default="{ $index }">
             {{ (page - 1) * page_size + $index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column prop="project_number" label="项目号" min-width="150" />
-        <el-table-column prop="product_name" label="产品名称" min-width="140" />
-        <el-table-column prop="product_model" label="产品型号" min-width="130" />
-        <el-table-column prop="content" label="铭牌内容" min-width="220" show-overflow-tooltip>
+        <el-table-column
+          prop="project_number"
+          label="项目号"
+          min-width="170"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="product_name"
+          label="产品名称"
+          min-width="150"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="product_model"
+          label="产品型号"
+          min-width="150"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="content"
+          label="备注"
+          min-width="260"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
             <span :class="{ muted: !row.content }">{{ row.content || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="order_number" label="订单号" width="100" align="center" />
-        <el-table-column prop="factory_date" label="出厂日期" width="110" align="center" />
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        <el-table-column prop="order_number" label="订单号" width="120" align="center" />
+        <el-table-column prop="factory_date" label="出厂日期" width="120" align="center" />
+        <el-table-column
+          label="操作"
+          class-name="op-cell"
+          width="270"
+          fixed="right"
+          align="center"
+          :show-overflow-tooltip="false"
+        >
           <template #default="{ row }">
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)">
               <el-icon><Edit /></el-icon>&nbsp;编辑
+            </el-button>
+            <el-button
+              class="op-btn op-reset"
+              size="small"
+              :loading="regeneratingId === row.id"
+              title="重新生成铭牌 PDF"
+              @click="handleRegenerate(row)"
+            >
+              <el-icon><Refresh /></el-icon>&nbsp;重新生成
             </el-button>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)">
               <el-icon><Delete /></el-icon>&nbsp;删除
@@ -69,7 +105,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Search, List, Edit, Delete, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../../api/request'
 import { useSystemSettingStore } from '../../../stores/systemSetting'
@@ -110,6 +146,27 @@ const openAdd = () => {
 const openEdit = (row) => {
   if (!requirePerm(['projectnameplate_edit'], '编辑项目铭牌')) return
   router.push(`/shipping-docs/edit/${row.id}`)
+}
+
+const regeneratingId = ref(null)
+const handleRegenerate = async (row) => {
+  if (!requirePerm(['projectnameplate_edit'], '重新生成项目铭牌')) return
+  regeneratingId.value = row.id
+  try {
+    const data = await request.post(
+      `/project-nameplate/${row.id}/generate-pdf/`)
+    const pdf = data.pdf
+    if (pdf?.generated) {
+      ElMessage.success(
+        `重新生成成功，铭牌 PDF 已更新（${pdf.pages || 1} 页）`)
+    } else if (pdf?.error) {
+      ElMessage.warning(`重新生成失败：${pdf.error}`)
+    } else {
+      ElMessage.success('重新生成成功')
+    }
+  } finally {
+    regeneratingId.value = null
+  }
 }
 
 const handleDelete = async (row) => {

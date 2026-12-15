@@ -199,10 +199,6 @@ const saveForm = async (form) => {
     ElMessage.warning('请到铭牌管理中添加产品铭牌信息')
     return
   }
-  if (!form.content?.trim()) {
-    ElMessage.warning('请填写铭牌内容')
-    return
-  }
   if (!form.factory_date) {
     ElMessage.warning('请选择出厂日期')
     return
@@ -211,7 +207,7 @@ const saveForm = async (form) => {
   try {
     const payload = {
       plan: form.plan_id,
-      content: form.content.trim(),
+      content: form.content?.trim() || '',
       order_number: form.order_number || '',
       factory_date: form.factory_date,
     }

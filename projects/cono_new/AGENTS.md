@@ -357,6 +357,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   创建接口也走 `api/core/project_files.py` 的 `project_order_number()`，不要在前端另写解析。
 - 保存时只提交 `plan/content/order_number/factory_date`，后端 `validate_plan`
   会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌。
+- 前端 `content` 显示为「备注（选填）」，允许留空；后端字段本来就是
+  `blank=True, default=''`，PDF 的 `H8` 留空即可。
+- 编辑页其它参数按「电源输出 / 供电条件 / 冷却水」分组展示；列表操作列有
+  「重新生成」按钮，调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
 - 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转
   `/shipping-docs/new`；权限码为 `projectnameplate_list/add/edit/delete`，
   已加入 `cono/tools/auth_profile.py` 与 `cono_new/settings.py` 的 admin/upkeeper 权限。

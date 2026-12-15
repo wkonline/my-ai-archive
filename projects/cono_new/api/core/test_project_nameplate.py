@@ -107,6 +107,14 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()['order_number'], '2026123456')
 
+    def test_create_allows_empty_remark(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['content'], '')
+
     def test_create_keeps_label_library_untouched(self):
         response = self.client.post('/api/project-nameplate/', {
             'plan': self.plan.id,
