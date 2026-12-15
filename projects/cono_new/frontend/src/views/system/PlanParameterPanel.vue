@@ -12,17 +12,6 @@
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12" :lg="8">
-          <el-form-item label="行业附件">
-            <div class="attachment-readonly">
-              <el-tag v-if="params.industry_attachment_name" type="success" effect="plain">
-                {{ params.industry_attachment_code ? `${params.industry_attachment_code} · ` : '' }}{{ params.industry_attachment_name }}
-              </el-tag>
-              <span v-else class="muted">{{ modelCode ? '未匹配到电源选型记录' : '选择产品型号后自动带出' }}</span>
-              <span v-if="modelCode" class="muted model-code">{{ modelCode }}</span>
-            </div>
-          </el-form-item>
-        </el-col>
-        <el-col :xs="24" :sm="12" :lg="8">
           <el-form-item label="空调方向">
             <el-radio-group v-model="params.air_condition_direction">
               <el-radio-button value="left">左</el-radio-button>
@@ -44,70 +33,135 @@
     </div>
 
     <div class="param-section">
-      <div class="param-section-title">线缆配置</div>
-      <el-row :gutter="16">
-        <el-col :xs="24" :sm="12">
-          <el-form-item label="负载线">
-            <div class="wire-input">
-              <el-input-number v-model="params.load_wire_count" :min="0" :max="99" controls-position="right" />
-              <span class="wire-unit">根</span>
-              <span class="wire-times">×</span>
-              <el-input-number v-model="params.load_wire_length" :min="0" :precision="1" :step="1" controls-position="right" />
-              <span class="wire-unit">米/根</span>
+      <div class="param-section-head">
+        <div class="param-section-title">线缆配置</div>
+        <el-button size="small" @click="addCable">
+          <el-icon><Plus /></el-icon>&nbsp;添加线缆
+        </el-button>
+      </div>
+      <el-table v-if="cables.length" :data="cables" border size="small" class="cable-table">
+        <el-table-column label="类型" width="120">
+          <template #default="{ row }">
+            <el-select v-model="row.cable_type" style="width:100%">
+              <el-option value="load" label="负载线" />
+              <el-option value="communication" label="通讯线" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="规格" min-width="170">
+          <template #default="{ row }">
+            <el-select
+              v-model="row.specification"
+              filterable
+              allow-create
+              default-first-option
+              placeholder="选择或输入规格"
+              style="width:100%"
+            >
+              <el-option v-for="spec in specificationOptions" :key="spec" :value="spec" :label="spec" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="单根长度" width="190">
+          <template #default="{ row }">
+            <div class="cable-number">
+              <el-input-number v-model="row.length" :min="0.1" :precision="1" :step="1" controls-position="right" />
+              <span class="wire-unit">米</span>
             </div>
-          </el-form-item>
-        </el-col>
-        <el-col :xs="24" :sm="12">
-          <el-form-item label="通讯线">
-            <div class="wire-input">
-              <el-input-number v-model="params.communication_wire_length" :min="0" :precision="1" :step="1" controls-position="right" />
-              <span class="wire-unit">米/根</span>
-              <span class="wire-times">×</span>
-              <el-input-number v-model="params.communication_wire_count" :min="0" :max="99" controls-position="right" />
+          </template>
+        </el-table-column>
+        <el-table-column label="根数" width="150">
+          <template #default="{ row }">
+            <div class="cable-number">
+              <el-input-number v-model="row.count" :min="1" :max="99" controls-position="right" />
               <span class="wire-unit">根</span>
             </div>
-          </el-form-item>
-        </el-col>
-      </el-row>
+          </template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="150">
+          <template #default="{ row }">
+            <el-input v-model="row.remark" placeholder="可选" />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="70" align="center">
+          <template #default="{ $index }">
+            <el-button class="cable-delete" size="small" text type="danger" @click="removeCable($index)">
+              <el-icon><Delete /></el-icon>
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-else class="cable-empty">
+        暂无线缆，点击“添加线缆”配置多种规格、长度和根数。
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-defineProps({
+import { Plus, Delete } from '@element-plus/icons-vue'
+
+const props = defineProps({
   params: { type: Object, required: true },
-  modelCode: { type: String, default: '' },
+  cables: { type: Array, default: () => [] },
 })
+
+const specificationOptions = [
+  '1.5mm²', '2.5mm²', '4mm²', '6mm²', '10mm²', '16mm²',
+  '25mm²', '35mm²', '50mm²', '70mm²', '95mm²', '120mm²',
+  '150mm²', '185mm²', '240mm²',
+]
+
+const addCable = () => {
+  props.cables.push({
+    cable_type: 'load',
+    specification: '',
+    length: null,
+    count: 1,
+    remark: '',
+  })
+}
+
+const removeCable = (index) => { props.cables.splice(index, 1) }
 </script>
 
 <style scoped>
 .plan-params { padding: 2px 2px 0; }
 .param-section {
   margin-bottom: 12px;
-  padding: 12px 14px 0;
+  padding: 12px 14px;
   border: 1px solid #e3eef9;
   border-radius: 8px;
   background: #fbfdff;
 }
 .param-section:last-child { margin-bottom: 0; }
+.param-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
 .param-section-title {
   margin-bottom: 12px;
   font-size: 13px;
   font-weight: 600;
   color: #1a2533;
 }
-.attachment-readonly {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-}
-.muted { color: #909399; font-size: 12px; }
-.model-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.field-hint { margin-left: 8px; color: #909399; font-size: 12px; }
-.wire-input { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.wire-input :deep(.el-input-number) { width: 112px; }
+.param-section-head .param-section-title { margin-bottom: 0; }
+.cable-table { width: 100%; }
+.cable-number { display: flex; align-items: center; gap: 6px; }
+.cable-number :deep(.el-input-number) { width: 112px; }
 .wire-unit { color: #606266; font-size: 13px; }
-.wire-times { color: #c0c4cc; }
+.cable-empty {
+  padding: 14px;
+  border: 1px dashed #d6e4f0;
+  border-radius: 6px;
+  color: #909399;
+  font-size: 12px;
+  text-align: center;
+  background: #fff;
+}
+.cable-delete { padding: 4px; }
+.field-hint { margin-left: 8px; color: #909399; font-size: 12px; }
 </style>

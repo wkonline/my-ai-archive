@@ -16,12 +16,16 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from api.core import models
 from api.core.serializers.common import (
-    PlanSerializer, ProductionTaskSerializer,
+    PlanSerializer, PlanProjectParameterSerializer, ProductionTaskSerializer,
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
     ProjectProgressSerializer,
 )
 from api.core.views.base import BaseModelViewSet
 from api.core.project_files import ensure_contract_folder
+from api.core.plan_parameters import (
+    get_contract_parameter, get_project_parameter, merge_reserve_parameters,
+    save_project_parameters,
+)
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
 
@@ -125,6 +129,23 @@ def _power_model_attachment_info(model_code):
     return _attachment_from_snapshot(record.parameter_snapshot if record else None)
 
 
+def _format_decimal(value):
+    if value is None:
+        return ''
+    return ('{:f}'.format(value)).rstrip('0').rstrip('.')
+
+
+def _cable_summary(parameter):
+    if parameter is None:
+        return ''
+    return '；'.join(
+        '{} {} {}米×{}根'.format(
+            cable.get_cable_type_display(), cable.specification,
+            _format_decimal(cable.length), cable.count)
+        for cable in parameter.cables.all() if not cable.is_delete
+    )
+
+
 def _power_model_attachment_map(model_codes):
     records = models.PowerModelRecord.objects.filter(
         model_code__in=set(model_codes)).only('model_code', 'parameter_snapshot')
@@ -137,7 +158,9 @@ def _power_model_attachment_map(model_codes):
 class PlanViewSet(BaseModelViewSet):
     queryset = models.Plan.objects.select_related(
         'contract', 'contract__customer', 'reserve_batch',
-        'productcategory', 'product', 'production_man').all()
+        'productcategory', 'product', 'production_man').prefetch_related(
+        'contract__plan_parameter__cables',
+        'reserve_batch__plan_parameter__cables').all()
     serializer_class = PlanSerializer
     permission_codes = 'plan_list'
     filter_backends = [filters.SearchFilter]
@@ -152,6 +175,7 @@ class PlanViewSet(BaseModelViewSet):
         'link_contract': ['plan_edit'],
         'contract_products': ['plan_add', 'plan_edit', 'plan_list'],
         'project_options': ['plan_add', 'plan_edit', 'plan_list'],
+        'project_parameters': ['plan_add', 'plan_edit', 'plan_list'],
         'product_power_info': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
     }
@@ -336,6 +360,28 @@ class PlanViewSet(BaseModelViewSet):
                 contract.customer.company_name if contract.customer_id else ''),
         } for contract in contracts]})
 
+    @action(detail=False, methods=['get'], url_path='project-parameters')
+    def project_parameters(self, request):
+        """按合同或备用编号读取项目级参数，新增计划时复用已有配置。"""
+        parameter = None
+        contract_id = request.query_params.get('contract')
+        reserve_code = (request.query_params.get('reserve') or '').strip()
+        if contract_id:
+            contract = models.Contract.objects.filter(
+                pk=contract_id, is_delete=False).first()
+            if contract is not None:
+                parameter = get_contract_parameter(contract)
+        elif reserve_code:
+            batch = models.ReserveBatch.objects.filter(
+                code=reserve_code, is_delete=False).first()
+            if batch is not None:
+                parameter = get_project_parameter(
+                    models.Plan(contract=None, reserve_batch=batch))
+        return Response({
+            'project_parameters': (
+                PlanProjectParameterSerializer(parameter).data if parameter else None)
+        })
+
     @action(detail=False, methods=['get'], url_path='product-power-info')
     def product_power_info(self, request):
         """产品型号对应的电源选型行业附件信息。"""
@@ -362,24 +408,30 @@ class PlanViewSet(BaseModelViewSet):
             contract_id = int(request.query_params.get('contract') or 0)
         except (TypeError, ValueError):
             return Response({'results': []})
-        if not contract_id or not models.Contract.objects.filter(
-                pk=contract_id, is_delete=False).exists():
-            return Response({'results': []})
+        contract = models.Contract.objects.filter(
+            pk=contract_id, is_delete=False).first()
+        if contract is None:
+            return Response({'results': [], 'project_parameters': None})
         rows = list(models.Contract_Product.objects.filter(
             contract_id=contract_id,
         ).select_related('category', 'product').order_by('id'))
         attachments = _power_model_attachment_map(
             row.product.model for row in rows if row.product_id)
-        return Response({'results': [{
-            'category_id': row.category_id,
-            'category_name': row.category.name if row.category_id else '',
-            'product_id': row.product_id,
-            'product_model': row.product.model if row.product_id else '',
-            'quantity': row.quantity,
-            'contract_type': row.contract_type,
-            **(attachments.get(row.product.model if row.product_id else '')
-               or _attachment_from_snapshot(None)),
-        } for row in rows]})
+        parameter = get_contract_parameter(contract)
+        return Response({
+            'project_parameters': (
+                PlanProjectParameterSerializer(parameter).data if parameter else None),
+            'results': [{
+                'category_id': row.category_id,
+                'category_name': row.category.name if row.category_id else '',
+                'product_id': row.product_id,
+                'product_model': row.product.model if row.product_id else '',
+                'quantity': row.quantity,
+                'contract_type': row.contract_type,
+                **(attachments.get(row.product.model if row.product_id else '')
+                   or _attachment_from_snapshot(None)),
+            } for row in rows],
+        })
 
     @action(detail=False, methods=['post'], url_path='bulk-create')
     def bulk_create(self, request):
@@ -404,11 +456,21 @@ class PlanViewSet(BaseModelViewSet):
         if errors:
             raise ValidationError({'items': errors})
 
+        project_parameters = request.data.get('project_parameters')
+        nested = None
+        if project_parameters is not None:
+            nested = PlanProjectParameterSerializer(data=project_parameters)
+            if not nested.is_valid():
+                raise ValidationError({'project_parameters': nested.errors})
+
         with transaction.atomic():
-            created = []
+            plans = []
             for serializer in serializers:
                 self.perform_create(serializer)
-                created.append(serializer.data)
+                plans.append(serializer.instance)
+            if nested is not None and plans:
+                save_project_parameters(plans[0], nested.validated_data)
+            created = [serializer.data for serializer in serializers]
         return Response({'created': created, 'count': len(created)}, status=201)
 
     @action(detail=False, methods=['get'])
@@ -474,24 +536,26 @@ class PlanViewSet(BaseModelViewSet):
         import pandas as pd
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
-        data = [{
-            '合同编号': item.plan_number,
-            '产品名称': item.productcategory.name if item.productcategory else '',
-            '产品型号': item.product.model if item.product else '',
-            '数量': item.quantity,
-            '配置': item.configuration,
-            '单位': item.get_unit_display(),
-            '柜体颜色': item.get_cabinet_color_display(),
-            '空调方向': item.get_air_condition_direction_display(),
-            '进出水口方向': item.get_water_port_direction_display(),
-            '负载线根数': item.load_wire_count,
-            '负载线长度(米)': item.load_wire_length,
-            '通讯线根数': item.communication_wire_count,
-            '通讯线长度(米)': item.communication_wire_length,
-            '行业附件': item.industry_attachment_name,
-            '生效日期': item.effective_date,
-            '交货日期': item.delivery_date,
-        } for item in qs]
+        data = []
+        for item in qs:
+            parameter = get_project_parameter(item)
+            data.append({
+                '合同编号': item.plan_number,
+                '产品名称': item.productcategory.name if item.productcategory else '',
+                '产品型号': item.product.model if item.product else '',
+                '数量': item.quantity,
+                '配置': item.configuration,
+                '单位': item.get_unit_display(),
+                '柜体颜色': parameter.get_cabinet_color_display() if parameter else '',
+                '空调方向': (
+                    parameter.get_air_condition_direction_display() if parameter else ''),
+                '进出水口方向': (
+                    parameter.get_water_port_direction_display() if parameter else ''),
+                '线缆配置': _cable_summary(parameter),
+                '行业附件': item.industry_attachment_name,
+                '生效日期': item.effective_date,
+                '交货日期': item.delivery_date,
+            })
         df = pd.DataFrame(data)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
@@ -592,6 +656,7 @@ class PlanViewSet(BaseModelViewSet):
             batch.linked_at = timezone.now()
             batch.linked_by = request.user
             batch.save(update_fields=['contract', 'linked_at', 'linked_by', 'update_time'])
+            merge_reserve_parameters(batch, contract)
 
             for plan in plans:
                 plan.refresh_from_db()

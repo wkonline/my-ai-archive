@@ -546,12 +546,18 @@ def warehouse_delete(request):
   `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
   `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
   备用编号仍按 `reserve_code_input` 建/取同一批次。
-- 项目参数按计划行保存：柜体颜色（RAL703白/RAL7045-灰）、空调与进出水口方向（面向柜体左/右）、
-  负载线根数与长度、通讯线长度与根数、行业附件名称/编码。表单在明细表下方按产品分 Tab 配置，
-  列表在配置信息行用标签汇总，避免明细表列过宽。
+- 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL703白/RAL7045-灰）、
+  空调与进出水口方向（面向柜体左/右）在 `PlanProjectParameter`；线缆在 `PlanCable`，
+  可配置多条「类型/规格/单根长度/根数/备注」。有合同挂 `contract`，无合同挂 `reserve_batch`，
+  两者只能二选一；备用编号关联合同后由 `merge_reserve_parameters` 把参数迁到合同。
+- 行业附件仍按产品行保存（`Plan.industry_attachment_name/code`），因为它随产品型号变化；
+  新增/编辑页把行业附件放在产品明细列，项目参数只显示一个面板，不再按产品分 Tab。
 - 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`
   中取附件段的 `display/code`；合同产品行随 `contract-products` 一起返回，手动选型号时调
   `GET /api/plan/product-power-info/?product=<id>`。没有选型记录时显示“未匹配”，不要阻断保存。
+- 新增计划批量保存时，`POST /api/plan/bulk-create/` 顶层传 `project_parameters`，只落一套；
+  编辑单条计划时 `PUT /api/plan/<id>/` 也带 `project_parameters`，保存后同项目其他产品读取到同一套参数。
+  `GET /api/plan/project-parameters/?contract=<id>` 或 `?reserve=<code>` 用于新增页复用已有配置。
 - 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
   `--include-completed` 连已完成的一起重算）。
 

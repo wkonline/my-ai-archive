@@ -4,6 +4,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
+from api.core.plan_parameters import get_project_parameter, save_project_parameters
 
 
 class OperatorFieldsMixin:
@@ -474,6 +475,50 @@ class ReturnProductSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         fields = '__all__'
 
 
+class PlanCableSerializer(serializers.ModelSerializer):
+    cable_type_display = serializers.CharField(
+        source='get_cable_type_display', read_only=True)
+
+    class Meta:
+        model = models.PlanCable
+        fields = ('id', 'cable_type', 'cable_type_display', 'specification',
+                  'length', 'count', 'remark')
+        read_only_fields = ('id',)
+
+    def validate_specification(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('请填写线缆规格')
+        return value
+
+    def validate_length(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError('线缆长度必须大于 0')
+        return value
+
+    def validate_count(self, value):
+        if value is None or value < 1:
+            raise serializers.ValidationError('线缆根数必须大于 0')
+        return value
+
+
+class PlanProjectParameterSerializer(serializers.ModelSerializer):
+    cables = PlanCableSerializer(many=True, required=False)
+    cabinet_color_display = serializers.CharField(
+        source='get_cabinet_color_display', read_only=True)
+    air_condition_direction_display = serializers.CharField(
+        source='get_air_condition_direction_display', read_only=True)
+    water_port_direction_display = serializers.CharField(
+        source='get_water_port_direction_display', read_only=True)
+
+    class Meta:
+        model = models.PlanProjectParameter
+        fields = ('id', 'cabinet_color', 'cabinet_color_display',
+                  'air_condition_direction', 'air_condition_direction_display',
+                  'water_port_direction', 'water_port_direction_display', 'cables')
+        read_only_fields = ('id',)
+
+
 class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('production_man',)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
@@ -487,12 +532,7 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     product_model = serializers.CharField(source='product.model', read_only=True)
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)
     unit_display = serializers.CharField(source='get_unit_display', read_only=True)
-    cabinet_color_display = serializers.CharField(
-        source='get_cabinet_color_display', read_only=True)
-    air_condition_direction_display = serializers.CharField(
-        source='get_air_condition_direction_display', read_only=True)
-    water_port_direction_display = serializers.CharField(
-        source='get_water_port_direction_display', read_only=True)
+    project_parameters = serializers.SerializerMethodField()
     completed_status_display = serializers.CharField(source='get_completed_status_display', read_only=True)
     is_temp_plan = serializers.SerializerMethodField()
     # 已派单量与已发量，列表直接展示缺口，不用前端另算
@@ -507,6 +547,19 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
 
     def get_is_temp_plan(self, obj):
         return obj.is_temp_plan
+
+    def get_project_parameters(self, obj):
+        parameter = get_project_parameter(obj)
+        return PlanProjectParameterSerializer(parameter).data if parameter else None
+
+    def to_internal_value(self, data):
+        raw = data.get('project_parameters') if isinstance(data, dict) else None
+        attrs = super().to_internal_value(data)
+        if raw is not None:
+            nested = PlanProjectParameterSerializer(data=raw)
+            nested.is_valid(raise_exception=True)
+            attrs['project_parameters'] = nested.validated_data
+        return attrs
 
     def get_tasked_quantity(self, obj):
         # 列表走 get_queryset 的注解，详情单条查询没有注解时实时算
@@ -572,12 +625,20 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         attrs['reserve_batch'] = batch
 
     def create(self, validated_data):
+        project_parameters = validated_data.pop('project_parameters', None)
         self._resolve_reserve_batch(validated_data)
-        return super().create(validated_data)
+        plan = super().create(validated_data)
+        if project_parameters is not None:
+            save_project_parameters(plan, project_parameters)
+        return plan
 
     def update(self, instance, validated_data):
+        project_parameters = validated_data.pop('project_parameters', None)
         self._resolve_reserve_batch(validated_data)
-        return super().update(instance, validated_data)
+        plan = super().update(instance, validated_data)
+        if project_parameters is not None:
+            save_project_parameters(plan, project_parameters)
+        return plan
 
 
 class ProjectProgressSerializer(serializers.ModelSerializer):

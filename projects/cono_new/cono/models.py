@@ -587,7 +587,7 @@ class Plan(ModelBase):
     unit = models.IntegerField(verbose_name="单位", choices=UNIT_CHOICES, default=1)
     #详细配置信息
     configuration = models.TextField(verbose_name="详细配置信息")
-    #项目参数：柜体、安装方向与线缆
+    #项目参数选项：参数值存在 PlanProjectParameter，一个项目一套
     CABINET_COLOR_CHOICES = (
         ('RAL703白', 'RAL703白'),
         ('RAL7045-灰', 'RAL7045-灰'),
@@ -596,25 +596,6 @@ class Plan(ModelBase):
         ('left', '左侧'),
         ('right', '右侧'),
     )
-    cabinet_color = models.CharField(
-        verbose_name="电源柜体颜色", max_length=20,
-        choices=CABINET_COLOR_CHOICES, blank=True, default='')
-    air_condition_direction = models.CharField(
-        verbose_name="空调在柜体方向（面向柜体）", max_length=8,
-        choices=DIRECTION_CHOICES, blank=True, default='')
-    water_port_direction = models.CharField(
-        verbose_name="电源柜体进出水口方向（面向柜体）", max_length=8,
-        choices=DIRECTION_CHOICES, blank=True, default='')
-    load_wire_count = models.PositiveSmallIntegerField(
-        verbose_name="负载线根数", null=True, blank=True)
-    load_wire_length = models.DecimalField(
-        verbose_name="负载线长度(米)", max_digits=8, decimal_places=2,
-        null=True, blank=True)
-    communication_wire_count = models.PositiveSmallIntegerField(
-        verbose_name="通讯线根数", null=True, blank=True)
-    communication_wire_length = models.DecimalField(
-        verbose_name="通讯线长度(米)", max_digits=8, decimal_places=2,
-        null=True, blank=True)
     industry_attachment_name = models.CharField(
         verbose_name="行业附件名称", max_length=128, blank=True, default='')
     industry_attachment_code = models.CharField(
@@ -661,6 +642,63 @@ class Plan(ModelBase):
     def __str__(self):
         # 返回合同编号
         return str(self.contract or self.reserve_batch or '')
+
+#项目级生产参数：一个合同/备用编号一套，项目下多个产品共用
+class PlanProjectParameter(ModelBase):
+    """生产计划项目参数
+
+    柜体颜色、安装方向和线缆按项目保存，不随产品行拆分。
+    合同与备用编号二选一：有合同时挂合同，无合同时挂备用批次。
+    """
+    contract = models.OneToOneField(
+        verbose_name="合同编号", to="Contract", on_delete=models.PROTECT,
+        blank=True, null=True, related_name='plan_parameter')
+    reserve_batch = models.OneToOneField(
+        verbose_name="备用编号", to="ReserveBatch", on_delete=models.PROTECT,
+        blank=True, null=True, related_name='plan_parameter')
+    cabinet_color = models.CharField(
+        verbose_name="电源柜体颜色", max_length=20,
+        choices=Plan.CABINET_COLOR_CHOICES, blank=True, default='')
+    air_condition_direction = models.CharField(
+        verbose_name="空调在柜体方向（面向柜体）", max_length=8,
+        choices=Plan.DIRECTION_CHOICES, blank=True, default='')
+    water_port_direction = models.CharField(
+        verbose_name="电源柜体进出水口方向（面向柜体）", max_length=8,
+        choices=Plan.DIRECTION_CHOICES, blank=True, default='')
+
+    class Meta:
+        db_table = 'plan_project_parameter'
+
+    def __str__(self):
+        return str(self.contract or self.reserve_batch or self.pk)
+
+
+#项目线缆明细：同一项目可配置多种规格、长度和根数
+class PlanCable(ModelBase):
+    CABLE_TYPE_CHOICES = (
+        ('load', '负载线'),
+        ('communication', '通讯线'),
+    )
+    parameter = models.ForeignKey(
+        verbose_name="项目参数", to="PlanProjectParameter",
+        on_delete=models.CASCADE, related_name='cables')
+    cable_type = models.CharField(
+        verbose_name="线缆类型", max_length=16,
+        choices=CABLE_TYPE_CHOICES, default='load')
+    specification = models.CharField(verbose_name="规格", max_length=50)
+    length = models.DecimalField(
+        verbose_name="单根长度(米)", max_digits=8, decimal_places=2)
+    count = models.PositiveSmallIntegerField(verbose_name="根数")
+    remark = models.CharField(verbose_name="备注", max_length=200, blank=True, default='')
+
+    class Meta:
+        db_table = 'plan_cable'
+        ordering = ['id']
+
+    def __str__(self):
+        return '{} {} {}m x {}'.format(
+            self.get_cable_type_display(), self.specification, self.length, self.count)
+
 
 #生产计划数量变更留痕
 class PlanQuantityLog(ModelBase):
