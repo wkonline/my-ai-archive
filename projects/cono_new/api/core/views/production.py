@@ -30,7 +30,9 @@ from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
     attachment_from_snapshot as _attachment_from_snapshot,
+    attachment_display as _attachment_display,
     attachment_info as _power_model_attachment_info,
+    attachment_info_from_record as _attachment_info_from_record,
 )
 
 logger = logging.getLogger(__name__)
@@ -112,16 +114,9 @@ def _format_decimal(value):
 
 
 def _plan_attachment_display(plan):
-    name = plan.industry_attachment_name
-    code = plan.industry_attachment_code
-    if not name:
-        info = _power_model_attachment_info(
-            plan.product.model if plan.product_id else '')
-        name = info['industry_attachment_name']
-        code = info['industry_attachment_code']
-    if not name and not code:
-        return ''
-    return '{} · {}'.format(code, name) if code else name
+    return _attachment_display(
+        plan.product.model if plan.product_id else '',
+        plan.industry_attachment_code, plan.industry_attachment_name)
 
 
 def _cable_summary(parameter):
@@ -137,9 +132,10 @@ def _cable_summary(parameter):
 
 def _power_model_attachment_map(model_codes):
     records = models.PowerModelRecord.objects.filter(
-        model_code__in=set(model_codes)).only('model_code', 'parameter_snapshot')
+        model_code__in=set(model_codes)).only(
+            'model_code', 'parameter_snapshot', 'industry_code')
     return {
-        record.model_code: _attachment_from_snapshot(record.parameter_snapshot)
+        record.model_code: _attachment_info_from_record(record)
         for record in records
     }
 

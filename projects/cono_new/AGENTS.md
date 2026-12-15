@@ -559,7 +559,8 @@ def warehouse_delete(request):
 - 生产计划列表把详细配置、行业附件、项目参数合并显示在每行的「配置信息」行里；
   行业附件独立列和项目参数条已移除，项目参数使用完整字段名（柜体颜色/安装方向/显示方式等）。
 - 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`
-  中取附件段的 `display/code`；合同产品行随 `contract-products` 一起返回，手动选型号时调
+  中取附件段的 `display/code`；显示名称优先按行业+附件编码查 `PowerIndustryAttachment`，
+  快照里的旧名称只作回退。合同产品行随 `contract-products` 一起返回，手动选型号时调
   `GET /api/plan/product-power-info/?product=<id>`。没有选型记录时显示“未匹配”，不要阻断保存。
 - 新增计划批量保存时，`POST /api/plan/bulk-create/` 顶层传 `project_parameters`，只落一套；
   编辑单条计划时 `PUT /api/plan/<id>/` 也带 `project_parameters`，保存后同项目其他产品读取到同一套参数。

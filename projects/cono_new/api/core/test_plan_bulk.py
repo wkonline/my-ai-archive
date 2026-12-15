@@ -128,13 +128,15 @@ class PlanBulkCreateTests(TestCase):
             [row['product_model'] for row in results], ['BULK-500', 'BULK-800'])
         self.assertEqual([row['quantity'] for row in results], [2, 1])
 
-    def _attach_power_model_record(self, model_code, name='标准、单工位、触摸屏', code='01'):
+    def _attach_power_model_record(
+            self, model_code, name='标准、单工位、触摸屏', code='01',
+            industry_code='H', industry_name='淬火热处理行业'):
         version = models.PowerModelRuleVersion.objects.get(is_current=True)
         return models.PowerModelRecord.objects.create(
-            model_code=model_code, industry_code='L',
+            model_code=model_code, industry_code=industry_code,
             parameter_snapshot={'segments': [
                 {'field_key': 'industry', 'field_name': '应用行业',
-                 'code': 'L', 'display': '热处理'},
+                 'code': industry_code, 'display': industry_name},
                 {'field_key': 'attachment', 'field_name': '附件编码',
                  'code': code, 'display': name},
             ]},
@@ -168,6 +170,25 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(
             response.json()['industry_attachment_display'],
             '01 · 标准、单工位、触摸屏')
+
+    def test_plan_attachment_display_uses_current_attachment_name(self):
+        self._attach_power_model_record(
+            'BULK-500', name='旧附件名称', code='13')
+        plan = models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product1, quantity=1, unit=1, configuration='',
+            production_man=self.user,
+            industry_attachment_code='01',
+            industry_attachment_name='旧附件名称',
+            effective_date='2026-01-01', delivery_date='2026-03-01')
+
+        response = self.client.get(
+            '/api/plan/{}/'.format(plan.id), **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()['industry_attachment_display'],
+            '13 · 标准、双工位、工控机、隔离采样、接地保护、电子切换器')
 
     def test_product_power_info_returns_attachment(self):
         self._attach_power_model_record('BULK-500')

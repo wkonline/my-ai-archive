@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
 from api.core.plan_parameters import get_project_parameter, save_project_parameters
-from cono.tools.power_model import attachment_info
+from cono.tools.power_model import attachment_display
 
 
 class OperatorFieldsMixin:
@@ -561,15 +561,9 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         return PlanProjectParameterSerializer(parameter).data if parameter else None
 
     def get_industry_attachment_display(self, obj):
-        name = obj.industry_attachment_name
-        code = obj.industry_attachment_code
-        if not name:
-            info = attachment_info(obj.product.model if obj.product_id else '')
-            name = info['industry_attachment_name']
-            code = info['industry_attachment_code']
-        if not name and not code:
-            return ''
-        return '{} · {}'.format(code, name) if code else name
+        return attachment_display(
+            obj.product.model if obj.product_id else '',
+            obj.industry_attachment_code, obj.industry_attachment_name)
 
     def to_internal_value(self, data):
         raw = data.get('project_parameters') if isinstance(data, dict) else None

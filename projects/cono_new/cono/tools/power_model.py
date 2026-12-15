@@ -632,7 +632,7 @@ def parse_model_code(model_code, version=None):
 
 
 def attachment_from_snapshot(snapshot):
-    """从型号快照里取行业附件编码、名称和行业名称。"""
+    """从型号快照里取行业附件编码、名称和行业信息。"""
     segments = (snapshot or {}).get('segments') or []
     attachment = next((
         segment for segment in segments
@@ -647,19 +647,55 @@ def attachment_from_snapshot(snapshot):
         'industry_attachment_name': attachment.get('display') or '',
         'industry_attachment_code': attachment.get('code') or '',
         'industry_name': industry.get('display') or '',
+        'industry_code': industry.get('code') or '',
     }
 
 
+def _current_attachment_name(industry_code, attachment_code):
+    if not industry_code or not attachment_code:
+        return ''
+    attachment = models.PowerIndustryAttachment.objects.filter(
+        industry__code=industry_code, code=attachment_code).only('name').first()
+    return attachment.name if attachment else ''
+
+
+def attachment_info_from_record(record):
+    """从已取出的型号记录生成行业附件信息。"""
+    info = attachment_from_snapshot(record.parameter_snapshot if record else None)
+    if record and record.industry_code:
+        info['industry_code'] = record.industry_code
+    current_name = _current_attachment_name(
+        info['industry_code'], info['industry_attachment_code'])
+    if current_name:
+        info['industry_attachment_name'] = current_name
+    return info
+
+
 def attachment_info(model_code):
-    """按产品型号读取电源选型历史里的行业附件。"""
+    """按产品型号读取电源选型历史里的行业附件，名称以行业附件表为准。"""
     if not model_code:
         return {
             'industry_attachment_name': '', 'industry_attachment_code': '',
-            'industry_name': '',
+            'industry_name': '', 'industry_code': '',
         }
     record = models.PowerModelRecord.objects.filter(
-        model_code=model_code).only('parameter_snapshot').first()
-    return attachment_from_snapshot(record.parameter_snapshot if record else None)
+        model_code=model_code).only(
+            'parameter_snapshot', 'industry_code').first()
+    return attachment_info_from_record(record)
+
+
+def attachment_display(model_code, code='', name=''):
+    """生成列表/导出用的行业附件文本，型号记录优先，名称再以附件表为准。"""
+    info = attachment_info(model_code)
+    resolved_code = info['industry_attachment_code'] or code
+    resolved_name = info['industry_attachment_name'] or name
+    current_name = _current_attachment_name(
+        info['industry_code'], resolved_code)
+    if current_name:
+        resolved_name = current_name
+    if not resolved_name and not resolved_code:
+        return ''
+    return '{} · {}'.format(resolved_code, resolved_name) if resolved_code else resolved_name
 
 
 def backfill_records_from_plans(user=None, dry_run=False):
