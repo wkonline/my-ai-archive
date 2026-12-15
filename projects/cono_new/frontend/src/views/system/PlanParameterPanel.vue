@@ -96,6 +96,14 @@
             </div>
           </template>
         </el-table-column>
+        <el-table-column label="总套数" width="150">
+          <template #default="{ row }">
+            <div class="cable-number">
+              <el-input-number v-model="row.set_count" :min="1" :max="999" controls-position="right" />
+              <span class="wire-unit">套</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="备注" min-width="150">
           <template #default="{ row }">
             <el-input v-model="row.remark" placeholder="可选" />
@@ -110,7 +118,7 @@
         </el-table-column>
       </el-table>
       <div v-else class="cable-empty">
-        暂无线缆，点击“添加线缆”配置多种规格、长度和根数。
+        暂无线缆，点击“添加线缆”配置多种规格、长度、根数和总套数。
       </div>
     </div>
   </div>
@@ -142,6 +150,7 @@ const addCable = () => {
     specification: '',
     length: null,
     count: 1,
+    set_count: 1,
     remark: '',
   })
 }

@@ -438,6 +438,7 @@ const applyProjectParameters = (data) => {
     specification: cable.specification || '',
     length: cable.length == null ? null : Number(cable.length),
     count: cable.count ?? 1,
+    set_count: cable.set_count ?? 1,
     remark: cable.remark || '',
   }))
 }
@@ -449,6 +450,7 @@ const projectParameterPayload = () => ({
     specification: cable.specification || '',
     length: cable.length ?? null,
     count: cable.count ?? 1,
+    set_count: cable.set_count ?? 1,
     remark: cable.remark || '',
   })),
 })
@@ -736,6 +738,10 @@ const validateCables = () => {
     }
     if (!cable.count || cable.count < 1) {
       ElMessage.warning(`第 ${index + 1} 条线缆根数必须大于 0`)
+      return false
+    }
+    if (!cable.set_count || cable.set_count < 1) {
+      ElMessage.warning(`第 ${index + 1} 条线缆总套数必须大于 0`)
       return false
     }
   }

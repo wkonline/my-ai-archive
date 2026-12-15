@@ -125,7 +125,8 @@ def _cable_summary(parameter):
     return '；'.join(
         ' '.join(part for part in (
             cable.get_cable_type_display(), (cable.specification or '').strip(),
-            '{}米×{}根'.format(_format_decimal(cable.length), cable.count)) if part)
+            '{}米×{}根×{}套'.format(
+                _format_decimal(cable.length), cable.count, cable.set_count)) if part)
         for cable in parameter.cables.all() if not cable.is_delete
     )
 
@@ -682,6 +683,7 @@ class PlanViewSet(BaseModelViewSet):
                         'specification': cable.specification,
                         'length': cable.length,
                         'count': cable.count,
+                        'set_count': cable.set_count,
                         'remark': cable.remark,
                     } for cable in source_parameter.cables.filter(is_delete=False)]
                     save_project_parameters(plan, parameter_data)

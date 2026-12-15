@@ -57,6 +57,7 @@ def save_project_parameters(plan, data):
             specification=cable.get('specification') or '',
             length=cable.get('length') or 0,
             count=cable.get('count') or 0,
+            set_count=cable.get('set_count') or 1,
             remark=cable.get('remark') or '',
         ) for cable in cables
     ])

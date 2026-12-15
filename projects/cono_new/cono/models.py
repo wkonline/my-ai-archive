@@ -705,6 +705,7 @@ class PlanCable(ModelBase):
     length = models.DecimalField(
         verbose_name="单根长度(米)", max_digits=8, decimal_places=2)
     count = models.PositiveSmallIntegerField(verbose_name="根数")
+    set_count = models.PositiveSmallIntegerField(verbose_name="总套数", default=1)
     remark = models.CharField(verbose_name="备注", max_length=200, blank=True, default='')
 
     class Meta:

@@ -483,7 +483,7 @@ class PlanCableSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.PlanCable
         fields = ('id', 'cable_type', 'cable_type_display', 'specification',
-                  'length', 'count', 'remark')
+                  'length', 'count', 'set_count', 'remark')
         read_only_fields = ('id',)
 
     def validate_specification(self, value):
@@ -497,6 +497,11 @@ class PlanCableSerializer(serializers.ModelSerializer):
     def validate_count(self, value):
         if value is None or value < 1:
             raise serializers.ValidationError('线缆根数必须大于 0')
+        return value
+
+    def validate_set_count(self, value):
+        if value is None or value < 1:
+            raise serializers.ValidationError('线缆总套数必须大于 0')
         return value
 
 
