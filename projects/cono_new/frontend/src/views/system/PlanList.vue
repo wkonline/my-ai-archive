@@ -509,16 +509,16 @@ onMounted(() => {
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
 .group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .project-params { text-align: left; font-size: 12px; line-height: 1.6; }
-.project-params .param-title { font-weight: 700; }
-.project-params .param-values { font-weight: 400; }
+.project-params .param-title { font-weight: 700; color: #94a3b8; }
+.project-params .param-values { font-weight: 400; color: #5b8db8; }
 .group-card :deep(.config-row td) { background: #f9f9f9 !important; }
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
 .config-details { line-height: 1.7; white-space: normal; word-break: break-word; }
-.config-details .config-title { font-weight: 700; }
-.config-details .config-values { font-weight: 400; }
+.config-details .config-title { font-weight: 700; color: #94a3b8; }
+.config-details .config-values { font-weight: 400; color: #5b8db8; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }
