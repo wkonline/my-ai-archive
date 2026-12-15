@@ -2,13 +2,17 @@ import datetime
 import os
 import shutil
 import tempfile
+from unittest import mock, skipUnless
 
 from django.test import override_settings
+from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
-from api.core.models import ProjectNameplate
-from api.core.project_files import ELECTRICAL_FOLDER, contract_folder
+from api.core.models import ProjectDocument, ProjectNameplate
+from api.core.nameplate_pdf import _fill_workbook
+from api.core.project_files import (
+    ELECTRICAL_FOLDER, PACKING_FOLDER, contract_folder)
 
 
 class ProjectNameplateTests(APITestCase):
@@ -58,6 +62,11 @@ class ProjectNameplateTests(APITestCase):
         for name in names:
             path = os.path.join(path, name)
         os.makedirs(path, exist_ok=True)
+
+    def _pdf_path(self):
+        return os.path.join(
+            self.tmp_root, contract_folder(self.contract), PACKING_FOLDER,
+            f'铭牌-{self.contract.contract_number}.pdf')
 
     def _plan(self, product, model):
         return models.Plan.objects.create(
@@ -138,3 +147,133 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['count'], 1)
         self.assertEqual(response.json()['results'][0]['plan'], self.plan.id)
+
+    def test_fill_workbook_maps_cells_and_wraps_content(self):
+        nameplate = ProjectNameplate.objects.create(
+            plan=self.plan, content='第一行\n第二行', order_number='2026123456',
+            factory_date=datetime.date(2026, 3, 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = os.path.join(tmp, 'nameplate.xlsx')
+            _fill_workbook(nameplate, self.label, destination)
+            sheet = load_workbook(destination).active
+            self.assertEqual(
+                sheet['A6'].value, '客户名称：项目铭牌客户')
+            self.assertEqual(sheet['E6'].value, '编号：CN2026P9001')
+            self.assertEqual(sheet['D8'].value, '2026123456')
+            self.assertEqual(sheet['D9'].value, 'PN-500')
+            self.assertEqual(sheet['D10'].value, '2026.03')
+            self.assertEqual(sheet['D11'].value, '500')
+            self.assertEqual(sheet['D12'].value, '20')
+            self.assertEqual(sheet['D20'].value, '0.2')
+            self.assertEqual(sheet['H8'].value, '第一行\n第二行')
+            self.assertTrue(sheet['H8'].alignment.wrap_text)
+
+    @mock.patch(
+        'api.core.nameplate_pdf._convert_to_pdf',
+        side_effect=RuntimeError('LibreOffice 测试失败'))
+    def test_pdf_failure_keeps_record_and_returns_warning(self, _convert):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'content': 'PN-500 项目铭牌',
+            'order_number': '2026123456',
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        pdf = response.json()['pdf']
+        self.assertFalse(pdf['generated'])
+        self.assertIn('LibreOffice 测试失败', pdf['error'])
+        self.assertTrue(ProjectNameplate.objects.filter(
+            plan=self.plan, is_delete=False).exists())
+
+    def test_no_contract_skips_pdf_with_warning(self):
+        reserve = models.ReserveBatch.objects.create(code='B20269001')
+        plan = models.Plan.objects.create(
+            reserve_batch=reserve, productcategory=self.category,
+            product=self.product, quantity=1, production_man=self.admin,
+            configuration='备用铭牌', effective_date='2026-01-01',
+            delivery_date='2026-02-01')
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': plan.id,
+            'content': '备用铭牌',
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        pdf = response.json()['pdf']
+        self.assertFalse(pdf['generated'])
+        self.assertIn('未关联合同', pdf['error'])
+
+    @skipUnless(shutil.which('soffice'), '需要 LibreOffice')
+    def test_create_generates_pdf_and_indexes_project_file(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'content': 'PN-500 项目铭牌',
+            'order_number': '2026123456',
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        pdf = response.json()['pdf']
+        self.assertTrue(pdf['generated'], pdf)
+        self.assertEqual(pdf['pages'], 1)
+        path = self._pdf_path()
+        self.assertTrue(os.path.isfile(path))
+        from pypdf import PdfReader
+        self.assertEqual(len(PdfReader(path).pages), 1)
+        self.assertTrue(ProjectDocument.objects.filter(
+            relative_path=pdf['relative_path'], is_delete=False).exists())
+
+    @skipUnless(shutil.which('soffice'), '需要 LibreOffice')
+    def test_multiple_products_merge_into_one_pdf(self):
+        models.ProductLabel.objects.create(
+            product=self.other_product, power='800', frequency='20',
+            sup_capacity='1000', sup_voltage='380', sup_frequency='50',
+            sup_current='1600', max_in_temp='40', max_pressure='0.4',
+            min_flow='40', min_pressure='0.2')
+        first = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id, 'content': 'PN-500 铭牌',
+            'order_number': '2026123456', 'factory_date': '2026-03-01',
+        })
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post('/api/project-nameplate/', {
+            'plan': self.other_plan.id, 'content': 'PN-800 铭牌',
+            'order_number': '2026123456', 'factory_date': '2026-03-01',
+        })
+        self.assertEqual(second.status_code, 201)
+        pdf = second.json()['pdf']
+        self.assertTrue(pdf['generated'], pdf)
+        self.assertEqual(pdf['pages'], 2)
+        from pypdf import PdfReader
+        self.assertEqual(len(PdfReader(self._pdf_path()).pages), 2)
+
+    def test_regenerate_pdf_endpoint(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id, 'content': 'PN-500 铭牌',
+            'order_number': '2026123456', 'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        nameplate_id = response.json()['id']
+        response = self.client.post(
+            f'/api/project-nameplate/{nameplate_id}/generate-pdf/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('pdf', response.json())
+
+    @skipUnless(shutil.which('soffice'), '需要 LibreOffice')
+    def test_delete_rebuilds_combined_pdf(self):
+        models.ProductLabel.objects.create(
+            product=self.other_product, power='800', frequency='20',
+            sup_capacity='1000', sup_voltage='380', sup_frequency='50',
+            sup_current='1600', max_in_temp='40', max_pressure='0.4',
+            min_flow='40', min_pressure='0.2')
+        first = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id, 'content': 'PN-500 铭牌',
+            'order_number': '2026123456', 'factory_date': '2026-03-01',
+        })
+        second = self.client.post('/api/project-nameplate/', {
+            'plan': self.other_plan.id, 'content': 'PN-800 铭牌',
+            'order_number': '2026123456', 'factory_date': '2026-03-01',
+        })
+        self.assertEqual(second.json()['pdf']['pages'], 2)
+        response = self.client.delete(
+            f"/api/project-nameplate/{first.json()['id']}/")
+        self.assertEqual(response.status_code, 204)
+        from pypdf import PdfReader
+        self.assertEqual(len(PdfReader(self._pdf_path()).pages), 1)

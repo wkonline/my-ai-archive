@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from api.core import models
+from api.core.nameplate_pdf import generate_contract_nameplate_pdf
 from api.core.project_files import project_order_number
 from api.core.serializers.common import ProjectNameplateSerializer
 from api.core.views.base import BaseModelViewSet
@@ -17,6 +18,9 @@ class ProjectNameplateViewSet(BaseModelViewSet):
         'plan__product', 'plan__productcategory').all()
     serializer_class = ProjectNameplateSerializer
     permission_codes = 'projectnameplate_list'
+    action_permission_codes = {
+        'generate_pdf': ['projectnameplate_add', 'projectnameplate_edit'],
+    }
     filter_backends = [filters.SearchFilter]
     search_fields = [
         'plan__contract__contract_number', 'plan__reserve_batch__code',
@@ -29,6 +33,50 @@ class ProjectNameplateViewSet(BaseModelViewSet):
         if plan_id:
             qs = qs.filter(plan_id=plan_id)
         return qs.order_by('-id')
+
+    def _pdf_payload(self, instance, user):
+        contract = instance.plan.contract if instance.plan_id else None
+        return generate_contract_nameplate_pdf(contract, user).as_dict()
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        data = dict(serializer.data)
+        data['pdf'] = self._pdf_payload(serializer.instance, request.user)
+        return Response(
+            data, status=201, headers=self.get_success_headers(data))
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        old_contract = instance.plan.contract if instance.plan_id else None
+        serializer = self.get_serializer(
+            instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        data = dict(serializer.data)
+        data['pdf'] = self._pdf_payload(serializer.instance, request.user)
+        new_contract = (
+            serializer.instance.plan.contract
+            if serializer.instance.plan_id else None)
+        if old_contract is not None and (
+                new_contract is None or old_contract.pk != new_contract.pk):
+            generate_contract_nameplate_pdf(old_contract, request.user)
+        return Response(data)
+
+    def perform_destroy(self, instance):
+        contract = instance.plan.contract if instance.plan_id else None
+        super().perform_destroy(instance)
+        if contract is not None:
+            generate_contract_nameplate_pdf(contract, self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='generate-pdf')
+    def generate_pdf(self, request, pk=None):
+        instance = self.get_object()
+        return Response({
+            'pdf': self._pdf_payload(instance, request.user),
+        })
 
     @action(detail=False, methods=['get'], url_path='options')
     def options(self, request):

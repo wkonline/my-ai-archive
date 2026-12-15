@@ -69,6 +69,13 @@
       <div class="editor-actions">
         <el-button @click="$emit('cancel')">取消</el-button>
         <el-button
+          v-if="form.id"
+          :loading="form.pdfGenerating"
+          @click="$emit('regenerate', form)"
+        >
+          重新生成 PDF
+        </el-button>
+        <el-button
           type="primary"
           :loading="form.saving"
           :disabled="!form.hasLabel"
@@ -87,7 +94,7 @@ defineProps({
   product: { type: Object, required: true },
   project: { type: Object, required: true },
 })
-defineEmits(['save', 'cancel', 'go-label'])
+defineEmits(['save', 'cancel', 'go-label', 'regenerate'])
 
 const LABEL_FIELDS = [
   { key: 'power', label: '电源功率(kW)' },

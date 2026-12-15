@@ -54,6 +54,7 @@
               @save="saveForm"
               @cancel="goBack"
               @go-label="goLabel"
+              @regenerate="regeneratePdf"
             />
           </el-tab-pane>
         </el-tabs>
@@ -66,6 +67,7 @@
           @save="saveForm"
           @cancel="goBack"
           @go-label="goLabel"
+          @regenerate="regeneratePdf"
         />
       </template>
 
@@ -176,6 +178,7 @@ const onProjectChange = async (value, preferredPlanId = null) => {
       label: null,
       hasLabel: false,
       saving: false,
+      pdfGenerating: false,
     }
   }
   const preferred = project.value.products.find(
@@ -216,9 +219,33 @@ const saveForm = async (form) => {
       ? await request.put(`/project-nameplate/${form.id}/`, payload)
       : await request.post('/project-nameplate/', payload)
     form.id = data.id
-    ElMessage.success('保存成功')
+    showPdfResult(data.pdf, '保存成功')
   } finally {
     form.saving = false
+  }
+}
+
+const showPdfResult = (pdf, prefix) => {
+  if (!pdf) {
+    ElMessage.success(prefix)
+  } else if (pdf.generated) {
+    ElMessage.success(`${prefix}，铭牌 PDF 已生成（${pdf.pages || 1} 页）`)
+  } else if (pdf.error) {
+    ElMessage.warning(`${prefix}，但 PDF 生成失败：${pdf.error}`)
+  } else {
+    ElMessage.success(prefix)
+  }
+}
+
+const regeneratePdf = async (form) => {
+  if (!form.id) return
+  form.pdfGenerating = true
+  try {
+    const data = await request.post(
+      `/project-nameplate/${form.id}/generate-pdf/`)
+    showPdfResult(data.pdf, '重新生成')
+  } finally {
+    form.pdfGenerating = false
   }
 }
 

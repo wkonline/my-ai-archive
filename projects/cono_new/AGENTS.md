@@ -356,6 +356,12 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转
   `/shipping-docs/new`；权限码为 `projectnameplate_list/add/edit/delete`，
   已加入 `cono/tools/auth_profile.py` 与 `cono_new/settings.py` 的 admin/upkeeper 权限。
+- 保存项目铭牌后自动生成 PDF：模板在 `api/core/resources/nameplate/nameplate_template.xlsx`，
+  由 `api/core/nameplate_pdf.py` 用 openpyxl 填 `A6/E6/D8-D10/D11-D20/H8`，再用
+  LibreOffice `soffice` 转 PDF；同一合同多个产品会合并成一个多页
+  `<合同目录>/装箱资料/铭牌-<合同号>.pdf`。生成失败只返回 `pdf.error`，记录仍保存；
+  编辑页「重新生成 PDF」调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
+  API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
 
 ## 公告附件
 

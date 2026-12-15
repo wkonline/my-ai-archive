@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 ELECTRICAL_FOLDER = '电气图纸及装箱打印资料'
 MECHANICAL_FOLDER = '机构图纸'
+PACKING_FOLDER = '装箱资料'
 # 兼容旧目录名/人工建的目录；顺序只影响短路判断，不影响结果。
 ELECTRICAL_FOLDER_NAMES = (
     ELECTRICAL_FOLDER, '电气图纸', '电气图纸及装箱资料', '电气原理图')
@@ -31,7 +32,7 @@ SYSTEM_FOLDERS = (
     ELECTRICAL_FOLDER,
     MECHANICAL_FOLDER,
     '生产任务单技术说明',
-    '装箱资料',
+    PACKING_FOLDER,
 )
 CONTRACT_DIR_RE = re.compile(r'^(?P<seq>\d+)----(?P<number>.+?)----(?P<customer>.+)$')
 ORDER_NUMBER_RE = re.compile(r'(?<!\d)(\d{10})(?!\d)')
@@ -347,6 +348,29 @@ def _folder_is_system(rel_dir, contract):
     return rel_dir == base or (
         os.path.dirname(rel_dir) == base
         and os.path.basename(rel_dir) in SYSTEM_FOLDERS)
+
+
+def index_generated_file(contract, relative_path, user=None):
+    """把程序生成的文件登记到项目资料索引，页面无需再等一次全盘扫描。"""
+    abs_path = safe_join(relative_path)
+    stat = os.stat(abs_path)
+    rel_dir = os.path.dirname(relative_path)
+    folder = _upsert_folder(rel_dir, contract, user) if rel_dir else None
+    doc, _ = models.ProjectDocument.objects.update_or_create(
+        relative_path=relative_path,
+        defaults={
+            'contract': contract,
+            'folder': folder,
+            'filename': os.path.basename(relative_path),
+            'size': stat.st_size,
+            'mtime': _mtime(abs_path),
+            'sha256': _file_sha256(abs_path),
+            'source': 'web',
+            'uploaded_by': user,
+            'missing': False,
+            'is_delete': False,
+        })
+    return doc
 
 
 def _upsert_folder(rel_dir, contract, user=None):
