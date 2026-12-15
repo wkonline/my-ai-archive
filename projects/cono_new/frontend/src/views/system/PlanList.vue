@@ -260,15 +260,14 @@ const projectTags = (group) => {
   if (parameter.display_device_display) {
     tags.push(`显示设备：${parameter.display_device_display}`)
   }
-  for (const cable of parameter.cables || []) {
+  const cableTags = (parameter.cables || []).map(cable => {
     const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
     const remark = cable.remark ? `（${cable.remark}）` : ''
     const specification = (cable.specification || '').trim()
-    tags.push(
-      `线缆配置：${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`)
-  }
-  if ((parameter.cables || []).length) {
-    tags.push(`线缆配置总套数：${formatNum(parameter.cable_set_count ?? 1)}套`)
+    return `${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`
+  })
+  if (cableTags.length) {
+    tags.push(`线缆配置：${cableTags.join('；')}；总套数：${formatNum(parameter.cable_set_count ?? 1)}套`)
   }
   return tags
 }
