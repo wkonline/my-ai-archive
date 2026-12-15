@@ -148,7 +148,7 @@ class PlanBulkCreateTests(TestCase):
             model_code=self.product1.model, industry_code='H',
             parameter_snapshot={'segments': [
                 {'field_key': 'rating', 'field_name': '额定功率',
-                 'code': '30/60', 'display': '30/60', 'unit': 'kW'},
+                 'code': '30/60', 'display': '30/60'},
                 {'field_key': 'topology', 'field_name': '拓扑结构',
                  'code': 'P', 'display': '并联谐振结构'},
                 {'field_key': 'control_mode', 'field_name': '控制方式',

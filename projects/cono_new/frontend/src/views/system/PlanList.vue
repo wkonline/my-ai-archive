@@ -225,7 +225,7 @@ const groups = computed(() => {
         reserveBatch: row.contract ? null : row.reserve_batch,
         reserveCode: row.contract ? '' : row.reserve_code,
         projectParameters: null,
-        rows: [{ _rowType: 'project' }], count: 0,
+        rows: [], count: 0,
       })
     }
     const group = g.get(key)
@@ -235,6 +235,9 @@ const groups = computed(() => {
     group.rows.push({ ...row, _rowType: 'main' })
     group.rows.push({ ...row, _rowType: 'config' })
     group.count++
+  }
+  for (const group of g.values()) {
+    group.rows.push({ _rowType: 'project' })
   }
   return [...g.values()]
 })
@@ -493,16 +496,16 @@ onMounted(() => {
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
 .group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
-.project-params { text-align: left; font-size: 12px; color: #4a5a6a; line-height: 1.6; }
-.project-params strong { color: #1a2533; }
+.project-params { text-align: left; font-size: 12px; color: #0078e0; font-weight: 600; line-height: 1.6; }
+.project-params strong { color: #005bb5; }
 .group-card :deep(.config-row td) { background: #f9f9f9 !important; }
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
 .config-details { display: flex; flex-wrap: wrap; gap: 2px 18px; line-height: 1.7; }
-.config-details span { white-space: normal; }
-.config-details em { font-style: normal; font-weight: 600; color: #1a2533; }
+.config-details span { white-space: normal; color: #1a2533; font-weight: 500; }
+.config-details em { font-style: normal; font-weight: 700; color: #0078e0; }
 .config-title { margin-right: 2px; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }

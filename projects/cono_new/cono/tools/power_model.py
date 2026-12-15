@@ -713,10 +713,10 @@ def power_model_info(model_code):
         segment = values.get(key) or {}
         return segment.get('display') or segment.get('code') or ''
 
-    def text_with_unit(key):
+    def text_with_unit(key, default_unit=''):
         segment = values.get(key) or {}
         value = segment.get('display') or segment.get('code') or ''
-        unit = segment.get('unit') or ''
+        unit = segment.get('unit') or default_unit
         if value and unit and unit not in value:
             return value + unit
         return value
@@ -732,7 +732,7 @@ def power_model_info(model_code):
 
     return {
         'model_code': model_code,
-        'rated_power': text_with_unit('rating'),
+        'rated_power': text_with_unit('rating', 'kW'),
         'topology': text('topology'),
         'control_mode': text('control_mode'),
         'output_value': text_with_unit('output_value'),
