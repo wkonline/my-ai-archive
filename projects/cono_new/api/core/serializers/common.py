@@ -510,12 +510,18 @@ class PlanProjectParameterSerializer(serializers.ModelSerializer):
         source='get_air_condition_direction_display', read_only=True)
     water_port_direction_display = serializers.CharField(
         source='get_water_port_direction_display', read_only=True)
+    display_mode_display = serializers.CharField(
+        source='get_display_mode_display', read_only=True)
+    display_device_display = serializers.CharField(
+        source='get_display_device_display', read_only=True)
 
     class Meta:
         model = models.PlanProjectParameter
         fields = ('id', 'cabinet_color', 'cabinet_color_display',
                   'air_condition_direction', 'air_condition_direction_display',
-                  'water_port_direction', 'water_port_direction_display', 'cables')
+                  'water_port_direction', 'water_port_direction_display',
+                  'display_mode', 'display_mode_display',
+                  'display_device', 'display_device_display', 'cables')
         read_only_fields = ('id',)
 
 

@@ -1,8 +1,15 @@
-"""项目级生产参数：柜体、安装方向和多规格线缆。"""
+"""项目级生产参数：柜体、安装/显示方式和多规格线缆。"""
 from api.core import models
 
 
-PARAMETER_FIELDS = ('cabinet_color', 'air_condition_direction', 'water_port_direction')
+PROJECT_PARAMETER_DEFAULTS = {
+    'cabinet_color': 'RAL7035(偏白)',
+    'air_condition_direction': 'left',
+    'water_port_direction': 'left',
+    'display_mode': 'open',
+    'display_device': '10inch',
+}
+PARAMETER_FIELDS = tuple(PROJECT_PARAMETER_DEFAULTS)
 
 
 def get_project_parameter(plan):
@@ -38,7 +45,7 @@ def save_project_parameters(plan, data):
         contract_id=contract_id, reserve_batch_id=reserve_batch_id)
     parameter.is_delete = False
     for field in PARAMETER_FIELDS:
-        setattr(parameter, field, data.get(field) or '')
+        setattr(parameter, field, data.get(field) or PROJECT_PARAMETER_DEFAULTS[field])
     parameter.save()
 
     cables = data.get('cables') or []

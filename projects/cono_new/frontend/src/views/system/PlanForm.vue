@@ -323,9 +323,14 @@ const localToday = () => {
   ].join('-')
 }
 
-const projectParams = reactive({
-  cabinet_color: '', air_condition_direction: '', water_port_direction: '',
-})
+const PROJECT_PARAMETER_DEFAULTS = {
+  cabinet_color: 'RAL7035(偏白)',
+  air_condition_direction: 'left',
+  water_port_direction: 'left',
+  display_mode: 'open',
+  display_device: '10inch',
+}
+const projectParams = reactive({ ...PROJECT_PARAMETER_DEFAULTS })
 const cables = ref([])
 const originalQuantity = ref(null)
 const deliveredQuantity = ref(0)
@@ -392,17 +397,17 @@ const newRow = (overrides = {}) => ({
 })
 
 const resetProjectParameters = () => {
-  Object.assign(projectParams, {
-    cabinet_color: '', air_condition_direction: '', water_port_direction: '',
-  })
+  Object.assign(projectParams, PROJECT_PARAMETER_DEFAULTS)
   cables.value = []
 }
 
 const applyProjectParameters = (data) => {
   Object.assign(projectParams, {
-    cabinet_color: data?.cabinet_color || '',
-    air_condition_direction: data?.air_condition_direction || '',
-    water_port_direction: data?.water_port_direction || '',
+    cabinet_color: data?.cabinet_color || PROJECT_PARAMETER_DEFAULTS.cabinet_color,
+    air_condition_direction: data?.air_condition_direction || PROJECT_PARAMETER_DEFAULTS.air_condition_direction,
+    water_port_direction: data?.water_port_direction || PROJECT_PARAMETER_DEFAULTS.water_port_direction,
+    display_mode: data?.display_mode || PROJECT_PARAMETER_DEFAULTS.display_mode,
+    display_device: data?.display_device || PROJECT_PARAMETER_DEFAULTS.display_device,
   })
   cables.value = (data?.cables || []).map(cable => ({
     cable_type: cable.cable_type || 'load',

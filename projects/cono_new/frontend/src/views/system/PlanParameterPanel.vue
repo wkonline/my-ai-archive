@@ -6,13 +6,13 @@
         <el-col :xs="24" :sm="12" :lg="8">
           <el-form-item label="柜体颜色">
             <el-radio-group v-model="params.cabinet_color">
-              <el-radio-button value="RAL703白">RAL703白</el-radio-button>
+              <el-radio-button value="RAL7035(偏白)">RAL7035(偏白)</el-radio-button>
               <el-radio-button value="RAL7045-灰">RAL7045-灰</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12" :lg="8">
-          <el-form-item label="空调方向">
+          <el-form-item label="空调安装方向">
             <el-radio-group v-model="params.air_condition_direction">
               <el-radio-button value="left">左</el-radio-button>
               <el-radio-button value="right">右</el-radio-button>
@@ -27,6 +27,22 @@
               <el-radio-button value="right">右</el-radio-button>
             </el-radio-group>
             <span class="field-hint">面向柜体</span>
+          </el-form-item>
+        </el-col>
+        <el-col :xs="24" :sm="12" :lg="8">
+          <el-form-item label="显示方式">
+            <el-radio-group v-model="params.display_mode">
+              <el-radio-button value="open">柜门开孔</el-radio-button>
+              <el-radio-button value="closed">柜门不开孔</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </el-col>
+        <el-col :xs="24" :sm="12" :lg="8">
+          <el-form-item label="显示设备">
+            <el-radio-group v-model="params.display_device">
+              <el-radio-button value="10inch">10寸触摸屏</el-radio-button>
+              <el-radio-button value="12inch">12寸工控机</el-radio-button>
+            </el-radio-group>
           </el-form-item>
         </el-col>
       </el-row>
@@ -45,6 +61,7 @@
             <el-select v-model="row.cable_type" style="width:100%">
               <el-option value="load" label="负载线" />
               <el-option value="communication" label="通讯线" />
+              <el-option value="feedback" label="反馈线" />
             </el-select>
           </template>
         </el-table-column>

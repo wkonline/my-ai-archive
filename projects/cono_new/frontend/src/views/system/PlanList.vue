@@ -218,6 +218,8 @@ const formatNum = (value) => (
   value === null || value === undefined || value === '' ? '-' : Number(value)
 )
 
+const CABLE_TYPE_LABELS = { load: '负载线', communication: '通讯线', feedback: '反馈线' }
+
 const projectTags = (group) => {
   const parameter = group.projectParameters
   if (!parameter) return []
@@ -229,10 +231,13 @@ const projectTags = (group) => {
   if (parameter.water_port_direction_display) {
     tags.push(`进出水 ${parameter.water_port_direction_display}`)
   }
+  const display = [parameter.display_mode_display, parameter.display_device_display]
+    .filter(Boolean).join(' / ')
+  if (display) tags.push(`显示 ${display}`)
   for (const cable of parameter.cables || []) {
+    const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
     tags.push(
-      `${cable.cable_type_display || (cable.cable_type === 'communication' ? '通讯线' : '负载线')} `
-      + `${cable.specification || '-'} ${formatNum(cable.length)}米×${formatNum(cable.count)}根`)
+      `${type} ${cable.specification || '-'} ${formatNum(cable.length)}米×${formatNum(cable.count)}根`)
   }
   return tags
 }

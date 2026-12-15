@@ -589,12 +589,20 @@ class Plan(ModelBase):
     configuration = models.TextField(verbose_name="详细配置信息")
     #项目参数选项：参数值存在 PlanProjectParameter，一个项目一套
     CABINET_COLOR_CHOICES = (
-        ('RAL703白', 'RAL703白'),
+        ('RAL7035(偏白)', 'RAL7035(偏白)'),
         ('RAL7045-灰', 'RAL7045-灰'),
     )
     DIRECTION_CHOICES = (
         ('left', '左侧'),
         ('right', '右侧'),
+    )
+    DISPLAY_MODE_CHOICES = (
+        ('open', '柜门开孔'),
+        ('closed', '柜门不开孔'),
+    )
+    DISPLAY_DEVICE_CHOICES = (
+        ('10inch', '10寸触摸屏'),
+        ('12inch', '12寸工控机'),
     )
     industry_attachment_name = models.CharField(
         verbose_name="行业附件名称", max_length=128, blank=True, default='')
@@ -665,6 +673,12 @@ class PlanProjectParameter(ModelBase):
     water_port_direction = models.CharField(
         verbose_name="电源柜体进出水口方向（面向柜体）", max_length=8,
         choices=Plan.DIRECTION_CHOICES, blank=True, default='')
+    display_mode = models.CharField(
+        verbose_name="显示方式", max_length=16,
+        choices=Plan.DISPLAY_MODE_CHOICES, blank=True, default='')
+    display_device = models.CharField(
+        verbose_name="显示设备", max_length=16,
+        choices=Plan.DISPLAY_DEVICE_CHOICES, blank=True, default='')
 
     class Meta:
         db_table = 'plan_project_parameter'
@@ -678,6 +692,7 @@ class PlanCable(ModelBase):
     CABLE_TYPE_CHOICES = (
         ('load', '负载线'),
         ('communication', '通讯线'),
+        ('feedback', '反馈线'),
     )
     parameter = models.ForeignKey(
         verbose_name="项目参数", to="PlanProjectParameter",

@@ -546,10 +546,13 @@ def warehouse_delete(request):
   `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
   `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
   备用编号仍按 `reserve_code_input` 建/取同一批次。
-- 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL703白/RAL7045-灰）、
-  空调与进出水口方向（面向柜体左/右）在 `PlanProjectParameter`；线缆在 `PlanCable`，
-  可配置多条「类型/规格/单根长度/根数/备注」。有合同挂 `contract`，无合同挂 `reserve_batch`，
-  两者只能二选一；备用编号关联合同后由 `merge_reserve_parameters` 把参数迁到合同。
+- 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL7035(偏白)/RAL7045-灰）、
+  空调与进出水口方向（面向柜体左/右）、显示方式（柜门开孔/柜门不开孔）、
+  显示设备（10寸触摸屏/12寸工控机）在 `PlanProjectParameter`；线缆在 `PlanCable`，
+  类型支持负载线/通讯线/反馈线，可配置多条「类型/规格/单根长度/根数/备注」。
+  新增项目默认柜体 RAL7035(偏白)、空调/进出水口左、柜门开孔、10寸触摸屏；
+  有合同挂 `contract`，无合同挂 `reserve_batch`，两者只能二选一；备用编号关联合同后
+  由 `merge_reserve_parameters` 把参数迁到合同。
 - 行业附件仍按产品行保存（`Plan.industry_attachment_name/code`），因为它随产品型号变化；
   新增/编辑页把行业附件放在产品明细列，项目参数只显示一个面板，不再按产品分 Tab。
 - 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`

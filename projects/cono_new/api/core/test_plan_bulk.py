@@ -170,7 +170,7 @@ class PlanBulkCreateTests(TestCase):
 
     def _project_parameters(self, **overrides):
         data = {
-            'cabinet_color': 'RAL703白',
+            'cabinet_color': 'RAL7035(偏白)',
             'air_condition_direction': 'left',
             'water_port_direction': 'right',
             'cables': [
@@ -202,7 +202,7 @@ class PlanBulkCreateTests(TestCase):
 
         self.assertEqual(response.status_code, 201, response.content)
         parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
-        self.assertEqual(parameter.cabinet_color, 'RAL703白')
+        self.assertEqual(parameter.cabinet_color, 'RAL7035(偏白)')
         self.assertEqual(parameter.air_condition_direction, 'left')
         self.assertEqual(parameter.water_port_direction, 'right')
         self.assertEqual(parameter.cables.count(), 2)
@@ -224,10 +224,42 @@ class PlanBulkCreateTests(TestCase):
         ]
         self.assertEqual(len(rows), 2)
         for row in rows:
-            self.assertEqual(row['project_parameters']['cabinet_color_display'], 'RAL703白')
+            self.assertEqual(row['project_parameters']['cabinet_color_display'], 'RAL7035(偏白)')
             self.assertEqual(
                 row['project_parameters']['air_condition_direction_display'], '左侧')
             self.assertEqual(len(row['project_parameters']['cables']), 2)
+
+    def test_project_parameter_defaults_and_feedback_cable(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                '/api/plan/bulk-create/', data={
+                    'items': [self._item(self.product1, 1)],
+                    'project_parameters': {
+                        'cables': [{
+                            'cable_type': 'feedback', 'specification': '1.0mm²',
+                            'length': '5.00', 'count': 2, 'remark': '',
+                        }],
+                    },
+                }, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7035(偏白)')
+        self.assertEqual(parameter.air_condition_direction, 'left')
+        self.assertEqual(parameter.water_port_direction, 'left')
+        self.assertEqual(parameter.display_mode, 'open')
+        self.assertEqual(parameter.display_device, '10inch')
+        cable = parameter.cables.get()
+        self.assertEqual(cable.cable_type, 'feedback')
+        self.assertEqual(cable.get_cable_type_display(), '反馈线')
+
+        plan = models.Plan.objects.get(contract=self.contract, product=self.product1)
+        detail = self.client.get('/api/plan/{}/'.format(plan.id), **self.auth)
+        parameters = detail.json()['project_parameters']
+        self.assertEqual(parameters['cabinet_color_display'], 'RAL7035(偏白)')
+        self.assertEqual(parameters['display_mode_display'], '柜门开孔')
+        self.assertEqual(parameters['display_device_display'], '10寸触摸屏')
+        self.assertEqual(parameters['cables'][0]['cable_type_display'], '反馈线')
 
     def test_edit_plan_updates_shared_project_parameters(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -263,7 +295,7 @@ class PlanBulkCreateTests(TestCase):
 
     def test_contract_products_and_project_parameters_endpoint(self):
         models.PlanProjectParameter.objects.create(
-            contract=self.contract, cabinet_color='RAL703白',
+            contract=self.contract, cabinet_color='RAL7035(偏白)',
             air_condition_direction='left', water_port_direction='right')
 
         products = self.client.get(
@@ -271,7 +303,7 @@ class PlanBulkCreateTests(TestCase):
             {'contract': self.contract.id}, **self.auth)
         self.assertEqual(products.status_code, 200, products.content)
         self.assertEqual(
-            products.json()['project_parameters']['cabinet_color_display'], 'RAL703白')
+            products.json()['project_parameters']['cabinet_color_display'], 'RAL7035(偏白)')
 
         parameters = self.client.get(
             '/api/plan/project-parameters/',
@@ -301,7 +333,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
         self.assertIsNone(parameter.reserve_batch_id)
-        self.assertEqual(parameter.cabinet_color, 'RAL703白')
+        self.assertEqual(parameter.cabinet_color, 'RAL7035(偏白)')
         self.assertEqual(parameter.cables.count(), 2)
         self.assertFalse(models.PlanProjectParameter.objects.filter(
             reserve_batch=batch).exists())
