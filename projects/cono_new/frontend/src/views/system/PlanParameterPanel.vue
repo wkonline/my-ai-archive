@@ -70,10 +70,10 @@
             <el-select
               v-model="row.specification"
               filterable
-              allow-create
               clearable
               default-first-option
-              placeholder="选择或输入规格（可选）"
+              :disabled="!specificationOptions(row).length"
+              :placeholder="specificationOptions(row).length ? '请选择规格（可选）' : '暂无规格选项'"
               style="width:100%"
             >
               <el-option v-for="spec in specificationOptions(row)" :key="spec" :value="spec" :label="spec" />
