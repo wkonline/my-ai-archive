@@ -60,6 +60,42 @@ class PlanBulkCreateTests(TestCase):
             'delivery_date': '2026-02-01',
         }
 
+    def _contract_for_category(self, number, category):
+        contract = models.Contract.objects.create(
+            order_number=1, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number=number,
+            quantity=1, total_price=Decimal('100.00'))
+        product = models.Product.objects.create(
+            productcategory=category, model='MODEL-' + number,
+            warehouse=self.warehouse)
+        models.Contract_Product.objects.create(
+            contract=contract, customer=self.customer, category=category,
+            product=product, contract_type='sale', quantity=1,
+            price=Decimal('100.00'), total_price=Decimal('100.00'))
+        return contract
+
+    def test_project_options_only_include_target_categories(self):
+        chopper = models.ProductCategory.objects.create(name='感应斩波电源')
+        by_id_10 = models.ProductCategory.objects.get_or_create(
+            id=10, defaults={'name': '十号产品分类'})[0]
+        by_id_20 = models.ProductCategory.objects.get_or_create(
+            id=20, defaults={'name': '二十号产品分类'})[0]
+        unrelated = models.ProductCategory.objects.create(name='其他产品分类')
+        included = [
+            self.contract,
+            self._contract_for_category('PLAN-BULK-CHOP', chopper),
+            self._contract_for_category('PLAN-BULK-ID10', by_id_10),
+            self._contract_for_category('PLAN-BULK-ID20', by_id_20),
+        ]
+        excluded = self._contract_for_category('PLAN-BULK-OTHER', unrelated)
+
+        response = self.client.get('/api/plan/project-options/', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        ids = {row['id'] for row in response.json()['results']}
+        self.assertTrue({contract.id for contract in included} <= ids)
+        self.assertNotIn(excluded.id, ids)
+
     def test_contract_products_returns_both_products(self):
         response = self.client.get(
             '/api/plan/contract-products/',

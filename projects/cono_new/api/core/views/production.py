@@ -114,6 +114,7 @@ class PlanViewSet(BaseModelViewSet):
         'reserve_available': ['plan_add', 'plan_edit'],
         'link_contract': ['plan_edit'],
         'contract_products': ['plan_add', 'plan_edit', 'plan_list'],
+        'project_options': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
     }
 
@@ -276,6 +277,26 @@ class PlanViewSet(BaseModelViewSet):
             'tasked_quantity': plan.tasked_total,
             'remaining_quantity': max((plan.quantity or 0) - plan.tasked_total, 0),
         } for plan in qs.order_by('id')]})
+
+    @action(detail=False, methods=['get'], url_path='project-options')
+    def project_options(self, request):
+        """新增计划的项目候选：只保留感应加热/斩波电源，或分类 id 10/20。"""
+        category_filter = (
+            Q(category__name__icontains='感应加热电源') |
+            Q(category__name__icontains='感应斩波电源') |
+            Q(category_id__in=(10, 20))
+        )
+        contract_ids = models.Contract_Product.objects.filter(
+            category_filter).values_list('contract_id', flat=True).distinct()
+        contracts = models.Contract.objects.filter(
+            pk__in=contract_ids, is_delete=False,
+        ).select_related('customer').order_by('-contract_number')
+        return Response({'results': [{
+            'id': contract.id,
+            'contract_number': contract.contract_number,
+            'customer_name': (
+                contract.customer.company_name if contract.customer_id else ''),
+        } for contract in contracts]})
 
     @action(detail=False, methods=['get'], url_path='contract-products')
     def contract_products(self, request):

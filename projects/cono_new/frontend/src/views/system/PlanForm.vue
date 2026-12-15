@@ -261,7 +261,10 @@ let rowSeq = 0
 const dictStore = useDictStore()
 const categories = computed(() => dictStore.categories)
 const products = computed(() => dictStore.products)
-const contractOptions = computed(() => dictStore.contracts)
+const projectOptions = ref([])
+const contractOptions = computed(() => (
+  isEdit.value ? dictStore.contracts : projectOptions.value
+))
 
 const filteredProducts = computed(() => {
   if (!form.productcategory) return products.value
@@ -325,6 +328,15 @@ const rowsEmptyText = computed(() => {
   if (!form.contract) return '请选择项目，系统会自动带出该项目下的产品'
   return rowsLoading.value ? '正在读取合同产品...' : '该项目暂无合同产品'
 })
+
+const loadProjectOptions = async () => {
+  try {
+    const data = await request.get('/plan/project-options/', { silent: true })
+    projectOptions.value = data.results || []
+  } catch {
+    projectOptions.value = []
+  }
+}
 
 const loadContractProducts = async () => {
   resetRows()
@@ -420,6 +432,7 @@ const loadData = async () => {
     })
     resetRows()
     if (form.source === 'reserve') addRow()
+    await loadProjectOptions()
     return
   }
   try {
