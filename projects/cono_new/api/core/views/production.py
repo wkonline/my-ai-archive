@@ -122,13 +122,15 @@ def _plan_attachment_display(plan):
 def _cable_summary(parameter):
     if parameter is None:
         return ''
-    return '；'.join(
+    summary = '；'.join(
         ' '.join(part for part in (
             cable.get_cable_type_display(), (cable.specification or '').strip(),
-            '{}米×{}根×{}套'.format(
-                _format_decimal(cable.length), cable.count, cable.set_count)) if part)
+            '{}米×{}根'.format(_format_decimal(cable.length), cable.count)) if part)
         for cable in parameter.cables.all() if not cable.is_delete
     )
+    if summary:
+        summary += '；线缆配置总套数：{}套'.format(parameter.cable_set_count or 1)
+    return summary
 
 
 def _power_model_attachment_map(model_codes):
@@ -683,7 +685,6 @@ class PlanViewSet(BaseModelViewSet):
                         'specification': cable.specification,
                         'length': cable.length,
                         'count': cable.count,
-                        'set_count': cable.set_count,
                         'remark': cable.remark,
                     } for cable in source_parameter.cables.filter(is_delete=False)]
                     save_project_parameters(plan, parameter_data)

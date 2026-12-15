@@ -679,6 +679,8 @@ class PlanProjectParameter(ModelBase):
     display_device = models.CharField(
         verbose_name="显示设备", max_length=16,
         choices=Plan.DISPLAY_DEVICE_CHOICES, blank=True, default='')
+    cable_set_count = models.PositiveSmallIntegerField(
+        verbose_name="线缆配置总套数", default=1)
 
     class Meta:
         db_table = 'plan_project_parameter'
@@ -705,7 +707,6 @@ class PlanCable(ModelBase):
     length = models.DecimalField(
         verbose_name="单根长度(米)", max_digits=8, decimal_places=2)
     count = models.PositiveSmallIntegerField(verbose_name="根数")
-    set_count = models.PositiveSmallIntegerField(verbose_name="总套数", default=1)
     remark = models.CharField(verbose_name="备注", max_length=200, blank=True, default='')
 
     class Meta:

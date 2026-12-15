@@ -265,7 +265,10 @@ const projectTags = (group) => {
     const remark = cable.remark ? `（${cable.remark}）` : ''
     const specification = (cable.specification || '').trim()
     tags.push(
-      `线缆配置：${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根×${formatNum(cable.set_count ?? 1)}套${remark}`)
+      `线缆配置：${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`)
+  }
+  if ((parameter.cables || []).length) {
+    tags.push(`线缆配置总套数：${formatNum(parameter.cable_set_count ?? 1)}套`)
   }
   return tags
 }

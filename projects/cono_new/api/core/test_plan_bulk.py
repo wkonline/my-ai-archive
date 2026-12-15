@@ -248,11 +248,12 @@ class PlanBulkCreateTests(TestCase):
             'cabinet_color': 'RAL7035(偏白)',
             'air_condition_direction': 'left',
             'water_port_direction': 'right',
+            'cable_set_count': 3,
             'cables': [
                 {'cable_type': 'load', 'specification': '4mm²',
-                 'length': '12.50', 'count': 2, 'set_count': 3, 'remark': '主回路'},
+                 'length': '12.50', 'count': 2, 'remark': '主回路'},
                 {'cable_type': 'communication', 'specification': '1.5mm²',
-                 'length': '8.00', 'count': 1, 'set_count': 1, 'remark': ''},
+                 'length': '8.00', 'count': 1, 'remark': ''},
             ],
         }
         data.update(overrides)
@@ -284,8 +285,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(
             sorted(cable.specification for cable in parameter.cables.all()),
             ['1.5mm²', '4mm²'])
-        self.assertEqual(
-            parameter.cables.get(specification='4mm²').set_count, 3)
+        self.assertEqual(parameter.cable_set_count, 3)
 
         plans = models.Plan.objects.filter(
             contract=self.contract, is_delete=False).order_by('product__model')
@@ -311,6 +311,7 @@ class PlanBulkCreateTests(TestCase):
             {'cable_type': 'load', 'specification': '',
              'length': '5.00', 'count': 1, 'remark': ''},
         ])
+        parameters.pop('cable_set_count')
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 '/api/plan/bulk-create/', data={
@@ -321,7 +322,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         cable = models.PlanCable.objects.get(parameter__contract=self.contract)
         self.assertEqual(cable.specification, '')
-        self.assertEqual(cable.set_count, 1)
+        self.assertEqual(cable.parameter.cable_set_count, 1)
 
     def _source_plan_for_copy(self):
         source = models.Plan.objects.create(
@@ -334,10 +335,10 @@ class PlanBulkCreateTests(TestCase):
         parameter = models.PlanProjectParameter.objects.create(
             contract=self.contract, cabinet_color='RAL7045-灰',
             air_condition_direction='right', water_port_direction='left',
-            display_mode='closed', display_device='12inch')
+            display_mode='closed', display_device='12inch', cable_set_count=3)
         models.PlanCable.objects.create(
             parameter=parameter, cable_type='load', specification='4mm²',
-            length=Decimal('5.00'), count=2, set_count=3, remark='主回路')
+            length=Decimal('5.00'), count=2, remark='主回路')
         return source
 
     def test_copy_plan_to_existing_contract(self):
@@ -391,7 +392,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(cable.specification, '4mm²')
         self.assertEqual(cable.length, Decimal('5.00'))
         self.assertEqual(cable.count, 2)
-        self.assertEqual(cable.set_count, 3)
+        self.assertEqual(parameter.cable_set_count, 3)
 
     def test_copy_plan_rejects_same_project_number(self):
         source = self._source_plan_for_copy()
@@ -466,10 +467,11 @@ class PlanBulkCreateTests(TestCase):
                     'water_port_direction': 'right',
                     'display_mode': 'open',
                     'display_device': '10inch',
+                    'cable_set_count': 4,
                     'cables': [{
                         'cable_type': 'load',
                         'specification': 'RYJVS-33*2*1.5',
-                        'length': '6.50', 'count': 2, 'set_count': 4, 'remark': '主回路',
+                        'length': '6.50', 'count': 2, 'remark': '主回路',
                     }],
                 },
             },
@@ -495,7 +497,7 @@ class PlanBulkCreateTests(TestCase):
         cable = parameter.cables.get()
         self.assertEqual(cable.specification, 'RYJVS-33*2*1.5')
         self.assertEqual(cable.length, Decimal('6.50'))
-        self.assertEqual(cable.set_count, 4)
+        self.assertEqual(parameter.cable_set_count, 4)
         log = models.PlanQuantityLog.objects.get(plan=first)
         self.assertEqual(log.reason, '客户调整计划量')
 
@@ -596,9 +598,10 @@ class PlanBulkCreateTests(TestCase):
                 '/api/plan/bulk-create/', data={
                     'items': [self._item(self.product1, 1)],
                     'project_parameters': {
+                        'cable_set_count': 2,
                         'cables': [{
                             'cable_type': 'feedback', 'specification': '1.0mm²',
-                            'length': '5.00', 'count': 2, 'set_count': 2, 'remark': '',
+                            'length': '5.00', 'count': 2, 'remark': '',
                         }],
                     },
                 }, content_type='application/json', **self.auth)
@@ -613,7 +616,7 @@ class PlanBulkCreateTests(TestCase):
         cable = parameter.cables.get()
         self.assertEqual(cable.cable_type, 'feedback')
         self.assertEqual(cable.get_cable_type_display(), '反馈线')
-        self.assertEqual(cable.set_count, 2)
+        self.assertEqual(parameter.cable_set_count, 2)
 
         plan = models.Plan.objects.get(contract=self.contract, product=self.product1)
         detail = self.client.get('/api/plan/{}/'.format(plan.id), **self.auth)
@@ -622,7 +625,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(parameters['display_mode_display'], '柜门开孔')
         self.assertEqual(parameters['display_device_display'], '10寸触摸屏')
         self.assertEqual(parameters['cables'][0]['cable_type_display'], '反馈线')
-        self.assertEqual(parameters['cables'][0]['set_count'], 2)
+        self.assertEqual(parameters['cable_set_count'], 2)
 
     def test_edit_plan_updates_shared_project_parameters(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -635,10 +638,10 @@ class PlanBulkCreateTests(TestCase):
         plan = models.Plan.objects.get(contract=self.contract, product=self.product1)
         payload = self._item(self.product1, 1)
         payload['project_parameters'] = self._project_parameters(
-            cabinet_color='RAL7045-灰',
+            cabinet_color='RAL7045-灰', cable_set_count=5,
             cables=[
                 {'cable_type': 'load', 'specification': '6mm²',
-                 'length': '20.00', 'count': 3, 'set_count': 5, 'remark': ''},
+                 'length': '20.00', 'count': 3, 'remark': ''},
             ])
         response = self.client.put(
             '/api/plan/{}/'.format(plan.id), data=payload,
@@ -649,7 +652,7 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
         self.assertEqual(parameter.cables.count(), 1)
         self.assertEqual(parameter.cables.first().specification, '6mm²')
-        self.assertEqual(parameter.cables.first().set_count, 5)
+        self.assertEqual(parameter.cable_set_count, 5)
 
         other = models.Plan.objects.get(contract=self.contract, product=self.product2)
         detail = self.client.get('/api/plan/{}/'.format(other.id), **self.auth)
@@ -701,6 +704,30 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(parameter.cables.count(), 2)
         self.assertFalse(models.PlanProjectParameter.objects.filter(
             reserve_batch=batch).exists())
+
+    def test_link_contract_keeps_reserve_cable_set_count(self):
+        models.PlanProjectParameter.objects.create(
+            contract=self.contract, cabinet_color='RAL7035(偏白)')
+        item = self._item(self.product1, 1)
+        item.pop('contract')
+        item['reserve_code_input'] = 'LINK-SET-001'
+        with self.captureOnCommitCallbacks(execute=True):
+            created = self.client.post(
+                '/api/plan/bulk-create/', data={
+                    'items': [item],
+                    'project_parameters': self._project_parameters(cable_set_count=3),
+                }, content_type='application/json', **self.auth)
+        self.assertEqual(created.status_code, 201, created.content)
+        batch = models.ReserveBatch.objects.get(code='LINK-SET-001')
+
+        response = self.client.post(
+            '/api/plan/link-contract/',
+            data={'batch': batch.id, 'contract': self.contract.id},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cable_set_count, 3)
 
     def test_bulk_create_saves_all_products(self):
         with self.captureOnCommitCallbacks(execute=True):

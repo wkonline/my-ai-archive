@@ -483,7 +483,7 @@ class PlanCableSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.PlanCable
         fields = ('id', 'cable_type', 'cable_type_display', 'specification',
-                  'length', 'count', 'set_count', 'remark')
+                  'length', 'count', 'remark')
         read_only_fields = ('id',)
 
     def validate_specification(self, value):
@@ -497,11 +497,6 @@ class PlanCableSerializer(serializers.ModelSerializer):
     def validate_count(self, value):
         if value is None or value < 1:
             raise serializers.ValidationError('线缆根数必须大于 0')
-        return value
-
-    def validate_set_count(self, value):
-        if value is None or value < 1:
-            raise serializers.ValidationError('线缆总套数必须大于 0')
         return value
 
 
@@ -524,8 +519,14 @@ class PlanProjectParameterSerializer(serializers.ModelSerializer):
                   'air_condition_direction', 'air_condition_direction_display',
                   'water_port_direction', 'water_port_direction_display',
                   'display_mode', 'display_mode_display',
-                  'display_device', 'display_device_display', 'cables')
+                  'display_device', 'display_device_display',
+                  'cable_set_count', 'cables')
         read_only_fields = ('id',)
+
+    def validate_cable_set_count(self, value):
+        if value is None or value < 1:
+            raise serializers.ValidationError('线缆配置总套数必须大于 0')
+        return value
 
 
 class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):

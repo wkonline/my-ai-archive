@@ -51,9 +51,14 @@
     <div class="param-section">
       <div class="param-section-head">
         <div class="param-section-title">线缆配置</div>
-        <el-button size="small" @click="addCable">
-          <el-icon><Plus /></el-icon>&nbsp;添加线缆
-        </el-button>
+        <div class="cable-set-actions">
+          <span class="cable-set-label">总套数</span>
+          <el-input-number v-model="params.cable_set_count" :min="1" :max="999" controls-position="right" />
+          <span class="wire-unit">套</span>
+          <el-button size="small" @click="addCable">
+            <el-icon><Plus /></el-icon>&nbsp;添加线缆
+          </el-button>
+        </div>
       </div>
       <el-table v-if="cables.length" :data="cables" border size="small" class="cable-table">
         <el-table-column label="类型" width="120">
@@ -96,14 +101,6 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="总套数" width="150">
-          <template #default="{ row }">
-            <div class="cable-number">
-              <el-input-number v-model="row.set_count" :min="1" :max="999" controls-position="right" />
-              <span class="wire-unit">套</span>
-            </div>
-          </template>
-        </el-table-column>
         <el-table-column label="备注" min-width="150">
           <template #default="{ row }">
             <el-input v-model="row.remark" placeholder="可选" />
@@ -118,7 +115,7 @@
         </el-table-column>
       </el-table>
       <div v-else class="cable-empty">
-        暂无线缆，点击“添加线缆”配置多种规格、长度、根数和总套数。
+        暂无线缆，点击“添加线缆”配置多种规格、长度和根数。
       </div>
     </div>
   </div>
@@ -150,7 +147,6 @@ const addCable = () => {
     specification: '',
     length: null,
     count: 1,
-    set_count: 1,
     remark: '',
   })
 }
@@ -182,6 +178,9 @@ const removeCable = (index) => { props.cables.splice(index, 1) }
   color: #1a2533;
 }
 .param-section-head .param-section-title { margin-bottom: 0; }
+.cable-set-actions { display: flex; align-items: center; gap: 8px; }
+.cable-set-label { color: #606266; font-size: 13px; }
+.cable-set-actions :deep(.el-input-number) { width: 112px; }
 .cable-table { width: 100%; }
 .cable-number { display: flex; align-items: center; gap: 6px; }
 .cable-number :deep(.el-input-number) { width: 112px; }

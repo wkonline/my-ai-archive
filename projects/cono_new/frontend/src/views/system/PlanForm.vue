@@ -344,6 +344,7 @@ const PROJECT_PARAMETER_DEFAULTS = {
   water_port_direction: 'left',
   display_mode: 'open',
   display_device: '10inch',
+  cable_set_count: 1,
 }
 const projectParams = reactive({ ...PROJECT_PARAMETER_DEFAULTS })
 const cables = ref([])
@@ -432,13 +433,13 @@ const applyProjectParameters = (data) => {
     water_port_direction: data?.water_port_direction || PROJECT_PARAMETER_DEFAULTS.water_port_direction,
     display_mode: data?.display_mode || PROJECT_PARAMETER_DEFAULTS.display_mode,
     display_device: data?.display_device || PROJECT_PARAMETER_DEFAULTS.display_device,
+    cable_set_count: data?.cable_set_count ?? PROJECT_PARAMETER_DEFAULTS.cable_set_count,
   })
   cables.value = (data?.cables || []).map(cable => ({
     cable_type: cable.cable_type || 'load',
     specification: cable.specification || '',
     length: cable.length == null ? null : Number(cable.length),
     count: cable.count ?? 1,
-    set_count: cable.set_count ?? 1,
     remark: cable.remark || '',
   }))
 }
@@ -450,7 +451,6 @@ const projectParameterPayload = () => ({
     specification: cable.specification || '',
     length: cable.length ?? null,
     count: cable.count ?? 1,
-    set_count: cable.set_count ?? 1,
     remark: cable.remark || '',
   })),
 })
@@ -738,10 +738,6 @@ const validateCables = () => {
     }
     if (!cable.count || cable.count < 1) {
       ElMessage.warning(`第 ${index + 1} 条线缆根数必须大于 0`)
-      return false
-    }
-    if (!cable.set_count || cable.set_count < 1) {
-      ElMessage.warning(`第 ${index + 1} 条线缆总套数必须大于 0`)
       return false
     }
   }

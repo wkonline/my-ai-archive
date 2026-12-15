@@ -8,6 +8,7 @@ PROJECT_PARAMETER_DEFAULTS = {
     'water_port_direction': 'left',
     'display_mode': 'open',
     'display_device': '10inch',
+    'cable_set_count': 1,
 }
 PARAMETER_FIELDS = tuple(PROJECT_PARAMETER_DEFAULTS)
 
@@ -57,7 +58,6 @@ def save_project_parameters(plan, data):
             specification=cable.get('specification') or '',
             length=cable.get('length') or 0,
             count=cable.get('count') or 0,
-            set_count=cable.get('set_count') or 1,
             remark=cable.get('remark') or '',
         ) for cable in cables
     ])
@@ -84,8 +84,15 @@ def merge_reserve_parameters(batch, contract):
 
     changed = []
     for field in PARAMETER_FIELDS:
-        if not getattr(contract_parameter, field) and getattr(reserve_parameter, field):
-            setattr(contract_parameter, field, getattr(reserve_parameter, field))
+        contract_value = getattr(contract_parameter, field)
+        reserve_value = getattr(reserve_parameter, field)
+        if field == 'cable_set_count':
+            if reserve_value and reserve_value != contract_value and contract_value in (None, 0, 1):
+                setattr(contract_parameter, field, reserve_value)
+                changed.append(field)
+            continue
+        if not contract_value and reserve_value:
+            setattr(contract_parameter, field, reserve_value)
             changed.append(field)
     if changed:
         contract_parameter.save(update_fields=changed + ['update_time'])
