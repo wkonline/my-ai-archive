@@ -279,13 +279,13 @@ const parseProjectParameters = async () => {
   } catch { return }
   parsing.value = true
   try {
-    const { data } = await request.post('/plan/parse-project-parameters/', {}, {
+    const result = await request.post('/plan/parse-project-parameters/', {}, {
       timeout: 120000,
       silent: true,
     })
-    const summary = `识别完成：处理 ${data.processed} 个项目，新增 ${data.created} 个、更新 ${data.updated} 个、跳过 ${data.skipped} 个`
-    if (data.failed) {
-      ElMessage.warning(`${summary}，失败 ${data.failed} 个`)
+    const summary = `识别完成：处理 ${result.processed} 个项目，新增 ${result.created} 个、更新 ${result.updated} 个、跳过 ${result.skipped} 个`
+    if (result.failed) {
+      ElMessage.warning(`${summary}，失败 ${result.failed} 个`)
     } else {
       ElMessage.success(summary)
     }
