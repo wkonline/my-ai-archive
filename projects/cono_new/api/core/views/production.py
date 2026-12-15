@@ -350,9 +350,13 @@ class PlanViewSet(BaseModelViewSet):
         )
         contract_ids = models.Contract_Product.objects.filter(
             category_filter).values_list('contract_id', flat=True).distinct()
+        planned_contract_ids = models.Plan.objects.filter(
+            is_delete=False, contract_id__isnull=False,
+        ).values_list('contract_id', flat=True)
         contracts = models.Contract.objects.filter(
             pk__in=contract_ids, is_delete=False,
-        ).select_related('customer').order_by('-contract_number')
+        ).exclude(pk__in=planned_contract_ids).select_related(
+            'customer').order_by('-contract_number')
         return Response({'results': [{
             'id': contract.id,
             'contract_number': contract.contract_number,

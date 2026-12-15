@@ -45,14 +45,21 @@
               </div>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="8">
             <el-form-item label="生效日期">
               <el-date-picker v-model="form.effective_date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="8">
+            <el-form-item label="货期(天)">
+              <el-input-number v-model="form.lead_days" :min="1" :max="3650" :step="1"
+                               controls-position="right" style="width:100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
             <el-form-item label="交货日期">
-              <el-date-picker v-model="form.delivery_date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+              <el-date-picker v-model="form.delivery_date" type="date" value-format="YYYY-MM-DD"
+                              disabled style="width:100%" />
             </el-form-item>
           </el-col>
 
@@ -271,10 +278,51 @@ const form = reactive({
   id: null, source: 'contract', contract: null,
   reserve_code: '', reserve_batch: null,
   productcategory: null, product: null,
-  quantity: 1, unit: 1, configuration: '', effective_date: '', delivery_date: '',
+  quantity: 1, unit: 1, configuration: '',
+  effective_date: '', lead_days: 60, delivery_date: '',
   completed_status: 1, quantity_reason: '',
   industry_attachment_name: '', industry_attachment_code: '',
 })
+
+const dateParts = (value) => {
+  const text = String(value || '').slice(0, 10)
+  const [year, month, day] = text.split('-').map(Number)
+  return year && month && day ? [year, month, day] : null
+}
+
+const addDays = (value, days) => {
+  const parts = dateParts(value)
+  const amount = Number(days)
+  if (!parts || !Number.isFinite(amount)) return ''
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]))
+  date.setUTCDate(date.getUTCDate() + amount)
+  return date.toISOString().slice(0, 10)
+}
+
+const daysBetween = (start, end) => {
+  const startParts = dateParts(start)
+  const endParts = dateParts(end)
+  if (!startParts || !endParts) return null
+  const startTime = Date.UTC(startParts[0], startParts[1] - 1, startParts[2])
+  const endTime = Date.UTC(endParts[0], endParts[1] - 1, endParts[2])
+  return Math.round((endTime - startTime) / 86400000)
+}
+
+const recalcDeliveryDate = () => {
+  form.delivery_date = addDays(form.effective_date, form.lead_days)
+}
+
+watch([() => form.effective_date, () => form.lead_days], recalcDeliveryDate)
+
+const localToday = () => {
+  const date = new Date()
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
 const projectParams = reactive({
   cabinet_color: '', air_condition_direction: '', water_port_direction: '',
 })
@@ -519,10 +567,11 @@ const loadData = async () => {
     await dictStore.fetchAll()
   } catch {}
   if (!isEdit.value) {
+    const today = localToday()
     Object.assign(form, {
       id: null, source: 'contract', contract: null, reserve_code: '', reserve_batch: null,
       productcategory: null, product: null, quantity: 1, unit: 1, configuration: '',
-      effective_date: new Date().toISOString().slice(0, 10), delivery_date: '',
+      effective_date: today, lead_days: 60, delivery_date: addDays(today, 60),
       completed_status: 1, quantity_reason: '',
       industry_attachment_name: '', industry_attachment_code: '',
     })
@@ -538,6 +587,10 @@ const loadData = async () => {
       ensureOption('products', data.product),
       data.contract ? ensureOption('contracts', data.contract) : Promise.resolve(),
     ])
+    const effectiveDate = data.effective_date || ''
+    const deliveryDate = data.delivery_date || ''
+    const existingLeadDays = daysBetween(effectiveDate, deliveryDate)
+    const leadDays = existingLeadDays && existingLeadDays > 0 ? existingLeadDays : 60
     Object.assign(form, {
       id: data.id,
       source: data.contract ? 'contract' : 'reserve',
@@ -546,7 +599,8 @@ const loadData = async () => {
       reserve_batch: data.reserve_batch || null,
       productcategory: data.productcategory || null, product: data.product || null,
       quantity: data.quantity ?? 1, unit: data.unit ?? 1, configuration: data.configuration || '',
-      effective_date: data.effective_date || '', delivery_date: data.delivery_date || '',
+      effective_date: effectiveDate, lead_days: leadDays,
+      delivery_date: deliveryDate || addDays(effectiveDate, leadDays),
       completed_status: data.completed_status ?? 1, quantity_reason: '',
       industry_attachment_name: data.industry_attachment_name || '',
       industry_attachment_code: data.industry_attachment_code || '',

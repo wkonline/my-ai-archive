@@ -558,6 +558,8 @@ def warehouse_delete(request):
 - 新增计划批量保存时，`POST /api/plan/bulk-create/` 顶层传 `project_parameters`，只落一套；
   编辑单条计划时 `PUT /api/plan/<id>/` 也带 `project_parameters`，保存后同项目其他产品读取到同一套参数。
   `GET /api/plan/project-parameters/?contract=<id>` 或 `?reserve=<code>` 用于新增页复用已有配置。
+- `GET /api/plan/project-options/` 只返回尚未生成有效生产计划的合同项目；计划软删后项目会重新出现。
+  新增页的交货日期由「生效日期 + 货期」自动计算，货期默认 60 天且可修改，交货日期不允许手工改。
 - 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
   `--include-completed` 连已完成的一起重算）。
 

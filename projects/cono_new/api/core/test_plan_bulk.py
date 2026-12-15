@@ -98,6 +98,24 @@ class PlanBulkCreateTests(TestCase):
         self.assertTrue({contract.id for contract in included} <= ids)
         self.assertNotIn(excluded.id, ids)
 
+    def test_project_options_excludes_contracts_with_active_plans(self):
+        models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product1, quantity=1, unit=1, configuration='测试配置',
+            production_man=self.user,
+            effective_date='2026-01-01', delivery_date='2026-03-01')
+
+        response = self.client.get('/api/plan/project-options/', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotIn(
+            self.contract.id, {row['id'] for row in response.json()['results']})
+
+        models.Plan.objects.filter(contract=self.contract).update(is_delete=True)
+        response = self.client.get('/api/plan/project-options/', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(
+            self.contract.id, {row['id'] for row in response.json()['results']})
+
     def test_contract_products_returns_both_products(self):
         response = self.client.get(
             '/api/plan/contract-products/',
