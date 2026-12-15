@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.core import models
+from api.core.plan_remark_parser import parse_project_parameters
 
 
 class PlanBulkCreateTests(TestCase):
@@ -728,6 +729,106 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
         self.assertEqual(parameter.cable_set_count, 3)
+
+    def _remark_plan(self, configuration, product=None, contract=None):
+        return models.Plan.objects.create(
+            contract=contract or self.contract,
+            productcategory=self.category,
+            product=product or self.product1,
+            quantity=1, unit=1, configuration=configuration,
+            production_man=self.user,
+            effective_date='2026-01-01', delivery_date='2026-03-01')
+
+    def test_parse_project_parameters_from_remark(self):
+        parsed = parse_project_parameters(
+            '柜体颜色：RAL7045-灰；空调安装方向：右侧（面向柜体）；'
+            '进出水口方向：左侧（面向柜体）；显示方式：柜门不开孔；'
+            '显示设备：12寸工控机；线缆配置：负载线 RYJVS-33*2*1.5 '
+            '12.5米×2根；通讯线 1.5mm² 8米×1根；总套数：3套')
+
+        self.assertEqual(parsed['cabinet_color'], 'RAL7045-灰')
+        self.assertEqual(parsed['air_condition_direction'], 'right')
+        self.assertEqual(parsed['water_port_direction'], 'left')
+        self.assertEqual(parsed['display_mode'], 'closed')
+        self.assertEqual(parsed['display_device'], '12inch')
+        self.assertEqual(parsed['cable_set_count'], 3)
+        self.assertEqual(len(parsed['cables']), 2)
+        self.assertEqual(parsed['cables'][0]['cable_type'], 'load')
+        self.assertEqual(parsed['cables'][0]['specification'], 'RYJVS-33*2*1.5')
+        self.assertEqual(parsed['cables'][0]['length'], Decimal('12.5'))
+        self.assertEqual(parsed['cables'][0]['count'], 2)
+
+    def test_parse_project_parameters_uses_defaults_for_missing_fields(self):
+        self._remark_plan('柜体颜色：RAL7045-灰')
+
+        response = self.client.post(
+            '/api/plan/parse-project-parameters/',
+            data={}, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['created'], 1)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
+        self.assertEqual(parameter.air_condition_direction, 'left')
+        self.assertEqual(parameter.water_port_direction, 'left')
+        self.assertEqual(parameter.display_mode, 'open')
+        self.assertEqual(parameter.display_device, '10inch')
+        self.assertEqual(parameter.cable_set_count, 1)
+        self.assertEqual(parameter.cables.count(), 0)
+
+    def test_parse_project_parameters_creates_defaults_without_remark(self):
+        self._remark_plan('')
+
+        response = self.client.post(
+            '/api/plan/parse-project-parameters/',
+            data={}, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['created'], 1)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7035(偏白)')
+        self.assertEqual(parameter.air_condition_direction, 'left')
+        self.assertEqual(parameter.water_port_direction, 'left')
+        self.assertEqual(parameter.display_mode, 'open')
+        self.assertEqual(parameter.display_device, '10inch')
+        self.assertEqual(parameter.cable_set_count, 1)
+        self.assertEqual(parameter.cables.count(), 0)
+
+    def test_parse_project_parameters_merges_plan_remarks(self):
+        self._remark_plan(
+            '柜体RAL7045；负载线 RYJVS-33*2*1.5 5米×2根')
+        self._remark_plan(
+            '空调右；通讯线 1.5mm² 8米×1根；总套数：2套',
+            product=self.product2)
+
+        response = self.client.post(
+            '/api/plan/parse-project-parameters/',
+            data={}, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
+        self.assertEqual(parameter.air_condition_direction, 'right')
+        self.assertEqual(parameter.cable_set_count, 2)
+        self.assertEqual(parameter.cables.count(), 2)
+        self.assertEqual(
+            set(parameter.cables.values_list('cable_type', flat=True)),
+            {'load', 'communication'})
+
+    def test_parse_project_parameters_keeps_non_default_values(self):
+        models.PlanProjectParameter.objects.create(
+            contract=self.contract, cabinet_color='RAL7035(偏白)',
+            air_condition_direction='right')
+        self._remark_plan('柜体RAL7045；空调左')
+
+        response = self.client.post(
+            '/api/plan/parse-project-parameters/',
+            data={}, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        parameter = models.PlanProjectParameter.objects.get(contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
+        self.assertEqual(parameter.air_condition_direction, 'right')
 
     def test_bulk_create_saves_all_products(self):
         with self.captureOnCommitCallbacks(execute=True):

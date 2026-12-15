@@ -4,6 +4,7 @@
       <h2>生产计划</h2>
       <div class="page-actions">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
+        <el-button class="btn-parse" :loading="parsing" @click="parseProjectParameters"><el-icon><MagicStick /></el-icon>&nbsp;批量识别备注</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
     </div>
@@ -179,7 +180,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link, CopyDocument } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link, CopyDocument, MagicStick } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { useDictStore } from '../../stores/dictCache'
@@ -195,6 +196,7 @@ const total = ref(0)
 const page = ref(1)
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
+const parsing = ref(false)
 const startDate = ref('')
 const endDate = ref('')
 const contractNumber = ref('')
@@ -264,6 +266,25 @@ const projectParameterItems = (group) => {
     add('总套数', `${formatNum(parameter.cable_set_count ?? 1)}套`)
   }
   return items
+}
+
+const parseProjectParameters = async () => {
+  if (!requirePerm(['plan_edit'], '批量识别备注')) return
+  try {
+    await ElMessageBox.confirm(
+      '将按项目汇总生产计划备注，识别柜体、方向、显示和线缆参数；备注中没有的字段使用默认值，已有非默认参数不会被覆盖。',
+      '批量识别备注',
+      { type: 'warning', confirmButtonText: '开始识别', cancelButtonText: '取消' }
+    )
+  } catch { return }
+  parsing.value = true
+  try {
+    const { data } = await request.post('/plan/parse-project-parameters/')
+    ElMessage.success(`识别完成：新增 ${data.created} 个、更新 ${data.updated} 个、跳过 ${data.skipped} 个`)
+    await fetchList()
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '识别失败')
+  } finally { parsing.value = false }
 }
 
 const powerModelInfo = (row) => row.power_model_info || {}
@@ -482,6 +503,8 @@ onMounted(() => {
 
 <style scoped>
 .page-actions { display: flex; align-items: center; gap: 8px; }
+.btn-parse { color: #5b8db8; border-color: #b8d4e8; background: #f4f9fd; }
+.btn-parse:hover { color: #fff; background: #5b8db8; border-color: #5b8db8; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

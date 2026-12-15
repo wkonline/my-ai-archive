@@ -23,8 +23,11 @@ from api.core.serializers.common import (
 from api.core.views.base import BaseModelViewSet
 from api.core.project_files import ensure_contract_folder
 from api.core.plan_parameters import (
-    get_contract_parameter, get_project_parameter, merge_reserve_parameters,
-    save_project_parameters,
+    apply_parsed_parameters, get_contract_parameter, get_project_parameter,
+    merge_reserve_parameters, save_project_parameters,
+)
+from api.core.plan_remark_parser import (
+    merge_parsed_parameters, parse_project_parameters as parse_remark_parameters,
 )
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
@@ -164,6 +167,7 @@ class PlanViewSet(BaseModelViewSet):
         'contract_products': ['plan_add', 'plan_edit', 'plan_list'],
         'project_options': ['plan_add', 'plan_edit', 'plan_list'],
         'project_parameters': ['plan_add', 'plan_edit', 'plan_list'],
+        'parse_project_parameters': ['plan_edit'],
         'product_power_info': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
         'copy': ['plan_add'],
@@ -375,6 +379,53 @@ class PlanViewSet(BaseModelViewSet):
         return Response({
             'project_parameters': (
                 PlanProjectParameterSerializer(parameter).data if parameter else None)
+        })
+
+    @action(detail=False, methods=['post'], url_path='parse-project-parameters')
+    def parse_project_parameters(self, request):
+        """按项目汇总生产计划备注，批量识别并补全项目参数。"""
+        plans = models.Plan.objects.filter(
+            is_delete=False).order_by('id').values_list(
+            'contract_id', 'reserve_batch_id', 'configuration')
+        contract_id = request.data.get('contract')
+        reserve_batch_id = request.data.get('reserve_batch')
+        if contract_id:
+            plans = plans.filter(contract_id=contract_id)
+        if reserve_batch_id:
+            plans = plans.filter(
+                contract_id__isnull=True, reserve_batch_id=reserve_batch_id)
+
+        groups = {}
+        for plan_contract_id, plan_reserve_id, configuration in plans.iterator():
+            if plan_contract_id:
+                key = ('contract', plan_contract_id)
+            elif plan_reserve_id:
+                key = ('reserve', plan_reserve_id)
+            else:
+                continue
+            groups.setdefault(key, []).append(configuration)
+
+        created = updated = skipped = 0
+        for (kind, project_id), remarks in groups.items():
+            parsed = merge_parsed_parameters(
+                [parse_remark_parameters(remark) for remark in remarks])
+            defaults = (
+                {'contract_id': project_id} if kind == 'contract'
+                else {'reserve_batch_id': project_id})
+            parameter, is_created = models.PlanProjectParameter.objects.get_or_create(
+                **defaults)
+            changed = apply_parsed_parameters(parameter, parsed)
+            if is_created:
+                created += 1
+            elif changed:
+                updated += 1
+            else:
+                skipped += 1
+        return Response({
+            'processed': len(groups),
+            'created': created,
+            'updated': updated,
+            'skipped': skipped,
         })
 
     @action(detail=False, methods=['get'], url_path='product-power-info')

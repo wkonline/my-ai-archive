@@ -564,6 +564,10 @@ def warehouse_delete(request):
   新增项目默认柜体 RAL7035(偏白)、空调/进出水口左、柜门开孔、10寸触摸屏；
   有合同挂 `contract`，无合同挂 `reserve_batch`，两者只能二选一；备用编号关联合同后
   由 `merge_reserve_parameters` 把参数迁到合同。
+- 生产计划列表提供「批量识别备注」：`POST /api/plan/parse-project-parameters/`
+  按项目汇总 `Plan.configuration`，由 `api/core/plan_remark_parser.py` 识别柜体颜色、
+  空调/进出水口方向、显示方式、显示设备、线缆和总套数；备注未提供的字段按默认值，
+  已有非默认参数不覆盖，没有备注的项目按默认值创建。识别逻辑只认明确标签和关键词，不做模糊猜测。
 - 行业附件仍按产品行保存（`Plan.industry_attachment_name/code`），因为它随产品型号变化；
   新增/编辑页把行业附件放在产品明细列，项目参数只显示一个面板，不再按产品分 Tab。
 - 生产计划列表按项目号分组：每个项目底部显示一次「项目参数」行；

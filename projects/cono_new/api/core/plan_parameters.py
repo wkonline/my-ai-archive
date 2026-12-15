@@ -64,6 +64,54 @@ def save_project_parameters(plan, data):
     return parameter
 
 
+def apply_parsed_parameters(parameter, parsed):
+    """把备注识别结果补到项目参数上；已有非默认值不覆盖，缺失字段用默认值。"""
+    changed = []
+    for field in PROJECT_PARAMETER_DEFAULTS:
+        if field == 'cable_set_count':
+            continue
+        value = parsed.get(field)
+        default = PROJECT_PARAMETER_DEFAULTS[field]
+        current = getattr(parameter, field)
+        if value and (not current or current == default):
+            if current != value:
+                setattr(parameter, field, value)
+                changed.append(field)
+        elif not current:
+            setattr(parameter, field, default)
+            changed.append(field)
+
+    parsed_sets = parsed.get('cable_set_count')
+    current_sets = parameter.cable_set_count
+    if parsed_sets and (not current_sets or current_sets == 1):
+        if current_sets != parsed_sets:
+            parameter.cable_set_count = parsed_sets
+            changed.append('cable_set_count')
+    elif not current_sets:
+        parameter.cable_set_count = 1
+        changed.append('cable_set_count')
+
+    if parameter.is_delete:
+        parameter.is_delete = False
+        changed.append('is_delete')
+    if changed:
+        parameter.save()
+
+    if parsed.get('cables') and not parameter.cables.exists():
+        models.PlanCable.objects.bulk_create([
+            models.PlanCable(
+                parameter=parameter,
+                cable_type=cable.get('cable_type') or 'load',
+                specification=cable.get('specification') or '',
+                length=cable.get('length') or 0,
+                count=cable.get('count') or 0,
+                remark=cable.get('remark') or '',
+            ) for cable in parsed['cables']
+        ])
+        changed.append('cables')
+    return changed
+
+
 def merge_reserve_parameters(batch, contract):
     """备用编号关联合同后，把项目参数跟着挂到合同上。"""
     reserve_parameter = models.PlanProjectParameter.objects.filter(
