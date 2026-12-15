@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
 from api.core.plan_parameters import get_project_parameter, save_project_parameters
-from cono.tools.power_model import attachment_display
+from cono.tools.power_model import power_model_info
 
 
 class OperatorFieldsMixin:
@@ -538,6 +538,7 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     unit_display = serializers.CharField(source='get_unit_display', read_only=True)
     project_parameters = serializers.SerializerMethodField()
     industry_attachment_display = serializers.SerializerMethodField()
+    power_model_info = serializers.SerializerMethodField()
     completed_status_display = serializers.CharField(source='get_completed_status_display', read_only=True)
     is_temp_plan = serializers.SerializerMethodField()
     # 已派单量与已发量，列表直接展示缺口，不用前端另算
@@ -557,10 +558,23 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         parameter = get_project_parameter(obj)
         return PlanProjectParameterSerializer(parameter).data if parameter else None
 
+    def get_power_model_info(self, obj):
+        model_code = obj.product.model if obj.product_id else ''
+        cache = getattr(self, '_power_model_info_cache', None)
+        if cache is None:
+            cache = {}
+            self._power_model_info_cache = cache
+        if model_code not in cache:
+            cache[model_code] = power_model_info(model_code)
+        return cache[model_code]
+
     def get_industry_attachment_display(self, obj):
-        return attachment_display(
-            obj.product.model if obj.product_id else '',
-            obj.industry_attachment_code, obj.industry_attachment_name)
+        info = self.get_power_model_info(obj)
+        code = info.get('attachment_code') or obj.industry_attachment_code
+        name = info.get('attachment_name') or obj.industry_attachment_name
+        if not code and not name:
+            return ''
+        return '{} · {}'.format(code, name) if code else name
 
     def to_internal_value(self, data):
         raw = data.get('project_parameters') if isinstance(data, dict) else None

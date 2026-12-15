@@ -142,6 +142,44 @@ class PlanBulkCreateTests(TestCase):
             ]},
             rule_version=version)
 
+    def test_plan_list_includes_full_power_model_info(self):
+        version = models.PowerModelRuleVersion.objects.get(is_current=True)
+        models.PowerModelRecord.objects.create(
+            model_code=self.product1.model, industry_code='H',
+            parameter_snapshot={'segments': [
+                {'field_key': 'rating', 'field_name': '额定功率',
+                 'code': '30/60', 'display': '30/60', 'unit': 'kW'},
+                {'field_key': 'topology', 'field_name': '拓扑结构',
+                 'code': 'P', 'display': '并联谐振结构'},
+                {'field_key': 'control_mode', 'field_name': '控制方式',
+                 'code': 'D', 'display': '数字控制'},
+                {'field_key': 'output_value', 'field_name': '最高工作频率/最大电流',
+                 'code': '20', 'display': '20', 'unit': 'kHz'},
+                {'field_key': 'regulation_mode', 'field_name': '调功方式',
+                 'code': 'C', 'display': '斩波调功'},
+                {'field_key': 'industry', 'field_name': '应用行业',
+                 'code': 'H', 'display': '淬火热处理行业'},
+                {'field_key': 'attachment', 'field_name': '附件编码',
+                 'code': '99', 'display': '标准附件'},
+            ]},
+            rule_version=version)
+        self._project_plan(self.product1, 2)
+
+        response = self.client.get('/api/plan/', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        row = response.json()['results'][0]
+        info = row['power_model_info']
+        self.assertEqual(info['rated_power'], '30/60kW')
+        self.assertEqual(info['topology'], '并联谐振结构')
+        self.assertEqual(info['control_mode'], '数字控制')
+        self.assertEqual(info['output_value'], '20kHz')
+        self.assertEqual(info['regulation_mode'], '斩波调功')
+        self.assertEqual(info['industry'], '淬火热处理行业')
+        self.assertEqual(info['industry_code'], 'H')
+        self.assertEqual(info['attachment_code'], '99')
+        self.assertEqual(info['attachment_name'], '标准附件')
+
     def test_contract_products_include_power_model_attachment(self):
         self._attach_power_model_record('BULK-500')
 

@@ -684,6 +684,66 @@ def attachment_info(model_code):
     return attachment_info_from_record(record)
 
 
+def power_model_info(model_code):
+    """读取型号记录里的完整电源配置，供生产计划列表展示。"""
+    empty = {
+        'model_code': model_code or '',
+        'rated_power': '',
+        'topology': '',
+        'control_mode': '',
+        'output_value': '',
+        'regulation_mode': '',
+        'industry': '',
+        'industry_code': '',
+        'attachment_code': '',
+        'attachment_name': '',
+    }
+    if not model_code:
+        return empty
+    record = models.PowerModelRecord.objects.filter(
+        model_code=model_code).only(
+            'parameter_snapshot', 'industry_code').first()
+    if record is None:
+        return empty
+
+    segments = (record.parameter_snapshot or {}).get('segments') or []
+    values = {item.get('field_key'): item for item in segments}
+
+    def text(key):
+        segment = values.get(key) or {}
+        return segment.get('display') or segment.get('code') or ''
+
+    def text_with_unit(key):
+        segment = values.get(key) or {}
+        value = segment.get('display') or segment.get('code') or ''
+        unit = segment.get('unit') or ''
+        if value and unit and unit not in value:
+            return value + unit
+        return value
+
+    industry = values.get('industry') or {}
+    attachment = values.get('attachment') or {}
+    industry_code = record.industry_code or industry.get('code') or ''
+    attachment_code = attachment.get('code') or ''
+    attachment_name = attachment.get('display') or ''
+    current_name = _current_attachment_name(industry_code, attachment_code)
+    if current_name:
+        attachment_name = current_name
+
+    return {
+        'model_code': model_code,
+        'rated_power': text_with_unit('rating'),
+        'topology': text('topology'),
+        'control_mode': text('control_mode'),
+        'output_value': text_with_unit('output_value'),
+        'regulation_mode': text('regulation_mode'),
+        'industry': text('industry'),
+        'industry_code': industry_code,
+        'attachment_code': attachment_code,
+        'attachment_name': attachment_name,
+    }
+
+
 def attachment_display(model_code, code='', name=''):
     """生成列表/导出用的行业附件文本，型号记录优先，名称再以附件表为准。"""
     info = attachment_info(model_code)

@@ -82,7 +82,16 @@
           <el-table-column prop="productcategory_name" label="产品名称" min-width="140">
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
-                <div class="config-line"><strong>配置信息：</strong>{{ row.industry_attachment_display || '无' }}</div>
+                <div class="config-details">
+                  <span class="config-title"><strong>配置信息：</strong></span>
+                  <span><em>额定功率：</em>{{ powerModelInfo(row).rated_power || '无' }}</span>
+                  <span><em>拓扑结构：</em>{{ powerModelInfo(row).topology || '无' }}</span>
+                  <span><em>控制方式：</em>{{ powerModelInfo(row).control_mode || '无' }}</span>
+                  <span><em>最高工作频率/最大电流：</em>{{ powerModelInfo(row).output_value || '无' }}</span>
+                  <span><em>调功方式：</em>{{ powerModelInfo(row).regulation_mode || '无' }}</span>
+                  <span><em>应用行业：</em>{{ powerModelIndustry(row) }}</span>
+                  <span><em>附件编码：</em>{{ powerModelAttachment(row) }}</span>
+                </div>
                 <div class="config-line"><strong>备注：</strong>{{ row.configuration || '无' }}</div>
               </template>
               <template v-else>{{ row.productcategory_name }}</template>
@@ -111,9 +120,10 @@
           <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
           <el-table-column prop="delivery_date" label="交货日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="制单人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="160" fixed="right" :show-overflow-tooltip="false">
+          <el-table-column label="操作" class-name="op-cell" width="230" fixed="right" :show-overflow-tooltip="false">
             <template #default="{ row }">
               <template v-if="row._rowType === 'main'">
+                <el-button class="op-btn op-edit" size="small" @click="openRowEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
                 <el-button class="op-btn op-copy" size="small" @click="openCopy(row)"><el-icon><CopyDocument /></el-icon>&nbsp;复制</el-button>
                 <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
               </template>
@@ -264,6 +274,23 @@ const projectTags = (group) => {
   return tags
 }
 
+const powerModelInfo = (row) => row.power_model_info || {}
+
+const powerModelIndustry = (row) => {
+  const info = powerModelInfo(row)
+  if (!info.industry && !info.industry_code) return '无'
+  if (info.industry && info.industry_code) return `${info.industry}（${info.industry_code}）`
+  return info.industry || info.industry_code
+}
+
+const powerModelAttachment = (row) => {
+  const info = powerModelInfo(row)
+  if (info.attachment_code || info.attachment_name) {
+    return [info.attachment_code, info.attachment_name].filter(Boolean).join(' · ')
+  }
+  return row.industry_attachment_display || '无'
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -335,6 +362,19 @@ const openProjectEdit = (group) => {
   const query = group.contractId
     ? { contract: group.contractId }
     : (group.reserveBatch ? { reserve_batch: group.reserveBatch } : { reserve: group.reserveCode })
+  router.push({ path: '/plan/edit-project', query })
+}
+
+const openRowEdit = (row) => {
+  if (!requirePerm(['plan_edit'], '编辑生产计划')) return
+  const query = row.contract
+    ? { contract: row.contract }
+    : (row.reserve_batch ? { reserve_batch: row.reserve_batch } : { reserve: row.reserve_code })
+  if (!query.contract && !query.reserve_batch && !query.reserve) {
+    ElMessage.warning('该产品缺少项目编号，无法编辑')
+    return
+  }
+  query.plan = row.id
   router.push({ path: '/plan/edit-project', query })
 }
 
@@ -460,6 +500,10 @@ onMounted(() => {
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
+.config-details { display: flex; flex-wrap: wrap; gap: 2px 18px; line-height: 1.7; }
+.config-details span { white-space: normal; }
+.config-details em { font-style: normal; font-weight: 600; color: #1a2533; }
+.config-title { margin-right: 2px; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }

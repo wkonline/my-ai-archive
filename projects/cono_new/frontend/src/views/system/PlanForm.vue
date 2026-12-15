@@ -156,6 +156,7 @@
             size="small"
             v-loading="rowsLoading"
             :empty-text="rowsEmptyText"
+            :row-class-name="projectRowClassName"
             class="product-rows"
           >
             <el-table-column label="产品名称" min-width="170">
@@ -285,6 +286,7 @@ const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
 const isProjectEdit = computed(() => route.name === 'PlanProjectEdit')
+const highlightPlanId = computed(() => Number(route.query.plan) || null)
 const saving = ref(false)
 const formRef = ref()
 const form = reactive({
@@ -470,6 +472,9 @@ const resetRows = () => {
 }
 
 const addRow = () => { planRows.value.push(newRow()) }
+
+const projectRowClassName = ({ row }) => (
+  highlightPlanId.value && row.planId === highlightPlanId.value ? 'highlight-row' : '')
 
 const removeRow = async (index, row) => {
   if (planRows.value.length <= 1) return
@@ -929,6 +934,7 @@ onMounted(loadData)
 }
 .rows-tip { font-size: 12px; color: #909399; }
 .product-rows { width: 100%; }
+.product-rows :deep(.highlight-row td) { background: #fff7e6 !important; }
 .readonly-cell { color: #303133; }
 .rows-summary { margin-top: 8px; font-size: 12px; color: #909399; }
 .muted-cell { color: #a8abb2; font-size: 12px; }
