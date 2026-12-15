@@ -544,6 +544,7 @@ def warehouse_delete(request):
   10/20 的合同，由 `GET /api/plan/project-options/` 过滤；编辑页仍用全量合同下拉。
 - 新增计划页选择项目后，`GET /api/plan/contract-products/?contract=<id>` 读取
   `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
+  详细配置允许为空：合同产品自动带出的行可先保存，之后再补配置。
   `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
   备用编号仍按 `reserve_code_input` 建/取同一批次。
 - 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL7035(偏白)/RAL7045-灰）、

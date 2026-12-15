@@ -585,8 +585,8 @@ class Plan(ModelBase):
         (3, "个"),
     )
     unit = models.IntegerField(verbose_name="单位", choices=UNIT_CHOICES, default=1)
-    #详细配置信息
-    configuration = models.TextField(verbose_name="详细配置信息")
+    #详细配置信息；合同产品自动带出的计划行可能暂时没有配置，允许先留空
+    configuration = models.TextField(verbose_name="详细配置信息", blank=True, default='')
     #项目参数选项：参数值存在 PlanProjectParameter，一个项目一套
     CABINET_COLOR_CHOICES = (
         ('RAL7035(偏白)', 'RAL7035(偏白)'),
