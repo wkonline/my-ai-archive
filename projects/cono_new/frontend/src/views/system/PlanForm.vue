@@ -117,8 +117,8 @@
               </el-form-item>
             </el-col>
             <el-col :span="24">
-              <el-form-item label="详细配置">
-                <el-input v-model="form.configuration" type="textarea" :rows="3" placeholder="请输入详细配置信息" />
+              <el-form-item label="备注信息">
+                <el-input v-model="form.configuration" type="textarea" :rows="3" placeholder="请输入备注信息" />
               </el-form-item>
             </el-col>
           </template>
@@ -129,7 +129,7 @@
           <div class="rows-head">
             <span class="rows-tip">
               {{ form.source === 'contract'
-                ? '选择项目后自动带出合同产品，可逐项调整数量、单位和详细配置。'
+                ? '选择项目后自动带出合同产品，可逐项调整数量、单位和备注信息。'
                 : '备用编号没有合同产品，请手动添加产品行。' }}
             </span>
             <el-button
@@ -212,13 +212,13 @@
                 <el-tag size="small" type="info" effect="plain">待排产</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="详细配置" min-width="220">
+            <el-table-column label="备注信息" min-width="220">
               <template #default="{ row }">
                 <el-input
                   v-model="row.configuration"
                   type="textarea"
                   :rows="2"
-                  placeholder="填写详细配置要求"
+                  placeholder="填写备注信息"
                 />
               </template>
             </el-table-column>

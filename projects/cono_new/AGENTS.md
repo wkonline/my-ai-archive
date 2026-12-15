@@ -543,8 +543,8 @@ def warehouse_delete(request):
 - 新增计划页的项目候选只保留产品分类为「感应加热电源」「感应斩波电源」，或分类 id 为
   10/20 的合同，由 `GET /api/plan/project-options/` 过滤；编辑页仍用全量合同下拉。
 - 新增计划页选择项目后，`GET /api/plan/contract-products/?contract=<id>` 读取
-  `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
-  详细配置允许为空：合同产品自动带出的行可先保存，之后再补配置。
+  `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与备注信息可改）。
+  备注信息允许为空：合同产品自动带出的行可先保存，之后再补备注。
   `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
   备用编号仍按 `reserve_code_input` 建/取同一批次。
 - 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL7035(偏白)/RAL7045-灰）、
@@ -556,7 +556,8 @@ def warehouse_delete(request):
   由 `merge_reserve_parameters` 把参数迁到合同。
 - 行业附件仍按产品行保存（`Plan.industry_attachment_name/code`），因为它随产品型号变化；
   新增/编辑页把行业附件放在产品明细列，项目参数只显示一个面板，不再按产品分 Tab。
-- 生产计划列表把详细配置、行业附件、项目参数合并显示在每行的「配置信息」行里；
+- 生产计划列表把行业附件、项目参数、备注信息合并显示在每行的合并信息行里：
+  第一行「配置信息」显示行业附件，第二行「项目参数」，第三行「备注」；
   行业附件独立列和项目参数条已移除，项目参数使用完整字段名（柜体颜色/安装方向/显示方式等）。
 - 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`
   中取附件段的 `display/code`；显示名称优先按行业+附件编码查 `PowerIndustryAttachment`，

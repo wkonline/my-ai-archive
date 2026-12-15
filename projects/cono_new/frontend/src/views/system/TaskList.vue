@@ -69,7 +69,7 @@
           </el-table-column>
         </el-table>
         <div v-if="group.configuration" class="config-bar">
-          <strong>配置信息：</strong>{{ group.configuration }}
+          <strong>备注：</strong>{{ group.configuration }}
         </div>
       </el-card>
     </template>
@@ -204,7 +204,7 @@ onMounted(() => {
 .stat-value { font-size: 24px; font-weight: 700; color: #0078e0; }
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 .group-card { margin-bottom: 14px; }
-/* 配置信息紧贴表格底边：与生产计划的配置行保持一致，不留 8px 空隙 */
+/* 备注行紧贴表格底边：与生产计划的合并信息行保持一致，不留 8px 空隙 */
 .config-bar { margin-top: 0; padding: 8px 12px; border-radius: 0 0 4px 4px; background: #f5f7fa; border: 1px solid #ebeef5; border-left: 3px solid #0078e0; font-size: 13px; color: var(--text-main); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 .config-bar strong { color: #1a2533; }
 .group-head { display: flex; align-items: center; justify-content: space-between; }

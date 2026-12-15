@@ -533,7 +533,7 @@ class PlanViewSet(BaseModelViewSet):
                 '产品名称': item.productcategory.name if item.productcategory else '',
                 '产品型号': item.product.model if item.product else '',
                 '数量': item.quantity,
-                '配置': item.configuration,
+                '备注': item.configuration,
                 '单位': item.get_unit_display(),
                 '柜体颜色': parameter.get_cabinet_color_display() if parameter else '',
                 '空调安装方向': (
