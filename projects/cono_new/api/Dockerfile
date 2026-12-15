@@ -2,10 +2,17 @@
 # 某个镜像源拉不动时换一个即可，不用改代码。
 ARG BASE_IMAGE=docker.1ms.run/library/python:3.11-slim
 FROM ${BASE_IMAGE}
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc default-libmysqlclient-dev pkg-config default-mysql-client \
-    libreoffice-calc fonts-noto-cjk \
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DEBIAN_FRONTEND=noninteractive
+# NAS 直连 deb.debian.org 很慢且会超时，统一换阿里云镜像；同时增加重试。
+RUN find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) \
+      -exec sed -i -e 's|deb.debian.org|mirrors.aliyun.com|g' \
+        -e 's|security.debian.org|mirrors.aliyun.com|g' {} + \
+    && printf 'Acquire::Retries "5";\nAcquire::http::Timeout "60";\nAcquire::https::Timeout "60";\n' \
+      > /etc/apt/apt.conf.d/99-network \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+      gcc default-libmysqlclient-dev pkg-config default-mysql-client \
+      libreoffice-calc fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
