@@ -498,10 +498,10 @@ onMounted(() => {
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
 .group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
-.project-params { display: flex; flex-wrap: wrap; align-items: baseline; text-align: left; font-size: 12px; line-height: 1.6; }
+.project-params { text-align: left; font-size: 12px; line-height: 1.6; }
 .project-params .param-title { font-weight: 700; }
-.param-values { display: inline-flex; flex-wrap: wrap; align-items: baseline; }
-.param-item { display: inline-flex; align-items: baseline; }
+.param-values { display: inline; }
+.param-item { display: inline; }
 .param-label { color: #94a3b8; }
 .param-text { color: #5b8db8; }
 .param-sep { color: #cbd5e1; }
