@@ -540,6 +540,10 @@ def warehouse_delete(request):
   API `PlanSerializer` 两处都要有，缺一处就能绕过。
 - 派单后只重算真正被派到的计划行，**不能按合同批量刷** `completed_status`——同一合同下
   可能还有没派工的计划行。删除任务单/发货单同样走 `refresh_plan_status`，不要硬写状态值。
+- 新增计划页选择项目后，`GET /api/plan/contract-products/?contract=<id>` 读取
+  `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
+  `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
+  备用编号仍按 `reserve_code_input` 建/取同一批次。
 - 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
   `--include-completed` 连已完成的一起重算）。
 

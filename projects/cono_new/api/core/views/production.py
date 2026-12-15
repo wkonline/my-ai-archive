@@ -113,6 +113,8 @@ class PlanViewSet(BaseModelViewSet):
         'pending_products': ['plan_list', 'task_list', 'task_add'],
         'reserve_available': ['plan_add', 'plan_edit'],
         'link_contract': ['plan_edit'],
+        'contract_products': ['plan_add', 'plan_edit', 'plan_list'],
+        'bulk_create': ['plan_add'],
     }
 
     def perform_create(self, serializer):
@@ -274,6 +276,58 @@ class PlanViewSet(BaseModelViewSet):
             'tasked_quantity': plan.tasked_total,
             'remaining_quantity': max((plan.quantity or 0) - plan.tasked_total, 0),
         } for plan in qs.order_by('id')]})
+
+    @action(detail=False, methods=['get'], url_path='contract-products')
+    def contract_products(self, request):
+        """新增计划时按项目读取合同产品，前端据此自动生成计划行。"""
+        try:
+            contract_id = int(request.query_params.get('contract') or 0)
+        except (TypeError, ValueError):
+            return Response({'results': []})
+        if not contract_id or not models.Contract.objects.filter(
+                pk=contract_id, is_delete=False).exists():
+            return Response({'results': []})
+        rows = models.Contract_Product.objects.filter(
+            contract_id=contract_id,
+        ).select_related('category', 'product').order_by('id')
+        return Response({'results': [{
+            'category_id': row.category_id,
+            'category_name': row.category.name if row.category_id else '',
+            'product_id': row.product_id,
+            'product_model': row.product.model if row.product_id else '',
+            'quantity': row.quantity,
+            'contract_type': row.contract_type,
+        } for row in rows]})
+
+    @action(detail=False, methods=['post'], url_path='bulk-create')
+    def bulk_create(self, request):
+        """一次保存项目下多个产品的生产计划，任一校验失败整批回滚。"""
+        items = request.data.get('items')
+        if not isinstance(items, list) or not items:
+            raise ValidationError({'items': '请至少提交一条生产计划'})
+        if len(items) > 50:
+            raise ValidationError({'items': '一次最多提交 50 条生产计划'})
+
+        serializers = []
+        errors = {}
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                errors[index] = {'detail': '格式不正确'}
+                continue
+            serializer = self.get_serializer(data=item)
+            if serializer.is_valid():
+                serializers.append(serializer)
+            else:
+                errors[index] = serializer.errors
+        if errors:
+            raise ValidationError({'items': errors})
+
+        with transaction.atomic():
+            created = []
+            for serializer in serializers:
+                self.perform_create(serializer)
+                created.append(serializer.data)
+        return Response({'created': created, 'count': len(created)}, status=201)
 
     @action(detail=False, methods=['get'])
     def stats(self, request):

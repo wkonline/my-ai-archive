@@ -19,9 +19,20 @@
             </el-form-item>
           </el-col>
           <el-col v-if="form.source === 'contract'" :span="12">
-            <el-form-item label="合同编号" required>
-              <el-select v-model="form.contract" filterable style="width:100%">
-                <el-option v-for="c in contractOptions" :key="c.id" :label="c.contract_number" :value="c.id" />
+            <el-form-item :label="isEdit ? '合同编号' : '项目'" required>
+              <el-select
+                v-model="form.contract"
+                filterable
+                placeholder="请选择项目"
+                style="width:100%"
+                @change="onContractChange"
+              >
+                <el-option
+                  v-for="c in contractOptions"
+                  :key="c.id"
+                  :label="contractLabel(c)"
+                  :value="c.id"
+                />
               </el-select>
             </el-form-item>
           </el-col>
@@ -35,42 +46,6 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="产品名称" required>
-              <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
-                <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="产品型号" required>
-              <el-select v-model="form.product" filterable style="width:100%">
-                <el-option v-for="p in filteredProducts" :key="p.id" :label="p.model" :value="p.id" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="数量" required>
-              <el-input-number v-model="form.quantity" :min="1" style="width:100%" />
-              <div v-if="deliveredQuantity > 0 || taskedQuantity > 0" class="reserve-hint bad">
-                已派单 {{ taskedQuantity }}、已发货 {{ deliveredQuantity }}，计划量不能小于两者较大值
-              </div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="单位">
-              <el-select v-model="form.unit" style="width:100%">
-                <el-option :value="1" label="台" />
-                <el-option :value="2" label="套" />
-                <el-option :value="3" label="个" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col v-if="quantityChanged" :span="24">
-            <el-form-item label="变更原因" required>
-              <el-input v-model="form.quantity_reason" placeholder="例如：客户取消 10 台，计划量下调" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
             <el-form-item label="生效日期">
               <el-date-picker v-model="form.effective_date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
@@ -80,18 +55,169 @@
               <el-date-picker v-model="form.delivery_date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
-            <el-form-item label="生产状态">
-              <el-input :model-value="statusText" disabled />
-              <div class="status-tip">状态由派单与发货数量自动推导，不能手工修改</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="详细配置">
-              <el-input v-model="form.configuration" type="textarea" :rows="3" placeholder="请输入详细配置信息" />
-            </el-form-item>
-          </el-col>
+
+          <template v-if="isEdit">
+            <el-col :span="12">
+              <el-form-item label="产品名称" required>
+                <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
+                  <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="产品型号" required>
+                <el-select v-model="form.product" filterable style="width:100%">
+                  <el-option v-for="p in filteredProducts" :key="p.id" :label="p.model" :value="p.id" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="数量" required>
+                <el-input-number v-model="form.quantity" :min="1" style="width:100%" />
+                <div v-if="deliveredQuantity > 0 || taskedQuantity > 0" class="reserve-hint bad">
+                  已派单 {{ taskedQuantity }}、已发货 {{ deliveredQuantity }}，计划量不能小于两者较大值
+                </div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="单位">
+                <el-select v-model="form.unit" style="width:100%">
+                  <el-option :value="1" label="台" />
+                  <el-option :value="2" label="套" />
+                  <el-option :value="3" label="个" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col v-if="quantityChanged" :span="24">
+              <el-form-item label="变更原因" required>
+                <el-input v-model="form.quantity_reason" placeholder="例如：客户取消 10 台，计划量下调" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="生产状态">
+                <el-input :model-value="statusText" disabled />
+                <div class="status-tip">状态由派单与发货数量自动推导，不能手工修改</div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="详细配置">
+                <el-input v-model="form.configuration" type="textarea" :rows="3" placeholder="请输入详细配置信息" />
+              </el-form-item>
+            </el-col>
+          </template>
         </el-row>
+
+        <template v-if="!isEdit">
+          <el-divider content-position="left"><el-icon><Box /></el-icon> 产品明细</el-divider>
+          <div class="rows-head">
+            <span class="rows-tip">
+              {{ form.source === 'contract'
+                ? '选择项目后自动带出合同产品，可逐项调整数量、单位和详细配置。'
+                : '备用编号没有合同产品，请手动添加产品行。' }}
+            </span>
+            <el-button
+              v-if="form.source === 'reserve'"
+              class="btn-add"
+              size="small"
+              @click="addRow"
+            >
+              <el-icon><Plus /></el-icon>&nbsp;添加产品行
+            </el-button>
+          </div>
+          <el-table
+            :data="planRows"
+            border
+            size="small"
+            v-loading="rowsLoading"
+            :empty-text="rowsEmptyText"
+            class="product-rows"
+          >
+            <el-table-column label="产品名称" min-width="170">
+              <template #default="{ row }">
+                <span v-if="row.locked" class="readonly-cell">{{ row.productcategory_name || '—' }}</span>
+                <el-select
+                  v-else
+                  v-model="row.productcategory"
+                  filterable
+                  placeholder="请选择产品名称"
+                  style="width:100%"
+                  @change="onRowCategoryChange(row)"
+                >
+                  <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="产品型号" min-width="150">
+              <template #default="{ row }">
+                <span v-if="row.locked" class="readonly-cell">{{ row.product_model || '—' }}</span>
+                <el-select
+                  v-else
+                  v-model="row.product"
+                  filterable
+                  placeholder="请选择产品型号"
+                  style="width:100%"
+                  :disabled="!row.productcategory"
+                >
+                  <el-option v-for="p in rowProducts(row)" :key="p.id" :label="p.model" :value="p.id" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="数量" width="120" align="center">
+              <template #default="{ row }">
+                <el-input-number
+                  v-model="row.quantity"
+                  :min="1"
+                  controls-position="right"
+                  style="width:100%"
+                />
+              </template>
+            </el-table-column>
+            <el-table-column label="单位" width="90" align="center">
+              <template #default="{ row }">
+                <el-select v-model="row.unit" style="width:100%">
+                  <el-option :value="1" label="台" />
+                  <el-option :value="2" label="套" />
+                  <el-option :value="3" label="个" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="生产状态" width="100" align="center">
+              <template #default>
+                <el-tag size="small" type="info" effect="plain">待排产</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="详细配置" min-width="220">
+              <template #default="{ row }">
+                <el-input
+                  v-model="row.configuration"
+                  type="textarea"
+                  :rows="2"
+                  placeholder="填写详细配置要求"
+                />
+              </template>
+            </el-table-column>
+            <el-table-column
+              v-if="form.source === 'reserve'"
+              label="操作"
+              width="76"
+              align="center"
+            >
+              <template #default="{ $index }">
+                <el-button
+                  class="op-btn op-delete"
+                  size="small"
+                  :disabled="planRows.length <= 1"
+                  @click="removeRow($index)"
+                >
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-if="planRows.length" class="rows-summary">
+            共 {{ planRows.length }} 项产品，保存后将生成 {{ planRows.length }} 条生产计划。
+          </div>
+        </template>
       </el-form>
 
       <div class="footer-actions">
@@ -107,7 +233,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useDictStore } from '../../stores/dictCache'
-import { Calendar } from '@element-plus/icons-vue'
+import { Box, Calendar, Delete, Plus } from '@element-plus/icons-vue'
 import request from '../../api/request'
 
 const route = useRoute()
@@ -128,6 +254,9 @@ const taskedQuantity = ref(0)
 const reserveError = ref('')
 const reserveHint = ref(null)
 let reserveTimer = null
+const planRows = ref([])
+const rowsLoading = ref(false)
+let rowSeq = 0
 
 const dictStore = useDictStore()
 const categories = computed(() => dictStore.categories)
@@ -152,6 +281,77 @@ const canSave = computed(() => {
 })
 
 const onCategoryChange = () => { form.product = null }
+
+const contractLabel = (contract) => (
+  contract.customer_name
+    ? `${contract.contract_number} · ${contract.customer_name}`
+    : contract.contract_number
+)
+
+const newRow = (overrides = {}) => ({
+  key: ++rowSeq,
+  productcategory: null,
+  productcategory_name: '',
+  product: null,
+  product_model: '',
+  quantity: 1,
+  unit: 1,
+  configuration: '',
+  locked: false,
+  ...overrides,
+})
+
+const resetRows = () => {
+  planRows.value = []
+  rowSeq = 0
+}
+
+const addRow = () => { planRows.value.push(newRow()) }
+
+const removeRow = (index) => {
+  if (planRows.value.length > 1) planRows.value.splice(index, 1)
+}
+
+const onRowCategoryChange = (row) => { row.product = null }
+
+const rowProducts = (row) => (
+  row.productcategory
+    ? products.value.filter(p => p.productcategory === row.productcategory)
+    : []
+)
+
+const rowsEmptyText = computed(() => {
+  if (form.source === 'reserve') return '请添加产品行'
+  if (!form.contract) return '请选择项目，系统会自动带出该项目下的产品'
+  return rowsLoading.value ? '正在读取合同产品...' : '该项目暂无合同产品'
+})
+
+const loadContractProducts = async () => {
+  resetRows()
+  if (form.source !== 'contract' || !form.contract) return
+  rowsLoading.value = true
+  try {
+    const data = await request.get('/plan/contract-products/', {
+      params: { contract: form.contract }, silent: true,
+    })
+    planRows.value = (data.results || []).map(item => newRow({
+      productcategory: item.category_id,
+      productcategory_name: item.category_name,
+      product: item.product_id,
+      product_model: item.product_model,
+      quantity: item.quantity || 1,
+      locked: true,
+    }))
+  } catch {
+    ElMessage.error('合同产品读取失败，请重新选择项目')
+  } finally {
+    rowsLoading.value = false
+  }
+}
+
+const onContractChange = () => {
+  if (!isEdit.value) loadContractProducts()
+}
 
 const checkReserveCode = async () => {
   const code = (form.reserve_code || '').trim().toUpperCase()
@@ -191,6 +391,11 @@ watch(() => form.source, (source) => {
   } else {
     form.contract = null
   }
+  if (!isEdit.value) {
+    resetRows()
+    if (source === 'reserve') addRow()
+    else loadContractProducts()
+  }
 })
 
 const ensureOption = async (storeKey, id) => {
@@ -213,6 +418,8 @@ const loadData = async () => {
       effective_date: new Date().toISOString().slice(0, 10), delivery_date: '',
       completed_status: 1, quantity_reason: '',
     })
+    resetRows()
+    if (form.source === 'reserve') addRow()
     return
   }
   try {
@@ -238,44 +445,106 @@ const loadData = async () => {
   } catch {}
 }
 
+const saveErrorText = (detail) => {
+  const first = detail?.items && typeof detail.items === 'object'
+    ? Object.values(detail.items)[0]
+    : null
+  return detail?.detail || first?.detail
+    || first?.reserve_code_input?.[0] || first?.reserve_code?.[0]
+    || first?.contract?.[0] || first?.product?.[0]
+    || first?.productcategory?.[0] || first?.quantity?.[0]
+    || first?.configuration?.[0] || first?.delivery_date?.[0]
+    || '保存失败'
+}
+
 const handleSave = async () => {
   if (!canSave.value) {
-    ElMessage.warning(form.source === 'contract' ? '请选择合同编号' : '请填写可用的备用编号')
+    ElMessage.warning(form.source === 'contract' ? '请选择项目' : '请填写可用的备用编号')
     return
   }
-  if (!form.productcategory) { ElMessage.warning('请选择产品名称'); return }
-  if (!form.product) { ElMessage.warning('请选择产品型号'); return }
-  if (quantityChanged.value && !form.quantity_reason.trim()) {
-    ElMessage.warning('修改计划数量必须填写变更原因')
+
+  if (isEdit.value) {
+    if (!form.productcategory) { ElMessage.warning('请选择产品名称'); return }
+    if (!form.product) { ElMessage.warning('请选择产品型号'); return }
+    if (quantityChanged.value && !form.quantity_reason.trim()) {
+      ElMessage.warning('修改计划数量必须填写变更原因')
+      return
+    }
+    const floor = Math.max(deliveredQuantity.value, taskedQuantity.value)
+    if (floor > 0 && form.quantity < floor) {
+      ElMessage.warning(`计划数量不能小于已派单数量 ${taskedQuantity.value} / 已发货数量 ${deliveredQuantity.value}`)
+      return
+    }
+    saving.value = true
+    try {
+      const payload = {
+        contract: form.source === 'contract' ? form.contract : null,
+        reserve_batch: form.source === 'reserve' ? form.reserve_batch : null,
+        productcategory: form.productcategory, product: form.product,
+        quantity: form.quantity, unit: form.unit, configuration: form.configuration,
+        effective_date: form.effective_date, delivery_date: form.delivery_date,
+        quantity_reason: form.quantity_reason,
+      }
+      // 新编号还没有批次记录，交给后端按 reserve_code_input 建批次
+      if (form.source === 'reserve' && !form.reserve_batch) {
+        payload.reserve_code_input = form.reserve_code.trim().toUpperCase()
+      }
+      await request.put(`/plan/${form.id}/`, payload)
+      ElMessage.success('保存成功')
+      router.push('/plan')
+    } catch (e) {
+      ElMessage.error(saveErrorText(e?.response?.data))
+    } finally { saving.value = false }
     return
   }
-  const floor = Math.max(deliveredQuantity.value, taskedQuantity.value)
-  if (floor > 0 && form.quantity < floor) {
-    ElMessage.warning(`计划数量不能小于已派单数量 ${taskedQuantity.value} / 已发货数量 ${deliveredQuantity.value}`)
+
+  if (!planRows.value.length) {
+    ElMessage.warning(form.source === 'contract'
+      ? '该项目暂无合同产品，无法生成生产计划'
+      : '请至少添加一条产品行')
     return
   }
+  for (const [index, row] of planRows.value.entries()) {
+    if (!row.productcategory) {
+      ElMessage.warning(`第 ${index + 1} 行请选择产品名称`)
+      return
+    }
+    if (!row.product) {
+      ElMessage.warning(`第 ${index + 1} 行请选择产品型号`)
+      return
+    }
+    if (!row.quantity || row.quantity < 1) {
+      ElMessage.warning(`第 ${index + 1} 行数量必须大于 0`)
+      return
+    }
+  }
+
+  const common = {
+    contract: form.source === 'contract' ? form.contract : null,
+    reserve_batch: form.source === 'reserve' ? form.reserve_batch : null,
+    effective_date: form.effective_date,
+    delivery_date: form.delivery_date,
+  }
+  // 新编号还没有批次记录，交给后端按 reserve_code_input 建批次
+  if (form.source === 'reserve' && !form.reserve_batch) {
+    common.reserve_code_input = form.reserve_code.trim().toUpperCase()
+  }
+  const items = planRows.value.map(row => ({
+    ...common,
+    productcategory: row.productcategory,
+    product: row.product,
+    quantity: row.quantity,
+    unit: row.unit,
+    configuration: row.configuration,
+  }))
+
   saving.value = true
   try {
-    const payload = {
-      contract: form.source === 'contract' ? form.contract : null,
-      reserve_batch: form.source === 'reserve' ? form.reserve_batch : null,
-      productcategory: form.productcategory, product: form.product,
-      quantity: form.quantity, unit: form.unit, configuration: form.configuration,
-      effective_date: form.effective_date, delivery_date: form.delivery_date,
-      quantity_reason: form.quantity_reason,
-    }
-    // 新编号还没有批次记录，交给后端按 reserve_code_input 建批次
-    if (form.source === 'reserve' && !form.reserve_batch) {
-      payload.reserve_code_input = form.reserve_code.trim().toUpperCase()
-    }
-    if (form.id) await request.put(`/plan/${form.id}/`, payload)
-    else await request.post('/plan/', payload)
-    ElMessage.success('保存成功')
+    await request.post('/plan/bulk-create/', { items })
+    ElMessage.success(`保存成功，已生成 ${items.length} 条生产计划`)
     router.push('/plan')
   } catch (e) {
-    const detail = e?.response?.data
-    ElMessage.error(detail?.detail || detail?.reserve_code_input?.[0]
-      || detail?.reserve_code?.[0] || detail?.contract?.[0] || detail?.quantity?.[0] || '保存失败')
+    ElMessage.error(saveErrorText(e?.response?.data))
   } finally { saving.value = false }
 }
 
@@ -293,4 +562,15 @@ onMounted(loadData)
 .reserve-hint.ok { color: #67c23a; }
 .reserve-hint.bad { color: #f56c6c; }
 .status-tip { font-size: 12px; color: #909399; margin-top: 2px; }
+.rows-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rows-tip { font-size: 12px; color: #909399; }
+.product-rows { width: 100%; }
+.readonly-cell { color: #303133; }
+.rows-summary { margin-top: 8px; font-size: 12px; color: #909399; }
 </style>
