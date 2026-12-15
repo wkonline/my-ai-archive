@@ -48,8 +48,8 @@ class PlanBulkCreateTests(TestCase):
         self.override.disable()
         shutil.rmtree(self.tmp_root, ignore_errors=True)
 
-    def _item(self, product, quantity):
-        return {
+    def _item(self, product, quantity, **overrides):
+        data = {
             'contract': self.contract.id,
             'productcategory': self.category.id,
             'product': product.id,
@@ -59,6 +59,8 @@ class PlanBulkCreateTests(TestCase):
             'effective_date': '2026-01-01',
             'delivery_date': '2026-02-01',
         }
+        data.update(overrides)
+        return data
 
     def _contract_for_category(self, number, category):
         contract = models.Contract.objects.create(
@@ -107,6 +109,81 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(
             [row['product_model'] for row in results], ['BULK-500', 'BULK-800'])
         self.assertEqual([row['quantity'] for row in results], [2, 1])
+
+    def _attach_power_model_record(self, model_code, name='标准、单工位、触摸屏', code='01'):
+        version = models.PowerModelRuleVersion.objects.get(is_current=True)
+        return models.PowerModelRecord.objects.create(
+            model_code=model_code, industry_code='L',
+            parameter_snapshot={'segments': [
+                {'field_key': 'industry', 'field_name': '应用行业',
+                 'code': 'L', 'display': '热处理'},
+                {'field_key': 'attachment', 'field_name': '附件编码',
+                 'code': code, 'display': name},
+            ]},
+            rule_version=version)
+
+    def test_contract_products_include_power_model_attachment(self):
+        self._attach_power_model_record('BULK-500')
+
+        response = self.client.get(
+            '/api/plan/contract-products/',
+            {'contract': self.contract.id}, **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        results = response.json()['results']
+        self.assertEqual(results[0]['industry_attachment_name'], '标准、单工位、触摸屏')
+        self.assertEqual(results[0]['industry_attachment_code'], '01')
+        self.assertEqual(results[1]['industry_attachment_name'], '')
+
+    def test_product_power_info_returns_attachment(self):
+        self._attach_power_model_record('BULK-500')
+
+        response = self.client.get(
+            '/api/plan/product-power-info/',
+            {'product': self.product1.id}, **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['industry_attachment_name'], '标准、单工位、触摸屏')
+        self.assertEqual(response.json()['industry_attachment_code'], '01')
+
+        missing = self.client.get(
+            '/api/plan/product-power-info/',
+            {'product': self.product2.id}, **self.auth)
+        self.assertEqual(missing.json()['industry_attachment_name'], '')
+
+    def test_bulk_create_saves_project_parameters(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                '/api/plan/bulk-create/', data={'items': [
+                    self._item(
+                        self.product1, 1,
+                        cabinet_color='RAL703白',
+                        air_condition_direction='left',
+                        water_port_direction='right',
+                        load_wire_count=4,
+                        load_wire_length='12.50',
+                        communication_wire_count=2,
+                        communication_wire_length='8.00',
+                        industry_attachment_name='标准、单工位、触摸屏',
+                        industry_attachment_code='01',
+                    ),
+                ]}, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        plan = models.Plan.objects.get(contract=self.contract, product=self.product1)
+        self.assertEqual(plan.cabinet_color, 'RAL703白')
+        self.assertEqual(plan.air_condition_direction, 'left')
+        self.assertEqual(plan.water_port_direction, 'right')
+        self.assertEqual(plan.load_wire_count, 4)
+        self.assertEqual(plan.load_wire_length, Decimal('12.50'))
+        self.assertEqual(plan.communication_wire_count, 2)
+        self.assertEqual(plan.communication_wire_length, Decimal('8.00'))
+        self.assertEqual(plan.industry_attachment_name, '标准、单工位、触摸屏')
+
+        listed = self.client.get('/api/plan/', **self.auth)
+        row = next(item for item in listed.json()['results'] if item['id'] == plan.id)
+        self.assertEqual(row['cabinet_color_display'], 'RAL703白')
+        self.assertEqual(row['air_condition_direction_display'], '左侧')
+        self.assertEqual(row['water_port_direction_display'], '右侧')
 
     def test_bulk_create_saves_all_products(self):
         with self.captureOnCommitCallbacks(execute=True):

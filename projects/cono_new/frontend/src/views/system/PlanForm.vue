@@ -66,7 +66,7 @@
             </el-col>
             <el-col :span="12">
               <el-form-item label="产品型号" required>
-                <el-select v-model="form.product" filterable style="width:100%">
+                <el-select v-model="form.product" filterable style="width:100%" @change="onProductChange">
                   <el-option v-for="p in filteredProducts" :key="p.id" :label="p.model" :value="p.id" />
                 </el-select>
               </el-form-item>
@@ -157,6 +157,7 @@
                   placeholder="请选择产品型号"
                   style="width:100%"
                   :disabled="!row.productcategory"
+                  @change="onRowProductChange(row)"
                 >
                   <el-option v-for="p in rowProducts(row)" :key="p.id" :label="p.model" :value="p.id" />
                 </el-select>
@@ -196,6 +197,13 @@
                 />
               </template>
             </el-table-column>
+            <el-table-column label="项目参数" width="96" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="hasRowParams(row) ? 'success' : 'info'" effect="plain">
+                  {{ hasRowParams(row) ? '已配置' : '待配置' }}
+                </el-tag>
+              </template>
+            </el-table-column>
             <el-table-column
               v-if="form.source === 'reserve'"
               label="操作"
@@ -218,6 +226,26 @@
             共 {{ planRows.length }} 项产品，保存后将生成 {{ planRows.length }} 条生产计划。
           </div>
         </template>
+
+        <el-divider content-position="left"><el-icon><Setting /></el-icon> 项目参数</el-divider>
+        <el-tabs
+          v-if="parameterTargets.length"
+          v-model="activeParamKey"
+          :type="isEdit ? '' : 'border-card'"
+          class="param-tabs"
+        >
+          <el-tab-pane
+            v-for="target in parameterTargets"
+            :key="target.key"
+            :name="target.key"
+            :label="target.label"
+          >
+            <PlanParameterPanel :params="target.params" :model-code="target.modelCode" />
+          </el-tab-pane>
+        </el-tabs>
+        <div v-else class="param-empty">
+          选择项目或添加产品行后，可配置柜体颜色、安装方向和线缆参数。
+        </div>
       </el-form>
 
       <div class="footer-actions">
@@ -233,8 +261,9 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useDictStore } from '../../stores/dictCache'
-import { Box, Calendar, Delete, Plus } from '@element-plus/icons-vue'
+import { Box, Calendar, Delete, Plus, Setting } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import PlanParameterPanel from './PlanParameterPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -247,6 +276,10 @@ const form = reactive({
   productcategory: null, product: null,
   quantity: 1, unit: 1, configuration: '', effective_date: '', delivery_date: '',
   completed_status: 1, quantity_reason: '',
+  cabinet_color: '', air_condition_direction: '', water_port_direction: '',
+  load_wire_count: null, load_wire_length: null,
+  communication_wire_count: null, communication_wire_length: null,
+  industry_attachment_name: '', industry_attachment_code: '',
 })
 const originalQuantity = ref(null)
 const deliveredQuantity = ref(0)
@@ -256,6 +289,7 @@ const reserveHint = ref(null)
 let reserveTimer = null
 const planRows = ref([])
 const rowsLoading = ref(false)
+const activeParamKey = ref('')
 let rowSeq = 0
 
 const dictStore = useDictStore()
@@ -283,7 +317,13 @@ const canSave = computed(() => {
   return !!form.reserve_code && !reserveError.value
 })
 
-const onCategoryChange = () => { form.product = null }
+const onCategoryChange = () => {
+  form.product = null
+  form.industry_attachment_name = ''
+  form.industry_attachment_code = ''
+}
+
+const onProductChange = () => { loadPowerModelInfo(form) }
 
 const contractLabel = (contract) => (
   contract.customer_name
@@ -300,9 +340,69 @@ const newRow = (overrides = {}) => ({
   quantity: 1,
   unit: 1,
   configuration: '',
+  cabinet_color: '',
+  air_condition_direction: '',
+  water_port_direction: '',
+  load_wire_count: null,
+  load_wire_length: null,
+  communication_wire_count: null,
+  communication_wire_length: null,
+  industry_attachment_name: '',
+  industry_attachment_code: '',
   locked: false,
   ...overrides,
 })
+
+const rowModel = (row) => (
+  row.product_model || products.value.find(p => p.id === row.product)?.model || ''
+)
+
+const parameterTargets = computed(() => {
+  if (isEdit.value) {
+    return [{
+      key: 'edit',
+      label: `当前产品${rowModel(form) ? ' · ' + rowModel(form) : ''}`,
+      modelCode: rowModel(form),
+      params: form,
+    }]
+  }
+  return planRows.value.map((row, index) => ({
+    key: String(row.key),
+    label: `产品 ${index + 1}${rowModel(row) ? ' · ' + rowModel(row) : ''}`,
+    modelCode: rowModel(row),
+    params: row,
+  }))
+})
+
+watch(parameterTargets, (targets) => {
+  if (!targets.some(target => target.key === activeParamKey.value)) {
+    activeParamKey.value = targets[0]?.key || ''
+  }
+}, { immediate: true })
+
+const hasRowParams = (row) => Boolean(
+  row.cabinet_color
+  || row.air_condition_direction
+  || row.water_port_direction
+  || row.load_wire_count
+  || row.load_wire_length
+  || row.communication_wire_count
+  || row.communication_wire_length
+  || row.industry_attachment_name
+)
+
+const loadPowerModelInfo = async (target) => {
+  target.industry_attachment_name = ''
+  target.industry_attachment_code = ''
+  if (!target.product) return
+  try {
+    const data = await request.get('/plan/product-power-info/', {
+      params: { product: target.product }, silent: true,
+    })
+    target.industry_attachment_name = data.industry_attachment_name || ''
+    target.industry_attachment_code = data.industry_attachment_code || ''
+  } catch {}
+}
 
 const resetRows = () => {
   planRows.value = []
@@ -315,7 +415,13 @@ const removeRow = (index) => {
   if (planRows.value.length > 1) planRows.value.splice(index, 1)
 }
 
-const onRowCategoryChange = (row) => { row.product = null }
+const onRowCategoryChange = (row) => {
+  row.product = null
+  row.industry_attachment_name = ''
+  row.industry_attachment_code = ''
+}
+
+const onRowProductChange = (row) => { loadPowerModelInfo(row) }
 
 const rowProducts = (row) => (
   row.productcategory
@@ -352,6 +458,8 @@ const loadContractProducts = async () => {
       product: item.product_id,
       product_model: item.product_model,
       quantity: item.quantity || 1,
+      industry_attachment_name: item.industry_attachment_name || '',
+      industry_attachment_code: item.industry_attachment_code || '',
       locked: true,
     }))
   } catch {
@@ -429,6 +537,10 @@ const loadData = async () => {
       productcategory: null, product: null, quantity: 1, unit: 1, configuration: '',
       effective_date: new Date().toISOString().slice(0, 10), delivery_date: '',
       completed_status: 1, quantity_reason: '',
+      cabinet_color: '', air_condition_direction: '', water_port_direction: '',
+      load_wire_count: null, load_wire_length: null,
+      communication_wire_count: null, communication_wire_length: null,
+      industry_attachment_name: '', industry_attachment_code: '',
     })
     resetRows()
     if (form.source === 'reserve') addRow()
@@ -451,7 +563,18 @@ const loadData = async () => {
       quantity: data.quantity ?? 1, unit: data.unit ?? 1, configuration: data.configuration || '',
       effective_date: data.effective_date || '', delivery_date: data.delivery_date || '',
       completed_status: data.completed_status ?? 1, quantity_reason: '',
+      cabinet_color: data.cabinet_color || '',
+      air_condition_direction: data.air_condition_direction || '',
+      water_port_direction: data.water_port_direction || '',
+      load_wire_count: data.load_wire_count ?? null,
+      load_wire_length: data.load_wire_length == null ? null : Number(data.load_wire_length),
+      communication_wire_count: data.communication_wire_count ?? null,
+      communication_wire_length: data.communication_wire_length == null
+        ? null : Number(data.communication_wire_length),
+      industry_attachment_name: data.industry_attachment_name || '',
+      industry_attachment_code: data.industry_attachment_code || '',
     })
+    if (!form.industry_attachment_name) loadPowerModelInfo(form)
     originalQuantity.value = data.quantity ?? null
     deliveredQuantity.value = data.delivered_quantity ?? 0
     taskedQuantity.value = data.tasked_quantity ?? 0
@@ -497,6 +620,15 @@ const handleSave = async () => {
         quantity: form.quantity, unit: form.unit, configuration: form.configuration,
         effective_date: form.effective_date, delivery_date: form.delivery_date,
         quantity_reason: form.quantity_reason,
+        cabinet_color: form.cabinet_color || '',
+        air_condition_direction: form.air_condition_direction || '',
+        water_port_direction: form.water_port_direction || '',
+        load_wire_count: form.load_wire_count ?? null,
+        load_wire_length: form.load_wire_length ?? null,
+        communication_wire_count: form.communication_wire_count ?? null,
+        communication_wire_length: form.communication_wire_length ?? null,
+        industry_attachment_name: form.industry_attachment_name || '',
+        industry_attachment_code: form.industry_attachment_code || '',
       }
       // 新编号还没有批次记录，交给后端按 reserve_code_input 建批次
       if (form.source === 'reserve' && !form.reserve_batch) {
@@ -549,6 +681,15 @@ const handleSave = async () => {
     quantity: row.quantity,
     unit: row.unit,
     configuration: row.configuration,
+    cabinet_color: row.cabinet_color || '',
+    air_condition_direction: row.air_condition_direction || '',
+    water_port_direction: row.water_port_direction || '',
+    load_wire_count: row.load_wire_count ?? null,
+    load_wire_length: row.load_wire_length ?? null,
+    communication_wire_count: row.communication_wire_count ?? null,
+    communication_wire_length: row.communication_wire_length ?? null,
+    industry_attachment_name: row.industry_attachment_name || '',
+    industry_attachment_code: row.industry_attachment_code || '',
   }))
 
   saving.value = true
@@ -586,4 +727,15 @@ onMounted(loadData)
 .product-rows { width: 100%; }
 .readonly-cell { color: #303133; }
 .rows-summary { margin-top: 8px; font-size: 12px; color: #909399; }
+.param-tabs { margin-top: 2px; }
+.param-tabs :deep(.el-tabs__header) { margin-bottom: 12px; }
+.param-empty {
+  padding: 18px;
+  border: 1px dashed #d6e4f0;
+  border-radius: 8px;
+  color: #909399;
+  font-size: 13px;
+  text-align: center;
+  background: #fbfdff;
+}
 </style>

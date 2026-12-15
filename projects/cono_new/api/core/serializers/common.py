@@ -487,6 +487,12 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     product_model = serializers.CharField(source='product.model', read_only=True)
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)
     unit_display = serializers.CharField(source='get_unit_display', read_only=True)
+    cabinet_color_display = serializers.CharField(
+        source='get_cabinet_color_display', read_only=True)
+    air_condition_direction_display = serializers.CharField(
+        source='get_air_condition_direction_display', read_only=True)
+    water_port_direction_display = serializers.CharField(
+        source='get_water_port_direction_display', read_only=True)
     completed_status_display = serializers.CharField(source='get_completed_status_display', read_only=True)
     is_temp_plan = serializers.SerializerMethodField()
     # 已派单量与已发量，列表直接展示缺口，不用前端另算

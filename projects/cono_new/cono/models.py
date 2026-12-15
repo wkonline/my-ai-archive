@@ -587,6 +587,38 @@ class Plan(ModelBase):
     unit = models.IntegerField(verbose_name="单位", choices=UNIT_CHOICES, default=1)
     #详细配置信息
     configuration = models.TextField(verbose_name="详细配置信息")
+    #项目参数：柜体、安装方向与线缆
+    CABINET_COLOR_CHOICES = (
+        ('RAL703白', 'RAL703白'),
+        ('RAL7045-灰', 'RAL7045-灰'),
+    )
+    DIRECTION_CHOICES = (
+        ('left', '左侧'),
+        ('right', '右侧'),
+    )
+    cabinet_color = models.CharField(
+        verbose_name="电源柜体颜色", max_length=20,
+        choices=CABINET_COLOR_CHOICES, blank=True, default='')
+    air_condition_direction = models.CharField(
+        verbose_name="空调在柜体方向（面向柜体）", max_length=8,
+        choices=DIRECTION_CHOICES, blank=True, default='')
+    water_port_direction = models.CharField(
+        verbose_name="电源柜体进出水口方向（面向柜体）", max_length=8,
+        choices=DIRECTION_CHOICES, blank=True, default='')
+    load_wire_count = models.PositiveSmallIntegerField(
+        verbose_name="负载线根数", null=True, blank=True)
+    load_wire_length = models.DecimalField(
+        verbose_name="负载线长度(米)", max_digits=8, decimal_places=2,
+        null=True, blank=True)
+    communication_wire_count = models.PositiveSmallIntegerField(
+        verbose_name="通讯线根数", null=True, blank=True)
+    communication_wire_length = models.DecimalField(
+        verbose_name="通讯线长度(米)", max_digits=8, decimal_places=2,
+        null=True, blank=True)
+    industry_attachment_name = models.CharField(
+        verbose_name="行业附件名称", max_length=128, blank=True, default='')
+    industry_attachment_code = models.CharField(
+        verbose_name="行业附件编码", max_length=16, blank=True, default='')
     #合同生效日期
     effective_date = models.DateField(verbose_name="生效日期")
     #交货日期

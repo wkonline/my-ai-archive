@@ -72,7 +72,17 @@
           <el-table-column prop="productcategory_name" label="产品名称" min-width="140">
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
-                <strong>配置信息：</strong>{{ row.configuration || '无' }}
+                <div class="config-line"><strong>配置信息：</strong>{{ row.configuration || '无' }}</div>
+                <div v-if="paramTags(row).length" class="param-line">
+                  <span class="param-label">项目参数：</span>
+                  <el-tag
+                    v-for="tag in paramTags(row)"
+                    :key="tag"
+                    size="small"
+                    effect="plain"
+                    class="param-tag"
+                  >{{ tag }}</el-tag>
+                </div>
               </template>
               <template v-else>{{ row.productcategory_name }}</template>
             </template>
@@ -190,6 +200,25 @@ const groups = computed(() => {
   return [...g.values()]
 })
 
+const formatNum = (value) => (
+  value === null || value === undefined || value === '' ? '-' : Number(value)
+)
+
+const paramTags = (row) => {
+  const tags = []
+  if (row.cabinet_color_display) tags.push(`柜体 ${row.cabinet_color_display}`)
+  if (row.air_condition_direction_display) tags.push(`空调 ${row.air_condition_direction_display}`)
+  if (row.water_port_direction_display) tags.push(`进出水 ${row.water_port_direction_display}`)
+  if (row.load_wire_count != null || row.load_wire_length != null) {
+    tags.push(`负载线 ${formatNum(row.load_wire_count)} 根 × ${formatNum(row.load_wire_length)} 米`)
+  }
+  if (row.communication_wire_count != null || row.communication_wire_length != null) {
+    tags.push(`通讯线 ${formatNum(row.communication_wire_length)} 米 × ${formatNum(row.communication_wire_count)} 根`)
+  }
+  if (row.industry_attachment_name) tags.push(`行业附件 ${row.industry_attachment_name}`)
+  return tags
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -297,7 +326,7 @@ const submitLinkContract = async () => {
 const spanMethod = ({ row, column }) => {
   if (row._rowType === 'config') {
     // 配置信息行从「产品名称」一直占到最后一列（操作列），整行铺满
-    if (column.label === '产品名称') return [1, 10]
+    if (column.label === '产品名称') return [1, 11]
     return [0, 0]
   }
   if (column.label === '序号') return [2, 1]
@@ -332,6 +361,16 @@ onMounted(() => {
 /* 配置信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
+.config-line { line-height: 1.6; }
+.param-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.param-label { color: #1a2533; font-size: 12px; font-weight: 600; }
+.param-tag { background: #f2f8ff; border-color: #cfe5fa; color: #2b6cb0; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .link-tip { font-size: 12px; color: #909399; line-height: 1.6; }

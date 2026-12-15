@@ -546,6 +546,12 @@ def warehouse_delete(request):
   `Contract_Product`，按产品逐行展开（产品名称/型号只读，数量取合同数量，单位与详细配置可改）。
   `POST /api/plan/bulk-create/` 在一个事务里批量建计划，任一校验失败整批回滚；
   备用编号仍按 `reserve_code_input` 建/取同一批次。
+- 项目参数按计划行保存：柜体颜色（RAL703白/RAL7045-灰）、空调与进出水口方向（面向柜体左/右）、
+  负载线根数与长度、通讯线长度与根数、行业附件名称/编码。表单在明细表下方按产品分 Tab 配置，
+  列表在配置信息行用标签汇总，避免明细表列过宽。
+- 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`
+  中取附件段的 `display/code`；合同产品行随 `contract-products` 一起返回，手动选型号时调
+  `GET /api/plan/product-power-info/?product=<id>`。没有选型记录时显示“未匹配”，不要阻断保存。
 - 历史数据修正：`api` 目录下 `manage.py fix_plan_status`（默认只报告，`--apply` 才写库，
   `--include-completed` 连已完成的一起重算）。
 

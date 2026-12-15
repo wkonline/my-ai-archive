@@ -97,6 +97,43 @@ def _is_plan_completed(status):
     return status == 3
 
 
+def _attachment_from_snapshot(snapshot):
+    """从电源选型快照里取行业附件名称与编码。"""
+    segments = (snapshot or {}).get('segments') or []
+    attachment = next((
+        segment for segment in segments
+        if segment.get('field_key') == 'attachment'
+        or '附件' in (segment.get('field_name') or '')
+    ), {})
+    industry = next((
+        segment for segment in segments
+        if segment.get('field_key') == 'industry'
+    ), {})
+    return {
+        'industry_attachment_name': attachment.get('display') or '',
+        'industry_attachment_code': attachment.get('code') or '',
+        'industry_name': industry.get('display') or '',
+    }
+
+
+def _power_model_attachment_info(model_code):
+    if not model_code:
+        return {'industry_attachment_name': '', 'industry_attachment_code': '',
+                'industry_name': ''}
+    record = models.PowerModelRecord.objects.filter(
+        model_code=model_code).only('parameter_snapshot').first()
+    return _attachment_from_snapshot(record.parameter_snapshot if record else None)
+
+
+def _power_model_attachment_map(model_codes):
+    records = models.PowerModelRecord.objects.filter(
+        model_code__in=set(model_codes)).only('model_code', 'parameter_snapshot')
+    return {
+        record.model_code: _attachment_from_snapshot(record.parameter_snapshot)
+        for record in records
+    }
+
+
 class PlanViewSet(BaseModelViewSet):
     queryset = models.Plan.objects.select_related(
         'contract', 'contract__customer', 'reserve_batch',
@@ -115,6 +152,7 @@ class PlanViewSet(BaseModelViewSet):
         'link_contract': ['plan_edit'],
         'contract_products': ['plan_add', 'plan_edit', 'plan_list'],
         'project_options': ['plan_add', 'plan_edit', 'plan_list'],
+        'product_power_info': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
     }
 
@@ -298,6 +336,25 @@ class PlanViewSet(BaseModelViewSet):
                 contract.customer.company_name if contract.customer_id else ''),
         } for contract in contracts]})
 
+    @action(detail=False, methods=['get'], url_path='product-power-info')
+    def product_power_info(self, request):
+        """产品型号对应的电源选型行业附件信息。"""
+        try:
+            product_id = int(request.query_params.get('product') or 0)
+        except (TypeError, ValueError):
+            product_id = 0
+        product = models.Product.objects.filter(pk=product_id).only('id', 'model').first()
+        if product is None:
+            return Response({'product': None, 'model_code': '',
+                             'industry_attachment_name': '',
+                             'industry_attachment_code': '', 'industry_name': ''})
+        info = _power_model_attachment_info(product.model)
+        return Response({
+            'product': product.id,
+            'model_code': product.model,
+            **info,
+        })
+
     @action(detail=False, methods=['get'], url_path='contract-products')
     def contract_products(self, request):
         """新增计划时按项目读取合同产品，前端据此自动生成计划行。"""
@@ -308,9 +365,11 @@ class PlanViewSet(BaseModelViewSet):
         if not contract_id or not models.Contract.objects.filter(
                 pk=contract_id, is_delete=False).exists():
             return Response({'results': []})
-        rows = models.Contract_Product.objects.filter(
+        rows = list(models.Contract_Product.objects.filter(
             contract_id=contract_id,
-        ).select_related('category', 'product').order_by('id')
+        ).select_related('category', 'product').order_by('id'))
+        attachments = _power_model_attachment_map(
+            row.product.model for row in rows if row.product_id)
         return Response({'results': [{
             'category_id': row.category_id,
             'category_name': row.category.name if row.category_id else '',
@@ -318,6 +377,8 @@ class PlanViewSet(BaseModelViewSet):
             'product_model': row.product.model if row.product_id else '',
             'quantity': row.quantity,
             'contract_type': row.contract_type,
+            **(attachments.get(row.product.model if row.product_id else '')
+               or _attachment_from_snapshot(None)),
         } for row in rows]})
 
     @action(detail=False, methods=['post'], url_path='bulk-create')
@@ -420,6 +481,14 @@ class PlanViewSet(BaseModelViewSet):
             '数量': item.quantity,
             '配置': item.configuration,
             '单位': item.get_unit_display(),
+            '柜体颜色': item.get_cabinet_color_display(),
+            '空调方向': item.get_air_condition_direction_display(),
+            '进出水口方向': item.get_water_port_direction_display(),
+            '负载线根数': item.load_wire_count,
+            '负载线长度(米)': item.load_wire_length,
+            '通讯线根数': item.communication_wire_count,
+            '通讯线长度(米)': item.communication_wire_length,
+            '行业附件': item.industry_attachment_name,
             '生效日期': item.effective_date,
             '交货日期': item.delivery_date,
         } for item in qs]
