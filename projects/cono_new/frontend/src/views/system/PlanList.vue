@@ -68,12 +68,18 @@
           </div>
         </template>
         <el-table :data="group.rows" stripe border size="small" :span-method="spanMethod" :row-class-name="rowClassName">
-          <el-table-column prop="order_number" label="序号" width="60" align="center" />
+          <el-table-column prop="order_number" label="序号" width="60" align="center">
+            <template #default="{ row }">
+              <div v-if="row._rowType === 'project'" class="project-params">
+                <strong>项目参数：</strong>{{ projectTags(group).join('；') || '无' }}
+              </div>
+              <template v-else>{{ row.order_number }}</template>
+            </template>
+          </el-table-column>
           <el-table-column prop="productcategory_name" label="产品名称" min-width="140">
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
                 <div class="config-line"><strong>配置信息：</strong>{{ row.industry_attachment_display || '无' }}</div>
-                <div class="config-line"><strong>项目参数：</strong>{{ projectTags(group).join('；') || '无' }}</div>
                 <div class="config-line"><strong>备注：</strong>{{ row.configuration || '无' }}</div>
               </template>
               <template v-else>{{ row.productcategory_name }}</template>
@@ -206,7 +212,7 @@ const groups = computed(() => {
         reserveBatch: row.contract ? null : row.reserve_batch,
         reserveCode: row.contract ? '' : row.reserve_code,
         projectParameters: null,
-        rows: [], count: 0,
+        rows: [{ _rowType: 'project' }], count: 0,
       })
     }
     const group = g.get(key)
@@ -392,6 +398,10 @@ const submitLinkContract = async () => {
 }
 
 const spanMethod = ({ row, column }) => {
+  if (row._rowType === 'project') {
+    if (column.label === '序号') return [1, 11]
+    return [0, 0]
+  }
   if (row._rowType === 'config') {
     // 合并信息行从「产品名称」一直占到最后一列（操作列），整行铺满
     if (column.label === '产品名称') return [1, 11]
@@ -400,7 +410,10 @@ const spanMethod = ({ row, column }) => {
   if (column.label === '序号') return [2, 1]
   return [1, 1]
 }
-const rowClassName = ({ row }) => (row._rowType === 'config' ? 'config-row' : '')
+const rowClassName = ({ row }) => {
+  if (row._rowType === 'project') return 'project-row'
+  return row._rowType === 'config' ? 'config-row' : ''
+}
 
 onMounted(() => {
   console.log('[PlanList] mounted')
@@ -425,6 +438,10 @@ onMounted(() => {
 .group-head { display: flex; align-items: center; justify-content: space-between; }
 .group-number { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #1a2533; }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.group-card :deep(.project-row td) { background: #eef7ff !important; }
+.group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
+.project-params { text-align: left; font-size: 12px; color: #4a5a6a; line-height: 1.6; }
+.project-params strong { color: #1a2533; }
 .group-card :deep(.config-row td) { background: #f9f9f9 !important; }
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }

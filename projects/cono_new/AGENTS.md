@@ -558,9 +558,9 @@ def warehouse_delete(request):
   由 `merge_reserve_parameters` 把参数迁到合同。
 - 行业附件仍按产品行保存（`Plan.industry_attachment_name/code`），因为它随产品型号变化；
   新增/编辑页把行业附件放在产品明细列，项目参数只显示一个面板，不再按产品分 Tab。
-- 生产计划列表把行业附件、项目参数、备注信息合并显示在每行的合并信息行里：
-  第一行「配置信息」显示行业附件，第二行「项目参数」，第三行「备注」；
-  行业附件独立列和项目参数条已移除，项目参数使用完整字段名（柜体颜色/安装方向/显示方式等）。
+- 生产计划列表按项目号分组：每个项目顶部显示一次「项目参数」行；
+  每条产品计划下方显示自己的「配置信息」（行业附件）和「备注」。
+  项目参数使用完整字段名（柜体颜色/安装方向/显示方式等），不再随产品重复。
 - 行业附件由产品型号匹配 `PowerModelRecord.model_code`，从 `parameter_snapshot.segments`
   中取附件段的 `display/code`；显示名称优先按行业+附件编码查 `PowerIndustryAttachment`，
   快照里的旧名称只作回退。合同产品行随 `contract-products` 一起返回，手动选型号时调
