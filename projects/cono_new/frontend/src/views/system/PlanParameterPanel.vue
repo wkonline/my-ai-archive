@@ -58,7 +58,7 @@
       <el-table v-if="cables.length" :data="cables" border size="small" class="cable-table">
         <el-table-column label="类型" width="120">
           <template #default="{ row }">
-            <el-select v-model="row.cable_type" style="width:100%">
+            <el-select v-model="row.cable_type" style="width:100%" @change="onCableTypeChange(row)">
               <el-option value="load" label="负载线" />
               <el-option value="communication" label="通讯线" />
               <el-option value="feedback" label="反馈线" />
@@ -76,7 +76,7 @@
               placeholder="选择或输入规格（可选）"
               style="width:100%"
             >
-              <el-option v-for="spec in specificationOptions" :key="spec" :value="spec" :label="spec" />
+              <el-option v-for="spec in specificationOptions(row)" :key="spec" :value="spec" :label="spec" />
             </el-select>
           </template>
         </el-table-column>
@@ -124,11 +124,17 @@ const props = defineProps({
   cables: { type: Array, default: () => [] },
 })
 
-const specificationOptions = [
-  '1.5mm²', '2.5mm²', '4mm²', '6mm²', '10mm²', '16mm²',
-  '25mm²', '35mm²', '50mm²', '70mm²', '95mm²', '120mm²',
-  '150mm²', '185mm²', '240mm²',
-]
+const SPECIFICATION_OPTIONS = {
+  load: ['RYJVS-33*2*1.5'],
+  feedback: ['RVVS-2*1.5'],
+  communication: [],
+}
+
+const specificationOptions = (row) => SPECIFICATION_OPTIONS[row.cable_type] || []
+
+const onCableTypeChange = (row) => {
+  if (!specificationOptions(row).includes(row.specification)) row.specification = ''
+}
 
 const addCable = () => {
   props.cables.push({
