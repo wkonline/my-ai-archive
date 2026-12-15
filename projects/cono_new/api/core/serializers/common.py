@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
 from api.core.plan_parameters import get_project_parameter, save_project_parameters
+from cono.tools.power_model import attachment_info
 
 
 class OperatorFieldsMixin:
@@ -539,6 +540,7 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)
     unit_display = serializers.CharField(source='get_unit_display', read_only=True)
     project_parameters = serializers.SerializerMethodField()
+    industry_attachment_display = serializers.SerializerMethodField()
     completed_status_display = serializers.CharField(source='get_completed_status_display', read_only=True)
     is_temp_plan = serializers.SerializerMethodField()
     # 已派单量与已发量，列表直接展示缺口，不用前端另算
@@ -557,6 +559,17 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     def get_project_parameters(self, obj):
         parameter = get_project_parameter(obj)
         return PlanProjectParameterSerializer(parameter).data if parameter else None
+
+    def get_industry_attachment_display(self, obj):
+        name = obj.industry_attachment_name
+        code = obj.industry_attachment_code
+        if not name:
+            info = attachment_info(obj.product.model if obj.product_id else '')
+            name = info['industry_attachment_name']
+            code = info['industry_attachment_code']
+        if not name and not code:
+            return ''
+        return '{} · {}'.format(code, name) if code else name
 
     def to_internal_value(self, data):
         raw = data.get('project_parameters') if isinstance(data, dict) else None

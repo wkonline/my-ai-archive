@@ -631,6 +631,37 @@ def parse_model_code(model_code, version=None):
     }
 
 
+def attachment_from_snapshot(snapshot):
+    """从型号快照里取行业附件编码、名称和行业名称。"""
+    segments = (snapshot or {}).get('segments') or []
+    attachment = next((
+        segment for segment in segments
+        if segment.get('field_key') == 'attachment'
+        or '附件' in (segment.get('field_name') or '')
+    ), {})
+    industry = next((
+        segment for segment in segments
+        if segment.get('field_key') == 'industry'
+    ), {})
+    return {
+        'industry_attachment_name': attachment.get('display') or '',
+        'industry_attachment_code': attachment.get('code') or '',
+        'industry_name': industry.get('display') or '',
+    }
+
+
+def attachment_info(model_code):
+    """按产品型号读取电源选型历史里的行业附件。"""
+    if not model_code:
+        return {
+            'industry_attachment_name': '', 'industry_attachment_code': '',
+            'industry_name': '',
+        }
+    record = models.PowerModelRecord.objects.filter(
+        model_code=model_code).only('parameter_snapshot').first()
+    return attachment_from_snapshot(record.parameter_snapshot if record else None)
+
+
 def backfill_records_from_plans(user=None, dry_run=False):
     """把生产计划里出现的产品型号反解后写入电源型号历史。"""
     version = get_current_version()

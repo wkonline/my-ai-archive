@@ -153,6 +153,22 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(results[0]['industry_attachment_code'], '01')
         self.assertEqual(results[1]['industry_attachment_name'], '')
 
+    def test_plan_attachment_display_falls_back_to_power_model_record(self):
+        self._attach_power_model_record('BULK-500')
+        plan = models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product1, quantity=1, unit=1, configuration='',
+            production_man=self.user,
+            effective_date='2026-01-01', delivery_date='2026-03-01')
+
+        response = self.client.get(
+            '/api/plan/{}/'.format(plan.id), **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()['industry_attachment_display'],
+            '01 · 标准、单工位、触摸屏')
+
     def test_product_power_info_returns_attachment(self):
         self._attach_power_model_record('BULK-500')
 

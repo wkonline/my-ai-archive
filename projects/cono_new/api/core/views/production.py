@@ -28,6 +28,10 @@ from api.core.plan_parameters import (
 )
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
+from cono.tools.power_model import (
+    attachment_from_snapshot as _attachment_from_snapshot,
+    attachment_info as _power_model_attachment_info,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -101,38 +105,23 @@ def _is_plan_completed(status):
     return status == 3
 
 
-def _attachment_from_snapshot(snapshot):
-    """从电源选型快照里取行业附件名称与编码。"""
-    segments = (snapshot or {}).get('segments') or []
-    attachment = next((
-        segment for segment in segments
-        if segment.get('field_key') == 'attachment'
-        or '附件' in (segment.get('field_name') or '')
-    ), {})
-    industry = next((
-        segment for segment in segments
-        if segment.get('field_key') == 'industry'
-    ), {})
-    return {
-        'industry_attachment_name': attachment.get('display') or '',
-        'industry_attachment_code': attachment.get('code') or '',
-        'industry_name': industry.get('display') or '',
-    }
-
-
-def _power_model_attachment_info(model_code):
-    if not model_code:
-        return {'industry_attachment_name': '', 'industry_attachment_code': '',
-                'industry_name': ''}
-    record = models.PowerModelRecord.objects.filter(
-        model_code=model_code).only('parameter_snapshot').first()
-    return _attachment_from_snapshot(record.parameter_snapshot if record else None)
-
-
 def _format_decimal(value):
     if value is None:
         return ''
     return ('{:f}'.format(value)).rstrip('0').rstrip('.')
+
+
+def _plan_attachment_display(plan):
+    name = plan.industry_attachment_name
+    code = plan.industry_attachment_code
+    if not name:
+        info = _power_model_attachment_info(
+            plan.product.model if plan.product_id else '')
+        name = info['industry_attachment_name']
+        code = info['industry_attachment_code']
+    if not name and not code:
+        return ''
+    return '{} · {}'.format(code, name) if code else name
 
 
 def _cable_summary(parameter):
@@ -551,12 +540,16 @@ class PlanViewSet(BaseModelViewSet):
                 '配置': item.configuration,
                 '单位': item.get_unit_display(),
                 '柜体颜色': parameter.get_cabinet_color_display() if parameter else '',
-                '空调方向': (
+                '空调安装方向': (
                     parameter.get_air_condition_direction_display() if parameter else ''),
                 '进出水口方向': (
                     parameter.get_water_port_direction_display() if parameter else ''),
+                '显示方式': (
+                    parameter.get_display_mode_display() if parameter else ''),
+                '显示设备': (
+                    parameter.get_display_device_display() if parameter else ''),
                 '线缆配置': _cable_summary(parameter),
-                '行业附件': item.industry_attachment_name,
+                '行业附件': _plan_attachment_display(item),
                 '生效日期': item.effective_date,
                 '交货日期': item.delivery_date,
             })

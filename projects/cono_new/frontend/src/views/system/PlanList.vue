@@ -67,37 +67,19 @@
             </span>
           </div>
         </template>
-        <div v-if="projectTags(group).length" class="project-param-bar">
-          <span class="param-label">项目参数：</span>
-          <el-tag
-            v-for="tag in projectTags(group)"
-            :key="tag"
-            size="small"
-            effect="plain"
-            class="param-tag"
-          >{{ tag }}</el-tag>
-        </div>
         <el-table :data="group.rows" stripe border size="small" :span-method="spanMethod" :row-class-name="rowClassName">
           <el-table-column prop="order_number" label="序号" width="60" align="center" />
           <el-table-column prop="productcategory_name" label="产品名称" min-width="140">
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
                 <div class="config-line"><strong>配置信息：</strong>{{ row.configuration || '无' }}</div>
+                <div class="config-line"><strong>行业附件：</strong>{{ row.industry_attachment_display || '无' }}</div>
+                <div class="config-line"><strong>项目参数：</strong>{{ projectTags(group).join('；') || '无' }}</div>
               </template>
               <template v-else>{{ row.productcategory_name }}</template>
             </template>
           </el-table-column>
           <el-table-column prop="product_model" label="型号" min-width="120" />
-          <el-table-column label="行业附件" min-width="170">
-            <template #default="{ row }">
-              <template v-if="row._rowType === 'main'">
-                <span v-if="row.industry_attachment_name" class="attachment-cell">
-                  {{ row.industry_attachment_code ? `${row.industry_attachment_code} · ` : '' }}{{ row.industry_attachment_name }}
-                </span>
-                <span v-else class="muted-cell">—</span>
-              </template>
-            </template>
-          </el-table-column>
           <el-table-column prop="quantity" label="数量" width="70" align="center" />
           <el-table-column prop="unit_display" label="单位" width="60" align="center" />
           <el-table-column prop="completed_status" label="生产状态" width="100" align="center">
@@ -224,20 +206,26 @@ const projectTags = (group) => {
   const parameter = group.projectParameters
   if (!parameter) return []
   const tags = []
-  if (parameter.cabinet_color_display) tags.push(`柜体 ${parameter.cabinet_color_display}`)
+  if (parameter.cabinet_color_display) {
+    tags.push(`柜体颜色：${parameter.cabinet_color_display}`)
+  }
   if (parameter.air_condition_direction_display) {
-    tags.push(`空调 ${parameter.air_condition_direction_display}`)
+    tags.push(`空调安装方向：${parameter.air_condition_direction_display}（面向柜体）`)
   }
   if (parameter.water_port_direction_display) {
-    tags.push(`进出水 ${parameter.water_port_direction_display}`)
+    tags.push(`进出水口方向：${parameter.water_port_direction_display}（面向柜体）`)
   }
-  const display = [parameter.display_mode_display, parameter.display_device_display]
-    .filter(Boolean).join(' / ')
-  if (display) tags.push(`显示 ${display}`)
+  if (parameter.display_mode_display) {
+    tags.push(`显示方式：${parameter.display_mode_display}`)
+  }
+  if (parameter.display_device_display) {
+    tags.push(`显示设备：${parameter.display_device_display}`)
+  }
   for (const cable of parameter.cables || []) {
     const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
+    const remark = cable.remark ? `（${cable.remark}）` : ''
     tags.push(
-      `${type} ${cable.specification || '-'} ${formatNum(cable.length)}米×${formatNum(cable.count)}根`)
+      `线缆配置：${type} ${cable.specification || '-'} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`)
   }
   return tags
 }
@@ -349,7 +337,7 @@ const submitLinkContract = async () => {
 const spanMethod = ({ row, column }) => {
   if (row._rowType === 'config') {
     // 配置信息行从「产品名称」一直占到最后一列（操作列），整行铺满
-    if (column.label === '产品名称') return [1, 12]
+    if (column.label === '产品名称') return [1, 11]
     return [0, 0]
   }
   if (column.label === '序号') return [2, 1]
@@ -385,21 +373,6 @@ onMounted(() => {
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
-.project-param-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid #e3eef9;
-  border-radius: 6px;
-  background: #fbfdff;
-}
-.param-label { color: #1a2533; font-size: 12px; font-weight: 600; }
-.param-tag { background: #f2f8ff; border-color: #cfe5fa; color: #2b6cb0; }
-.attachment-cell { color: #2b6cb0; font-size: 12px; }
-.muted-cell { color: #a8abb2; font-size: 12px; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .link-tip { font-size: 12px; color: #909399; line-height: 1.6; }
