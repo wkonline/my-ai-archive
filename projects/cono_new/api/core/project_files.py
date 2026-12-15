@@ -43,6 +43,25 @@ def root():
     return getattr(settings, 'PROJECT_FILES_ROOT', '') or ''
 
 
+def apply_shared_permissions(path, is_dir=False):
+    """让共享目录所有者能读写 API 新建的文件/目录。
+
+    API 容器以 root 写入 NFS，mkstemp/open 默认会生成 root:root 0600 或 0644，
+    Synology Drive 账户读不到、也改不了。这里统一改成 0664/0775，并把属主
+    对齐共享根目录，避免同步任务报“账户没有写入权限”。
+    """
+    try:
+        os.chmod(path, 0o775 if is_dir else 0o664)
+    except OSError:
+        logger.warning('设置共享文件权限失败：%s', path, exc_info=True)
+    try:
+        owner = os.stat(root())
+        if hasattr(os, 'chown'):
+            os.chown(path, owner.st_uid, owner.st_gid)
+    except OSError:
+        logger.debug('设置共享文件属主失败：%s', path, exc_info=True)
+
+
 def safe_join(relative):
     """把相对路径拼到共享根下，拒绝 ../ 和绝对路径。"""
     root_real = os.path.realpath(root())
@@ -173,7 +192,9 @@ def ensure_contract_folder(contract, user=None):
     if contract is None:
         return None
     relative = contract_base(contract)
-    os.makedirs(safe_join(relative), exist_ok=True)
+    main_abs = safe_join(relative)
+    os.makedirs(main_abs, exist_ok=True)
+    apply_shared_permissions(main_abs, is_dir=True)
     main, _ = models.ProjectFolder.objects.update_or_create(
         relative_path=relative,
         defaults={
@@ -186,7 +207,9 @@ def ensure_contract_folder(contract, user=None):
         })
     for name in SYSTEM_FOLDERS:
         child = '{}/{}'.format(relative, name)
-        os.makedirs(safe_join(child), exist_ok=True)
+        child_abs = safe_join(child)
+        os.makedirs(child_abs, exist_ok=True)
+        apply_shared_permissions(child_abs, is_dir=True)
         models.ProjectFolder.objects.update_or_create(
             relative_path=child,
             defaults={
@@ -475,6 +498,7 @@ def upload_file(contract, folder_relative, upload, overwrite=False, user=None):
         raise ValueError('目录不属于该合同')
     folder_abs = safe_join(relative_folder)
     os.makedirs(folder_abs, exist_ok=True)
+    apply_shared_permissions(folder_abs, is_dir=True)
     filename = safe_component(os.path.basename(upload.name or 'file'))
     if os.path.exists(os.path.join(folder_abs, filename)) and not overwrite:
         filename = _unique_name(folder_abs, filename)
@@ -482,6 +506,7 @@ def upload_file(contract, folder_relative, upload, overwrite=False, user=None):
     with open(target, 'wb') as f:
         for chunk in upload.chunks():
             f.write(chunk)
+    apply_shared_permissions(target)
     rel_file = '{}/{}'.format(relative_folder, filename)
     folder = models.ProjectFolder.objects.filter(
         relative_path=relative_folder).first()
@@ -509,7 +534,9 @@ def create_folder(contract, parent_relative, name, user=None):
         raise ValueError('目录不属于该合同')
     name = safe_component(name)
     relative = '{}/{}'.format(parent_relative, name)
-    os.makedirs(safe_join(relative), exist_ok=True)
+    target_abs = safe_join(relative)
+    os.makedirs(target_abs, exist_ok=True)
+    apply_shared_permissions(target_abs, is_dir=True)
     folder, _ = models.ProjectFolder.objects.update_or_create(
         relative_path=relative,
         defaults={

@@ -1,9 +1,11 @@
 import datetime
+import io
 import os
 import shutil
 import tempfile
 from unittest import mock, skipUnless
 
+from django.core.management import call_command
 from django.test import override_settings
 from openpyxl import load_workbook
 from rest_framework.test import APITestCase
@@ -154,6 +156,16 @@ class ProjectNameplateTests(APITestCase):
             TEMPLATE_PATH, template_path('nameplate', 'nameplate_template.xlsx'))
         self.assertTrue(TEMPLATE_PATH.is_file())
 
+    def test_fix_project_file_permissions_command(self):
+        path = os.path.join(self.tmp_root, 'old.pdf')
+        with open(path, 'wb') as f:
+            f.write(b'pdf')
+        os.chmod(path, 0o600)
+        call_command(
+            'fix_project_file_permissions',
+            stdout=io.StringIO(), stderr=io.StringIO())
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o664)
+
     def test_fill_workbook_maps_cells_and_wraps_content(self):
         nameplate = ProjectNameplate.objects.create(
             plan=self.plan, content='第一行\n第二行', order_number='2026123456',
@@ -222,6 +234,9 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(pdf['pages'], 1)
         path = self._pdf_path()
         self.assertTrue(os.path.isfile(path))
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o664)
+        self.assertEqual(
+            os.stat(os.path.dirname(path)).st_mode & 0o777, 0o775)
         from pypdf import PdfReader
         self.assertEqual(len(PdfReader(path).pages), 1)
         self.assertTrue(ProjectDocument.objects.filter(

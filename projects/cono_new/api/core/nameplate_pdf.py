@@ -14,6 +14,7 @@ from openpyxl import load_workbook
 from api.core import models
 from api.core.project_files import (
     PACKING_FOLDER,
+    apply_shared_permissions,
     contract_base,
     ensure_contract_folder,
     index_generated_file,
@@ -225,6 +226,7 @@ def generate_contract_nameplate_pdf(contract, user=None):
 
         target_dir = os.path.dirname(absolute_path)
         os.makedirs(target_dir, exist_ok=True)
+        apply_shared_permissions(target_dir, is_dir=True)
         with tempfile.TemporaryDirectory(prefix='cono-nameplate-') as tmp:
             profile_dir = os.path.join(tmp, 'lo-profile')
             os.makedirs(profile_dir, exist_ok=True)
@@ -247,6 +249,7 @@ def generate_contract_nameplate_pdf(contract, user=None):
             os.close(handle)
             try:
                 shutil.copyfile(combined, temporary_target)
+                apply_shared_permissions(temporary_target)
                 os.replace(temporary_target, absolute_path)
             finally:
                 if os.path.exists(temporary_target):

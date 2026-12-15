@@ -280,6 +280,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 备份：`/volume1/CompanyFiles/项目跟踪表` 不在 `cono_media` 卷里，要单独纳入备份。
 - 缓存清理：`deploy/clean_tilde_cache.sh [--yes] [目录]` 删除项目跟踪表下 `~` 开头的
   普通文件（Office 临时文件），默认只预演。
+- 权限：API 以 root 写 NFS，新建文件/目录统一走 `apply_shared_permissions()`，
+  文件 0664、目录 0775，属主对齐共享根目录；否则 Synology Drive 账户会报
+  “没有写入权限”，生成的 PDF 也会因 0600 无法打开。
+- 修复存量权限：`python manage.py fix_project_file_permissions [--dry-run]`。
 - 存量合同补建：`python manage.py ensure_contract_folders [--dry-run]`。
 - 旧 `ContractFile` 迁移：`python manage.py migrate_contract_files [--dry-run]`
   （5 类文件对应 4 个固定目录 + `其他资料`）。
