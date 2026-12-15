@@ -71,8 +71,9 @@
               v-model="row.specification"
               filterable
               allow-create
+              clearable
               default-first-option
-              placeholder="选择或输入规格"
+              placeholder="选择或输入规格（可选）"
               style="width:100%"
             >
               <el-option v-for="spec in specificationOptions" :key="spec" :value="spec" :label="spec" />

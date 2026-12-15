@@ -487,10 +487,7 @@ class PlanCableSerializer(serializers.ModelSerializer):
         read_only_fields = ('id',)
 
     def validate_specification(self, value):
-        value = (value or '').strip()
-        if not value:
-            raise serializers.ValidationError('请填写线缆规格')
-        return value
+        return (value or '').strip()
 
     def validate_length(self, value):
         if value is None or value <= 0:

@@ -224,8 +224,9 @@ const projectTags = (group) => {
   for (const cable of parameter.cables || []) {
     const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
     const remark = cable.remark ? `（${cable.remark}）` : ''
+    const specification = (cable.specification || '').trim()
     tags.push(
-      `线缆配置：${type} ${cable.specification || '-'} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`)
+      `线缆配置：${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`)
   }
   return tags
 }

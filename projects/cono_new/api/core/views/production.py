@@ -123,9 +123,9 @@ def _cable_summary(parameter):
     if parameter is None:
         return ''
     return '；'.join(
-        '{} {} {}米×{}根'.format(
-            cable.get_cable_type_display(), cable.specification,
-            _format_decimal(cable.length), cable.count)
+        ' '.join(part for part in (
+            cable.get_cable_type_display(), (cable.specification or '').strip(),
+            '{}米×{}根'.format(_format_decimal(cable.length), cable.count)) if part)
         for cable in parameter.cables.all() if not cable.is_delete
     )
 

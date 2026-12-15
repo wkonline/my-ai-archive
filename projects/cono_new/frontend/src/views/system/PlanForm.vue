@@ -620,10 +620,6 @@ const loadData = async () => {
 
 const validateCables = () => {
   for (const [index, cable] of cables.value.entries()) {
-    if (!(cable.specification || '').trim()) {
-      ElMessage.warning(`第 ${index + 1} 条线缆请填写规格`)
-      return false
-    }
     if (!cable.length || cable.length <= 0) {
       ElMessage.warning(`第 ${index + 1} 条线缆长度必须大于 0`)
       return false
@@ -649,7 +645,6 @@ const saveErrorText = (detail) => {
     || first?.contract?.[0] || first?.product?.[0]
     || first?.productcategory?.[0] || first?.quantity?.[0]
     || first?.configuration?.[0] || first?.delivery_date?.[0]
-    || firstCable?.specification?.[0]
     || firstCable?.length?.[0]
     || firstCable?.count?.[0]
     || '保存失败'

@@ -266,6 +266,22 @@ class PlanBulkCreateTests(TestCase):
                 row['project_parameters']['air_condition_direction_display'], '左侧')
             self.assertEqual(len(row['project_parameters']['cables']), 2)
 
+    def test_cable_specification_is_optional(self):
+        parameters = self._project_parameters(cables=[
+            {'cable_type': 'load', 'specification': '',
+             'length': '5.00', 'count': 1, 'remark': ''},
+        ])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                '/api/plan/bulk-create/', data={
+                    'items': [self._item(self.product1, 1)],
+                    'project_parameters': parameters,
+                }, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        cable = models.PlanCable.objects.get(parameter__contract=self.contract)
+        self.assertEqual(cable.specification, '')
+
     def test_bulk_create_allows_blank_configuration(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(

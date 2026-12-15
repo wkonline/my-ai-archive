@@ -700,7 +700,8 @@ class PlanCable(ModelBase):
     cable_type = models.CharField(
         verbose_name="线缆类型", max_length=16,
         choices=CABLE_TYPE_CHOICES, default='load')
-    specification = models.CharField(verbose_name="规格", max_length=50)
+    specification = models.CharField(
+        verbose_name="规格", max_length=50, blank=True, default='')
     length = models.DecimalField(
         verbose_name="单根长度(米)", max_digits=8, decimal_places=2)
     count = models.PositiveSmallIntegerField(verbose_name="根数")
@@ -711,8 +712,9 @@ class PlanCable(ModelBase):
         ordering = ['id']
 
     def __str__(self):
-        return '{} {} {}m x {}'.format(
-            self.get_cable_type_display(), self.specification, self.length, self.count)
+        return ' '.join(part for part in (
+            self.get_cable_type_display(), self.specification,
+            '{}m x {}'.format(self.length, self.count)) if part)
 
 
 #生产计划数量变更留痕
