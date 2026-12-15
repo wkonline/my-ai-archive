@@ -74,7 +74,7 @@
           <el-table-column prop="order_number" label="序号" width="60" align="center">
             <template #default="{ row }">
               <div v-if="row._rowType === 'project'" class="project-params">
-                <span class="param-title">项目参数：</span><span class="param-values">{{ projectTags(group).join('；') || '无' }}</span>
+                <span class="param-title">项目参数：</span><span class="param-values"><span v-for="(item, index) in projectParameterItems(group)" :key="`${item.label}-${index}`" class="param-item"><span class="param-label">{{ item.label }}：</span><span class="param-text">{{ item.value }}</span><span v-if="index < projectParameterItems(group).length - 1" class="param-sep">；</span></span><span v-if="!projectParameterItems(group).length">无</span></span>
               </div>
               <template v-else>{{ row.order_number }}</template>
             </template>
@@ -83,7 +83,7 @@
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
                 <div class="config-details">
-                  <span class="config-title">配置信息：</span><span class="config-values">{{ powerModelConfigText(row) }}</span>
+                  <span class="config-title">配置信息：</span><span class="config-values"><span v-for="(item, index) in powerModelConfigItems(row)" :key="item.label" class="config-item"><span class="config-label">{{ item.label }}：</span><span class="config-text">{{ item.value }}</span><span v-if="index < powerModelConfigItems(row).length - 1" class="config-sep">；</span></span></span>
                 </div>
                 <div class="config-line"><strong>备注：</strong>{{ row.configuration || '无' }}</div>
               </template>
@@ -241,25 +241,18 @@ const formatNum = (value) => (
 
 const CABLE_TYPE_LABELS = { load: '负载线', communication: '通讯线', feedback: '反馈线' }
 
-const projectTags = (group) => {
+const projectParameterItems = (group) => {
   const parameter = group.projectParameters
   if (!parameter) return []
-  const tags = []
-  if (parameter.cabinet_color_display) {
-    tags.push(`柜体颜色：${parameter.cabinet_color_display}`)
-  }
-  if (parameter.air_condition_direction_display) {
-    tags.push(`空调安装方向：${parameter.air_condition_direction_display}（面向柜体）`)
-  }
-  if (parameter.water_port_direction_display) {
-    tags.push(`进出水口方向：${parameter.water_port_direction_display}（面向柜体）`)
-  }
-  if (parameter.display_mode_display) {
-    tags.push(`显示方式：${parameter.display_mode_display}`)
-  }
-  if (parameter.display_device_display) {
-    tags.push(`显示设备：${parameter.display_device_display}`)
-  }
+  const items = []
+  const add = (label, value) => { if (value) items.push({ label, value }) }
+  add('柜体颜色', parameter.cabinet_color_display)
+  add('空调安装方向', parameter.air_condition_direction_display
+    ? `${parameter.air_condition_direction_display}（面向柜体）` : '')
+  add('进出水口方向', parameter.water_port_direction_display
+    ? `${parameter.water_port_direction_display}（面向柜体）` : '')
+  add('显示方式', parameter.display_mode_display)
+  add('显示设备', parameter.display_device_display)
   const cableTags = (parameter.cables || []).map(cable => {
     const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
     const remark = cable.remark ? `（${cable.remark}）` : ''
@@ -267,9 +260,10 @@ const projectTags = (group) => {
     return `${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`
   })
   if (cableTags.length) {
-    tags.push(`线缆配置：${cableTags.join('；')}；总套数：${formatNum(parameter.cable_set_count ?? 1)}套`)
+    add('线缆配置', cableTags.join('；'))
+    add('总套数', `${formatNum(parameter.cable_set_count ?? 1)}套`)
   }
-  return tags
+  return items
 }
 
 const powerModelInfo = (row) => row.power_model_info || {}
@@ -301,10 +295,6 @@ const powerModelConfigItems = (row) => {
     { label: '附件编码', value: powerModelAttachment(row) },
   ]
 }
-
-const powerModelConfigText = (row) => (
-  powerModelConfigItems(row).map(item => `${item.label}：${item.value}`).join('；')
-)
 
 const fetchList = async () => {
   loading.value = true
@@ -508,17 +498,25 @@ onMounted(() => {
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
 .group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
-.project-params { text-align: left; font-size: 12px; line-height: 1.6; }
+.project-params { display: flex; flex-wrap: wrap; align-items: baseline; text-align: left; font-size: 12px; line-height: 1.6; }
 .project-params .param-title { font-weight: 700; }
-.project-params .param-values { font-weight: 400; color: #5b8db8; }
+.param-values { display: inline-flex; flex-wrap: wrap; align-items: baseline; }
+.param-item { display: inline-flex; align-items: baseline; }
+.param-label { color: #94a3b8; }
+.param-text { color: #5b8db8; }
+.param-sep { color: #cbd5e1; }
 .group-card :deep(.config-row td) { background: #f9f9f9 !important; }
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
-.config-details { line-height: 1.7; white-space: normal; word-break: break-word; }
+.config-details { display: flex; flex-wrap: wrap; align-items: baseline; line-height: 1.7; white-space: normal; word-break: break-word; }
 .config-details .config-title { font-weight: 700; }
-.config-details .config-values { font-weight: 400; color: #5b8db8; }
+.config-values { display: inline-flex; flex-wrap: wrap; align-items: baseline; }
+.config-item { display: inline-flex; align-items: baseline; }
+.config-label { color: #94a3b8; }
+.config-text { color: #5b8db8; }
+.config-sep { color: #cbd5e1; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }
