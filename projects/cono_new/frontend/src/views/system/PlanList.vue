@@ -74,7 +74,8 @@
           <el-table-column prop="order_number" label="序号" width="60" align="center">
             <template #default="{ row }">
               <div v-if="row._rowType === 'project'" class="project-params">
-                <strong>项目参数：</strong>{{ projectTags(group).join('；') || '无' }}
+                <span class="param-title">项目参数：</span>
+                <span class="param-values">{{ projectTags(group).join('；') || '无' }}</span>
               </div>
               <template v-else>{{ row.order_number }}</template>
             </template>
@@ -83,14 +84,10 @@
             <template #default="{ row }">
               <template v-if="row._rowType === 'config'">
                 <div class="config-details">
-                  <span class="config-title"><strong>配置信息：</strong></span>
-                  <span><em>额定功率：</em>{{ powerModelInfo(row).rated_power || '无' }}</span>
-                  <span><em>拓扑结构：</em>{{ powerModelInfo(row).topology || '无' }}</span>
-                  <span><em>控制方式：</em>{{ powerModelInfo(row).control_mode || '无' }}</span>
-                  <span><em>最高工作频率/最大电流：</em>{{ powerModelInfo(row).output_value || '无' }}</span>
-                  <span><em>调功方式：</em>{{ powerModelInfo(row).regulation_mode || '无' }}</span>
-                  <span><em>应用行业：</em>{{ powerModelIndustry(row) }}</span>
-                  <span><em>附件编码：</em>{{ powerModelAttachment(row) }}</span>
+                  <span class="config-title">配置信息：</span>
+                  <span v-for="item in powerModelConfigItems(row)" :key="item.label" class="config-item">
+                    <em>{{ item.label }}：</em>{{ item.value }}
+                  </span>
                 </div>
                 <div class="config-line"><strong>备注：</strong>{{ row.configuration || '无' }}</div>
               </template>
@@ -292,6 +289,19 @@ const powerModelAttachment = (row) => {
     return [info.attachment_code, info.attachment_name].filter(Boolean).join(' · ')
   }
   return row.industry_attachment_display || '无'
+}
+
+const powerModelConfigItems = (row) => {
+  const info = powerModelInfo(row)
+  return [
+    { label: '额定功率', value: info.rated_power || '无' },
+    { label: '拓扑结构', value: info.topology || '无' },
+    { label: '控制方式', value: info.control_mode || '无' },
+    { label: '最高工作频率/最大电流', value: info.output_value || '无' },
+    { label: '调功方式', value: info.regulation_mode || '无' },
+    { label: '应用行业', value: powerModelIndustry(row) },
+    { label: '附件编码', value: powerModelAttachment(row) },
+  ]
 }
 
 const fetchList = async () => {
@@ -496,17 +506,20 @@ onMounted(() => {
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
 .group-card :deep(.project-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
-.project-params { text-align: left; font-size: 12px; color: #0078e0; font-weight: 600; line-height: 1.6; }
-.project-params strong { color: #005bb5; }
+.project-params { text-align: left; font-size: 12px; color: #1a2533; line-height: 1.6; }
+.project-params .param-title { color: #1a2533; font-weight: 700; }
+.project-params .param-values { color: #0078e0; font-weight: 600; }
 .group-card :deep(.config-row td) { background: #f9f9f9 !important; }
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
 .config-line { line-height: 1.6; }
 .config-details { display: flex; flex-wrap: wrap; gap: 2px 18px; line-height: 1.7; }
-.config-details span { white-space: normal; color: #1a2533; font-weight: 500; }
-.config-details em { font-style: normal; font-weight: 700; color: #0078e0; }
-.config-title { margin-right: 2px; }
+.config-details span { white-space: normal; }
+.config-details .config-title { color: #1a2533; font-weight: 700; }
+.config-details .config-item { color: #0078e0; font-weight: 500; }
+.config-details .config-item em { font-style: normal; font-weight: 700; color: #005bb5; }
+.config-item:not(:last-child)::after { content: '；'; color: #4a5a6a; font-weight: 400; margin-left: 2px; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }
