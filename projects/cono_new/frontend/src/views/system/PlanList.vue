@@ -102,10 +102,11 @@
           <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
           <el-table-column prop="delivery_date" label="交货日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="制单人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="150" fixed="right" :show-overflow-tooltip="false">
+          <el-table-column label="操作" class-name="op-cell" width="220" fixed="right" :show-overflow-tooltip="false">
             <template #default="{ row }">
               <template v-if="row._rowType === 'main'">
                 <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
+                <el-button class="op-btn op-copy" size="small" @click="openCopy(row)"><el-icon><CopyDocument /></el-icon>&nbsp;复制</el-button>
                 <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
               </template>
             </template>
@@ -134,6 +135,29 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="copyDialog.visible" title="复制生产计划" width="480px">
+      <el-form label-width="100px">
+        <el-form-item label="原项目编号">
+          <el-input :model-value="copyDialog.sourceNumber" disabled />
+        </el-form-item>
+        <el-form-item label="产品">
+          <el-input :model-value="copyDialog.product" disabled />
+        </el-form-item>
+        <el-form-item label="新项目编号" required>
+          <el-input v-model="copyDialog.projectNumber" maxlength="20" clearable
+                    placeholder="输入合同编号或新的备用编号" @keyup.enter="submitCopy" />
+        </el-form-item>
+      </el-form>
+      <div class="link-tip">
+        输入已有合同编号会复制到该项目；输入新编号会创建无合同备用编号。
+        目标项目还没有项目参数时，会一并复制原项目的柜体、方向和线缆配置。
+      </div>
+      <template #footer>
+        <el-button @click="copyDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="copyDialog.saving" @click="submitCopy">保存为新计划</el-button>
+      </template>
+    </el-dialog>
+
     <div class="pagination-row">
       <el-pagination v-model:current-page="page" :page-size="page_size" :total="total" layout="total, prev, pager, next" @current-change="fetchList" />
     </div>
@@ -144,7 +168,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link, CopyDocument } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { useDictStore } from '../../stores/dictCache'
@@ -295,6 +319,38 @@ const exportData = () => {
 const openAdd = () => { if (!requirePerm(['plan_add'], '新增生产计划')) return; router.push('/plan/new') }
 const openEdit = (row) => { if (!requirePerm(['plan_edit'], '编辑生产计划')) return; router.push(`/plan/edit/${row.id}`) }
 
+const copyDialog = reactive({
+  visible: false, row: null, sourceNumber: '', product: '',
+  projectNumber: '', saving: false,
+})
+
+const openCopy = (row) => {
+  if (!requirePerm(['plan_add'], '复制生产计划')) return
+  copyDialog.row = row
+  copyDialog.sourceNumber = row.plan_number || row.reserve_code || ''
+  copyDialog.product = [row.productcategory_name, row.product_model].filter(Boolean).join(' / ')
+  copyDialog.projectNumber = ''
+  copyDialog.visible = true
+}
+
+const submitCopy = async () => {
+  const projectNumber = copyDialog.projectNumber.trim()
+  if (!projectNumber) { ElMessage.warning('请填写新的项目编号'); return }
+  copyDialog.saving = true
+  try {
+    await request.post(`/plan/${copyDialog.row.id}/copy/`, { project_number: projectNumber })
+    ElMessage.success(`已复制到项目 ${projectNumber}`)
+    copyDialog.visible = false
+    fetchList()
+    fetchStats()
+  } catch (e) {
+    const data = e?.response?.data
+    ElMessage.error(data?.project_number?.[0] || data?.detail || '复制失败')
+  } finally {
+    copyDialog.saving = false
+  }
+}
+
 const handleDelete = async (row) => {
   if (!requirePerm(['plan_delete'], '删除生产计划')) return
   try {
@@ -376,5 +432,7 @@ onMounted(() => {
 .config-line { line-height: 1.6; }
 .group-actions { display: inline-flex; align-items: center; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
+.op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }
+.op-copy:hover { background: #6366f1 !important; color: #fff !important; border-color: #6366f1 !important; }
 .link-tip { font-size: 12px; color: #909399; line-height: 1.6; }
 </style>

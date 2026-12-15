@@ -163,6 +163,7 @@ class PlanViewSet(BaseModelViewSet):
         'project_parameters': ['plan_add', 'plan_edit', 'plan_list'],
         'product_power_info': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
+        'copy': ['plan_add'],
     }
 
     def perform_create(self, serializer):
@@ -461,6 +462,53 @@ class PlanViewSet(BaseModelViewSet):
                 save_project_parameters(plans[0], nested.validated_data)
             created = [serializer.data for serializer in serializers]
         return Response({'created': created, 'count': len(created)}, status=201)
+
+    @action(detail=True, methods=['post'], url_path='copy')
+    def copy(self, request, pk=None):
+        """复制一条生产计划到新的项目编号。"""
+        source = self.get_object()
+        project_number = str(request.data.get('project_number') or '').strip().upper()
+        if not project_number:
+            raise ValidationError({'project_number': '请填写新的项目编号'})
+        if project_number == (source.plan_number or '').upper():
+            raise ValidationError({'project_number': '新项目编号不能与原项目相同'})
+
+        contract = models.Contract.objects.filter(
+            contract_number__iexact=project_number, is_delete=False).first()
+        data = {
+            'contract': contract.pk if contract else None,
+            'productcategory': source.productcategory_id,
+            'product': source.product_id,
+            'quantity': source.quantity,
+            'unit': source.unit,
+            'configuration': source.configuration,
+            'industry_attachment_name': source.industry_attachment_name,
+            'industry_attachment_code': source.industry_attachment_code,
+            'effective_date': source.effective_date,
+            'delivery_date': source.delivery_date,
+        }
+        if contract is None:
+            data['reserve_code_input'] = project_number
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            self.perform_create(serializer)
+            plan = serializer.instance
+            if get_project_parameter(plan) is None:
+                source_parameter = get_project_parameter(source)
+                if source_parameter is not None:
+                    parameter_data = PlanProjectParameterSerializer(
+                        source_parameter).data
+                    parameter_data['cables'] = [{
+                        'cable_type': cable.cable_type,
+                        'specification': cable.specification,
+                        'length': cable.length,
+                        'count': cable.count,
+                        'remark': cable.remark,
+                    } for cable in source_parameter.cables.filter(is_delete=False)]
+                    save_project_parameters(plan, parameter_data)
+        return Response(self.get_serializer(plan).data, status=201)
 
     @action(detail=False, methods=['get'])
     def stats(self, request):

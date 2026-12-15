@@ -282,6 +282,86 @@ class PlanBulkCreateTests(TestCase):
         cable = models.PlanCable.objects.get(parameter__contract=self.contract)
         self.assertEqual(cable.specification, '')
 
+    def _source_plan_for_copy(self):
+        source = models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product1, quantity=2, unit=2, configuration='原备注',
+            production_man=self.user,
+            industry_attachment_name='标准、单工位、触摸屏',
+            industry_attachment_code='01',
+            effective_date='2026-01-01', delivery_date='2026-03-01')
+        parameter = models.PlanProjectParameter.objects.create(
+            contract=self.contract, cabinet_color='RAL7045-灰',
+            air_condition_direction='right', water_port_direction='left',
+            display_mode='closed', display_device='12inch')
+        models.PlanCable.objects.create(
+            parameter=parameter, cable_type='load', specification='4mm²',
+            length=Decimal('5.00'), count=2, remark='主回路')
+        return source
+
+    def test_copy_plan_to_existing_contract(self):
+        source = self._source_plan_for_copy()
+        target = models.Contract.objects.create(
+            order_number=1, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number='PLAN-BULK-COPY',
+            quantity=1, total_price=Decimal('100.00'))
+        target_parameter = models.PlanProjectParameter.objects.create(
+            contract=target, cabinet_color='RAL7035(偏白)')
+
+        response = self.client.post(
+            '/api/plan/{}/copy/'.format(source.id),
+            {'project_number': target.contract_number},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        copied = models.Plan.objects.get(pk=response.json()['id'])
+        self.assertEqual(copied.contract_id, target.id)
+        self.assertEqual(copied.product_id, source.product_id)
+        self.assertEqual(copied.quantity, 2)
+        self.assertEqual(copied.unit, 2)
+        self.assertEqual(copied.configuration, '原备注')
+        self.assertEqual(copied.industry_attachment_code, '01')
+        self.assertEqual(copied.completed_status, models.Plan.STATUS_PENDING)
+        target_parameter.refresh_from_db()
+        self.assertEqual(target_parameter.cabinet_color, 'RAL7035(偏白)')
+        self.assertEqual(target_parameter.cables.count(), 0)
+
+    def test_copy_plan_to_new_reserve_number_copies_project_parameters(self):
+        source = self._source_plan_for_copy()
+
+        response = self.client.post(
+            '/api/plan/{}/copy/'.format(source.id),
+            {'project_number': 'copy-new-01'},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        copied = models.Plan.objects.get(pk=response.json()['id'])
+        self.assertIsNone(copied.contract_id)
+        self.assertEqual(copied.reserve_batch.code, 'COPY-NEW-01')
+        self.assertEqual(copied.plan_number, 'COPY-NEW-01')
+        self.assertEqual(copied.configuration, '原备注')
+        self.assertEqual(copied.industry_attachment_name, '标准、单工位、触摸屏')
+        self.assertEqual(copied.effective_date, datetime.date(2026, 1, 1))
+        parameter = models.PlanProjectParameter.objects.get(
+            reserve_batch=copied.reserve_batch)
+        self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
+        self.assertEqual(parameter.air_condition_direction, 'right')
+        cable = parameter.cables.get()
+        self.assertEqual(cable.specification, '4mm²')
+        self.assertEqual(cable.length, Decimal('5.00'))
+        self.assertEqual(cable.count, 2)
+
+    def test_copy_plan_rejects_same_project_number(self):
+        source = self._source_plan_for_copy()
+
+        response = self.client.post(
+            '/api/plan/{}/copy/'.format(source.id),
+            {'project_number': self.contract.contract_number},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('project_number', response.json())
+
     def test_bulk_create_allows_blank_configuration(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
