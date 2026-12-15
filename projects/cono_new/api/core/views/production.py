@@ -164,6 +164,8 @@ class PlanViewSet(BaseModelViewSet):
         'product_power_info': ['plan_add', 'plan_edit', 'plan_list'],
         'bulk_create': ['plan_add'],
         'copy': ['plan_add'],
+        'project_detail': ['plan_edit', 'plan_list'],
+        'project_bulk_update': ['plan_edit'],
     }
 
     def perform_create(self, serializer):
@@ -429,8 +431,8 @@ class PlanViewSet(BaseModelViewSet):
         items = request.data.get('items')
         if not isinstance(items, list) or not items:
             raise ValidationError({'items': '请至少提交一条生产计划'})
-        if len(items) > 50:
-            raise ValidationError({'items': '一次最多提交 50 条生产计划'})
+        if len(items) > 200:
+            raise ValidationError({'items': '一次最多提交 200 条生产计划'})
 
         serializers = []
         errors = {}
@@ -462,6 +464,181 @@ class PlanViewSet(BaseModelViewSet):
                 save_project_parameters(plans[0], nested.validated_data)
             created = [serializer.data for serializer in serializers]
         return Response({'created': created, 'count': len(created)}, status=201)
+
+    def _resolve_project(self, contract_id=None, reserve_batch_id=None,
+                         reserve_code=''):
+        if contract_id:
+            contract = models.Contract.objects.filter(
+                pk=contract_id, is_delete=False).first()
+            if contract is None:
+                raise ValidationError({'contract': '项目不存在'})
+            return contract, None
+        if reserve_batch_id:
+            batch = models.ReserveBatch.objects.filter(
+                pk=reserve_batch_id, is_delete=False).first()
+        elif reserve_code:
+            batch = models.ReserveBatch.objects.filter(
+                code=reserve_code, is_delete=False).first()
+        else:
+            batch = None
+        if batch is None:
+            raise ValidationError({'detail': '请指定项目'})
+        return None, batch
+
+    def _project_plans(self, contract, batch):
+        qs = self.queryset.filter(is_delete=False)
+        if contract is not None:
+            return qs.filter(contract=contract)
+        return qs.filter(contract__isnull=True, reserve_batch=batch)
+
+    def _project_parameter(self, contract, batch):
+        if contract is not None:
+            return get_contract_parameter(contract)
+        return get_project_parameter(
+            models.Plan(contract=None, reserve_batch=batch))
+
+    @action(detail=False, methods=['get'], url_path='project-detail')
+    def project_detail(self, request):
+        contract, batch = self._resolve_project(
+            request.query_params.get('contract'),
+            request.query_params.get('reserve_batch'),
+            (request.query_params.get('reserve') or '').strip().upper(),
+        )
+        plans = list(self._project_plans(contract, batch).order_by('id'))
+        parameter = self._project_parameter(contract, batch)
+        first = plans[0] if plans else None
+        return Response({
+            'project': {
+                'contract': contract.pk if contract is not None else None,
+                'reserve_batch': batch.pk if batch is not None else None,
+                'reserve_code': batch.code if batch is not None else '',
+                'project_number': (
+                    contract.contract_number if contract is not None
+                    else batch.code),
+                'customer_name': (
+                    contract.customer.company_name
+                    if contract is not None and contract.customer_id else ''),
+            },
+            'effective_date': first.effective_date if first else None,
+            'delivery_date': first.delivery_date if first else None,
+            'project_parameters': (
+                PlanProjectParameterSerializer(parameter).data
+                if parameter else None),
+            'results': self.get_serializer(plans, many=True).data,
+        })
+
+    @action(detail=False, methods=['post'], url_path='project-bulk-update')
+    def project_bulk_update(self, request):
+        contract, batch = self._resolve_project(
+            request.data.get('contract'),
+            request.data.get('reserve_batch'),
+            (request.data.get('reserve') or '').strip().upper(),
+        )
+        items = request.data.get('items')
+        if not isinstance(items, list) or not items:
+            raise ValidationError({'items': '请至少保留一条产品计划'})
+        if len(items) > 200:
+            raise ValidationError({'items': '一次最多提交 200 条生产计划'})
+        removed_ids = request.data.get('removed_ids') or []
+        if not isinstance(removed_ids, list):
+            raise ValidationError({'removed_ids': '格式不正确'})
+        removed_ids = list(dict.fromkeys(removed_ids))
+
+        project_plans = list(self._project_plans(contract, batch))
+        project_plan_map = {plan.pk: plan for plan in project_plans}
+        requested_ids = [item.get('id') for item in items if item.get('id')]
+        if len(requested_ids) != len(set(requested_ids)):
+            raise ValidationError({'items': '产品计划重复提交'})
+        if any(plan_id not in project_plan_map for plan_id in requested_ids):
+            raise ValidationError({'items': '存在不属于当前项目的产品计划'})
+        if any(plan_id not in project_plan_map for plan_id in removed_ids):
+            raise ValidationError({'removed_ids': '存在不属于当前项目的产品计划'})
+        if set(requested_ids) & set(removed_ids):
+            raise ValidationError({'removed_ids': '同一产品计划不能同时保留和删除'})
+
+        errors = {}
+        prepared = []
+        quantity_changed = False
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                errors[index] = {'detail': '格式不正确'}
+                continue
+            plan_id = item.get('id')
+            plan = project_plan_map.get(plan_id) if plan_id else None
+            data = {
+                'productcategory': item.get('productcategory'),
+                'product': item.get('product'),
+                'quantity': item.get('quantity'),
+                'unit': item.get('unit'),
+                'configuration': item.get('configuration', ''),
+                'industry_attachment_name': item.get(
+                    'industry_attachment_name', ''),
+                'industry_attachment_code': item.get(
+                    'industry_attachment_code', ''),
+                'effective_date': request.data.get('effective_date'),
+                'delivery_date': request.data.get('delivery_date'),
+            }
+            if contract is not None:
+                data['contract'] = contract.pk
+            else:
+                data['reserve_batch'] = batch.pk
+            if plan is not None:
+                if plan.quantity != item.get('quantity'):
+                    quantity_changed = True
+                serializer = self.get_serializer(plan, data=data, partial=True)
+            else:
+                serializer = self.get_serializer(data=data)
+            if serializer.is_valid():
+                prepared.append((serializer, plan is not None))
+            else:
+                errors[index] = serializer.errors
+        if errors:
+            raise ValidationError({'items': errors})
+
+        reason = (request.data.get('quantity_reason') or '').strip()
+        if quantity_changed and not reason:
+            raise ValidationError({'quantity_reason': '修改计划数量必须填写变更原因'})
+
+        removed_plans = [project_plan_map[plan_id] for plan_id in removed_ids]
+        for plan in removed_plans:
+            tasked = models.ProductionTask.objects.filter(
+                contract=plan, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            delivered = models.ProductDelivery.objects.filter(
+                contract=plan, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            if tasked or delivered:
+                raise ValidationError({
+                    'items': '产品 {} 已有派单或发货，不能删除'.format(
+                        plan.product.model if plan.product_id else plan.pk)})
+
+        project_parameters = request.data.get('project_parameters')
+        nested = None
+        if project_parameters is not None:
+            nested = PlanProjectParameterSerializer(data=project_parameters)
+            if not nested.is_valid():
+                raise ValidationError({'project_parameters': nested.errors})
+
+        with transaction.atomic():
+            updated = created = 0
+            for serializer, is_update in prepared:
+                if is_update:
+                    self.perform_update(serializer)
+                    updated += 1
+                else:
+                    self.perform_create(serializer)
+                    created += 1
+            for plan in removed_plans:
+                plan.is_delete = True
+                plan.save(update_fields=['is_delete'])
+            if nested is not None:
+                save_project_parameters(
+                    prepared[0][0].instance, nested.validated_data)
+        return Response({
+            'updated': updated,
+            'created': created,
+            'removed': len(removed_plans),
+        })
 
     @action(detail=True, methods=['post'], url_path='copy')
     def copy(self, request, pk=None):

@@ -32,6 +32,7 @@ const routes = [
       { path: 'plan', name: 'Plan', component: () => import('../views/system/PlanList.vue'), meta: { title: '生产计划' } },
       { path: 'plan/new', name: 'PlanNew', component: () => import('../views/system/PlanForm.vue'), meta: { title: '新增生产计划' } },
       { path: 'plan/edit/:id', name: 'PlanEdit', component: () => import('../views/system/PlanForm.vue'), meta: { title: '编辑生产计划' } },
+      { path: 'plan/edit-project', name: 'PlanProjectEdit', component: () => import('../views/system/PlanForm.vue'), meta: { title: '编辑项目生产计划' } },
       { path: 'project-progress', name: 'ProjectProgress', component: () => import('../views/system/ProjectProgressList.vue'), meta: { title: '项目进度' } },
       { path: 'task', name: 'Task', component: () => import('../views/system/TaskList.vue'), meta: { title: '派任务单' } },
       { path: 'task/new', name: 'TaskNew', component: () => import('../views/system/TaskForm.vue'), meta: { title: '新派任务单' } },

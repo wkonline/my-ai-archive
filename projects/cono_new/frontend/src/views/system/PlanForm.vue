@@ -2,7 +2,7 @@
   <div>
     <el-page-header @back="goBack" class="page-header">
       <template #content>
-        <span class="page-title">{{ isEdit ? '编辑生产计划' : '新增生产计划' }}</span>
+        <span class="page-title">{{ isProjectEdit ? '编辑项目生产计划' : (isEdit ? '编辑生产计划' : '新增生产计划') }}</span>
       </template>
     </el-page-header>
 
@@ -12,19 +12,20 @@
         <el-row :gutter="16">
           <el-col :span="24">
             <el-form-item label="计划来源">
-              <el-radio-group v-model="form.source" :disabled="isEdit && !!form.contract">
+              <el-radio-group v-model="form.source" :disabled="isProjectEdit || (isEdit && !!form.contract)">
                 <el-radio-button value="contract">正式合同</el-radio-button>
                 <el-radio-button value="reserve">备用编号（暂无合同）</el-radio-button>
               </el-radio-group>
             </el-form-item>
           </el-col>
           <el-col v-if="form.source === 'contract'" :span="12">
-            <el-form-item :label="isEdit ? '合同编号' : '项目'" required>
+            <el-form-item :label="(isEdit || isProjectEdit) ? '合同编号' : '项目'" required>
               <el-select
                 v-model="form.contract"
                 filterable
                 placeholder="请选择项目"
                 style="width:100%"
+                :disabled="isProjectEdit"
                 @change="onContractChange"
               >
                 <el-option
@@ -39,7 +40,7 @@
           <el-col v-else :span="12">
             <el-form-item label="备用编号" required :error="reserveError">
               <el-input v-model="form.reserve_code" placeholder="例如 BY20260910"
-                        :disabled="isEdit && !!form.reserve_batch" @input="onReserveInput" />
+                        :disabled="isProjectEdit || (isEdit && !!form.reserve_batch)" @input="onReserveInput" />
               <div v-if="reserveHint" class="reserve-hint" :class="reserveHint.ok ? 'ok' : 'bad'">
                 {{ reserveHint.text }}
               </div>
@@ -63,7 +64,13 @@
             </el-form-item>
           </el-col>
 
-          <template v-if="isEdit">
+          <el-col v-if="isProjectEdit && projectQuantityChanged" :span="24">
+            <el-form-item label="变更原因" required>
+              <el-input v-model="form.quantity_reason" placeholder="例如：客户取消 10 台，计划量下调" />
+            </el-form-item>
+          </el-col>
+
+          <template v-if="isEdit && !isProjectEdit">
             <el-col :span="12">
               <el-form-item label="产品名称" required>
                 <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
@@ -124,16 +131,18 @@
           </template>
         </el-row>
 
-        <template v-if="!isEdit">
+        <template v-if="!isEdit || isProjectEdit">
           <el-divider content-position="left"><el-icon><Box /></el-icon> 产品明细</el-divider>
           <div class="rows-head">
             <span class="rows-tip">
-              {{ form.source === 'contract'
-                ? '选择项目后自动带出合同产品，可逐项调整数量、单位和备注信息。'
-                : '备用编号没有合同产品，请手动添加产品行。' }}
+              {{ isProjectEdit
+                ? '可统一修改项目下所有产品，也可添加产品行；保存后统一更新。'
+                : (form.source === 'contract'
+                  ? '选择项目后自动带出合同产品，可逐项调整数量、单位和备注信息。'
+                  : '备用编号没有合同产品，请手动添加产品行。') }}
             </span>
             <el-button
-              v-if="form.source === 'reserve'"
+              v-if="form.source === 'reserve' || isProjectEdit"
               class="btn-add"
               size="small"
               @click="addRow"
@@ -208,8 +217,11 @@
               </template>
             </el-table-column>
             <el-table-column label="生产状态" width="100" align="center">
-              <template #default>
-                <el-tag size="small" type="info" effect="plain">待排产</el-tag>
+              <template #default="{ row }">
+                <el-tag v-if="row.planId" size="small" :type="STATUS_TAG_TYPE[row.completed_status] || 'info'" effect="plain">
+                  {{ STATUS_TEXT[row.completed_status] || '待排产' }}
+                </el-tag>
+                <el-tag v-else size="small" type="info" effect="plain">待排产</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="备注信息" min-width="220">
@@ -223,17 +235,17 @@
               </template>
             </el-table-column>
             <el-table-column
-              v-if="form.source === 'reserve'"
+              v-if="form.source === 'reserve' || isProjectEdit"
               label="操作"
               width="76"
               align="center"
             >
-              <template #default="{ $index }">
+              <template #default="{ row, $index }">
                 <el-button
                   class="op-btn op-delete"
                   size="small"
-                  :disabled="planRows.length <= 1"
-                  @click="removeRow($index)"
+                  :disabled="planRows.length <= 1 || (row.planId && (row.tasked_quantity > 0 || row.delivered_quantity > 0))"
+                  @click="removeRow($index, row)"
                 >
                   <el-icon><Delete /></el-icon>
                 </el-button>
@@ -241,7 +253,7 @@
             </el-table-column>
           </el-table>
           <div v-if="planRows.length" class="rows-summary">
-            共 {{ planRows.length }} 项产品，保存后将生成 {{ planRows.length }} 条生产计划。
+            共 {{ planRows.length }} 项产品，{{ isProjectEdit ? '保存后统一更新该项目' : `保存后将生成 ${planRows.length} 条生产计划` }}。
           </div>
         </template>
 
@@ -263,7 +275,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useDictStore } from '../../stores/dictCache'
 import { Box, Calendar, Delete, Plus, Setting } from '@element-plus/icons-vue'
 import request from '../../api/request'
@@ -272,6 +284,7 @@ import PlanParameterPanel from './PlanParameterPanel.vue'
 const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
+const isProjectEdit = computed(() => route.name === 'PlanProjectEdit')
 const saving = ref(false)
 const formRef = ref()
 const form = reactive({
@@ -339,6 +352,7 @@ const reserveError = ref('')
 const reserveHint = ref(null)
 let reserveTimer = null
 const planRows = ref([])
+const initialPlanIds = ref([])
 const rowsLoading = ref(false)
 let rowSeq = 0
 
@@ -347,7 +361,7 @@ const categories = computed(() => dictStore.categories)
 const products = computed(() => dictStore.products)
 const projectOptions = ref([])
 const contractOptions = computed(() => (
-  isEdit.value ? dictStore.contracts : projectOptions.value
+  (isEdit.value || isProjectEdit.value) ? dictStore.contracts : projectOptions.value
 ))
 
 const filteredProducts = computed(() => {
@@ -356,11 +370,14 @@ const filteredProducts = computed(() => {
 })
 
 const STATUS_TEXT = { 1: '待排产', 2: '生产中', 4: '部分完成', 3: '已完成' }
+const STATUS_TAG_TYPE = { 1: 'info', 2: 'warning', 4: 'warning', 3: 'success' }
 const statusText = computed(() => STATUS_TEXT[form.completed_status] || '待排产')
 
 // 计划量一旦改动就必须填原因，否则等于绕过状态推导手改状态
 const quantityChanged = computed(
   () => isEdit.value && originalQuantity.value !== null && form.quantity !== originalQuantity.value)
+const projectQuantityChanged = computed(() => planRows.value.some(
+  row => row.planId && row.originalQuantity !== null && Number(row.quantity) !== Number(row.originalQuantity)))
 
 const canSave = computed(() => {
   if (form.source === 'contract') return !!form.contract
@@ -383,6 +400,7 @@ const contractLabel = (contract) => (
 
 const newRow = (overrides = {}) => ({
   key: ++rowSeq,
+  planId: null,
   productcategory: null,
   productcategory_name: '',
   product: null,
@@ -392,6 +410,10 @@ const newRow = (overrides = {}) => ({
   configuration: '',
   industry_attachment_name: '',
   industry_attachment_code: '',
+  originalQuantity: null,
+  tasked_quantity: 0,
+  delivered_quantity: 0,
+  completed_status: 1,
   locked: false,
   ...overrides,
 })
@@ -449,8 +471,15 @@ const resetRows = () => {
 
 const addRow = () => { planRows.value.push(newRow()) }
 
-const removeRow = (index) => {
-  if (planRows.value.length > 1) planRows.value.splice(index, 1)
+const removeRow = async (index, row) => {
+  if (planRows.value.length <= 1) return
+  if (row?.planId) {
+    try {
+      await ElMessageBox.confirm(
+        `确认从项目中删除产品 ${row.product_model || ''}？`, '提示', { type: 'warning' })
+    } catch { return }
+  }
+  planRows.value.splice(index, 1)
 }
 
 const onRowCategoryChange = (row) => {
@@ -468,6 +497,9 @@ const rowProducts = (row) => (
 )
 
 const rowsEmptyText = computed(() => {
+  if (isProjectEdit.value) {
+    return rowsLoading.value ? '正在读取项目产品...' : '项目暂无产品计划，请添加产品行'
+  }
   if (form.source === 'reserve') return '请添加产品行'
   if (!form.contract) return '请选择项目，系统会自动带出该项目下的产品'
   return rowsLoading.value ? '正在读取合同产品...' : '该项目暂无合同产品'
@@ -509,7 +541,7 @@ const loadContractProducts = async () => {
 }
 
 const onContractChange = () => {
-  if (!isEdit.value) loadContractProducts()
+  if (!isEdit.value && !isProjectEdit.value) loadContractProducts()
 }
 
 const checkReserveCode = async () => {
@@ -550,7 +582,7 @@ watch(() => form.source, (source) => {
   } else {
     form.contract = null
   }
-  if (!isEdit.value) {
+  if (!isEdit.value && !isProjectEdit.value) {
     resetRows()
     resetProjectParameters()
     if (source === 'reserve') addRow()
@@ -567,10 +599,83 @@ const ensureOption = async (storeKey, id) => {
   } catch {}
 }
 
+const ensureCategory = async (id) => {
+  if (!id || dictStore.categories.some(item => item.id === id)) return
+  try {
+    const item = await request.get(`/productcategory/${id}/`)
+    dictStore.categories.push(item)
+  } catch {}
+}
+
+const loadProjectData = async () => {
+  const params = {}
+  if (route.query.contract) params.contract = route.query.contract
+  else if (route.query.reserve_batch) params.reserve_batch = route.query.reserve_batch
+  else if (route.query.reserve) params.reserve = route.query.reserve
+  else {
+    ElMessage.error('缺少项目参数')
+    return
+  }
+  rowsLoading.value = true
+  try {
+    const data = await request.get('/plan/project-detail/', { params })
+    const project = data.project || {}
+    const plans = data.results || []
+    await Promise.all([
+      project.contract ? ensureOption('contracts', project.contract) : Promise.resolve(),
+      ...plans.map(item => ensureOption('products', item.product)),
+      ...plans.map(item => ensureCategory(item.productcategory)),
+    ])
+    const effectiveDate = data.effective_date || localToday()
+    const deliveryDate = data.delivery_date || addDays(effectiveDate, 60)
+    const existingLeadDays = daysBetween(effectiveDate, deliveryDate)
+    Object.assign(form, {
+      id: null,
+      source: project.contract ? 'contract' : 'reserve',
+      contract: project.contract || null,
+      reserve_code: project.reserve_code || '',
+      reserve_batch: project.reserve_batch || null,
+      productcategory: null, product: null, quantity: 1, unit: 1, configuration: '',
+      effective_date: effectiveDate,
+      lead_days: existingLeadDays && existingLeadDays > 0 ? existingLeadDays : 60,
+      delivery_date: deliveryDate,
+      completed_status: 1, quantity_reason: '',
+      industry_attachment_name: '', industry_attachment_code: '',
+    })
+    applyProjectParameters(data.project_parameters)
+    planRows.value = plans.map(item => newRow({
+      planId: item.id,
+      productcategory: item.productcategory,
+      productcategory_name: item.productcategory_name || '',
+      product: item.product,
+      product_model: item.product_model || '',
+      quantity: item.quantity ?? 1,
+      unit: item.unit ?? 1,
+      configuration: item.configuration || '',
+      industry_attachment_name: item.industry_attachment_name || '',
+      industry_attachment_code: item.industry_attachment_code || '',
+      originalQuantity: item.quantity ?? null,
+      tasked_quantity: item.tasked_quantity ?? 0,
+      delivered_quantity: item.delivered_quantity ?? 0,
+      completed_status: item.completed_status ?? 1,
+      locked: false,
+    }))
+    initialPlanIds.value = plans.map(item => item.id)
+  } catch {
+    ElMessage.error('项目生产计划读取失败')
+  } finally {
+    rowsLoading.value = false
+  }
+}
+
 const loadData = async () => {
   try {
     await dictStore.fetchAll()
   } catch {}
+  if (isProjectEdit.value) {
+    await loadProjectData()
+    return
+  }
   if (!isEdit.value) {
     const today = localToday()
     Object.assign(form, {
@@ -636,11 +741,13 @@ const saveErrorText = (detail) => {
   const first = detail?.items && typeof detail.items === 'object'
     ? Object.values(detail.items)[0]
     : null
+  const itemsError = typeof detail?.items === 'string' ? detail.items : null
   const project = detail?.project_parameters
   const firstCable = project?.cables
     ? (Array.isArray(project.cables) ? project.cables[0] : Object.values(project.cables)[0])
     : null
-  return detail?.detail || first?.detail
+  return detail?.detail || itemsError || detail?.quantity_reason?.[0]
+    || detail?.removed_ids?.[0] || first?.detail
     || first?.reserve_code_input?.[0] || first?.reserve_code?.[0]
     || first?.contract?.[0] || first?.product?.[0]
     || first?.productcategory?.[0] || first?.quantity?.[0]
@@ -656,6 +763,55 @@ const handleSave = async () => {
     return
   }
   if (!validateCables()) return
+
+  if (isProjectEdit.value) {
+    if (!planRows.value.length) { ElMessage.warning('请至少保留一条产品计划'); return }
+    for (const [index, row] of planRows.value.entries()) {
+      if (!row.productcategory) { ElMessage.warning(`第 ${index + 1} 行请选择产品名称`); return }
+      if (!row.product) { ElMessage.warning(`第 ${index + 1} 行请选择产品型号`); return }
+      if (!row.quantity || row.quantity < 1) { ElMessage.warning(`第 ${index + 1} 行数量必须大于 0`); return }
+      const floor = Math.max(row.tasked_quantity || 0, row.delivered_quantity || 0)
+      if (floor > 0 && row.quantity < floor) {
+        ElMessage.warning(`第 ${index + 1} 行数量不能小于已派单数量 ${row.tasked_quantity} / 已发货数量 ${row.delivered_quantity}`)
+        return
+      }
+    }
+    if (projectQuantityChanged.value && !form.quantity_reason.trim()) {
+      ElMessage.warning('修改计划数量必须填写变更原因')
+      return
+    }
+    const items = planRows.value.map(row => ({
+      ...(row.planId ? { id: row.planId } : {}),
+      productcategory: row.productcategory,
+      product: row.product,
+      quantity: row.quantity,
+      unit: row.unit,
+      configuration: row.configuration,
+      industry_attachment_name: row.industry_attachment_name || '',
+      industry_attachment_code: row.industry_attachment_code || '',
+    }))
+    const keptIds = new Set(planRows.value.filter(row => row.planId).map(row => row.planId))
+    const removedIds = initialPlanIds.value.filter(id => !keptIds.has(id))
+    saving.value = true
+    try {
+      const data = await request.post('/plan/project-bulk-update/', {
+        contract: form.source === 'contract' ? form.contract : null,
+        reserve_batch: form.source === 'reserve' ? form.reserve_batch : null,
+        reserve: form.source === 'reserve' ? form.reserve_code : null,
+        effective_date: form.effective_date,
+        delivery_date: form.delivery_date,
+        quantity_reason: form.quantity_reason,
+        items,
+        removed_ids: removedIds,
+        project_parameters: projectParameterPayload(),
+      })
+      ElMessage.success(`保存成功，已更新 ${data.updated || 0} 条、新增 ${data.created || 0} 条生产计划`)
+      router.push('/plan')
+    } catch (e) {
+      ElMessage.error(saveErrorText(e?.response?.data))
+    } finally { saving.value = false }
+    return
+  }
 
   if (isEdit.value) {
     if (!form.productcategory) { ElMessage.warning('请选择产品名称'); return }

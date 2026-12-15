@@ -549,6 +549,11 @@ def warehouse_delete(request):
   备用编号仍按 `reserve_code_input` 建/取同一批次。
   `POST /api/plan/<id>/copy/` 复制单条计划到新项目编号：已有合同号挂合同，否则
   建/取备用编号；目标项目还没有项目参数时，一并复制源项目的柜体、方向和线缆配置。
+- 列表每个项目卡片提供「编辑项目」，进入 `/plan/edit-project?contract=<id>` 或
+  `?reserve_batch=<id>`，复用新增页的产品明细模板，可统一修改/新增/删除产品行。
+  `GET /api/plan/project-detail/` 读取项目全部计划；`POST /api/plan/project-bulk-update/`
+  在一个事务里更新、新增、软删计划；计划量变化必须带全局 `quantity_reason`，
+  已有派单或发货的产品不允许删除。
 - 项目参数按**项目**保存，项目下多个产品共用一套：柜体颜色（RAL7035(偏白)/RAL7045-灰）、
   空调与进出水口方向（面向柜体左/右）、显示方式（柜门开孔/柜门不开孔）、
   显示设备（10寸触摸屏/12寸工控机）在 `PlanProjectParameter`；线缆在 `PlanCable`，

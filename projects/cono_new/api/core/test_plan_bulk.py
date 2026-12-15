@@ -362,6 +362,180 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn('project_number', response.json())
 
+    def _project_plan(self, product, quantity=1, configuration=''):
+        return models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=product, quantity=quantity, unit=1,
+            configuration=configuration, production_man=self.user,
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 3, 1))
+
+    def test_project_detail_returns_all_plans_and_parameters(self):
+        first = self._project_plan(self.product1, 2, '第一条')
+        second = self._project_plan(self.product2, 1, '第二条')
+        models.PlanProjectParameter.objects.create(
+            contract=self.contract, cabinet_color='RAL7045-灰')
+
+        response = self.client.get(
+            '/api/plan/project-detail/',
+            {'contract': self.contract.id}, **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['project']['contract'], self.contract.id)
+        self.assertEqual(
+            {row['id'] for row in data['results']}, {first.id, second.id})
+        self.assertEqual(
+            data['project_parameters']['cabinet_color'], 'RAL7045-灰')
+
+    def test_project_bulk_update_updates_adds_and_removes(self):
+        first = self._project_plan(self.product1, 2, '旧备注')
+        second = self._project_plan(self.product2, 1, '待删除')
+        product3 = models.Product.objects.create(
+            productcategory=self.category, model='BULK-1200',
+            warehouse=self.warehouse)
+        models.PlanProjectParameter.objects.create(
+            contract=self.contract, cabinet_color='RAL7045-灰')
+
+        response = self.client.post(
+            '/api/plan/project-bulk-update/',
+            {
+                'contract': self.contract.id,
+                'effective_date': '2026-01-01',
+                'delivery_date': '2026-03-01',
+                'quantity_reason': '客户调整计划量',
+                'items': [
+                    {
+                        'id': first.id,
+                        'productcategory': self.category.id,
+                        'product': self.product1.id,
+                        'quantity': 3, 'unit': 1, 'configuration': '新备注',
+                    },
+                    {
+                        'productcategory': self.category.id,
+                        'product': product3.id,
+                        'quantity': 2, 'unit': 2, 'configuration': '新增备注',
+                    },
+                ],
+                'removed_ids': [second.id],
+                'project_parameters': {
+                    'cabinet_color': 'RAL7035(偏白)',
+                    'air_condition_direction': 'left',
+                    'water_port_direction': 'right',
+                    'display_mode': 'open',
+                    'display_device': '10inch',
+                    'cables': [{
+                        'cable_type': 'load',
+                        'specification': 'RYJVS-33*2*1.5',
+                        'length': '6.50', 'count': 2, 'remark': '主回路',
+                    }],
+                },
+            },
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['updated'], 1)
+        self.assertEqual(response.json()['created'], 1)
+        self.assertEqual(response.json()['removed'], 1)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.quantity, 3)
+        self.assertEqual(first.configuration, '新备注')
+        self.assertTrue(second.is_delete)
+        created = models.Plan.objects.get(
+            contract=self.contract, product=product3, is_delete=False)
+        self.assertEqual(created.quantity, 2)
+        self.assertEqual(created.configuration, '新增备注')
+        parameter = models.PlanProjectParameter.objects.get(
+            contract=self.contract)
+        self.assertEqual(parameter.cabinet_color, 'RAL7035(偏白)')
+        self.assertEqual(parameter.water_port_direction, 'right')
+        cable = parameter.cables.get()
+        self.assertEqual(cable.specification, 'RYJVS-33*2*1.5')
+        self.assertEqual(cable.length, Decimal('6.50'))
+        log = models.PlanQuantityLog.objects.get(plan=first)
+        self.assertEqual(log.reason, '客户调整计划量')
+
+    def test_project_bulk_update_reserve_project(self):
+        batch = models.ReserveBatch.objects.create(code='RES-EDIT-1')
+        plan = models.Plan.objects.create(
+            contract=None, reserve_batch=batch, contract_reserve=batch.code,
+            productcategory=self.category, product=self.product1,
+            quantity=1, unit=1, production_man=self.user,
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 3, 1))
+        response = self.client.post(
+            '/api/plan/project-bulk-update/',
+            {
+                'reserve_batch': batch.id,
+                'effective_date': '2026-01-01',
+                'delivery_date': '2026-03-01',
+                'quantity_reason': '备用计划调整',
+                'items': [{
+                    'id': plan.id,
+                    'productcategory': self.category.id,
+                    'product': self.product1.id,
+                    'quantity': 2, 'unit': 1, 'configuration': '备用备注',
+                }],
+                'removed_ids': [],
+            },
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        plan.refresh_from_db()
+        self.assertEqual(plan.quantity, 2)
+        self.assertEqual(plan.configuration, '备用备注')
+        self.assertEqual(plan.reserve_batch_id, batch.id)
+
+    def test_project_bulk_update_requires_quantity_reason(self):
+        plan = self._project_plan(self.product1, 2)
+        response = self.client.post(
+            '/api/plan/project-bulk-update/',
+            {
+                'contract': self.contract.id,
+                'effective_date': '2026-01-01',
+                'delivery_date': '2026-03-01',
+                'quantity_reason': '',
+                'items': [{
+                    'id': plan.id,
+                    'productcategory': self.category.id,
+                    'product': self.product1.id,
+                    'quantity': 3, 'unit': 1, 'configuration': '',
+                }],
+                'removed_ids': [],
+            },
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('quantity_reason', response.json())
+        plan.refresh_from_db()
+        self.assertEqual(plan.quantity, 2)
+
+    def test_project_bulk_update_rejects_removing_plan_with_tasks(self):
+        plan = self._project_plan(self.product1, 2)
+        keep = self._project_plan(self.product2, 1)
+        models.ProductionTask.objects.create(
+            contract=plan, date=datetime.date(2026, 1, 10),
+            productcategory=self.category.name, product=self.product1.model,
+            quantity=1, production_man=self.user)
+        response = self.client.post(
+            '/api/plan/project-bulk-update/',
+            {
+                'contract': self.contract.id,
+                'effective_date': '2026-01-01',
+                'delivery_date': '2026-03-01',
+                'items': [{
+                    'id': keep.id,
+                    'productcategory': self.category.id,
+                    'product': self.product2.id,
+                    'quantity': 1, 'unit': 1, 'configuration': '',
+                }],
+                'removed_ids': [plan.id],
+            },
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('items', response.json())
+        plan.refresh_from_db()
+        self.assertFalse(plan.is_delete)
+
     def test_bulk_create_allows_blank_configuration(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(

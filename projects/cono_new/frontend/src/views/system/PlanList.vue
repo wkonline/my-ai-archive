@@ -60,6 +60,9 @@
               <el-tag v-if="group.reserveBatch" size="small" type="warning" effect="plain">无合同·备用编号</el-tag>
             </span>
             <span class="group-actions">
+              <el-button class="op-btn op-edit" size="small" @click="openProjectEdit(group)">
+                <el-icon><Edit /></el-icon>&nbsp;编辑项目
+              </el-button>
               <el-button v-if="group.reserveBatch" class="op-btn op-link" size="small" @click="openLinkContract(group)">
                 <el-icon><Link /></el-icon>&nbsp;关联合同
               </el-button>
@@ -108,10 +111,9 @@
           <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
           <el-table-column prop="delivery_date" label="交货日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="制单人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="220" fixed="right" :show-overflow-tooltip="false">
+          <el-table-column label="操作" class-name="op-cell" width="160" fixed="right" :show-overflow-tooltip="false">
             <template #default="{ row }">
               <template v-if="row._rowType === 'main'">
-                <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
                 <el-button class="op-btn op-copy" size="small" @click="openCopy(row)"><el-icon><CopyDocument /></el-icon>&nbsp;复制</el-button>
                 <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
               </template>
@@ -209,6 +211,7 @@ const groups = computed(() => {
       g.set(key, {
         contract_number: row.plan_number || row.reserve_code || '备用编号',
         customer: row.contract ? (row.customer_name || '') : '临时备用计划',
+        contractId: row.contract || null,
         reserveBatch: row.contract ? null : row.reserve_batch,
         reserveCode: row.contract ? '' : row.reserve_code,
         projectParameters: null,
@@ -323,7 +326,17 @@ const exportData = () => {
   return download('/plan/export/', params, 'plan_data.xlsx')
 }
 const openAdd = () => { if (!requirePerm(['plan_add'], '新增生产计划')) return; router.push('/plan/new') }
-const openEdit = (row) => { if (!requirePerm(['plan_edit'], '编辑生产计划')) return; router.push(`/plan/edit/${row.id}`) }
+const openProjectEdit = (group) => {
+  if (!requirePerm(['plan_edit'], '编辑项目生产计划')) return
+  if (!group.contractId && !group.reserveBatch && !group.reserveCode) {
+    ElMessage.warning('该项目缺少项目编号，无法编辑')
+    return
+  }
+  const query = group.contractId
+    ? { contract: group.contractId }
+    : (group.reserveBatch ? { reserve_batch: group.reserveBatch } : { reserve: group.reserveCode })
+  router.push({ path: '/plan/edit-project', query })
+}
 
 const copyDialog = reactive({
   visible: false, row: null, sourceNumber: '', product: '',
