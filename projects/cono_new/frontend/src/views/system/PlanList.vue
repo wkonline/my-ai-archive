@@ -509,7 +509,7 @@ onMounted(() => {
 /* 合并信息铺满整行后不再受列宽挤压，应换行完整展示；EP 默认 nowrap + ellipsis 会截断长文本 */
 .group-card :deep(.config-row td .cell) { line-height: 1.6; white-space: normal; word-break: break-word; }
 .group-card :deep(.config-row strong) { color: #1a2533; }
-.config-line { line-height: 1.6; }
+.config-line { line-height: 1.6; color: #5b8db8; }
 .config-details { display: flex; flex-wrap: wrap; align-items: baseline; line-height: 1.7; white-space: normal; word-break: break-word; }
 .config-details .config-title { font-weight: 700; }
 .config-values { display: inline-flex; flex-wrap: wrap; align-items: baseline; }
