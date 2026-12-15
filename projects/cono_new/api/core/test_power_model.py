@@ -1,3 +1,5 @@
+import datetime
+
 from django.core.management import call_command
 from rest_framework.test import APITestCase
 
@@ -125,6 +127,42 @@ class PowerModelAPITests(APITestCase):
             '/api/power-model/preview/', self.payload(attachment='13'), format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('attachment', response.data['errors'])
+
+    def _create_plan(self, model_code):
+        category = models.ProductCategory.objects.create(name='电源-' + model_code)
+        warehouse = models.Warehouse.objects.create(name='电源仓库-' + model_code, address='测试地址')
+        product = models.Product.objects.create(
+            productcategory=category, model=model_code, warehouse=warehouse)
+        return models.Plan.objects.create(
+            productcategory=category, product=product, quantity=1, unit=1,
+            configuration='测试配置', production_man=self.user,
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 3, 1))
+
+    def test_backfill_from_plans_generates_history(self):
+        self._create_plan('CNI2-30/60MD20CC03')
+        self._create_plan('CNI12-35PD50C')
+
+        response = self.client.post(
+            '/api/power-model/records/backfill-plans/', {}, format='json')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data['created'], 1)
+        self.assertEqual(response.data['existing'], 0)
+        self.assertEqual(response.data['unmatched'], ['CNI12-35PD50C'])
+        record = models.PowerModelRecord.objects.get(model_code='CNI2-30/60MD20CC03')
+        self.assertEqual(record.source, 'plan')
+        self.assertEqual(record.industry_code, 'C')
+        segments = {item['field_key']: item for item in record.parameter_snapshot['segments']}
+        self.assertEqual(segments['multi_count']['code'], '2-')
+        self.assertEqual(segments['rating']['code'], '30/60')
+        self.assertEqual(segments['attachment']['code'], '03')
+
+        again = self.client.post(
+            '/api/power-model/records/backfill-plans/', {}, format='json')
+        self.assertEqual(again.status_code, 200, again.content)
+        self.assertEqual(again.data['created'], 0)
+        self.assertEqual(again.data['existing'], 1)
 
     def test_record_is_unique(self):
         first = self.client.post('/api/power-model/records/', self.payload(), format='json')

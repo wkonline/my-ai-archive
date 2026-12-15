@@ -797,6 +797,17 @@ def warehouse_delete(request):
   后者是旧系统设置，会把未认证请求 302 到旧登录页）。
 - 部署：`./deploy/sync.sh new`（重建 API、执行迁移 0060、重启）+ `./deploy/sync.sh vue`（前端 index.html + QQimage + assets）。
 
+## 电源型号历史回填（2026-12）
+
+- `cono/tools/power_model.py` 的 `parse_model_code` 按当前启用的规则把已有型号反解成
+  `parameter_snapshot.segments`；只解析进入型号的字段，解析后校验规则条件。
+- 回填入口：`POST /api/power-model/records/backfill-plans/`（权限 `power_model_save`），
+  或管理命令 `python manage.py backfill_power_model_records [--dry-run] [--user <用户名>]`。
+- 回填只处理未删除生产计划中出现的产品型号；已存在的 `PowerModelRecord` 跳过，
+  无法解析的型号在 `unmatched` 中返回，命令会逐条打印。
+- 生成的记录 `source='plan'`、备注「生产计划产品匹配生成」，创建人默认取计划制单人。
+- 电源型号历史页有「从生产计划生成」按钮，执行后刷新列表并提示新增/已存在/未匹配数量。
+
 ## 账号密码分类（2026-12）
 
 - `AccountVault.category` 内置 `myself` / `cono` 两种，新增默认 `myself`。

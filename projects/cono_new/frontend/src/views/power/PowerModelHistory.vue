@@ -4,6 +4,7 @@
       <h2>电源型号历史</h2>
       <div class="page-actions">
         <el-button @click="$router.push('/power-model')"><el-icon><Plus /></el-icon>&nbsp;新建选型</el-button>
+        <el-button v-if="canBackfill" :loading="backfilling" @click="backfillPlans"><el-icon><Upload /></el-icon>&nbsp;从生产计划生成</el-button>
         <el-button v-if="canExport" @click="exportList"><el-icon><Download /></el-icon>&nbsp;导出</el-button>
       </div>
     </div>
@@ -78,7 +79,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Download, Search, Refresh } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, Upload } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { download } from '../../utils/download'
 import { hasPerm } from '../../utils/perm'
@@ -95,6 +96,8 @@ const industries = ref([])
 const detailVisible = ref(false)
 const detail = ref(null)
 const canExport = computed(() => hasPerm('power_model_export'))
+const canBackfill = computed(() => hasPerm('power_model_save'))
+const backfilling = ref(false)
 
 const params = () => {
   const result = { page: page.value, page_size: pageSize.value }
@@ -145,6 +148,18 @@ const copyCode = async (row) => {
   } catch {
     ElMessage.warning('复制失败，请手动选择型号')
   }
+}
+
+const backfillPlans = async () => {
+  backfilling.value = true
+  try {
+    const result = await request.post('/power-model/records/backfill-plans/', {})
+    const unmatched = result.unmatched_count
+      ? `，未匹配 ${result.unmatched_count} 个：${result.unmatched.slice(0, 5).join('、')}${result.unmatched_count > 5 ? ' 等' : ''}`
+      : ''
+    ElMessage.success(`匹配完成：新增 ${result.created} 条，已存在 ${result.existing} 条${unmatched}`)
+    fetchList()
+  } finally { backfilling.value = false }
 }
 
 const exportList = () => {

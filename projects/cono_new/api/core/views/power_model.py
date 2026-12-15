@@ -23,8 +23,8 @@ from api.core.views.base import BaseModelViewSet
 from cono import models
 from cono.tools.power_model import (
     PowerModelDuplicateError, PowerModelValidationError,
-    bootstrap_data, create_record, create_version, instance_data,
-    log_audit, preview_payload,
+    backfill_records_from_plans, bootstrap_data, create_record, create_version,
+    instance_data, log_audit, preview_payload,
 )
 
 
@@ -213,6 +213,7 @@ class PowerModelRecordViewSet(BaseModelViewSet):
     action_permission_codes = {
         'create': 'power_model_save',
         'export': 'power_model_export',
+        'backfill_plans': 'power_model_save',
     }
     http_method_names = ['get', 'post', 'head', 'options']
 
@@ -258,6 +259,17 @@ class PowerModelRecordViewSet(BaseModelViewSet):
                 'record': PowerModelRecordSerializer(exc.record).data if exc.record else None,
             }, status=409)
         return Response(PowerModelRecordSerializer(record).data, status=201)
+
+    @action(detail=False, methods=['post'], url_path='backfill-plans')
+    def backfill_plans(self, request):
+        try:
+            result = backfill_records_from_plans(user=request.user)
+        except PowerModelValidationError as exc:
+            return Response({'detail': exc.detail, 'errors': exc.errors}, status=400)
+        log_audit(
+            request.user, 'import', 'power_model_record', '', after=result,
+            remark='从生产计划匹配生成电源型号历史', ip=client_ip(request))
+        return Response(result)
 
     @staticmethod
     def _excel_response(records):

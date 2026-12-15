@@ -220,9 +220,11 @@ def _resolve_choice(model, code, label, errors):
     return row
 
 
-def _format_multi_count(count, errors):
-    rule = models.PowerMultiRule.objects.filter(
-        is_active=True, min_count__lte=count, max_count__gte=count).order_by('sort', 'id').first()
+def _format_multi_count(count, errors, rules=None):
+    if rules is None:
+        rules = list(models.PowerMultiRule.objects.filter(is_active=True).order_by('sort', 'id'))
+    rule = next(
+        (row for row in rules if row.min_count <= count <= row.max_count), None)
     if rule is None:
         errors['multi_count'] = ['一拖多数量不在允许范围内']
         return '', ''
@@ -428,6 +430,256 @@ def preview_payload(payload):
         'rule_version': {'id': version.id, 'version_no': version.version_no},
         'segments': segments,
         'warnings': [],
+    }
+
+
+def _apply_rule_format(code, rule):
+    format_rule = rule.format_rule or {}
+    if format_rule.get('uppercase'):
+        code = code.upper()
+    return '{}{}{}'.format(
+        format_rule.get('prefix', '') or '',
+        code,
+        format_rule.get('suffix', '') or '')
+
+
+def _decorate_pattern(pattern, rule):
+    format_rule = rule.format_rule or {}
+    return '{}{}{}'.format(
+        re.escape(format_rule.get('prefix', '') or ''),
+        pattern,
+        re.escape(format_rule.get('suffix', '') or ''))
+
+
+def _choice_pattern(rows, rule):
+    formatted = {}
+    for row in rows:
+        code = str(row.code or '')
+        if code:
+            formatted.setdefault(_apply_rule_format(code, rule), row)
+    if not formatted:
+        return None, None
+    alternatives = sorted(formatted, key=len, reverse=True)
+    pattern = '(?:{})'.format('|'.join(re.escape(item) for item in alternatives))
+    return pattern, lambda value: formatted.get(value)
+
+
+def _multi_pattern(rule):
+    multi_rules = list(models.PowerMultiRule.objects.filter(
+        is_active=True).order_by('sort', 'id'))
+    counts = set()
+    for multi_rule in multi_rules:
+        counts.update(range(multi_rule.min_count, multi_rule.max_count + 1))
+    formatted = {}
+    for count in sorted(counts):
+        errors = {}
+        code, display = _format_multi_count(count, errors, rules=multi_rules)
+        if errors:
+            continue
+        code = _apply_rule_format(code, rule)
+        formatted.setdefault(code, {'code': code, 'name': display})
+    if not formatted:
+        return None, None
+    alternatives = sorted((item for item in formatted if item), key=len, reverse=True)
+    if '' in formatted:
+        pattern = '(?:{})?'.format('|'.join(re.escape(item) for item in alternatives))
+    else:
+        pattern = '(?:{})'.format('|'.join(re.escape(item) for item in alternatives))
+    return pattern, lambda value: formatted.get(value or '')
+
+
+def _numeric_pattern(rule, allow_multiple=False):
+    separator = str((rule.format_rule or {}).get('separator') or '/')
+    pattern = r'\d+'
+    if allow_multiple:
+        pattern = r'\d+(?:{}\d+)*'.format(re.escape(separator))
+    return _decorate_pattern(pattern, rule)
+
+
+def _constant_value(rule):
+    return _apply_rule_format(
+        str((rule.format_rule or {}).get('value', '') or ''), rule)
+
+
+def parse_model_code(model_code, version=None):
+    """按当前启用的规则把已有型号反解为参数快照。
+
+    只处理进入型号的字段；规则条件在解析完成后校验，避免把不符合条件的
+    型号误认成另一套配置。
+    """
+    model_code = str(model_code or '').strip()
+    if not model_code:
+        return None
+    rules = list(models.PowerModelRule.objects.filter(
+        is_active=True).order_by('sequence', 'id'))
+    if not rules:
+        return None
+
+    choice_sources = {
+        'power_type': models.PowerType,
+        'topology': models.PowerTopology,
+        'control_mode': models.PowerControlMode,
+        'regulation_mode': models.PowerRegulationMode,
+        'industry': models.PowerIndustry,
+    }
+    output_parameter = models.PowerOutputParameter.objects.filter(
+        is_active=True).order_by('sort', 'id').first()
+
+    parts = ['^']
+    handlers = []
+    for index, rule in enumerate(rules):
+        source = rule.data_source
+        handler = None
+        if source == 'constant':
+            pattern = re.escape(_constant_value(rule))
+            handler = lambda value, rule=rule: {
+                'code': _constant_value(rule), 'name': _constant_value(rule)}
+        elif source in choice_sources:
+            model = choice_sources[source]
+            rows = list(model.objects.filter(is_active=True).order_by('sort', 'id'))
+            pattern, finder = _choice_pattern(rows, rule)
+            if pattern is None:
+                return None
+            handler = lambda value, finder=finder: (
+                {'code': finder(value).code, 'name': finder(value).name}
+                if finder(value) else None)
+        elif source == 'multi_rule':
+            pattern, finder = _multi_pattern(rule)
+            if pattern is None:
+                return None
+            handler = lambda value, finder=finder: finder(value)
+        elif source == 'rating':
+            pattern = _numeric_pattern(
+                rule, allow_multiple=bool((rule.format_rule or {}).get('allow_multiple')))
+            handler = lambda value: {'code': value, 'name': value}
+        elif source == 'output_parameter':
+            pattern = _numeric_pattern(rule)
+            handler = lambda value: {
+                'code': value, 'name': value,
+                'unit': output_parameter.unit if output_parameter else '',
+            }
+        elif source == 'industry_attachment':
+            pattern = _decorate_pattern(r'\d{2}', rule)
+            handler = lambda value: {'code': value, 'name': value}
+        elif source == 'manual':
+            pattern = _decorate_pattern(r'.+?', rule)
+            handler = lambda value: {'code': value, 'name': value}
+        else:
+            return None
+        parts.append('(?P<r{}>{})'.format(index, pattern))
+        handlers.append((rule, handler))
+    parts.append('$')
+
+    match = re.match(''.join(parts), model_code, re.DOTALL)
+    if match is None:
+        return None
+
+    resolved = {}
+    segments = []
+    encoded_parts = []
+    for index, (rule, handler) in enumerate(handlers):
+        value = match.group('r{}'.format(index)) or ''
+        item = handler(value)
+        if item is None:
+            return None
+        code = str(item.get('code') or '')
+        display = item.get('name') or code
+        segment = {
+            'field_key': rule.field_key,
+            'field_name': rule.field_name,
+            'code': code,
+            'display': display,
+            'unit': item.get('unit') or '',
+            'sequence': rule.sequence,
+            'encoded': rule.is_encoded,
+        }
+        segments.append(segment)
+        if rule.is_encoded:
+            encoded_parts.append(code)
+        resolved_key = 'multi_count' if rule.data_source == 'multi_rule' else rule.data_source
+        if rule.data_source in {
+                'power_type', 'multi_rule', 'rating', 'topology', 'control_mode',
+                'output_parameter', 'regulation_mode', 'industry'}:
+            resolved[resolved_key] = {'code': code, 'name': display}
+        elif rule.data_source == 'industry_attachment':
+            resolved['industry_attachment'] = {'code': code, 'name': display}
+
+    if ''.join(encoded_parts) != model_code:
+        return None
+    if any(not _condition_matches(rule.condition, resolved)
+           for rule, _ in handlers):
+        return None
+
+    industry_code = resolved.get('industry', {}).get('code', '')
+    attachment = resolved.get('industry_attachment', {}).get('code', '')
+    if attachment:
+        row = models.PowerIndustryAttachment.objects.filter(
+            industry__code=industry_code, code=attachment, is_active=True).first()
+        if row is not None:
+            resolved['industry_attachment']['name'] = row.name
+            for segment in segments:
+                if segment['field_key'] == 'industry_attachment':
+                    segment['display'] = row.name
+                    break
+
+    version = version or get_current_version()
+    return {
+        'model_code': model_code,
+        'industry_code': industry_code,
+        'segments': segments,
+        'rule_version': version,
+    }
+
+
+def backfill_records_from_plans(user=None, dry_run=False):
+    """把生产计划里出现的产品型号反解后写入电源型号历史。"""
+    version = get_current_version()
+    plan_rows = models.Plan.objects.filter(is_delete=False).exclude(
+        product__model='').select_related('product', 'production_man').order_by('id')
+    plans_by_model = {}
+    for plan in plan_rows:
+        model_code = str(plan.product.model or '').strip()
+        if model_code:
+            plans_by_model.setdefault(model_code, plan)
+
+    created = []
+    existing = []
+    unmatched = []
+    for model_code, plan in plans_by_model.items():
+        if models.PowerModelRecord.objects.filter(model_code=model_code).exists():
+            existing.append(model_code)
+            continue
+        parsed = parse_model_code(model_code, version=version)
+        if parsed is None:
+            unmatched.append(model_code)
+            continue
+        if not dry_run:
+            try:
+                models.PowerModelRecord.objects.create(
+                    model_code=model_code,
+                    industry_code=parsed.get('industry_code', ''),
+                    parameter_snapshot={
+                        'model_code': model_code,
+                        'version_no': version.version_no,
+                        'segments': parsed['segments'],
+                        'warnings': [],
+                    },
+                    rule_version=version,
+                    created_by=user or plan.production_man,
+                    remark='生产计划产品匹配生成',
+                    source='plan',
+                )
+            except IntegrityError:
+                existing.append(model_code)
+                continue
+        created.append(model_code)
+
+    return {
+        'total': len(plans_by_model),
+        'created': len(created),
+        'existing': len(existing),
+        'unmatched_count': len(unmatched),
+        'unmatched': unmatched,
     }
 
 
