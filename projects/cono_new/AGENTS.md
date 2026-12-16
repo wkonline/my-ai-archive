@@ -383,6 +383,9 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   列表「生成文件」调用 `POST /api/task/<id>/generate-instruction/` 重新生成。
   备用编号未关联合同时不生成。Excel 转 PDF 的公共逻辑在 `api/core/excel_pdf.py`，
   铭牌与技术说明共用。
+- 派任务单列表按生产计划分组：组头显示客户和生产状态，摘要显示计划数量、已派数量、
+  剩余可派、生效/交货日期；组内展示项目参数、电源配置和计划备注。产品名称/型号优先
+  取当前生产计划，任务单上的旧快照只作兜底，避免计划改产品后列表仍显示旧值。
 
 ## 公告附件
 

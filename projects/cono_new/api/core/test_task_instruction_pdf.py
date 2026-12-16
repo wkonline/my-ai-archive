@@ -210,3 +210,22 @@ class TaskInstructionPdfTests(APITestCase):
             self.contract, task=self.task, user=self.user)
         self.assertFalse(result.generated)
         self.assertIn('转换失败', result.error)
+
+    def test_task_list_returns_plan_display_fields(self):
+        response = self.client.get('/api/task/')
+        self.assertEqual(response.status_code, 200, response.content)
+        row = response.json()['results'][0]
+        self.assertEqual(row['plan_number'], 'CN2026TI001')
+        self.assertEqual(row['customer_name'], '任务单技术说明客户')
+        self.assertEqual(row['plan_productcategory_name'], '感应加热电源')
+        self.assertEqual(row['plan_product_model'], 'TI-500')
+        self.assertEqual(row['plan_quantity'], 2)
+        self.assertEqual(row['tasked_quantity'], 1)
+        self.assertEqual(row['remaining_quantity'], 1)
+        self.assertEqual(row['unit_display'], '台')
+        self.assertEqual(row['plan_status'], 1)
+        self.assertEqual(row['plan_status_display'], '待排产')
+        self.assertEqual(
+            row['project_parameters']['cabinet_color_display'], 'RAL7045-灰')
+        self.assertEqual(row['power_model_info']['rated_power'], '500kW')
+        self.assertIn('01 · 标准', row['industry_attachment_display'])

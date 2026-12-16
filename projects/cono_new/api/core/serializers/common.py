@@ -857,8 +857,20 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     plan_number = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
     plan_quantity = serializers.SerializerMethodField()
+    plan_productcategory_name = serializers.SerializerMethodField()
+    plan_product_model = serializers.SerializerMethodField()
+    plan_status = serializers.SerializerMethodField()
+    plan_status_display = serializers.SerializerMethodField()
+    effective_date = serializers.SerializerMethodField()
+    delivery_date = serializers.SerializerMethodField()
+    unit_display = serializers.SerializerMethodField()
+    tasked_quantity = serializers.SerializerMethodField()
+    remaining_quantity = serializers.SerializerMethodField()
     is_temp_plan = serializers.SerializerMethodField()
     configuration = serializers.SerializerMethodField()
+    project_parameters = serializers.SerializerMethodField()
+    power_model_info = serializers.SerializerMethodField()
+    industry_attachment_display = serializers.SerializerMethodField()
 
     class Meta:
         model = models.ProductionTask
@@ -877,11 +889,72 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     def get_plan_quantity(self, obj):
         return obj.contract.quantity if obj.contract else None
 
+    def get_plan_productcategory_name(self, obj):
+        plan = obj.contract
+        return plan.productcategory.name if plan and plan.productcategory_id else ''
+
+    def get_plan_product_model(self, obj):
+        plan = obj.contract
+        return plan.product.model if plan and plan.product_id else ''
+
+    def get_plan_status(self, obj):
+        return obj.contract.completed_status if obj.contract else None
+
+    def get_plan_status_display(self, obj):
+        return obj.contract.get_completed_status_display() if obj.contract else ''
+
+    def get_effective_date(self, obj):
+        return obj.contract.effective_date if obj.contract else None
+
+    def get_delivery_date(self, obj):
+        return obj.contract.delivery_date if obj.contract else None
+
+    def get_unit_display(self, obj):
+        return obj.contract.get_unit_display() if obj.contract else ''
+
+    def get_tasked_quantity(self, obj):
+        value = getattr(obj, 'plan_tasked_total', None)
+        if value is not None:
+            return value
+        return models.ProductionTask.objects.filter(
+            contract_id=obj.contract_id, is_delete=False,
+        ).aggregate(total=Sum('quantity'))['total'] or 0
+
+    def get_remaining_quantity(self, obj):
+        plan_quantity = obj.contract.quantity if obj.contract else 0
+        return max((plan_quantity or 0) - self.get_tasked_quantity(obj), 0)
+
     def get_is_temp_plan(self, obj):
         return obj.contract.is_temp_plan if obj.contract else False
 
     def get_configuration(self, obj):
         return obj.contract.configuration if obj.contract else ''
+
+    def get_project_parameters(self, obj):
+        parameter = get_project_parameter(obj.contract) if obj.contract else None
+        return PlanProjectParameterSerializer(parameter).data if parameter else None
+
+    def get_power_model_info(self, obj):
+        plan = obj.contract
+        model_code = plan.product.model if plan and plan.product_id else ''
+        cache = getattr(self, '_power_model_info_cache', None)
+        if cache is None:
+            cache = {}
+            self._power_model_info_cache = cache
+        if model_code not in cache:
+            cache[model_code] = power_model_info(model_code)
+        return cache[model_code]
+
+    def get_industry_attachment_display(self, obj):
+        plan = obj.contract
+        info = self.get_power_model_info(obj)
+        code = info.get('attachment_code') or (
+            plan.industry_attachment_code if plan else '')
+        name = info.get('attachment_name') or (
+            plan.industry_attachment_name if plan else '')
+        if not code and not name:
+            return ''
+        return '{} · {}'.format(code, name) if code else name
 
     def validate(self, attrs):
         # 派单量不能超过该计划行的剩余可派量，否则「已派单」会大于「计划量」，

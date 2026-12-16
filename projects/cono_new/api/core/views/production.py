@@ -1077,7 +1077,14 @@ class ProjectProgressViewSet(BaseModelViewSet):
 
 class ProductionTaskViewSet(BaseModelViewSet):
     queryset = models.ProductionTask.objects.select_related(
-        'contract', 'contract__contract', 'contract__contract__customer', 'production_man').all()
+        'contract', 'contract__contract', 'contract__contract__customer',
+        'contract__contract__plan_parameter',
+        'contract__reserve_batch', 'contract__reserve_batch__plan_parameter',
+        'contract__productcategory', 'contract__product', 'production_man',
+    ).prefetch_related(
+        'contract__contract__plan_parameter__cables',
+        'contract__reserve_batch__plan_parameter__cables',
+    ).all()
     serializer_class = ProductionTaskSerializer
     permission_codes = 'task_list'
     action_permission_codes = {
@@ -1117,6 +1124,14 @@ class ProductionTaskViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        # 同一计划可能分多次派单，列表要显示计划已派总量和剩余可派量。
+        tasked = models.ProductionTask.objects.filter(
+            contract=OuterRef('contract_id'), is_delete=False,
+        ).values('contract_id').annotate(total=Sum('quantity')).values('total')
+        qs = qs.annotate(
+            plan_tasked_total=Coalesce(
+                Subquery(tasked, output_field=IntegerField()),
+                Value(0), output_field=IntegerField()))
         start_date = self.request.query_params.get('start_date')
         end_date = self.request.query_params.get('end_date')
         if start_date and end_date:
@@ -1158,15 +1173,29 @@ class ProductionTaskViewSet(BaseModelViewSet):
             plan = t.contract
             # 无合同计划（备用编号）的 contract 为空，不能直接取 .contract_number
             contract = plan.contract
+            plan_quantity = plan.quantity or 0
+            tasked = getattr(t, 'plan_tasked_total', None)
+            if tasked is None:
+                tasked = models.ProductionTask.objects.filter(
+                    contract=plan, is_delete=False,
+                ).aggregate(total=Sum('quantity'))['total'] or 0
             data.append({
                 '项目编号': plan.plan_number,
                 '客户名称': (contract.customer.company_name
                              if contract and contract.customer else ''),
-                '产品名称': t.productcategory or '',
-                '产品型号': t.product or '',
-                '计划数量': plan.quantity,
+                '产品名称': (plan.productcategory.name
+                             if plan.productcategory_id else t.productcategory or ''),
+                '产品型号': (plan.product.model
+                             if plan.product_id else t.product or ''),
+                '计划数量': plan_quantity,
+                '已派数量': tasked,
+                '剩余可派': max(plan_quantity - tasked, 0),
+                '单位': plan.get_unit_display(),
                 '下单数量': t.quantity,
                 '下发日期': t.date,
+                '生效日期': plan.effective_date,
+                '交货日期': plan.delivery_date,
+                '生产状态': plan.get_completed_status_display(),
                 '负责人': t.production_man.username if t.production_man else '',
             })
         df = pd.DataFrame(data)

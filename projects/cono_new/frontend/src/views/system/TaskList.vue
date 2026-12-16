@@ -50,16 +50,50 @@
       <el-card shadow="never" class="group-card">
         <template #header>
           <div class="group-head">
-            <span class="group-number"><el-icon><List /></el-icon> {{ group.is_temp ? '临时计划' : group.contract_number }}</span>
-            <el-tag size="small" type="info">{{ group.count }} 项产品</el-tag>
+            <span class="group-number">
+              <el-icon><List /></el-icon>
+              {{ group.is_temp ? `临时计划：${group.contract_number}` : `项目编号：${group.contract_number}` }}
+            </span>
+            <span class="group-tags">
+              <el-tag v-if="group.customer" size="small" type="info">{{ group.customer }}</el-tag>
+              <el-tag size="small" :type="planStatusMeta(group.status).type">
+                {{ group.status_display || planStatusMeta(group.status).label }}
+              </el-tag>
+              <el-tag size="small" type="info">{{ group.count }} 项产品</el-tag>
+            </span>
           </div>
         </template>
+        <div class="plan-summary">
+          <span><strong>计划数量：</strong>{{ group.plan_quantity }} {{ group.unit }}</span>
+          <span><strong>已派总量：</strong>{{ group.tasked_quantity }}</span>
+          <span><strong>剩余可派：</strong>{{ group.remaining_quantity }}</span>
+          <span><strong>生效日期：</strong>{{ group.effective_date || '—' }}</span>
+          <span><strong>交货日期：</strong>{{ group.delivery_date || '—' }}</span>
+        </div>
+        <div v-if="group.projectParameters" class="info-bar">
+          <strong>项目参数：</strong>
+          <span v-for="(item, index) in projectParameterItems(group)" :key="`${item.label}-${index}`" class="info-item">
+            {{ item.label }}：{{ item.value }}<span v-if="index < projectParameterItems(group).length - 1" class="info-sep">；</span>
+          </span>
+          <span v-if="!projectParameterItems(group).length">无</span>
+        </div>
+        <div v-if="hasPowerModelInfo(group)" class="info-bar">
+          <strong>配置信息：</strong>
+          <span v-for="(item, index) in powerModelConfigItems(group)" :key="item.label" class="info-item">
+            {{ item.label }}：{{ item.value }}<span v-if="index < powerModelConfigItems(group).length - 1" class="info-sep">；</span>
+          </span>
+        </div>
         <el-table :data="group.rows" stripe border size="small">
           <el-table-column prop="order_number" label="序号" width="60" align="center" />
-          <el-table-column prop="productcategory" label="产品名称" min-width="140" />
-          <el-table-column prop="product" label="产品型号" min-width="130" />
-          <el-table-column prop="plan_quantity" label="计划数量" width="100" align="center" />
-          <el-table-column prop="quantity" label="下单数量" width="100" align="center" />
+          <el-table-column label="产品名称" min-width="140">
+            <template #default="{ row }">{{ row.plan_productcategory_name || row.productcategory || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="产品型号" min-width="130">
+            <template #default="{ row }">{{ row.plan_product_model || row.product || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="下单数量" width="110" align="center">
+            <template #default="{ row }">{{ row.quantity }} {{ group.unit }}</template>
+          </el-table-column>
           <el-table-column prop="date" label="下发日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="负责人" min-width="100" />
           <el-table-column label="操作" class-name="op-cell" width="240" fixed="right" :show-overflow-tooltip="false">
@@ -95,6 +129,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
+import { projectParameterItems, powerModelConfigItems, planStatusMeta } from '../../utils/planDisplay'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
@@ -122,7 +157,18 @@ const groups = computed(() => {
         contract_number: row.plan_number || '',
         customer: row.customer_name || '',
         is_temp: row.is_temp_plan,
+        status: row.plan_status,
+        status_display: row.plan_status_display || '',
+        plan_quantity: row.plan_quantity ?? 0,
+        tasked_quantity: row.tasked_quantity ?? 0,
+        remaining_quantity: row.remaining_quantity ?? 0,
+        unit: row.unit_display || '',
+        effective_date: row.effective_date || '',
+        delivery_date: row.delivery_date || '',
         configuration: row.configuration || '',
+        projectParameters: row.project_parameters || null,
+        power_model_info: row.power_model_info || null,
+        industry_attachment_display: row.industry_attachment_display || '',
         rows: [],
         count: 0
       })
@@ -132,6 +178,11 @@ const groups = computed(() => {
   }
   return [...g.values()]
 })
+
+const hasPowerModelInfo = (group) => {
+  const info = group.power_model_info || {}
+  return Object.values(info).some(Boolean)
+}
 
 const fetchList = async () => {
   loading.value = true
@@ -239,7 +290,14 @@ onMounted(() => {
 /* 备注行紧贴表格底边：与生产计划的合并信息行保持一致，不留 8px 空隙 */
 .config-bar { margin-top: 0; padding: 8px 12px; border-radius: 0 0 4px 4px; background: #f5f7fa; border: 1px solid #ebeef5; border-left: 3px solid #0078e0; font-size: 13px; color: var(--text-main); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 .config-bar strong { color: #1a2533; }
-.group-head { display: flex; align-items: center; justify-content: space-between; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .group-number { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #1a2533; }
+.group-tags { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.plan-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 9px 12px; border-bottom: 1px solid #ebeef5; background: #fafcff; font-size: 13px; color: #606266; }
+.plan-summary strong { color: #303133; }
+.info-bar { padding: 8px 12px; border-bottom: 1px solid #ebeef5; background: #fff; font-size: 13px; color: #606266; line-height: 1.7; }
+.info-bar strong { color: #303133; }
+.info-item { color: #606266; }
+.info-sep { color: #c0c4cc; }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 </style>

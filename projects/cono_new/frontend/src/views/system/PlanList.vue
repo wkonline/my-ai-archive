@@ -186,6 +186,7 @@ import { useSystemSettingStore } from '../../stores/systemSetting'
 import { useDictStore } from '../../stores/dictCache'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
+import { projectParameterItems, powerModelConfigItems } from '../../utils/planDisplay'
 import BaseChart from '../../components/BaseChart.vue'
 
 const router = useRouter()
@@ -237,37 +238,6 @@ const groups = computed(() => {
   return [...g.values()]
 })
 
-const formatNum = (value) => (
-  value === null || value === undefined || value === '' ? '-' : Number(value)
-)
-
-const CABLE_TYPE_LABELS = { load: '负载线', communication: '通讯线', feedback: '反馈线' }
-
-const projectParameterItems = (group) => {
-  const parameter = group.projectParameters
-  if (!parameter) return []
-  const items = []
-  const add = (label, value) => { if (value) items.push({ label, value }) }
-  add('柜体颜色', parameter.cabinet_color_display)
-  add('空调安装方向', parameter.air_condition_direction_display
-    ? `${parameter.air_condition_direction_display}（面向柜体）` : '')
-  add('进出水口方向', parameter.water_port_direction_display
-    ? `${parameter.water_port_direction_display}（面向柜体）` : '')
-  add('显示方式', parameter.display_mode_display)
-  add('显示设备', parameter.display_device_display)
-  const cableTags = (parameter.cables || []).map(cable => {
-    const type = cable.cable_type_display || CABLE_TYPE_LABELS[cable.cable_type] || '线缆'
-    const remark = cable.remark ? `（${cable.remark}）` : ''
-    const specification = (cable.specification || '').trim()
-    return `${type}${specification ? ` ${specification}` : ''} ${formatNum(cable.length)}米×${formatNum(cable.count)}根${remark}`
-  })
-  if (cableTags.length) {
-    add('线缆配置', cableTags.join('；'))
-    add('总套数', `${formatNum(parameter.cable_set_count ?? 1)}套`)
-  }
-  return items
-}
-
 const parseProjectParameters = async () => {
   if (!requirePerm(['plan_edit'], '批量识别备注')) return
   try {
@@ -305,36 +275,6 @@ const parseProjectParameters = async () => {
       ElMessage.error(`识别失败：${e?.message || '网络异常'}`)
     }
   } finally { parsing.value = false }
-}
-
-const powerModelInfo = (row) => row.power_model_info || {}
-
-const powerModelIndustry = (row) => {
-  const info = powerModelInfo(row)
-  if (!info.industry && !info.industry_code) return '无'
-  if (info.industry && info.industry_code) return `${info.industry}（${info.industry_code}）`
-  return info.industry || info.industry_code
-}
-
-const powerModelAttachment = (row) => {
-  const info = powerModelInfo(row)
-  if (info.attachment_code || info.attachment_name) {
-    return [info.attachment_code, info.attachment_name].filter(Boolean).join(' · ')
-  }
-  return row.industry_attachment_display || '无'
-}
-
-const powerModelConfigItems = (row) => {
-  const info = powerModelInfo(row)
-  return [
-    { label: '额定功率', value: info.rated_power || '无' },
-    { label: '拓扑结构', value: info.topology || '无' },
-    { label: '控制方式', value: info.control_mode || '无' },
-    { label: '最高工作频率/最大电流', value: info.output_value || '无' },
-    { label: '调功方式', value: info.regulation_mode || '无' },
-    { label: '应用行业', value: powerModelIndustry(row) },
-    { label: '附件编码', value: powerModelAttachment(row) },
-  ]
 }
 
 const fetchList = async () => {
