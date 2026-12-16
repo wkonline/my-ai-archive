@@ -2,7 +2,6 @@ import datetime
 import os
 import shutil
 import tempfile
-from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -28,35 +27,29 @@ class TaskInstructionPdfTests(APITestCase):
             address='测试地址', department=department, create_date='2026-01-01')
         warehouse = models.Warehouse.objects.create(
             name='任务单技术说明仓库', address='测试地址')
-        customer = models.Customer.objects.create(
+        self.customer = models.Customer.objects.create(
             company_name='任务单技术说明客户', phone='13800005555',
             address='测试地址')
-        category = models.ProductCategory.objects.create(name='感应加热电源')
-        product = models.Product.objects.create(
-            productcategory=category, model='TI-500', warehouse=warehouse)
+        self.category = models.ProductCategory.objects.create(name='感应加热电源')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='TI-500', warehouse=warehouse)
         self.contract = models.Contract.objects.create(
-            order_number=99, date=datetime.date(2026, 1, 1), customer=customer,
-            contract_number='CN2026TI001', quantity=2, total_price=1000)
+            order_number=99, date=datetime.date(2026, 1, 1),
+            customer=self.customer, contract_number='CN2026TI001',
+            quantity=2, total_price=1000)
         self.plan = models.Plan.objects.create(
-            contract=self.contract, productcategory=category, product=product,
-            quantity=2, production_man=self.user,
+            contract=self.contract, productcategory=self.category,
+            product=self.product, quantity=2, production_man=self.user,
             configuration='客户要求线缆加长；柜体颜色按RAL7045',
-            effective_date='2026-01-10', delivery_date='2026-02-15')
+            effective_date=datetime.date(2026, 1, 10),
+            delivery_date=datetime.date(2026, 2, 15))
         self.parameter = models.PlanProjectParameter.objects.create(
             contract=self.contract, cabinet_color='RAL7045-灰',
             air_condition_direction='right', water_port_direction='left',
             display_mode='open', display_device='10inch', cable_set_count=2)
-        models.PlanCable.objects.create(
-            parameter=self.parameter, cable_type='load',
-            specification='RYJVS-33*2*1.5', length=Decimal('12.5'),
-            count=2, remark='负载线备注')
-        models.PlanCable.objects.create(
-            parameter=self.parameter, cable_type='feedback',
-            specification='RVVP-2*1.0', length=Decimal('6'),
-            count=1, remark='')
         self.task = models.ProductionTask.objects.create(
             contract=self.plan, date=datetime.date(2026, 1, 20),
-            productcategory=category, product='TI-500', quantity=1,
+            productcategory=self.category, product='TI-500', quantity=1,
             production_man=self.user)
 
         version = models.PowerModelRuleVersion.objects.filter(
@@ -96,64 +89,44 @@ class TaskInstructionPdfTests(APITestCase):
         _fill_workbook(self.contract, self.task, destination)
         return load_workbook(destination)
 
-    def test_fill_workbook_contains_header_cables_and_sections(self):
+    def test_fill_workbook_maps_header_config_and_project_parameters(self):
         workbook = self._fill()
         sheet = workbook.active
 
-        self.assertEqual(sheet['D6'].value, '数量')
-        self.assertEqual(sheet['E6'].value, '单位')
         self.assertEqual(sheet['B5'].value, 'CN2026TI001')
-        self.assertEqual(sheet['E4'].value.date(), datetime.date(2026, 1, 20))
-        self.assertEqual(sheet['E5'].value.date(), datetime.date(2026, 2, 15))
+        self.assertEqual(sheet['E5'].value, f'#{self.customer.id}')
+        self.assertEqual(sheet['G5'].value.date(), datetime.date(2026, 1, 10))
+        self.assertEqual(sheet['B6'].value, 'TI-500')
+        self.assertEqual(sheet['E6'].value, 1)
+        self.assertEqual(sheet['G6'].value.date(), datetime.date(2026, 2, 15))
 
-        self.assertEqual(sheet['A7'].value, 1)
-        self.assertEqual(sheet['B7'].value, '负载线')
-        self.assertEqual(sheet['C7'].value, 'RYJVS-33*2*1.5 12.5米')
-        self.assertEqual(sheet['D7'].value, 4)
-        self.assertEqual(sheet['E7'].value, '根')
-        self.assertIn('负载线备注', sheet['F7'].value)
-        self.assertIn('单套2根×2套', sheet['F7'].value)
+        self.assertEqual(sheet['B7'].value, '500kW')
+        self.assertEqual(sheet['D7'].value, '并联谐振结构')
+        self.assertEqual(sheet['F7'].value, '数字控制')
+        self.assertEqual(sheet['H7'].value, '20kHz')
+        self.assertEqual(sheet['B8'].value, '斩波调功')
+        self.assertEqual(sheet['D8'].value, '淬火热处理行业（H）')
+        self.assertIn('标准', sheet['B9'].value)
 
-        self.assertEqual(sheet['A13'].value, '合计')
-        self.assertEqual(sheet['D13'].value, '=SUM(D7:D12)')
-        self.assertIn('配置信息', sheet['A15'].value)
-        self.assertIn('额定功率：500kW', sheet['A15'].value)
-        self.assertIn('项目参数', sheet['A16'].value)
-        self.assertIn('柜体颜色：RAL7045-灰', sheet['A16'].value)
-        self.assertIn('备注：', sheet['A17'].value)
-        self.assertIn('客户要求线缆加长', sheet['A17'].value)
-        self.assertIn('制单人：task_instruction_user', sheet['C14'].value)
+        self.assertEqual(sheet['B10'].value, 'RAL7045-灰')
+        self.assertEqual(sheet['E10'].value, '右侧')
+        self.assertEqual(sheet['H10'].value, '左侧')
+        self.assertEqual(sheet['B11'].value, '柜门开孔')
+        self.assertEqual(sheet['D11'].value, '10寸触摸屏')
+        self.assertEqual(
+            sheet['B12'].value, '客户要求线缆加长；柜体颜色按RAL7045')
+        self.assertEqual(sheet['A15'].value, '=G5')
 
-    def test_more_than_six_cables_inserts_rows_and_moves_sections(self):
-        for index in range(6):
-            models.PlanCable.objects.create(
-                parameter=self.parameter, cable_type='communication',
-                specification=f'RVVP-{index}', length=Decimal('8'),
-                count=1, remark='')
-
+    def test_missing_project_parameter_shows_unconfigured(self):
+        self.parameter.delete()
+        self.contract = models.Contract.objects.get(pk=self.contract.pk)
         workbook = self._fill()
         sheet = workbook.active
-
-        self.assertEqual(sheet['B14'].value, '通讯线')
-        self.assertEqual(sheet['A15'].value, '合计')
-        self.assertEqual(sheet['D15'].value, '=SUM(D7:D14)')
-        self.assertIn('配置信息', sheet['A17'].value)
-        self.assertIn('项目参数', sheet['A18'].value)
-        self.assertIn('备注：', sheet['A19'].value)
-        merged = {str(item) for item in sheet.merged_cells.ranges}
-        self.assertIn('A17:F17', merged)
-        self.assertIn('A18:F18', merged)
-        self.assertIn('A19:F19', merged)
-
-    def test_no_cables_still_generates_sections(self):
-        self.parameter.cables.all().delete()
-        workbook = self._fill()
-        sheet = workbook.active
-        self.assertEqual(sheet['A13'].value, '合计')
-        self.assertEqual(sheet['D13'].value, '=SUM(D7:D12)')
-        self.assertIn('配置信息', sheet['A15'].value)
-        self.assertIn('项目参数', sheet['A16'].value)
-        self.assertIn('备注：', sheet['A17'].value)
+        self.assertEqual(sheet['B10'].value, '未配置')
+        self.assertEqual(sheet['E10'].value, '未配置')
+        self.assertEqual(sheet['H10'].value, '未配置')
+        self.assertEqual(sheet['B11'].value, '未配置')
+        self.assertEqual(sheet['D11'].value, '未配置')
 
     @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
     def test_generate_endpoint_writes_pdf_and_indexes_project_file(self, convert):
@@ -175,6 +148,32 @@ class TaskInstructionPdfTests(APITestCase):
             self.tmp_root, pdf['relative_path'])))
         self.assertTrue(ProjectDocument.objects.filter(
             relative_path=pdf['relative_path'], is_delete=False).exists())
+
+    @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
+    def test_multi_product_contract_adds_product_model_to_filename(self, convert):
+        def fake_convert(xlsx_path, output_dir, profile_dir):
+            path = Path(output_dir) / 'task-instruction.pdf'
+            path.write_bytes(b'%PDF-1.4 task instruction')
+            return path
+
+        convert.side_effect = fake_convert
+        other_product = models.Product.objects.create(
+            productcategory=self.category, model='TI-800',
+            warehouse=self.product.warehouse)
+        models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=other_product, quantity=1, production_man=self.user,
+            configuration='第二产品', effective_date=datetime.date(2026, 1, 10),
+            delivery_date=datetime.date(2026, 2, 15))
+
+        response = self.client.post(
+            f'/api/task/{self.task.id}/generate-instruction/')
+        self.assertEqual(response.status_code, 200, response.content)
+        pdf = response.json()['pdf']
+        self.assertTrue(pdf['generated'], pdf)
+        self.assertEqual(
+            pdf['filename'],
+            '生产任务单技术说明-CN2026TI001-TI-500.pdf')
 
     @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
     def test_generate_failure_returns_error_without_raising(self, convert):

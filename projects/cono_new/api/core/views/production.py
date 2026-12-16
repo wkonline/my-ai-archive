@@ -1104,7 +1104,7 @@ class ProductionTaskViewSet(BaseModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='generate-instruction')
     def generate_instruction(self, request, pk=None):
-        """生成合同级生产任务单技术说明 PDF。"""
+        """生成当前任务单对应的生产任务单技术说明 PDF。"""
         task = self.get_object()
         contract = task.contract.contract if task.contract_id else None
         if contract is None:

@@ -173,7 +173,7 @@ const handleSave = async () => {
   if (valid.length === 0) { ElMessage.warning('请至少保留一条有效产品'); return }
   saving.value = true
   try {
-    let taskId = form.id
+    let taskIds = form.id ? [form.id] : []
     if (form.id) {
       // 编辑：更新第一条，删除其余（老程序按行创建，编辑场景简单处理）
       await request.put(`/task/${form.id}/`, {
@@ -182,23 +182,28 @@ const handleSave = async () => {
         quantity: valid[0].quantity,
       })
     } else {
-      const createdIds = []
+      taskIds = []
       for (const r of valid) {
         const created = await request.post('/task/', {
           contract: r.plan_id, date: form.date,
           productcategory: r.productcategory, product: r.product,
           quantity: r.quantity,
         })
-        if (created?.id) createdIds.push(created.id)
+        if (created?.id) taskIds.push(created.id)
       }
-      taskId = createdIds[0] || null
     }
-    if (taskId) {
-      const result = await generateTaskInstruction(taskId)
-      if (result.ok) {
-        ElMessage.success(`保存成功，已生成 ${result.filename}`)
+    if (taskIds.length) {
+      const results = []
+      for (const id of taskIds) results.push(await generateTaskInstruction(id))
+      const failed = results.filter((item) => !item.ok)
+      if (!failed.length) {
+        ElMessage.success(`保存成功，已生成 ${results.length} 个文件`)
+      } else if (failed.length < results.length) {
+        ElMessage.warning(
+          `保存成功，已生成 ${results.length - failed.length} 个文件；` +
+          `${failed.length} 个失败：${failed[0].error}`)
       } else {
-        ElMessage.warning(`保存成功，但生成文件失败：${result.error}`)
+        ElMessage.warning(`保存成功，但生成文件失败：${failed[0].error}`)
       }
     } else {
       ElMessage.success('保存成功')
