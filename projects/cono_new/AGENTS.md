@@ -373,6 +373,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `<合同目录>/装箱资料/铭牌-<合同号>.pdf`。生成失败只返回 `pdf.error`，记录仍保存；
   编辑页「重新生成 PDF」调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
   API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
+- 铭牌电源频率以型号中的 `PD/SD/MD` 两位数字为准（`PD20`=20kHz、`PD50`=50kHz）；
+  `cono/tools/product_label.py` 负责识别，迁移 `0074` 会修正历史铭牌库。
 - 派任务单生成「生产任务单技术说明」：模板在
   `api/templates/task/生产任务单技术说明.xlsx`，由
   `api/core/task_instruction_pdf.py` 填充合同/产品信息、电源配置、柜体参数和计划备注，
