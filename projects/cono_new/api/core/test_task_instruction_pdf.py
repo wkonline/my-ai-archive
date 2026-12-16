@@ -96,6 +96,7 @@ class TaskInstructionPdfTests(APITestCase):
         self.assertEqual(sheet['B5'].value, 'CN2026TI001')
         self.assertEqual(sheet['E5'].value, f'#{self.customer.id}')
         self.assertEqual(sheet['G5'].value.date(), datetime.date(2026, 1, 10))
+        self.assertEqual(sheet['D6'].value, '数量(Pic)')
         self.assertEqual(sheet['B6'].value, 'TI-500')
         self.assertEqual(sheet['E6'].value, 1)
         self.assertEqual(sheet['G6'].value.date(), datetime.date(2026, 2, 15))
