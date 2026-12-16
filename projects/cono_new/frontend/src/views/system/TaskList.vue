@@ -62,9 +62,9 @@
           <el-table-column prop="quantity" label="下单数量" width="100" align="center" />
           <el-table-column prop="date" label="下发日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="负责人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="150" fixed="right" :show-overflow-tooltip="false">
+          <el-table-column label="操作" class-name="op-cell" width="240" fixed="right" :show-overflow-tooltip="false">
             <template #default="{ row }">
-              <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button><el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
+              <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button><el-button class="op-btn op-detail" size="small" :loading="generatingId === row.id" @click="generateTaskFile(row)"><el-icon><Document /></el-icon>&nbsp;生成文件</el-button><el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -90,7 +90,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Download, Search, Refresh, Promotion, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, Promotion, List, Edit, Delete, Document } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -110,6 +110,7 @@ const endDate = ref('')
 const contractNumber = ref('')
 const keyword = ref('')
 const stats = ref({})
+const generatingId = ref(null)
 
 const groups = computed(() => {
   // 用 Map 保留接口返回顺序；普通对象会把数字计划 ID 键按升序重排。
@@ -174,6 +175,37 @@ const exportData = () => {
 
 const openAdd = () => { if (!requirePerm(['task_add'], '派任务单')) return; router.push('/task/new') }
 const openEdit = (row) => { if (!requirePerm(['task_edit'], '编辑任务单')) return; router.push(`/task/edit/${row.id}`) }
+
+const errorDetail = (e) => {
+  const data = e?.response?.data
+  let detail = data?.detail
+  if (!detail && data && typeof data === 'object') {
+    const first = Object.values(data)[0]
+    detail = Array.isArray(first) ? first[0] : first
+  }
+  return detail || e?.message || '网络异常'
+}
+
+const generateTaskFile = async (row) => {
+  if (!requirePerm(['task_edit', 'task_add'], '生成生产任务单技术说明')) return
+  generatingId.value = row.id
+  try {
+    const result = await request.post(`/task/${row.id}/generate-instruction/`, {}, {
+      timeout: 120000,
+      silent: true,
+    })
+    const pdf = result?.pdf
+    if (!pdf?.generated) {
+      ElMessage.error(`生成失败：${pdf?.error || '未知错误'}`)
+      return
+    }
+    ElMessage.success(`生成成功：${pdf.filename}`)
+  } catch (e) {
+    ElMessage.error(`生成失败：${errorDetail(e)}`)
+  } finally {
+    generatingId.value = null
+  }
+}
 
 const handleDelete = async (row) => {
   if (!requirePerm(['task_delete'], '删除任务单')) return

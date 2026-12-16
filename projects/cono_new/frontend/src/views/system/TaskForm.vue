@@ -113,6 +113,30 @@ const loadProducts = async (value) => {
 
 const removeRow = (idx) => form.rows.splice(idx, 1)
 
+const errorDetail = (e) => {
+  const data = e?.response?.data
+  let detail = data?.detail
+  if (!detail && data && typeof data === 'object') {
+    const first = Object.values(data)[0]
+    detail = Array.isArray(first) ? first[0] : first
+  }
+  return detail || e?.message || '网络异常'
+}
+
+const generateTaskInstruction = async (taskId) => {
+  try {
+    const result = await request.post(`/task/${taskId}/generate-instruction/`, {}, {
+      timeout: 120000,
+      silent: true,
+    })
+    const pdf = result?.pdf
+    if (pdf?.generated) return { ok: true, filename: pdf.filename }
+    return { ok: false, error: pdf?.error || '未知错误' }
+  } catch (e) {
+    return { ok: false, error: errorDetail(e) }
+  }
+}
+
 const loadData = async () => {
   await loadContractOptions()
   if (!isEdit.value) {
@@ -149,6 +173,7 @@ const handleSave = async () => {
   if (valid.length === 0) { ElMessage.warning('请至少保留一条有效产品'); return }
   saving.value = true
   try {
+    let taskId = form.id
     if (form.id) {
       // 编辑：更新第一条，删除其余（老程序按行创建，编辑场景简单处理）
       await request.put(`/task/${form.id}/`, {
@@ -157,15 +182,27 @@ const handleSave = async () => {
         quantity: valid[0].quantity,
       })
     } else {
+      const createdIds = []
       for (const r of valid) {
-        await request.post('/task/', {
+        const created = await request.post('/task/', {
           contract: r.plan_id, date: form.date,
           productcategory: r.productcategory, product: r.product,
           quantity: r.quantity,
         })
+        if (created?.id) createdIds.push(created.id)
       }
+      taskId = createdIds[0] || null
     }
-    ElMessage.success('保存成功')
+    if (taskId) {
+      const result = await generateTaskInstruction(taskId)
+      if (result.ok) {
+        ElMessage.success(`保存成功，已生成 ${result.filename}`)
+      } else {
+        ElMessage.warning(`保存成功，但生成文件失败：${result.error}`)
+      }
+    } else {
+      ElMessage.success('保存成功')
+    }
     router.push('/task')
   } finally { saving.value = false }
 }

@@ -29,6 +29,7 @@ from api.core.plan_parameters import (
 from api.core.plan_remark_parser import (
     merge_parsed_parameters, parse_project_parameters as parse_remark_parameters,
 )
+from api.core.task_instruction_pdf import generate_contract_task_instruction_pdf
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
@@ -1079,6 +1080,9 @@ class ProductionTaskViewSet(BaseModelViewSet):
         'contract', 'contract__contract', 'contract__contract__customer', 'production_man').all()
     serializer_class = ProductionTaskSerializer
     permission_codes = 'task_list'
+    action_permission_codes = {
+        'generate_instruction': ['task_add', 'task_edit'],
+    }
 
     def perform_create(self, serializer):
         # 负责人由 ProductionTaskSerializer 统一取当前登录用户
@@ -1097,6 +1101,19 @@ class ProductionTaskViewSet(BaseModelViewSet):
         plan = instance.contract
         super().perform_destroy(instance)
         _refresh_plan_task_status(plan)
+
+    @action(detail=True, methods=['post'], url_path='generate-instruction')
+    def generate_instruction(self, request, pk=None):
+        """生成合同级生产任务单技术说明 PDF。"""
+        task = self.get_object()
+        contract = task.contract.contract if task.contract_id else None
+        if contract is None:
+            return Response({
+                'detail': '备用编号未关联合同，无法生成生产任务单技术说明',
+            }, status=400)
+        result = generate_contract_task_instruction_pdf(
+            contract, task=task, user=request.user)
+        return Response({'pdf': result.as_dict()})
 
     def get_queryset(self):
         qs = super().get_queryset()

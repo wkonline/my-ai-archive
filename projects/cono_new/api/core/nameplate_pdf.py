@@ -3,11 +3,9 @@ import logging
 import math
 import os
 import shutil
-import subprocess
 import tempfile
 from copy import copy
 from dataclasses import dataclass
-from pathlib import Path
 
 from openpyxl import load_workbook
 
@@ -22,6 +20,7 @@ from api.core.project_files import (
     safe_component,
     safe_join,
 )
+from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
 from api.core.template_files import template_path
 
 logger = logging.getLogger(__name__)
@@ -120,56 +119,6 @@ def _fill_workbook(nameplate, label, destination):
         sheet.sheet_properties.pageSetUpPr.fitToPage = True
     workbook.save(destination)
     workbook.close()
-
-
-def _soffice_binary():
-    configured = os.environ.get('LIBREOFFICE_BIN')
-    if configured:
-        return configured
-    for name in ('soffice', 'libreoffice'):
-        path = shutil.which(name)
-        if path:
-            return path
-    raise RuntimeError(
-        '未安装 LibreOffice（soffice），无法把铭牌 Excel 转成 PDF')
-
-
-def _convert_to_pdf(xlsx_path, output_dir, profile_dir):
-    binary = _soffice_binary()
-    command = [
-        binary,
-        '--headless',
-        '--norestore',
-        '--invisible',
-        '--nodefault',
-        '--nolockcheck',
-        f'-env:UserInstallation=file://{profile_dir}',
-        '--convert-to', 'pdf',
-        '--outdir', output_dir,
-        str(xlsx_path),
-    ]
-    env = os.environ.copy()
-    env.setdefault('HOME', profile_dir)
-    program_dir = os.path.dirname(os.path.realpath(binary))
-    if program_dir:
-        existing = env.get('LD_LIBRARY_PATH', '')
-        env['LD_LIBRARY_PATH'] = (
-            f'{program_dir}:{existing}' if existing else program_dir)
-    try:
-        completed = subprocess.run(
-            command, check=True, capture_output=True, text=True,
-            timeout=120, env=env)
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or '').strip()
-        raise RuntimeError(f'LibreOffice 转换失败：{detail or exc}') from exc
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError('LibreOffice 转换超时') from exc
-
-    output = Path(output_dir) / f'{Path(xlsx_path).stem}.pdf'
-    if not output.is_file() or output.stat().st_size == 0:
-        detail = (completed.stderr or completed.stdout or '').strip()
-        raise RuntimeError(f'LibreOffice 未生成 PDF：{detail}')
-    return output
 
 
 def _merge_pdfs(pdf_paths, destination):

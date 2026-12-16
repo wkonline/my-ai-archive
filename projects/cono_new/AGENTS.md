@@ -373,6 +373,13 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `<合同目录>/装箱资料/铭牌-<合同号>.pdf`。生成失败只返回 `pdf.error`，记录仍保存；
   编辑页「重新生成 PDF」调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
   API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
+- 派任务单生成「生产任务单技术说明」：模板在
+  `api/templates/task/附件生产任务单.xlsx`，由 `api/core/task_instruction_pdf.py`
+  填充线缆明细、配置信息、项目参数和计划备注，保存到
+  `<合同目录>/生产任务单技术说明/生产任务单技术说明-<合同号>.pdf`。
+  新增/编辑任务单保存后自动生成；列表「生成文件」调用
+  `POST /api/task/<id>/generate-instruction/` 重新生成。备用编号未关联合同时不生成。
+  Excel 转 PDF 的公共逻辑在 `api/core/excel_pdf.py`，铭牌与技术说明共用。
 
 ## 公告附件
 
