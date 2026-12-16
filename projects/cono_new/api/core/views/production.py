@@ -29,7 +29,10 @@ from api.core.plan_parameters import (
 from api.core.plan_remark_parser import (
     merge_parsed_parameters, parse_project_parameters as parse_remark_parameters,
 )
-from api.core.task_instruction_pdf import generate_contract_task_instruction_pdf
+from api.core.task_instruction_pdf import (
+    delete_contract_task_instruction_pdf,
+    generate_contract_task_instruction_pdf,
+)
 from cono.tools import plan_status
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
@@ -1108,6 +1111,12 @@ class ProductionTaskViewSet(BaseModelViewSet):
         plan = instance.contract
         super().perform_destroy(instance)
         _refresh_plan_task_status(plan)
+        if plan is None or models.ProductionTask.objects.filter(
+                contract=plan, is_delete=False).exists():
+            return
+        contract = plan.contract if plan.contract_id else None
+        if contract is not None:
+            delete_contract_task_instruction_pdf(contract, task=instance)
 
     @action(detail=True, methods=['post'], url_path='generate-instruction')
     def generate_instruction(self, request, pk=None):

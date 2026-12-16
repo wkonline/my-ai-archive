@@ -169,6 +169,43 @@ def _target(contract, plan, plans):
     return relative, safe_join(relative)
 
 
+def _target_paths(contract, plan):
+    """返回该计划可能生成过的 PDF 路径（含多产品后缀变化）。"""
+    base = contract_base(contract)
+    number = safe_component(contract.contract_number or f'合同{contract.id}')
+    suffixes = ['']
+    if plan is not None and plan.product_id:
+        suffixes.append(f'-{safe_component(plan.product.model)}')
+    return [
+        f'{base}/{FOLDER}/生产任务单技术说明-{number}{suffix}.pdf'
+        for suffix in dict.fromkeys(suffixes)
+    ]
+
+
+def delete_contract_task_instruction_pdf(contract, task=None):
+    """删除任务单对应的技术说明 PDF，并同步项目资料索引。"""
+    if contract is None or not root():
+        return False
+    try:
+        plans = _plans_for(contract)
+        plan = _plan_for(contract, task, plans)
+        if plan is None:
+            return False
+        for relative_path in _target_paths(contract, plan):
+            absolute_path = safe_join(relative_path)
+            if os.path.isfile(absolute_path):
+                os.remove(absolute_path)
+            models.ProjectDocument.objects.filter(
+                relative_path=relative_path, is_delete=False,
+            ).update(is_delete=True)
+        return True
+    except Exception:
+        logger.exception(
+            '删除生产任务单技术说明失败：contract=%s task=%s',
+            contract.id, getattr(task, 'id', None))
+        return False
+
+
 def generate_contract_task_instruction_pdf(contract, task=None, user=None):
     """生成生产任务单技术说明；失败返回错误，不抛给接口。"""
     if contract is None:

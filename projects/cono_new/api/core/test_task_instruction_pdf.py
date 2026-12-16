@@ -151,6 +151,52 @@ class TaskInstructionPdfTests(APITestCase):
             relative_path=pdf['relative_path'], is_delete=False).exists())
 
     @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
+    def test_delete_task_removes_generated_pdf(self, convert):
+        def fake_convert(xlsx_path, output_dir, profile_dir):
+            path = Path(output_dir) / 'task-instruction.pdf'
+            path.write_bytes(b'%PDF-1.4 task instruction')
+            return path
+
+        convert.side_effect = fake_convert
+        response = self.client.post(
+            f'/api/task/{self.task.id}/generate-instruction/')
+        pdf = response.json()['pdf']
+        path = os.path.join(self.tmp_root, pdf['relative_path'])
+        self.assertTrue(os.path.isfile(path))
+
+        response = self.client.delete(f'/api/task/{self.task.id}/')
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(ProjectDocument.objects.filter(
+            relative_path=pdf['relative_path'], is_delete=False).exists())
+
+    @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
+    def test_delete_task_keeps_pdf_until_last_task_removed(self, convert):
+        def fake_convert(xlsx_path, output_dir, profile_dir):
+            path = Path(output_dir) / 'task-instruction.pdf'
+            path.write_bytes(b'%PDF-1.4 task instruction')
+            return path
+
+        convert.side_effect = fake_convert
+        other_task = models.ProductionTask.objects.create(
+            contract=self.plan, date=datetime.date(2026, 1, 21),
+            productcategory=self.category, product='TI-500', quantity=1,
+            production_man=self.user)
+        response = self.client.post(
+            f'/api/task/{self.task.id}/generate-instruction/')
+        pdf = response.json()['pdf']
+        path = os.path.join(self.tmp_root, pdf['relative_path'])
+        self.assertTrue(os.path.isfile(path))
+
+        response = self.client.delete(f'/api/task/{self.task.id}/')
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertTrue(os.path.isfile(path))
+
+        response = self.client.delete(f'/api/task/{other_task.id}/')
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertFalse(os.path.exists(path))
+
+    @mock.patch('api.core.task_instruction_pdf._convert_to_pdf')
     def test_multi_product_contract_adds_product_model_to_filename(self, convert):
         def fake_convert(xlsx_path, output_dir, profile_dir):
             path = Path(output_dir) / 'task-instruction.pdf'
