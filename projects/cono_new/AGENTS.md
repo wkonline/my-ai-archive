@@ -375,6 +375,15 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
 - 铭牌电源频率以型号中的 `PD/SD/MD` 两位数字为准（`PD20`=20kHz、`PD50`=50kHz）；
   `cono/tools/product_label.py` 负责识别，迁移 `0074` 会修正历史铭牌库。
+- 发货资料「项目铭牌」列表每行有「装箱单」下拉，可生成附件装箱清单和电源装箱清单；
+  不新增数据库表，只按 Excel 模板转 PDF。模板在
+  `api/templates/packing/附件装箱清单.xlsx`、`api/templates/packing/电源装箱清单.xlsx`
+  和 `api/templates/task/附件生产任务单.xlsx`，由 `api/core/packing_pdf.py` 填充。
+  附件/电源装箱清单保存到 `<合同目录>/装箱资料/`，电源装箱清单按合同列出所有产品；
+  附件装箱清单同时生成的附件生产任务单保存到
+  `<合同目录>/生产任务单技术说明/`。接口为
+  `POST /api/project-nameplate/<id>/generate-accessory-packing/` 和
+  `POST /api/project-nameplate/<id>/generate-power-packing/`。
 - 派任务单生成「生产任务单技术说明」：模板在
   `api/templates/task/生产任务单技术说明.xlsx`，由
   `api/core/task_instruction_pdf.py` 填充合同/产品信息、电源配置、柜体参数和计划备注，

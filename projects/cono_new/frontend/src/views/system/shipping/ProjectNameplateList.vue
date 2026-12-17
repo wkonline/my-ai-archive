@@ -65,7 +65,7 @@
         <el-table-column
           label="操作"
           class-name="op-cell"
-          width="270"
+          width="380"
           fixed="right"
           align="center"
           :show-overflow-tooltip="false"
@@ -83,6 +83,26 @@
             >
               <el-icon><Refresh /></el-icon>&nbsp;重新生成
             </el-button>
+            <el-dropdown
+              trigger="click"
+              :disabled="packingId === row.id"
+              @command="(command) => handlePacking(row, command)"
+            >
+              <el-button
+                class="op-btn"
+                size="small"
+                :loading="packingId === row.id"
+              >
+                <el-icon><Box /></el-icon>&nbsp;装箱单
+                <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="accessory">附件装箱清单</el-dropdown-item>
+                  <el-dropdown-item command="power">电源装箱清单</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)">
               <el-icon><Delete /></el-icon>&nbsp;删除
             </el-button>
@@ -105,7 +125,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search, List, Edit, Delete, Refresh } from '@element-plus/icons-vue'
+import { Plus, Search, List, Edit, Delete, Refresh, Box, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../../api/request'
 import { useSystemSettingStore } from '../../../stores/systemSetting'
@@ -169,6 +189,42 @@ const handleRegenerate = async (row) => {
   }
 }
 
+const packingId = ref(null)
+const handlePacking = async (row, kind) => {
+  if (!requirePerm(['projectnameplate_edit'], '生成装箱清单')) return
+  packingId.value = row.id
+  try {
+    if (kind === 'accessory') {
+      const data = await request.post(
+        `/project-nameplate/${row.id}/generate-accessory-packing/`)
+      const packing = data.packing
+      const task = data.task
+      if (packing?.generated) {
+        let message = '附件装箱清单已生成'
+        if (task?.generated) {
+          message += '，附件生产任务单已生成'
+        } else if (task?.error) {
+          message += `；附件生产任务单生成失败：${task.error}`
+        }
+        ElMessage.success(message)
+      } else {
+        ElMessage.warning(`附件装箱清单生成失败：${packing?.error || '未知错误'}`)
+      }
+      return
+    }
+    const data = await request.post(
+      `/project-nameplate/${row.id}/generate-power-packing/`)
+    const packing = data.packing
+    if (packing?.generated) {
+      ElMessage.success('电源装箱清单已生成')
+    } else {
+      ElMessage.warning(`电源装箱清单生成失败：${packing?.error || '未知错误'}`)
+    }
+  } finally {
+    packingId.value = null
+  }
+}
+
 const handleDelete = async (row) => {
   if (!requirePerm(['projectnameplate_delete'], '删除项目铭牌')) return
   try {
@@ -202,4 +258,5 @@ onMounted(fetchList)
 }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .muted { color: #c0c4cc; }
+.dropdown-arrow { margin-left: 2px; }
 </style>

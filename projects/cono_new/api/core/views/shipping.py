@@ -7,6 +7,10 @@ from rest_framework.response import Response
 
 from api.core import models
 from api.core.nameplate_pdf import generate_contract_nameplate_pdf
+from api.core.packing_pdf import (
+    generate_accessory_packing_pdfs,
+    generate_power_packing_pdf,
+)
 from api.core.project_files import project_order_number
 from api.core.serializers.common import ProjectNameplateSerializer
 from api.core.views.base import BaseModelViewSet
@@ -20,6 +24,10 @@ class ProjectNameplateViewSet(BaseModelViewSet):
     permission_codes = 'projectnameplate_list'
     action_permission_codes = {
         'generate_pdf': ['projectnameplate_add', 'projectnameplate_edit'],
+        'generate_accessory_packing': [
+            'projectnameplate_add', 'projectnameplate_edit'],
+        'generate_power_packing': [
+            'projectnameplate_add', 'projectnameplate_edit'],
     }
     filter_backends = [filters.SearchFilter]
     search_fields = [
@@ -77,6 +85,39 @@ class ProjectNameplateViewSet(BaseModelViewSet):
         return Response({
             'pdf': self._pdf_payload(instance, request.user),
         })
+
+    def _packing_contract(self, instance):
+        if not instance.plan_id or not instance.plan.contract_id:
+            return None
+        return instance.plan.contract
+
+    @action(detail=True, methods=['post'], url_path='generate-accessory-packing')
+    def generate_accessory_packing(self, request, pk=None):
+        instance = self.get_object()
+        contract = self._packing_contract(instance)
+        if contract is None:
+            return Response({
+                'detail': '项目未关联合同，无法生成附件装箱清单',
+            }, status=400)
+        packing, task = generate_accessory_packing_pdfs(
+            contract, instance.plan, request.user)
+        return Response({
+            'packing': packing.as_dict(),
+            'task': task.as_dict(),
+        })
+
+    @action(detail=True, methods=['post'], url_path='generate-power-packing')
+    def generate_power_packing(self, request, pk=None):
+        instance = self.get_object()
+        contract = self._packing_contract(instance)
+        if contract is None:
+            return Response({
+                'detail': '项目未关联合同，无法生成电源装箱清单',
+            }, status=400)
+        packing = generate_power_packing_pdf(
+            contract, instance.plan, request.user,
+            order_number=instance.order_number)
+        return Response({'packing': packing.as_dict()})
 
     @action(detail=False, methods=['get'], url_path='options')
     def options(self, request):
