@@ -148,7 +148,7 @@ sudo chown -R 999:999 cono_mysql
 ```bash
 export DB_ROOT_PASSWORD='NAS 的 MySQL root 密码'
 cd /volume1/docker/cono_app
-sudo -n env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
+sudo env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
   DB_READ_ONLY=OFF DB_SUPER_READ_ONLY=OFF \
   docker compose --env-file deploy/db.env \
   -f deploy/docker-compose.db-replica.yml up -d
@@ -191,9 +191,16 @@ SHOW REPLICA STATUS\G
    `DB_READ_ONLY` / `DB_SUPER_READ_ONLY` 改回 `ON`，再重建容器：
 
 ```bash
-sudo -n env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
+sudo env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
   docker compose --env-file deploy/db.env \
   -f deploy/docker-compose.db-replica.yml up -d --force-recreate
+```
+
+手动命令用 `sudo`（会提示输入 NAS 登录密码）。部署脚本内部用
+`sudo -n docker`，需要 `cono` 对 docker 有免密权限；可先验证：
+
+```bash
+sudo -n /var/packages/ContainerManager/target/usr/bin/docker ps
 ```
 
 同时把本地仓库的 `deploy/db.env` 也改回 `ON`，否则下次 `sync.sh` 会用旧值覆盖 NAS。

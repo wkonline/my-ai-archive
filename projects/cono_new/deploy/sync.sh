@@ -255,10 +255,8 @@ ensure_old_web_container() {
   fi
 
   echo "==> [old] 数据库地址变化（${host:-默认}:${port:-默认} → ${DB_HOST}:${DB_PORT}），重建 cono_web ..."
-  nas "cd '$DEST' && sudo -n env \
-      DJANGO_DB_HOST='$DB_HOST' DJANGO_DB_PORT='$DB_PORT' \
-      DJANGO_DB_NAME='$DB_NAME' DJANGO_DB_USER='$DB_USER' DJANGO_DB_PASSWORD='$DB_PASSWORD' \
-      $DOCKER compose -f docker-compose.yml up -d --force-recreate web"
+  nas "cd '$DEST' && sudo -n $DOCKER compose \
+      --env-file deploy/db.env -f docker-compose.yml up -d --force-recreate web"
   sleep 2
 }
 

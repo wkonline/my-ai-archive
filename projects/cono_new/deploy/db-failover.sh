@@ -118,22 +118,31 @@ sync_env_to_nas() {
   nas "mkdir -p '$DEST/deploy' && cat > '$DEST/deploy/db.env'" < "$DB_ENV_FILE"
 }
 
-compose_up() {
+compose_up_app() {
   local file="$1" service="$2"
-  nas "cd '$DEST' && sudo -n env \
-      DB_HOST='$DB_HOST' DB_PORT='$DB_PORT' DB_NAME='$DB_NAME' \
-      DB_USER='$DB_USER' DB_PASSWORD='$DB_PASSWORD' \
-      DB_READ_ONLY='$DB_READ_ONLY' DB_SUPER_READ_ONLY='$DB_SUPER_READ_ONLY' \
-      DB_ROOT_PASSWORD='${DB_ROOT_PASSWORD:-}' \
-      $DOCKER compose -f '$file' up -d --force-recreate '$service'"
+  nas "cd '$DEST' && sudo -n $DOCKER compose \
+      --env-file deploy/db.env -f '$file' up -d --force-recreate '$service'"
+}
+
+compose_up_db() {
+  local file="deploy/docker-compose.db-replica.yml" service="cono_db_replica"
+  printf 'DB_ROOT_PASSWORD=%s\n' "${DB_ROOT_PASSWORD:?}" \
+    | nas "umask 077; cat > /tmp/cono_db_root.env"
+  if ! nas "cd '$DEST' && sudo -n $DOCKER compose \
+      --env-file deploy/db.env --env-file /tmp/cono_db_root.env \
+      -f '$file' up -d --force-recreate '$service'"; then
+    nas "rm -f /tmp/cono_db_root.env" || true
+    return 1
+  fi
+  nas "rm -f /tmp/cono_db_root.env" || true
 }
 
 switch_apps() {
   echo "==> 切换新版 API 到 $DB_HOST:$DB_PORT ..."
-  compose_up deploy/docker-compose.new.yml cono_api
+  compose_up_app deploy/docker-compose.new.yml cono_api
 
   echo "==> 切换老版 Web 到 $DB_HOST:$DB_PORT ..."
-  compose_up docker-compose.yml web
+  compose_up_app docker-compose.yml web
 
   echo "==> 重建备份容器 ..."
   dkr "rm -f cono_backup >/dev/null 2>&1 || true"
@@ -213,7 +222,7 @@ cmd_promote() {
   sync_env_to_nas
 
   echo "==> 以可写模式重建 NAS MySQL 容器 ..."
-  compose_up deploy/docker-compose.db-replica.yml cono_db_replica
+  compose_up_db
   wait_mysql
 
   switch_apps
