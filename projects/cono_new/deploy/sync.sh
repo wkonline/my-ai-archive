@@ -72,19 +72,82 @@ hash_stdin() {
 
 # macOS bsdtar 会把 com.apple.provenance 等扩展属性写成 pax 头，NAS 解包时逐文件打印
 # 「Ignoring unknown extended header keyword ...」。文件本身不受影响，但输出很吵。
-# bsdtar 支持 --no-mac-metadata 可彻底不写这些头；GNU tar 不支持，检测不到就留空。
+# bsdtar 支持 --no-mac-metadata；部分 GNU tar 支持 --no-xattrs；都不支持时由远端过滤。
 TAR_MAC_OPT=""
 if tar --no-mac-metadata -cf /dev/null --files-from /dev/null >/dev/null 2>&1; then
   TAR_MAC_OPT="--no-mac-metadata"
+elif tar --no-xattrs -cf /dev/null --files-from /dev/null >/dev/null 2>&1; then
+  TAR_MAC_OPT="--no-xattrs"
 fi
+
+# 远端 tar 读到 macOS 扩展属性时，每个文件都会打印一行
+# 「tar: Ignoring unknown extended header keyword ...」。只过滤这一类提示，
+# 其它 tar 错误照常输出。
+filter_tar_noise() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      "tar: Ignoring unknown extended header keyword"*) ;;
+      *) printf '%s\n' "$line" >&2 ;;
+    esac
+  done
+}
+
+# 统计整仓要同步的文件数，用于进度条。规则与上面的 EXCLUDES 保持一致。
+count_sync_files() {
+  ( cd "$ROOT" && find . \
+      \( -name .git -o -name .venv -o -name node_modules -o -name __pycache__ \
+         -o -name .idea -o -name .vscode -o -name .chrome-profile -o -name .vite \
+         -o -name media -o -name staticfiles -o -name backups -o -name 合同电子版 \
+         -o -path './frontend/dist' \) -prune -o \
+      \( -type f -o -type l \) \
+      ! -name '*.pyc' ! -name '.DS_Store' ! -name '._*' \
+      ! -name 'db.sqlite3' ! -name 'local_cono.sqlite3' -print \
+    | wc -l | tr -d ' ' )
+}
+
+# 读取 tar -v 的文件名，按总数画进度条；目录和 tar 提示不计入。
+tar_progress() {
+  local label="$1" total="$2" current=0 last_pct=-1 line pct filled empty
+  [ "$total" -gt 0 ] 2>/dev/null || total=1
+  while IFS= read -r line; do
+    case "$line" in
+      "tar: Ignoring unknown extended header keyword"*) continue ;;
+      tar:*) printf '\r%s\n' "$line" >&2; continue ;;
+      ''|.|./|*/) continue ;;
+    esac
+    current=$((current + 1))
+    [ -t 2 ] || continue
+    pct=$((current * 100 / total))
+    [ "$pct" -gt 100 ] && pct=100
+    [ "$pct" = "$last_pct" ] && continue
+    last_pct=$pct
+    filled=$((pct * 24 / 100))
+    empty=$((24 - filled))
+    printf '\r    %s [%s%s] %3d%% (%d/%d)' \
+      "$label" \
+      "$(printf '%*s' "$filled" '' | tr ' ' '#')" \
+      "$(printf '%*s' "$empty" '')" \
+      "$pct" "$current" "$total" >&2
+  done
+  if [ -t 2 ]; then
+    [ "$current" -lt "$total" ] && current="$total"
+    printf '\r    %s [%s] 100%% (%d/%d)\n' \
+      "$label" "$(printf '%*s' 24 '' | tr ' ' '#')" \
+      "$current" "$total" >&2
+  fi
+}
 
 # ── 同步主体 ──────────────────────────────────────────────────
 # 打包仓库并解到 NAS 上的 $DEST。原地覆盖，不换 inode：
 # nginx 容器的 html 是 bind mount，目录被 mv 换成新 inode 会让容器 403。
 sync_repo() {
-  echo "==> 整仓同步到 $HOST:$DEST ..."
-  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - "${EXCLUDES[@]}" -C "$ROOT" . \
-    | nas "mkdir -p $DEST && tar -xzf - -C $DEST"
+  local total
+  total=$(count_sync_files)
+  echo "==> 整仓同步到 $HOST:$DEST ...（$total 个文件）"
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - "${EXCLUDES[@]}" -C "$ROOT" . \
+    2> >(tar_progress "整仓同步" "$total" >&2) \
+    | nas "mkdir -p $DEST && tar -xzf - -C $DEST" 2> >(filter_tar_noise >&2)
 
   if [ "${PRUNE:-1}" = "0" ]; then
     echo "    (PRUNE=0，保留远端多余文件)"
@@ -219,8 +282,12 @@ sync_new() {
 
   echo "==> [new] 3/8 同步前端产物（原地覆盖 + 清理旧 hash 文件）..."
   nas "mkdir -p $DEST/frontend/dist"
-  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" . \
-    | nas "tar -xzf - -C $DEST/frontend/dist"
+  local dist_total
+  dist_total=$( cd "$ROOT/frontend/dist" && find . -type f -print \
+    | wc -l | tr -d ' ' )
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - -C "$ROOT/frontend/dist" . \
+    2> >(tar_progress "前端产物" "$dist_total" >&2) \
+    | nas "tar -xzf - -C $DEST/frontend/dist" 2> >(filter_tar_noise >&2)
 
   local tmp_remote tmp_local tmp_del
   tmp_remote=$(mktemp); tmp_local=$(mktemp); tmp_del=$(mktemp)
@@ -431,7 +498,7 @@ sync_vue() {
   # public 下的 QQimage 系统头像目录 sync_vue 之前不会同步。
   nas "mkdir -p '$DEST/frontend/dist' '$assets'"
   COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist" index.html QQimage \
-    | nas "tar -xzf - -C $DEST/frontend/dist"
+    | nas "tar -xzf - -C $DEST/frontend/dist" 2> >(filter_tar_noise >&2)
 
   local name h
   for f in "$ROOT/frontend/dist/assets/"*; do
@@ -471,8 +538,9 @@ sync_vue() {
 
   echo "==> [vue] 需要同步 ${#upload_list[@]} 个变更文件："
   printf '      %s\n' "${upload_list[@]}"
-  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czf - -C "$ROOT/frontend/dist/assets" "${upload_list[@]}" \
-    | nas "tar -xzf - -C $assets"
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - -C "$ROOT/frontend/dist/assets" "${upload_list[@]}" \
+    2> >(tar_progress "前端资产" "${#upload_list[@]}" >&2) \
+    | nas "tar -xzf - -C $assets" 2> >(filter_tar_noise >&2)
   rm -f "$tmp_local" "$tmp_remote"
   echo "==> [vue] 完成。硬刷新浏览器（Cmd/Ctrl+Shift+R）即可看到效果。"
 }

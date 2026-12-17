@@ -42,7 +42,8 @@ cono_new/
 - 同步会删除 NAS 上本地已不存在的文件；`DRY_RUN=1` 只打印，`PRUNE=0` 关闭删除
 - macOS 的 `tar` 会把 `com.apple.provenance` 扩展属性写成 pax 头，NAS 解包时逐文件打印
   `Ignoring unknown extended header keyword 'LIBARCHIVE.xattr...'`——正常提示，文件无损。
-  脚本用 `TAR_MAC_OPT`（bsdtar 的 `--no-mac-metadata`）避免写入；GNU tar 检测不到会自动留空。
+  脚本用 `TAR_MAC_OPT`（bsdtar 的 `--no-mac-metadata` 或 GNU tar 的 `--no-xattrs`）避免写入，
+  远端再过滤同类提示；同步时显示文件数进度条，不再刷屏。
 - `sync.sh new` 每次重建 `cono_api:latest`，旧镜像会变成 `<none>` 悬空镜像。**不要自动
   `docker image prune -f`**：旧版 Docker 的构建缓存本身就是悬空镜像，prune 会连带清掉缓存，
   下次构建要重新 apt/pip 安装（pandas/numpy 等），表现为「卡在 4/7 重建镜像」很久。
