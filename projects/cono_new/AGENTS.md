@@ -331,16 +331,16 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   不单独维护，分别随电气图纸/机械图纸确认、派任务单、客户发货自动确认。客户名称不展示，统一走 `project-progress/customer.js` 显示“客户 #ID”。
   组件在 `frontend/src/views/system/project-progress/`。点击卡片或进度条节点打开详情抽屉，可带
   `/contract-file?contract=<id>` 跳到对应合同的项目资料。
-- 产品铭牌菜单已从“基础资料”移到“发货资料”分组；产品铭牌库仍是
+- 产品铭牌菜单在“基础资料”分组；产品铭牌库仍是
   `frontend/src/views/system/LabelList.vue`，对应 `frontend/src/config/menu.js`、
   `MENU_GROUPS`、`PERMISSION_GROUPS` 三处要同步。
 
 ## 发货资料与项目铭牌
 
-- 「发货资料」是侧边栏二级分组，包含 `/shipping-docs`（发货资料/项目铭牌列表）和
-  `/product-label`（产品铭牌库）。`MenuColumn` 的默认分组是 `group:shipping`；
-  迁移 `0006_project_nameplate` 会把已有的 `/product-label` 从 `group:master`
-  改挂到 `group:shipping`。
+- 「发货资料」是「生产交付」下的二级菜单，对应 `/shipping-docs`（发货资料/项目铭牌列表）；
+  「产品铭牌」在「基础资料」下，对应 `/product-label`（产品铭牌库）。`MenuColumn` 默认
+  分别挂到 `group:production` 和 `group:master`；迁移 `0007_move_shipping_menu` 会把
+  已有栏目从旧的 `group:shipping` 分组改挂过去并删除旧分组。
 - 项目铭牌表 `project_nameplate`（`api/core/models.py` 的 `ProjectNameplate`）按
   `plan` 一对一使用（同一计划只允许一个未删除记录）。`content`、`order_number`、
   `factory_date` 是本表字段；其它铭牌参数不落库，接口 `GET /api/product-label/lookup/`

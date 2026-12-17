@@ -68,15 +68,7 @@ export const SIDEBAR_ITEMS = [
       { path: '/task', title: '派任务单', icon: Postcard },
       { path: '/contract-file', title: '项目资料', icon: Upload },
       { path: '/delivery', title: '发货信息', icon: Van },
-    ],
-  },
-  {
-    path: 'group:shipping',
-    title: '发货资料',
-    icon: Files,
-    children: [
       { path: '/shipping-docs', title: '发货资料', icon: Van },
-      { path: '/product-label', title: '产品铭牌', icon: Reading },
     ],
   },
   {
@@ -97,6 +89,7 @@ export const SIDEBAR_ITEMS = [
     children: [
       { path: '/customer', title: '客户管理', icon: User },
       { path: '/product', title: '产品管理', icon: Goods },
+      { path: '/product-label', title: '产品铭牌', icon: Reading },
       { path: '/power-model', title: '电源型号选型', icon: Monitor },
       { path: '/product-category', title: '产品分类', icon: Files },
       { path: '/warehouse', title: '仓库管理', icon: Box },

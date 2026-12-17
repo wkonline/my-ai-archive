@@ -18,10 +18,7 @@ MENU_COLUMN_DEFAULTS = (
     {'path': '/task', 'parent_path': 'group:production', 'title': '派任务单', 'sort': 30},
     {'path': '/contract-file', 'parent_path': 'group:production', 'title': '项目资料', 'sort': 40},
     {'path': '/delivery', 'parent_path': 'group:production', 'title': '发货信息', 'sort': 50},
-
-    {'path': 'group:shipping', 'parent_path': '', 'title': '发货资料', 'sort': 25},
-    {'path': '/shipping-docs', 'parent_path': 'group:shipping', 'title': '发货资料', 'sort': 10},
-    {'path': '/product-label', 'parent_path': 'group:shipping', 'title': '产品铭牌', 'sort': 20},
+    {'path': '/shipping-docs', 'parent_path': 'group:production', 'title': '发货资料', 'sort': 60},
 
     {'path': 'group:service', 'parent_path': '', 'title': '售后服务', 'sort': 30},
     {'path': '/service', 'parent_path': 'group:service', 'title': '售后服务', 'sort': 10},
@@ -32,6 +29,7 @@ MENU_COLUMN_DEFAULTS = (
     {'path': 'group:master', 'parent_path': '', 'title': '基础资料', 'sort': 40},
     {'path': '/customer', 'parent_path': 'group:master', 'title': '客户管理', 'sort': 10},
     {'path': '/product', 'parent_path': 'group:master', 'title': '产品管理', 'sort': 20},
+    {'path': '/product-label', 'parent_path': 'group:master', 'title': '产品铭牌', 'sort': 25},
     {'path': '/power-model', 'parent_path': 'group:master', 'title': '电源型号选型', 'sort': 30},
     {'path': '/product-category', 'parent_path': 'group:master', 'title': '产品分类', 'sort': 40},
     {'path': '/warehouse', 'parent_path': 'group:master', 'title': '仓库管理', 'sort': 60},
