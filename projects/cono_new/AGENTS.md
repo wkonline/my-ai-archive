@@ -365,8 +365,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 前端 `content` 显示为「备注（选填）」，允许留空；后端字段本来就是
   `blank=True, default=''`，PDF 的 `H8` 留空即可。
 - 编辑页采用左表单、右「单据生成」两栏：电源功率/频率是可编辑输入，供电条件/冷却水
-  只读；右侧可直接生成三类单据和重新生成铭牌 PDF。列表操作列也保留「编辑铭牌 /
-  生成单据 / 更多（重新生成、删除）」，单据生成逻辑抽到
+  只读；右侧可直接生成附件/电源装箱清单和重新生成铭牌 PDF。列表操作列也保留
+  「编辑铭牌 / 生成单据 / 更多（重新生成、删除）」，单据生成逻辑抽到
   `frontend/src/views/system/shipping/nameplateDocs.js`，避免两处重复。
 - 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转
   `/shipping-docs/new`；权限码为 `projectnameplate_list/add/edit/delete`，
@@ -382,28 +382,30 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
 - 铭牌电源频率以型号中的 `PD/SD/MD` 两位数字为准（`PD20`=20kHz、`PD50`=50kHz）；
   `cono/tools/product_label.py` 负责识别，迁移 `0074` 会修正历史铭牌库。
-- 发货资料「项目铭牌」列表每行有「装箱单」下拉，可生成附件装箱清单和电源装箱清单；
+- 发货资料「项目铭牌」列表每行有「生成单据」下拉，可生成附件装箱清单和电源装箱清单；
   不新增数据库表，只按 Excel 模板转 PDF。模板在
-  `api/templates/packing/附件装箱清单.xlsx`、`api/templates/packing/电源装箱清单.xlsx`
-  和 `api/templates/task/附件生产任务单.xlsx`，由 `api/core/packing_pdf.py` 填充。
-  附件/电源装箱清单保存到 `<合同目录>/装箱资料/`，电源装箱清单按合同列出所有产品；
-  附件装箱清单的线缆规格型号按「规格（单根长度米）」输出，例如
-  `RYJVS-33*2*1.5（5米）`。合同没有线缆时不生成附件装箱清单和附件生产任务单，
-  返回「请补充附件信息后再重试」。附件生产任务单单独生成，保存到
-  `<合同目录>/生产任务单技术说明/`。附件装箱清单只写日期、不写交期；
-  附件生产任务单日期取当天，交期取当天 +2 天。接口为
-  `POST /api/project-nameplate/<id>/generate-accessory-packing/`、
-  `POST /api/project-nameplate/<id>/generate-accessory-task/` 和
+  `api/templates/packing/附件装箱清单.xlsx`、`api/templates/packing/电源装箱清单.xlsx`，
+  由 `api/core/packing_pdf.py` 填充。附件/电源装箱清单保存到
+  `<合同目录>/装箱资料/`，电源装箱清单按合同列出所有产品；附件装箱清单的线缆规格型号
+  按「规格（单根长度米）」输出，例如 `RYJVS-33*2*1.5（5米）`。合同没有线缆时不生成
+  附件装箱清单，返回「请补充附件信息后再重试」。接口为
+  `POST /api/project-nameplate/<id>/generate-accessory-packing/` 和
   `POST /api/project-nameplate/<id>/generate-power-packing/`。
-- 派任务单生成「生产任务单技术说明」：模板在
-  `api/templates/task/生产任务单技术说明.xlsx`，由
-  `api/core/task_instruction_pdf.py` 填充合同/产品信息、电源配置、柜体参数和计划备注，
-  保存到 `<合同目录>/生产任务单技术说明/生产任务单技术说明-<合同号>.pdf`。
-  同一合同多个产品时文件名追加产品型号，避免互相覆盖。新增/编辑任务单保存后自动生成；
-  列表「生成文件」调用 `POST /api/task/<id>/generate-instruction/` 重新生成。
-  备用编号未关联合同时不生成。删除任务单时，如果该计划已无其他未删除任务，
-  会同时删除已生成的技术说明 PDF 并标记项目资料索引删除。Excel 转 PDF 的公共逻辑在
-  `api/core/excel_pdf.py`，铭牌与技术说明共用。
+  附件生产任务单不再从发货资料生成，统一放到派任务单列表「生成文件」下拉。
+- 派任务单列表「生成文件」下拉可生成两种 PDF：
+  - 「生产任务单技术说明」：模板在 `api/templates/task/生产任务单技术说明.xlsx`，
+    由 `api/core/task_instruction_pdf.py` 填充合同/产品信息、电源配置、柜体参数和
+    计划备注，保存到 `<合同目录>/生产任务单技术说明/生产任务单技术说明-<合同号>.pdf`。
+    同一合同多个产品时文件名追加产品型号，避免互相覆盖。新增/编辑任务单保存后自动生成；
+    列表调用 `POST /api/task/<id>/generate-instruction/` 重新生成。
+    备用编号未关联合同时不生成。删除任务单时，如果该计划已无其他未删除任务，
+    会同时删除已生成的技术说明 PDF 并标记项目资料索引删除。
+  - 「附件生产任务单」：模板在 `api/templates/task/附件生产任务单.xlsx`，由
+    `api/core/packing_pdf.py` 的 `generate_accessory_task_pdf` 填充，保存到
+    `<合同目录>/生产任务单技术说明/附件生产任务单-<合同号>.pdf`。
+    日期取当天，交期取当天 +2 天；合同没有线缆时返回「请补充附件信息后再重试」。
+    接口为 `POST /api/task/<id>/generate-accessory-task/`，按任务单关联的生产计划取合同。
+  Excel 转 PDF 的公共逻辑在 `api/core/excel_pdf.py`，铭牌、装箱清单与任务单共用。
 - 派任务单列表按生产计划分组：组头显示客户和生产状态，摘要显示计划数量、已派数量、
   剩余可派、生效/交货日期；组内展示项目参数、电源配置和计划备注。产品名称/型号优先
   取当前生产计划，任务单上的旧快照只作兜底，避免计划改产品后列表仍显示旧值。

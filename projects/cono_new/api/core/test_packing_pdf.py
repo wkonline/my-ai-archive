@@ -151,6 +151,28 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(task['E14'].value, '生产部：王国栋')
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
+    def test_task_view_generates_accessory_task(self, convert):
+        task = models.ProductionTask.objects.create(
+            contract=self.plan, date=datetime.date(2026, 3, 1),
+            productcategory=self.category.name, product=self.product.model,
+            quantity=1, production_man=self.user)
+        captured = []
+        convert.side_effect = self._fake_convert(captured)
+        response = self.client.post(
+            f'/api/task/{task.id}/generate-accessory-task/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertTrue(data['pdf']['generated'], data)
+        task_path = os.path.join(
+            self._base(), '生产任务单技术说明',
+            f"附件生产任务单-{self.contract.contract_number}.pdf")
+        self.assertTrue(os.path.isfile(task_path))
+        self.assertTrue(ProjectDocument.objects.filter(
+            relative_path=data['pdf']['relative_path'],
+            is_delete=False).exists())
+        self.assertEqual(captured[0].active['A14'].value, '部门：计划部')
+
+    @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_accessory_documents_require_cables(self, convert):
         self.parameter.cables.all().delete()
         captured = []

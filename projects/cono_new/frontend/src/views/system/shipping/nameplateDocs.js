@@ -8,11 +8,6 @@ export const NAMEPLATE_DOC_ACTIONS = [
     description: '按项目生成附件装箱清单 PDF',
   },
   {
-    kind: 'task',
-    title: '附件生产任务单',
-    description: '生成附件生产任务单 PDF',
-  },
-  {
     kind: 'power',
     title: '电源装箱清单',
     description: '生成电源装箱清单 PDF',
@@ -21,13 +16,11 @@ export const NAMEPLATE_DOC_ACTIONS = [
 
 const ENDPOINTS = {
   accessory: 'generate-accessory-packing',
-  task: 'generate-accessory-task',
   power: 'generate-power-packing',
 }
 
 const RESULT_KEYS = {
   accessory: 'packing',
-  task: 'task',
   power: 'packing',
 }
 

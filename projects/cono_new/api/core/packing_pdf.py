@@ -1,4 +1,4 @@
-"""发货资料：附件/电源装箱清单及附件生产任务单 PDF。"""
+"""装箱清单 PDF；附件生产任务单由派任务单触发。"""
 import datetime
 import logging
 import os

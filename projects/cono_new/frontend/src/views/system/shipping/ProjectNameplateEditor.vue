@@ -178,7 +178,7 @@
             </el-button>
           </div>
 
-          <p class="side-note">单据会生成到项目资料的“发货资料”目录，并自动索引。</p>
+          <p class="side-note">装箱清单会生成到项目资料的“装箱资料”目录，并自动索引。</p>
         </aside>
       </el-col>
     </el-row>
@@ -200,7 +200,7 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Box, Document, Tickets } from '@element-plus/icons-vue'
+import { Box, Document } from '@element-plus/icons-vue'
 import { NAMEPLATE_DOC_ACTIONS, generateNameplateDoc } from './nameplateDocs'
 
 const props = defineProps({
@@ -212,7 +212,6 @@ defineEmits(['save', 'cancel', 'go-label', 'regenerate'])
 
 const DOC_ICONS = {
   accessory: Box,
-  task: Tickets,
   power: Document,
 }
 

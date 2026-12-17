@@ -29,6 +29,7 @@ from api.core.plan_parameters import (
 from api.core.plan_remark_parser import (
     merge_parsed_parameters, parse_project_parameters as parse_remark_parameters,
 )
+from api.core.packing_pdf import generate_accessory_task_pdf
 from api.core.task_instruction_pdf import (
     delete_contract_task_instruction_pdf,
     generate_contract_task_instruction_pdf,
@@ -1092,6 +1093,7 @@ class ProductionTaskViewSet(BaseModelViewSet):
     permission_codes = 'task_list'
     action_permission_codes = {
         'generate_instruction': ['task_add', 'task_edit'],
+        'generate_accessory_task': ['task_add', 'task_edit'],
     }
 
     def perform_create(self, serializer):
@@ -1129,6 +1131,20 @@ class ProductionTaskViewSet(BaseModelViewSet):
             }, status=400)
         result = generate_contract_task_instruction_pdf(
             contract, task=task, user=request.user)
+        return Response({'pdf': result.as_dict()})
+
+    @action(detail=True, methods=['post'], url_path='generate-accessory-task')
+    def generate_accessory_task(self, request, pk=None):
+        """按当前任务单的生产计划生成附件生产任务单 PDF。"""
+        task = self.get_object()
+        plan = task.contract
+        contract = plan.contract if plan and plan.contract_id else None
+        if contract is None:
+            return Response({
+                'detail': '备用编号未关联合同，无法生成附件生产任务单',
+            }, status=400)
+        result = generate_accessory_task_pdf(
+            contract, plan, request.user)
         return Response({'pdf': result.as_dict()})
 
     def get_queryset(self):

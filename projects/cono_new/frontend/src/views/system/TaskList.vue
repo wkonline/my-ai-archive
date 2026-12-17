@@ -96,9 +96,26 @@
           </el-table-column>
           <el-table-column prop="date" label="下发日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="负责人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="240" fixed="right" :show-overflow-tooltip="false">
+          <el-table-column label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
             <template #default="{ row }">
-              <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button><el-button class="op-btn op-detail" size="small" :loading="generatingId === row.id" @click="generateTaskFile(row)"><el-icon><Document /></el-icon>&nbsp;生成文件</el-button><el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
+              <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
+              <el-dropdown
+                trigger="click"
+                :disabled="generatingId === row.id"
+                @command="(command) => generateTaskFile(row, command)"
+              >
+                <el-button class="op-btn op-detail" size="small" :loading="generatingId === row.id">
+                  <el-icon><Document /></el-icon>&nbsp;生成文件
+                  <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="instruction">生产任务单技术说明</el-dropdown-item>
+                    <el-dropdown-item command="accessory">附件生产任务单</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -124,7 +141,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Download, Search, Refresh, Promotion, List, Edit, Delete, Document } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, Promotion, List, Edit, Delete, Document, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -237,22 +254,35 @@ const errorDetail = (e) => {
   return detail || e?.message || '网络异常'
 }
 
-const generateTaskFile = async (row) => {
-  if (!requirePerm(['task_edit', 'task_add'], '生成生产任务单技术说明')) return
+const TASK_FILE_ACTIONS = {
+  instruction: {
+    url: 'generate-instruction',
+    label: '生产任务单技术说明',
+  },
+  accessory: {
+    url: 'generate-accessory-task',
+    label: '附件生产任务单',
+  },
+}
+
+const generateTaskFile = async (row, kind = 'instruction') => {
+  const action = TASK_FILE_ACTIONS[kind]
+  if (!action) return
+  if (!requirePerm(['task_edit', 'task_add'], `生成${action.label}`)) return
   generatingId.value = row.id
   try {
-    const result = await request.post(`/task/${row.id}/generate-instruction/`, {}, {
+    const result = await request.post(`/task/${row.id}/${action.url}/`, {}, {
       timeout: 120000,
       silent: true,
     })
     const pdf = result?.pdf
     if (!pdf?.generated) {
-      ElMessage.error(`生成失败：${pdf?.error || '未知错误'}`)
+      ElMessage.error(`${action.label}生成失败：${pdf?.error || '未知错误'}`)
       return
     }
-    ElMessage.success(`生成成功：${pdf.filename}`)
+    ElMessage.success(`${action.label}已生成：${pdf.filename}`)
   } catch (e) {
-    ElMessage.error(`生成失败：${errorDetail(e)}`)
+    ElMessage.error(`${action.label}生成失败：${errorDetail(e)}`)
   } finally {
     generatingId.value = null
   }
@@ -300,4 +330,5 @@ onMounted(() => {
 .info-item { color: #606266; }
 .info-sep { color: #c0c4cc; }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.dropdown-arrow { margin-left: 2px; }
 </style>

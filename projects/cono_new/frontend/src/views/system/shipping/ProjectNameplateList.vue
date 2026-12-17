@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>发货资料</h2>
-        <p class="page-sub">维护项目铭牌，生成铭牌 PDF 与发货单据</p>
+        <p class="page-sub">维护项目铭牌，生成铭牌 PDF 与装箱清单</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchList">
