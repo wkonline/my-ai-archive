@@ -139,8 +139,11 @@ def _fill_cable_table(worksheet, contract, plan, cables, user, task=False):
     for index, cable in enumerate(cables, start=1):
         row = DATA_START_ROW + index - 1
         specification = (cable.specification or '').strip()
-        if not specification and cable.length:
-            specification = f'{cable.length:g}米'
+        if cable.length:
+            length_text = f'{float(cable.length):g}米'
+            specification = (
+                f'{specification}（{length_text}）'
+                if specification else f'（{length_text}）')
         worksheet.cell(row=row, column=1).value = index
         worksheet.cell(row=row, column=2).value = cable.get_cable_type_display()
         worksheet.cell(row=row, column=3).value = specification

@@ -380,7 +380,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `api/templates/packing/附件装箱清单.xlsx`、`api/templates/packing/电源装箱清单.xlsx`
   和 `api/templates/task/附件生产任务单.xlsx`，由 `api/core/packing_pdf.py` 填充。
   附件/电源装箱清单保存到 `<合同目录>/装箱资料/`，电源装箱清单按合同列出所有产品；
-  附件装箱清单同时生成的附件生产任务单保存到
+  附件装箱清单的线缆规格型号按「规格（单根长度米）」输出，例如
+  `RYJVS-33*2*1.5（5米）`。附件装箱清单同时生成的附件生产任务单保存到
   `<合同目录>/生产任务单技术说明/`。接口为
   `POST /api/project-nameplate/<id>/generate-accessory-packing/` 和
   `POST /api/project-nameplate/<id>/generate-power-packing/`。
