@@ -3,7 +3,7 @@
 #
 #   ./scripts/sync.sh pull        git → 本地（拉取远程更新）
 #   ./scripts/sync.sh push        本地 → git （提交并推送）
-#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | all，默认 all）
+#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | all | db-status | db-promote，默认 all）
 #   ./scripts/sync.sh all         依次 pull → push → nas
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
@@ -112,8 +112,8 @@ do_push() {
 do_nas() {
     local target="${1:-all}"
     case "$target" in
-        old|new|vue|all) ;;
-        *) die "nas 目标只能是 old / new / vue / all，收到：$target" ;;
+        old|new|vue|all|db-status|db-promote) ;;
+        *) die "nas 目标只能是 old / new / vue / all / db-status / db-promote，收到：$target" ;;
     esac
     [ -x "$NAS_SYNC" ] || die "找不到部署脚本 $NAS_SYNC"
 
@@ -176,7 +176,8 @@ usage() {
 
   pull            git → 本地（只快进，分叉时拒绝）
   push            本地 → git（提交 + 变基 + 推送）
-  nas [目标]      本地 → NAS，目标：old | new | vue | all（默认 all）
+  nas [目标]      本地 → NAS，目标：old | new | vue | all | db-status | db-promote
+                  （默认 all）
   all [目标]      依次 pull → push → nas
   status          查看本地 / 远程状态
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
@@ -189,6 +190,8 @@ usage() {
   PRUNE=0         不删除 NAS 上的多余文件
   BASE_IMAGE=...  覆盖 API 镜像的基础镜像源
                   （默认 docker.1ms.run/library/python:3.11-slim）
+  DB_HOST/DB_PORT 临时覆盖数据库地址（默认读取 projects/cono_new/deploy/db.env）
+  DB_ROOT_PASSWORD  db-status / db-promote 需要的 NAS MySQL root 密码
 EOF
 }
 

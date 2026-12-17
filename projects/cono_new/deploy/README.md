@@ -124,6 +124,107 @@ sudo -n /volume1/docker/cono_app/projects/cono_new/deploy/clean_tilde_cache.sh -
 
 定时清理：DSM 任务计划 → 用户定义的脚本 → 每天执行上面的 `--yes` 命令。
 
+## 双数据库与故障切换
+
+默认主库是 `192.168.1.201:3306`，NAS 上是只读从库
+`192.168.1.202:3307`。连接参数统一放在 `deploy/db.env`，`deploy/sync.sh`
+和 `deploy/db-failover.sh` 都会读取。
+
+NAS 从库单独用 `deploy/docker-compose.db-replica.yml` 管理，不要混进应用 compose。
+
+### 首次搭建从库
+
+1. 备份并改名 NAS 上的旧数据目录：
+
+```bash
+cd /volume1/docker
+sudo mv cono_mysql cono_mysql_backup_20261210
+sudo mkdir cono_mysql
+sudo chown -R 999:999 cono_mysql
+```
+
+2. 启动空库。首次导入和配置复制时必须关闭只读：
+
+```bash
+export DB_ROOT_PASSWORD='NAS 的 MySQL root 密码'
+cd /volume1/docker/cono_app
+sudo -n env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
+  DB_READ_ONLY=OFF DB_SUPER_READ_ONLY=OFF \
+  docker compose --env-file deploy/db.env \
+  -f deploy/docker-compose.db-replica.yml up -d
+```
+
+3. 在 201 导出并导入 NAS：
+
+```bash
+mysqldump --single-transaction --quick --routines --triggers --events \
+  --source-data=2 --set-gtid-purged=OFF --default-character-set=utf8mb4 \
+  --databases cono -h 127.0.0.1 -u root -p > cono.sql
+
+mysql -h 127.0.0.1 -P 3307 -u root -p < cono.sql
+```
+
+4. 在 201 创建复制账号：
+
+```sql
+CREATE USER 'repl'@'192.168.1.202' IDENTIFIED BY '强密码';
+GRANT REPLICATION SLAVE ON *.* TO 'repl'@'192.168.1.202';
+FLUSH PRIVILEGES;
+```
+
+5. 从 dump 文件头部找到 `CHANGE MASTER TO MASTER_LOG_FILE=...` 的
+   `MASTER_LOG_FILE` / `MASTER_LOG_POS`，在 NAS 上启动复制：
+
+```sql
+CHANGE REPLICATION SOURCE TO
+  SOURCE_HOST='192.168.1.201',
+  SOURCE_PORT=3306,
+  SOURCE_USER='repl',
+  SOURCE_PASSWORD='强密码',
+  SOURCE_LOG_FILE='mysql-bin.000123',
+  SOURCE_LOG_POS=456789;
+START REPLICA;
+SHOW REPLICA STATUS\G
+```
+
+6. 复制正常后恢复只读。把 NAS 上 `deploy/db.env` 的
+   `DB_READ_ONLY` / `DB_SUPER_READ_ONLY` 改回 `ON`，再重建容器：
+
+```bash
+sudo -n env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
+  docker compose --env-file deploy/db.env \
+  -f deploy/docker-compose.db-replica.yml up -d --force-recreate
+```
+
+同时把本地仓库的 `deploy/db.env` 也改回 `ON`，否则下次 `sync.sh` 会用旧值覆盖 NAS。
+
+### 日常检查
+
+```bash
+DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-status
+```
+
+### 201 故障时切换
+
+```bash
+DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-promote
+```
+
+脚本会：
+
+- 停止并重置 NAS 从库复制；
+- 取消 `read_only`；
+- 把 `deploy/db.env` 的 `DB_HOST` 改为 NAS；
+- 重建 NAS MySQL 容器；
+- 重建 `cono_api`、`cono_web` 和 `cono_backup`；
+- 校验 8000 / 8001 / API 端口。
+
+切换后 NAS 就是主库。201 修好后不要直接启动成主库，应先作为 NAS 的从库
+重新同步，确认追平后再决定是否切回。
+
+> 当前 201 是 `lower_case_table_names=1`、`gtid_mode=OFF`，NAS 必须保持
+> `lower-case-table-names=1`，复制使用 binlog 文件名 + 位置，不使用 GTID。
+
 ## 测试账号
 `USE_SQLITE=1 ./start.sh` 会建本地测试账号 **admin / admin123**。
 连生产库时用生产账号，密码与 192.168.1.201 的 cono 库一致。

@@ -32,11 +32,12 @@ cono_new/
 ./scripts/sync.sh status    # 本地 / 远程状态
 ./scripts/sync.sh dev       # 本地开发服务（透传 start.sh 的参数）
 ```
-`nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | all`。
+`nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | all | db-status | db-promote`。
 不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径。
 
 底层部署细节：
-- 老系统：`deploy/sync.sh old`（tar 上传 + `docker restart cono_web`，不重建镜像）
+- 老系统：`deploy/sync.sh old`（tar 上传；数据库地址不变时 `docker restart cono_web`，
+  地址变化时用 `docker compose` 重建容器；不重建镜像）
 - 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 迁移 + 重载 Nginx）
 - 只同步前端产物：`deploy/sync.sh vue [文件]`
 - 同步会删除 NAS 上本地已不存在的文件；`DRY_RUN=1` 只打印，`PRUNE=0` 关闭删除
@@ -243,8 +244,24 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `--noreload` 下尤其容易误判「代码没改对」。
 - 登录有图形验证码，浏览器测试可直接造 session 绕过：
   `SessionStore()` 写 `session['info']={'id','username','role'}` 后 `create()`，把 key 作为 `sessionid` cookie。
-- 老系统部署走 `./deploy/sync.sh old`（tar 上传 + `docker restart cono_web`，不重建镜像）；
+- 老系统部署走 `./deploy/sync.sh old`（tar 上传；数据库地址变化时用 compose 重建 `cono_web`）；
   新系统部署走 `./deploy/sync.sh new`。
+
+## 双数据库与故障切换（2026-12）
+
+- 主库：`192.168.1.201:3306`，MySQL 8.0.38 Windows，`lower_case_table_names=1`、`gtid_mode=OFF`。
+- 从库：NAS `192.168.1.202:3307`，容器 `cono_db_replica`，配置在
+  `deploy/docker-compose.db-replica.yml`，数据目录 `/volume1/docker/cono_mysql`。
+- 连接参数统一在 `deploy/db.env`；`deploy/sync.sh` 和 `deploy/db-failover.sh` 都读取它。
+  命令行可用 `DB_HOST` / `DB_PORT` 临时覆盖。
+- NAS 从库必须用 `--lower-case-table-names=1` 初始化；复制使用 binlog 文件 + 位置，
+  不使用 GTID。库很小（约 20MB），全量同步用 `mysqldump --single-transaction`。
+- 日常检查：`DB_ROOT_PASSWORD='...' ./deploy/sync.sh db-status`。
+- 201 故障：`DB_ROOT_PASSWORD='...' ./deploy/sync.sh db-promote`，会提升 NAS、
+  改写 `db.env`、重建 MySQL 容器和两个应用/备份容器。
+- `DB_ROOT_PASSWORD` 只临时通过环境变量传入，不写入仓库。
+- `deploy/sync.sh old/new` 发现 `cono_web`、`cono_api`、`cono_backup` 的数据库地址与
+  `db.env` 不一致时会重建容器；仅 `docker restart` 不会更新环境变量。
 
 ## 项目跟踪表（项目资料）
 

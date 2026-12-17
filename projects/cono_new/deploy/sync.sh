@@ -15,7 +15,8 @@
 #   8000  cono_web      老版 Django（容器，代码 bind mount）
 #   8001  cono_web_new  Nginx：静态前端 + /api/ 反代到 127.0.0.1:8002
 #   8002  cono_api      新版 DRF 后端（Gunicorn，工作目录 /app/api）
-# 数据库不在 NAS 上：两个系统共用 192.168.1.201:3306 的 cono 库与 media 卷。
+# 数据库默认连 192.168.1.201:3306；连接参数在 deploy/db.env，
+# 201 故障时用 deploy/db-failover.sh promote 切到 NAS 从库。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,6 +25,25 @@ DEST="/volume1/docker/cono_app"
 DOCKER="/var/packages/ContainerManager/target/usr/bin/docker"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
   -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=accept-new)
+
+# 数据库连接默认值放在 deploy/db.env；DB_HOST/DB_PORT 可以在命令行临时覆盖。
+DB_ENV_FILE="${DB_ENV_FILE:-$ROOT/deploy/db.env}"
+_saved_db_host="${DB_HOST:-}"
+_saved_db_port="${DB_PORT:-}"
+if [ -f "$DB_ENV_FILE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$DB_ENV_FILE"
+  set +a
+fi
+[ -n "$_saved_db_host" ] && DB_HOST="$_saved_db_host"
+[ -n "$_saved_db_port" ] && DB_PORT="$_saved_db_port"
+DB_HOST="${DB_HOST:-192.168.1.201}"
+DB_PORT="${DB_PORT:-3306}"
+DB_NAME="${DB_NAME:-cono}"
+DB_USER="${DB_USER:-cono}"
+DB_PASSWORD="${DB_PASSWORD:-cono2024}"
+unset _saved_db_host _saved_db_port
 
 # NAS 上的 /usr/bin/rsync 是群晖 setuid 特制版，不支持 --server 模式
 # （报 "rsync service is no running"），所以统一用 tar over ssh。
@@ -58,6 +78,13 @@ nas() { ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
 
 # 在 NAS 上以 root 跑 docker
 dkr() { nas "sudo -n $DOCKER $*"; }
+
+# 读取容器环境变量，用于判断数据库地址是否变化。
+container_env() {
+  local name="$1" key="$2"
+  dkr "inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $name 2>/dev/null" \
+    | tr -d '\r' | sed -n "s/^${key}=//p" | head -1 || true
+}
 
 die() { echo "!! $*" >&2; exit 1; }
 
@@ -217,6 +244,24 @@ prune_remote() {
       -delete 2>/dev/null || true"
 }
 
+# 老版容器数据库地址变化时，仅 restart 不会更新环境变量，必须用 compose 重建。
+ensure_old_web_container() {
+  local host port
+  host=$(container_env cono_web DJANGO_DB_HOST)
+  port=$(container_env cono_web DJANGO_DB_PORT)
+  if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+    dkr "restart cono_web"
+    return
+  fi
+
+  echo "==> [old] 数据库地址变化（${host:-默认}:${port:-默认} → ${DB_HOST}:${DB_PORT}），重建 cono_web ..."
+  nas "cd '$DEST' && sudo -n env \
+      DJANGO_DB_HOST='$DB_HOST' DJANGO_DB_PORT='$DB_PORT' \
+      DJANGO_DB_NAME='$DB_NAME' DJANGO_DB_USER='$DB_USER' DJANGO_DB_PASSWORD='$DB_PASSWORD' \
+      $DOCKER compose -f docker-compose.yml up -d --force-recreate web"
+  sleep 2
+}
+
 # ── 老版 ──────────────────────────────────────────────────────
 sync_old() {
   echo "==> [old] 上传老版代码 ..."
@@ -237,12 +282,13 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
     echo "==> [old] 依赖齐全"
   fi
 
+  ensure_old_web_container
+
   echo "==> [old] 执行数据库迁移 ..."
   dkr "exec cono_web python manage.py migrate --noinput 2>&1 | tail -3"
 
-  echo "==> [old] 收集静态文件并重启容器 ..."
+  echo "==> [old] 收集静态文件 ..."
   dkr "exec cono_web python manage.py collectstatic --noinput 2>&1 | tail -2"
-  dkr "restart cono_web"
 
   ensure_old_backup_container
 
@@ -255,14 +301,23 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
 
 # 老版备份容器：每天 11:00 由 cono_backup 每 5 分钟检查一次，到点且当天未备份才执行
 ensure_old_backup_container() {
+  local host port
   if nas "sudo -n $DOCKER ps -a --format '{{.Names}}' | grep -qx cono_backup"; then
-    echo "==> [old] cono_backup 已存在"
-    return
+    host=$(container_env cono_backup DJANGO_DB_HOST)
+    port=$(container_env cono_backup DJANGO_DB_PORT)
+    if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+      echo "==> [old] cono_backup 已存在"
+      return
+    fi
+    echo "==> [old] cono_backup 数据库地址变化，重建 ..."
+    dkr "rm -f cono_backup >/dev/null 2>&1 || true"
   fi
   echo "==> [old] 创建定时备份容器 cono_backup ..."
   dkr "run -d --name cono_backup \
       --restart unless-stopped --network host \
       -e DJANGO_SECRET_KEY=nas-cono-deploy-key-2026 -e DJANGO_DEBUG=false \
+      -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
+      -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_backups:/app/backups \
       cono_web sh -c 'while true; do python manage.py backup_database --if-due; sleep 300; done'"
@@ -372,8 +427,8 @@ sync_new() {
       -e DJANGO_SECRET_KEY=nas-cono-new-api-key-2026 \
       -e LEGACY_SECRET_KEY=nas-cono-deploy-key-2026 \
       -e DJANGO_DEBUG=false -e USE_MYSQL=1 \
-      -e DJANGO_DB_NAME=cono -e DJANGO_DB_USER=cono -e DJANGO_DB_PASSWORD=cono2024 \
-      -e DJANGO_DB_HOST=192.168.1.201 -e DJANGO_DB_PORT=3306 \
+      -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
+      -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -e CONO_PROJECT_FILES_ROOT=/app/media/project_tracking \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_media:/app/media \
@@ -438,6 +493,7 @@ verify_new() {
   local pending
   pending=$(dkr "exec cono_api python manage.py showmigrations cono --plan 2>/dev/null | grep -c '\\[ \\]' || true")
 
+  echo "    数据库   : $DB_HOST:$DB_PORT"
   echo "    新版前端 : $page   (期望 200)"
   echo "    新版 API : $api   (期望 401，代表服务已响应未认证请求)"
   echo "    老版系统 : $old   (期望 200)"
@@ -454,7 +510,7 @@ verify_new() {
 # 必须走 api/manage.py（cono_api.settings 用 PyMySQL 充当 MySQLdb）；cono_api 镜像里
 # 没有 mysqlclient，跑根目录 manage.py（cono_new.settings）会直接 ImproperlyConfigured。
 ensure_new_backup_container() {
-  local backup_cmd
+  local backup_cmd host port
   backup_cmd=$(dkr "inspect -f '{{join .Config.Cmd \" \"}}' cono_backup 2>/dev/null" || true)
 
   # 早期部署创建的 cono_backup 用的是旧命令，会静默失败，检测到不一致就重建
@@ -464,13 +520,20 @@ ensure_new_backup_container() {
     backup_cmd=""
   fi
   if [ -n "$backup_cmd" ]; then
-    echo "==> [new] cono_backup 已存在"
-    return
+    host=$(container_env cono_backup DJANGO_DB_HOST)
+    port=$(container_env cono_backup DJANGO_DB_PORT)
+    if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+      echo "==> [new] cono_backup 已存在"
+      return
+    fi
+    echo "==> [new] cono_backup 数据库地址变化，重建 ..."
+    dkr "rm -f cono_backup >/dev/null 2>&1 || true"
   fi
 
   echo "==> [new] 创建定时备份容器 cono_backup ..."
   dkr "run -d --name cono_backup --restart unless-stopped --network host \
-      -e DJANGO_DB_HOST=192.168.1.201 -e DJANGO_DB_PORT=3306 \
+      -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
+      -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_backups:/app/backups \
       cono_api:latest sh -c 'while true; do python api/manage.py backup_database --if-due --retention-days 60; sleep 300; done'"
@@ -569,16 +632,20 @@ usage() {
   vue [文件]   只同步前端产物（可选指定单个组件）
   announce     只同步安装包并更新「科诺 App 最新版本下载」公告
   all          先 old 再 new
+  db-status    查看 NAS 从库复制状态
+  db-promote   201 故障时提升 NAS 从库并切换两个应用
 
 环境变量：
   DRY_RUN=1    只打印将要从 NAS 删除的文件，不实际删除
   PRUNE=0      不同步删除，保留 NAS 上多余的文件
+  DB_HOST=...  临时覆盖数据库地址（默认读取 deploy/db.env）
+  DB_PORT=...
 
 线上架构：
   8000  cono_web      老版 Django（容器，代码 bind mount）
   8001  cono_web_new  Nginx：静态前端 + /api/ 反代到 127.0.0.1:8002
   8002  cono_api      新版 DRF 后端（Gunicorn，工作目录 /app/api）
-数据库不在 NAS 上：两个系统共用 192.168.1.201:3306 的 cono 库与 media 卷。
+数据库默认 192.168.1.201:3306；NAS 从库 192.168.1.202:3307。
 EOF
 }
 
@@ -587,6 +654,8 @@ case "${1:-}" in
   new) sync_new ;;
   vue) shift; sync_vue "${1:-}" ;;
   announce) sync_announce ;;
+  db-status) exec "$ROOT/deploy/db-failover.sh" status ;;
+  db-promote) exec "$ROOT/deploy/db-failover.sh" promote ;;
   all) sync_old; sync_new ;;
   *)
     usage

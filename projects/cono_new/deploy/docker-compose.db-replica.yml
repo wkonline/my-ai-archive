@@ -1,0 +1,43 @@
+# NAS 上的 MySQL 从库。与 201 主库保持 MySQL 8.0.38。
+#
+# 首次初始化（导入全量数据、配置复制）时必须关闭只读：
+#   DB_READ_ONLY=OFF DB_SUPER_READ_ONLY=OFF \
+#     sudo -n docker compose --env-file deploy/db.env \
+#     -f deploy/docker-compose.db-replica.yml up -d
+#
+# 复制正常后，把 deploy/db.env 改回 ON，再重建容器：
+#   sudo -n docker compose --env-file deploy/db.env \
+#     -f deploy/docker-compose.db-replica.yml up -d --force-recreate
+#
+# 提升为主库时由 deploy/db-failover.sh 自动改成 OFF 并重建。
+services:
+  cono_db_replica:
+    image: mysql:8.0.38
+    container_name: cono_db_replica
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --port=3307
+      - --server-id=202
+      # 201 是 Windows，lower_case_table_names=1，必须在初始化前设置
+      - --lower-case-table-names=1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --sql-mode=ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+      - --default-time-zone=+08:00
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --relay-log=relay-bin
+      - --log-replica-updates=ON
+      - --relay-log-recovery=ON
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+      - --max-connections=50
+      - --skip-name-resolve
+      - --read-only=${DB_READ_ONLY:-ON}
+      - --super-read-only=${DB_SUPER_READ_ONLY:-ON}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?请在 deploy/db.env 或环境变量中设置 DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-cono}
+    volumes:
+      - /volume1/docker/cono_mysql:/var/lib/mysql
