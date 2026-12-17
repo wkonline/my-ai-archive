@@ -382,9 +382,11 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   附件/电源装箱清单保存到 `<合同目录>/装箱资料/`，电源装箱清单按合同列出所有产品；
   附件装箱清单的线缆规格型号按「规格（单根长度米）」输出，例如
   `RYJVS-33*2*1.5（5米）`。合同没有线缆时不生成附件装箱清单和附件生产任务单，
-  返回「请补充附件信息后再重试」。附件装箱清单同时生成的附件生产任务单保存到
-  `<合同目录>/生产任务单技术说明/`。接口为
-  `POST /api/project-nameplate/<id>/generate-accessory-packing/` 和
+  返回「请补充附件信息后再重试」。附件生产任务单单独生成，保存到
+  `<合同目录>/生产任务单技术说明/`。附件装箱清单只写日期、不写交期；
+  附件生产任务单日期取当天，交期取当天 +2 天。接口为
+  `POST /api/project-nameplate/<id>/generate-accessory-packing/`、
+  `POST /api/project-nameplate/<id>/generate-accessory-task/` 和
   `POST /api/project-nameplate/<id>/generate-power-packing/`。
 - 派任务单生成「生产任务单技术说明」：模板在
   `api/templates/task/生产任务单技术说明.xlsx`，由

@@ -8,7 +8,8 @@ from rest_framework.response import Response
 from api.core import models
 from api.core.nameplate_pdf import generate_contract_nameplate_pdf
 from api.core.packing_pdf import (
-    generate_accessory_packing_pdfs,
+    generate_accessory_packing_pdf,
+    generate_accessory_task_pdf,
     generate_power_packing_pdf,
 )
 from api.core.project_files import project_order_number
@@ -25,6 +26,8 @@ class ProjectNameplateViewSet(BaseModelViewSet):
     action_permission_codes = {
         'generate_pdf': ['projectnameplate_add', 'projectnameplate_edit'],
         'generate_accessory_packing': [
+            'projectnameplate_add', 'projectnameplate_edit'],
+        'generate_accessory_task': [
             'projectnameplate_add', 'projectnameplate_edit'],
         'generate_power_packing': [
             'projectnameplate_add', 'projectnameplate_edit'],
@@ -99,12 +102,21 @@ class ProjectNameplateViewSet(BaseModelViewSet):
             return Response({
                 'detail': '项目未关联合同，无法生成附件装箱清单',
             }, status=400)
-        packing, task = generate_accessory_packing_pdfs(
+        packing = generate_accessory_packing_pdf(
             contract, instance.plan, request.user)
-        return Response({
-            'packing': packing.as_dict(),
-            'task': task.as_dict(),
-        })
+        return Response({'packing': packing.as_dict()})
+
+    @action(detail=True, methods=['post'], url_path='generate-accessory-task')
+    def generate_accessory_task(self, request, pk=None):
+        instance = self.get_object()
+        contract = self._packing_contract(instance)
+        if contract is None:
+            return Response({
+                'detail': '项目未关联合同，无法生成附件生产任务单',
+            }, status=400)
+        task = generate_accessory_task_pdf(
+            contract, instance.plan, request.user)
+        return Response({'task': task.as_dict()})
 
     @action(detail=True, methods=['post'], url_path='generate-power-packing')
     def generate_power_packing(self, request, pk=None):

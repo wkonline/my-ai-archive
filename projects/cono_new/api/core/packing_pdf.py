@@ -120,10 +120,21 @@ def _fill_cable_table(worksheet, contract, plan, cables, user, task=False):
     worksheet['E6'] = '单位'
     worksheet['B5'] = contract.contract_number or (
         plan.plan_number if plan is not None else '')
-    worksheet['F4'] = datetime.date.today()
-    worksheet['F4'].number_format = 'yyyy-mm-dd'
-    worksheet['F5'] = plan.delivery_date if plan is not None else ''
-    worksheet['F5'].number_format = 'yyyy-mm-dd'
+    today = datetime.date.today()
+    if task:
+        worksheet['E4'] = '日期：'
+        worksheet['F4'] = today
+        worksheet['F4'].number_format = 'yyyy-mm-dd'
+        worksheet['E5'] = '交期：'
+        worksheet['F5'] = today + datetime.timedelta(days=2)
+        worksheet['F5'].number_format = 'yyyy-mm-dd'
+    else:
+        if worksheet['E4'].value and '日期' in str(worksheet['E4'].value):
+            worksheet['E4'] = None
+        worksheet['F4'] = None
+        worksheet['E5'] = '日期：'
+        worksheet['F5'] = today
+        worksheet['F5'].number_format = 'yyyy-mm-dd'
 
     _unmerge_from(worksheet, DATA_START_ROW)
     extra_rows = max(0, len(cables) - TEMPLATE_DATA_ROWS)
@@ -184,7 +195,17 @@ def _fill_cable_table(worksheet, contract, plan, cables, user, task=False):
 
 
 def _fill_power_sheet(worksheet, contract, plans, order_number=None):
-    company_name = worksheet['A20'].value or '洛阳科诺工业设备有限公司'
+    company_row = 20
+    for row in range(14, worksheet.max_row + 1):
+        value = worksheet.cell(row=row, column=1).value
+        if isinstance(value, str) and value.strip() and all(
+                worksheet.cell(row=row, column=column).value is None
+                for column in range(2, 7)):
+            company_row = row
+            break
+    company_name = (
+        worksheet.cell(row=company_row, column=1).value
+        or '洛阳科诺工业设备有限公司')
     worksheet['B5'] = contract.contract_number
     worksheet['F5'] = order_number or project_order_number(contract)
     worksheet['F5'].number_format = '@'
@@ -202,12 +223,13 @@ def _fill_power_sheet(worksheet, contract, plans, order_number=None):
         worksheet.cell(row=row, column=6).value = remark
 
     _unmerge_from(worksheet, 14)
-    extra_rows = max(0, len(plans) - 6)
+    capacity = company_row - 14
+    extra_rows = max(0, len(plans) - capacity)
     if extra_rows:
-        worksheet.insert_rows(20, extra_rows)
-        for row in range(20, 20 + extra_rows):
-            _copy_row_style(worksheet, 19, row)
-    company_row = 20 + extra_rows
+        worksheet.insert_rows(company_row, extra_rows)
+        for row in range(company_row, company_row + extra_rows):
+            _copy_row_style(worksheet, company_row - 1, row)
+    company_row += extra_rows
     date_row = company_row + 1
 
     for row in range(14, company_row):
@@ -281,34 +303,45 @@ def _write_pdf(contract, template, relative_path, fill, user):
         return PdfResult(error=str(exc)[:500])
 
 
-def generate_accessory_packing_pdfs(contract, plan=None, user=None):
-    """生成附件装箱清单，同时生成附件生产任务单。"""
+def _accessory_cables(contract):
     if contract is None:
-        error = '项目未关联合同，未生成附件装箱清单'
-        return PdfResult(error=error), PdfResult(error=error)
+        return None, '项目未关联合同'
     if not root():
-        error = '未配置项目资料目录，未生成附件装箱清单'
-        return PdfResult(error=error), PdfResult(error=error)
-
+        return None, '未配置项目资料目录'
     cables = _cables(contract)
     if not cables:
-        error = '请补充附件信息后再重试'
-        return PdfResult(error=error), PdfResult(error=error)
+        return None, '请补充附件信息后再重试'
+    return cables, ''
+
+
+def generate_accessory_packing_pdf(contract, plan=None, user=None):
+    """生成附件装箱清单。"""
+    cables, error = _accessory_cables(contract)
+    if error:
+        return PdfResult(error=error)
     number = _number(contract, plan)
-    base = contract_base(contract)
-    packing = _write_pdf(
+    return _write_pdf(
         contract, ACCESSORY_TEMPLATE,
-        f'{base}/{PACKING_FOLDER}/附件装箱清单-{number}.pdf',
+        f'{contract_base(contract)}/{PACKING_FOLDER}/'
+        f'附件装箱清单-{number}.pdf',
         lambda sheet: _fill_cable_table(
             sheet, contract, plan, cables, user, task=False),
         user)
-    task = _write_pdf(
+
+
+def generate_accessory_task_pdf(contract, plan=None, user=None):
+    """生成附件生产任务单。"""
+    cables, error = _accessory_cables(contract)
+    if error:
+        return PdfResult(error=error)
+    number = _number(contract, plan)
+    return _write_pdf(
         contract, ACCESSORY_TASK_TEMPLATE,
-        f'{base}/{TASK_FOLDER}/附件生产任务单-{number}.pdf',
+        f'{contract_base(contract)}/{TASK_FOLDER}/'
+        f'附件生产任务单-{number}.pdf',
         lambda sheet: _fill_cable_table(
             sheet, contract, plan, cables, user, task=True),
         user)
-    return packing, task
 
 
 def generate_power_packing_pdf(

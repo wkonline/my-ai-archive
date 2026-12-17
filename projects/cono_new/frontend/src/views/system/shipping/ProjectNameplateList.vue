@@ -93,12 +93,13 @@
                 size="small"
                 :loading="packingId === row.id"
               >
-                <el-icon><Box /></el-icon>&nbsp;装箱单
+                <el-icon><Box /></el-icon>&nbsp;生成资料
                 <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
               </el-button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item command="accessory">附件装箱清单</el-dropdown-item>
+                  <el-dropdown-item command="task">附件生产任务单</el-dropdown-item>
                   <el-dropdown-item command="power">电源装箱清单</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -191,24 +192,28 @@ const handleRegenerate = async (row) => {
 
 const packingId = ref(null)
 const handlePacking = async (row, kind) => {
-  if (!requirePerm(['projectnameplate_edit'], '生成装箱清单')) return
+  if (!requirePerm(['projectnameplate_edit'], '生成资料')) return
   packingId.value = row.id
   try {
     if (kind === 'accessory') {
       const data = await request.post(
         `/project-nameplate/${row.id}/generate-accessory-packing/`)
       const packing = data.packing
-      const task = data.task
       if (packing?.generated) {
-        let message = '附件装箱清单已生成'
-        if (task?.generated) {
-          message += '，附件生产任务单已生成'
-        } else if (task?.error) {
-          message += `；附件生产任务单生成失败：${task.error}`
-        }
-        ElMessage.success(message)
+        ElMessage.success('附件装箱清单已生成')
       } else {
         ElMessage.warning(packing?.error || '附件装箱清单生成失败：未知错误')
+      }
+      return
+    }
+    if (kind === 'task') {
+      const data = await request.post(
+        `/project-nameplate/${row.id}/generate-accessory-task/`)
+      const task = data.task
+      if (task?.generated) {
+        ElMessage.success('附件生产任务单已生成')
+      } else {
+        ElMessage.warning(task?.error || '附件生产任务单生成失败：未知错误')
       }
       return
     }

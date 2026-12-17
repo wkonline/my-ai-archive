@@ -69,7 +69,7 @@ class PackingPdfTests(APITestCase):
         return fake
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
-    def test_accessory_packing_also_generates_attachment_task(self, convert):
+    def test_accessory_packing_generates_only_packing(self, convert):
         captured = []
         convert.side_effect = self._fake_convert(captured)
         response = self.client.post(
@@ -78,7 +78,8 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
         self.assertTrue(data['packing']['generated'], data)
-        self.assertTrue(data['task']['generated'], data)
+        self.assertNotIn('task', data)
+        self.assertEqual(len(captured), 1)
 
         packing_path = os.path.join(
             self._base(), PACKING_FOLDER,
@@ -87,16 +88,17 @@ class PackingPdfTests(APITestCase):
             self._base(), '生产任务单技术说明',
             f"附件生产任务单-{self.contract.contract_number}.pdf")
         self.assertTrue(os.path.isfile(packing_path))
-        self.assertTrue(os.path.isfile(task_path))
+        self.assertFalse(os.path.exists(task_path))
         self.assertTrue(ProjectDocument.objects.filter(
             relative_path=data['packing']['relative_path'],
-            is_delete=False).exists())
-        self.assertTrue(ProjectDocument.objects.filter(
-            relative_path=data['task']['relative_path'],
             is_delete=False).exists())
 
         packing = captured[0].active
         self.assertEqual(packing['B5'].value, 'CN2026PK001')
+        self.assertIsNone(packing['E4'].value)
+        self.assertIsNone(packing['F4'].value)
+        self.assertEqual(packing['E5'].value, '日期：')
+        self.assertEqual(packing['F5'].value.date(), datetime.date.today())
         self.assertEqual(packing['D6'].value, '数量')
         self.assertEqual(packing['E6'].value, '单位')
         self.assertEqual(packing['B7'].value, '负载线')
@@ -111,26 +113,65 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(packing['D13'].value, '=SUM(D7:D12)')
         self.assertEqual(packing['A14'].value, '制单：王魁')
 
-        task = captured[1].active
+    @mock.patch('api.core.packing_pdf._convert_to_pdf')
+    def test_accessory_task_generates_separate_pdf(self, convert):
+        captured = []
+        convert.side_effect = self._fake_convert(captured)
+        response = self.client.post(
+            f'/api/project-nameplate/{self.nameplate.id}/'
+            'generate-accessory-task/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertTrue(data['task']['generated'], data)
+        self.assertNotIn('packing', data)
+        self.assertEqual(len(captured), 1)
+
+        packing_path = os.path.join(
+            self._base(), PACKING_FOLDER,
+            f"附件装箱清单-{self.contract.contract_number}.pdf")
+        task_path = os.path.join(
+            self._base(), '生产任务单技术说明',
+            f"附件生产任务单-{self.contract.contract_number}.pdf")
+        self.assertFalse(os.path.exists(packing_path))
+        self.assertTrue(os.path.isfile(task_path))
+        self.assertTrue(ProjectDocument.objects.filter(
+            relative_path=data['task']['relative_path'],
+            is_delete=False).exists())
+
+        task = captured[0].active
+        self.assertEqual(task['E4'].value, '日期：')
+        self.assertEqual(task['F4'].value.date(), datetime.date.today())
+        self.assertEqual(
+            task['F5'].value.date(),
+            datetime.date.today() + datetime.timedelta(days=2))
+        self.assertEqual(task['E5'].value, '交期：')
         self.assertEqual(task['C7'].value, 'RYJVS-33*2*1.5（5米）')
         self.assertEqual(task['A14'].value, '部门：计划部')
         self.assertEqual(task['C14'].value, '制单人：王魁')
         self.assertEqual(task['E14'].value, '生产部：')
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
-    def test_accessory_packing_requires_cables(self, convert):
+    def test_accessory_documents_require_cables(self, convert):
         self.parameter.cables.all().delete()
         captured = []
         convert.side_effect = self._fake_convert(captured)
+
         response = self.client.post(
             f'/api/project-nameplate/{self.nameplate.id}/'
             'generate-accessory-packing/')
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
         self.assertFalse(data['packing']['generated'])
-        self.assertFalse(data['task']['generated'])
         self.assertEqual(data['packing']['error'], '请补充附件信息后再重试')
+
+        response = self.client.post(
+            f'/api/project-nameplate/{self.nameplate.id}/'
+            'generate-accessory-task/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertFalse(data['task']['generated'])
         self.assertEqual(data['task']['error'], '请补充附件信息后再重试')
+
         self.assertFalse(captured)
         self.assertFalse(ProjectDocument.objects.filter(is_delete=False).exists())
 
@@ -191,8 +232,8 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(sheet['E14'].value, '台')
         self.assertEqual(sheet['C15'].value, 'PK-800')
         self.assertEqual(sheet['D15'].value, 1)
-        self.assertEqual(sheet['A20'].value, '洛阳科诺工业设备有限公司')
-        self.assertEqual(sheet['A21'].value.date(), datetime.date.today())
+        self.assertEqual(sheet['A19'].value, '洛阳科诺工业设备有限公司')
+        self.assertEqual(sheet['A20'].value.date(), datetime.date.today())
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_power_packing_inserts_rows_for_many_products(self, convert):
@@ -229,5 +270,11 @@ class PackingPdfTests(APITestCase):
         response = self.client.post(
             f'/api/project-nameplate/{nameplate.id}/'
             'generate-accessory-packing/')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('未关联合同', response.json()['detail'])
+
+        response = self.client.post(
+            f'/api/project-nameplate/{nameplate.id}/'
+            'generate-accessory-task/')
         self.assertEqual(response.status_code, 400)
         self.assertIn('未关联合同', response.json()['detail'])
