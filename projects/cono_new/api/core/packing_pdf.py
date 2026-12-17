@@ -185,7 +185,7 @@ def _fill_cable_table(worksheet, contract, plan, cables, user, task=False):
             f'部门：{department}' if department else '部门：')
         worksheet.cell(row=signature_row, column=3).value = (
             f'制单人：{user.username}' if user is not None else '制单人：')
-        worksheet.cell(row=signature_row, column=5).value = '生产部：'
+        worksheet.cell(row=signature_row, column=5).value = '生产部：王国栋'
     else:
         worksheet.cell(row=signature_row, column=1).value = (
             f'制单：{user.username}' if user is not None else '制单：')

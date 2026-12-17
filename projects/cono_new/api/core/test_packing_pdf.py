@@ -148,7 +148,7 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(task['C7'].value, 'RYJVS-33*2*1.5（5米）')
         self.assertEqual(task['A14'].value, '部门：计划部')
         self.assertEqual(task['C14'].value, '制单人：王魁')
-        self.assertEqual(task['E14'].value, '生产部：')
+        self.assertEqual(task['E14'].value, '生产部：王国栋')
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_accessory_documents_require_cables(self, convert):
