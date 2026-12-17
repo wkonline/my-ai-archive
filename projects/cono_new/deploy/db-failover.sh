@@ -180,20 +180,29 @@ cmd_promote() {
     [ "$answer" = "yes" ] || die "已取消"
   fi
 
-  local status lag
+  local status lag io sql
   status=$(mysql_exec "SHOW REPLICA STATUS\G" 2>&1 || true)
-  if ! printf '%s' "$status" | grep -q 'Replica_IO_Running: Yes' \
-     || ! printf '%s' "$status" | grep -q 'Replica_SQL_Running: Yes'; then
+  io=$(printf '%s\n' "$status" | sed -n 's/^ *Replica_IO_Running: //p' | head -1)
+  sql=$(printf '%s\n' "$status" | sed -n 's/^ *Replica_SQL_Running: //p' | head -1)
+  lag=$(printf '%s\n' "$status" | sed -n 's/^ *Seconds_Behind_Source: //p' | head -1)
+
+  if [ "$sql" != "Yes" ]; then
     if [ "${FORCE:-0}" != "1" ]; then
       printf '%s\n' "$status" | tail -20
-      die "复制未运行；确认要强制提升请加 FORCE=1"
+      die "从库 SQL 线程未运行；确认要强制提升请加 FORCE=1"
     fi
-    echo "!! 复制状态异常，FORCE=1 继续提升"
+    echo "!! 从库 SQL 线程异常，FORCE=1 继续提升"
+  elif [ "$io" != "Yes" ]; then
+    # 201 已宕机时 IO 线程通常是 Connecting；只要 SQL 线程已追平，允许切换。
+    echo "!! 从库 IO 线程状态为 ${io:-未知}，按 201 不可达处理"
   fi
 
-  lag=$(printf '%s\n' "$status" | sed -n 's/^ *Seconds_Behind_Source: //p' | head -1)
-  if [ "${lag:-}" != "0" ] && [ "${FORCE:-0}" != "1" ]; then
+  if [ "${lag:-}" != "0" ] && [ "${lag:-}" != "NULL" ] \
+     && [ "${FORCE:-0}" != "1" ]; then
     die "从库延迟为 ${lag:-未知} 秒；等追平后再提升，或加 FORCE=1 强制继续"
+  fi
+  if [ "${lag:-}" = "NULL" ]; then
+    echo "!! 从库延迟未知（Seconds_Behind_Source=NULL），请确认 201 已宕机且 NAS 数据完整"
   fi
 
   echo "==> 停止复制并取消只读 ..."

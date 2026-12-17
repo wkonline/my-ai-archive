@@ -210,6 +210,10 @@ DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-status
 DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-promote
 ```
 
+201 真正宕机时，NAS 从库的 `Replica_IO_Running` 会变成 `Connecting`，
+`Replica_SQL_Running` 通常仍是 `Yes`。脚本允许这种情况继续，但会提示确认
+`Seconds_Behind_Source`；只有 SQL 线程也停了才需要 `FORCE=1`。
+
 脚本会：
 
 - 停止并重置 NAS 从库复制；
