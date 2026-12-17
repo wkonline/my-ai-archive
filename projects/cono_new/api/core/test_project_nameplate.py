@@ -90,6 +90,21 @@ class ProjectNameplateTests(APITestCase):
         other = next(p for p in project['products'] if p['product_model'] == 'PN-800')
         self.assertFalse(other['has_label'])
 
+    def test_options_prefers_plan_with_nameplate_for_duplicate_product(self):
+        newer_plan = self._plan(self.product, 'PN-500')
+        ProjectNameplate.objects.create(
+            plan=self.plan, content='已有铭牌', factory_date='2026-03-01')
+        response = self.client.get('/api/project-nameplate/options/')
+        self.assertEqual(response.status_code, 200)
+        project = next(
+            p for p in response.json()['projects']
+            if p['project_number'] == 'CN2026P9001')
+        product = next(
+            p for p in project['products'] if p['product_id'] == self.product.id)
+        self.assertEqual(product['plan_id'], self.plan.id)
+        self.assertNotEqual(product['plan_id'], newer_plan.id)
+        self.assertIsNotNone(product['nameplate_id'])
+
     def test_order_number_endpoint_extracts_from_electrical_folder(self):
         self._electrical_folder('订单 2026123456')
         response = self.client.get(
@@ -115,6 +130,42 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()['content'], '')
 
+    def test_create_copies_power_and_frequency_from_label(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['power'], '500')
+        self.assertEqual(response.json()['frequency'], '20')
+
+    def test_create_allows_custom_power_and_frequency(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'power': '550',
+            'frequency': '25',
+            'factory_date': '2026-03-01',
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['power'], '550')
+        self.assertEqual(response.json()['frequency'], '25')
+        nameplate = ProjectNameplate.objects.get(pk=response.json()['id'])
+        self.assertEqual(nameplate.power, '550')
+        self.assertEqual(nameplate.frequency, '25')
+
+    def test_update_changes_power_and_frequency(self):
+        response = self.client.post('/api/project-nameplate/', {
+            'plan': self.plan.id,
+            'factory_date': '2026-03-01',
+        })
+        nameplate_id = response.json()['id']
+        response = self.client.patch(
+            f'/api/project-nameplate/{nameplate_id}/',
+            {'power': '600', 'frequency': '30'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['power'], '600')
+        self.assertEqual(response.json()['frequency'], '30')
+
     def test_create_keeps_label_library_untouched(self):
         response = self.client.post('/api/project-nameplate/', {
             'plan': self.plan.id,
@@ -128,6 +179,8 @@ class ProjectNameplateTests(APITestCase):
         self.assertEqual(data['product_name'], '感应加热电源')
         self.assertEqual(data['product_model'], 'PN-500')
         self.assertTrue(data['label_available'])
+        self.assertEqual(data['power'], '500')
+        self.assertEqual(data['frequency'], '20')
         self.assertEqual(models.ProductLabel.objects.count(), 1)
         self.assertEqual(models.ProductLabel.objects.get(pk=self.label.pk).power, '500')
 
@@ -193,6 +246,18 @@ class ProjectNameplateTests(APITestCase):
             self.assertEqual(sheet['D20'].value, '0.2')
             self.assertEqual(sheet['H8'].value, '第一行\n第二行')
             self.assertTrue(sheet['H8'].alignment.wrap_text)
+
+    def test_fill_workbook_uses_custom_power_and_frequency(self):
+        nameplate = ProjectNameplate.objects.create(
+            plan=self.plan, content='自定义电源参数',
+            power='550', frequency='25',
+            factory_date=datetime.date(2026, 3, 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = os.path.join(tmp, 'nameplate.xlsx')
+            _fill_workbook(nameplate, self.label, destination)
+            sheet = load_workbook(destination).active
+            self.assertEqual(sheet['D11'].value, '550')
+            self.assertEqual(sheet['D12'].value, '25')
 
     @mock.patch(
         'api.core.nameplate_pdf._convert_to_pdf',

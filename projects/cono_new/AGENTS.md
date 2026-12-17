@@ -344,24 +344,30 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   已有栏目从旧的 `group:shipping` 分组改挂过去并删除旧分组。
 - 项目铭牌表 `project_nameplate`（`api/core/models.py` 的 `ProjectNameplate`）按
   `plan` 一对一使用（同一计划只允许一个未删除记录）。`content`、`order_number`、
-  `factory_date` 是本表字段；其它铭牌参数不落库，接口 `GET /api/product-label/lookup/`
+  `power`、`frequency`、`factory_date` 是本表字段；电源功率/频率默认从
+  `ProductLabel` 复制，可在项目里覆盖，迁移 `0008_project_nameplate_power_frequency`
+  会回填历史记录。其它铭牌参数不落库，接口 `GET /api/product-label/lookup/`
   按产品实时从 `ProductLabel` 读取，前端只展示。
 - 新增/编辑页 `/shipping-docs/new`、`/shipping-docs/edit/:id`：先选项目，项目下拉由
   `GET /api/project-nameplate/options/` 按合同分组，返回该项目下的产品列表和是否已有铭牌；
-  一个项目两个产品时分 tab，一个产品直接显示表单。产品没有铭牌库记录时显示
-  「请到铭牌管理中添加产品铭牌信息」并禁用保存。
+  一个项目两个产品时分 tab，一个产品直接显示表单。同一项目重复排同一型号只保留
+  一个 tab，并优先指向已录铭牌的那条计划，避免编辑页找不到记录。产品没有铭牌库记录时
+  显示「请到铭牌管理中添加产品铭牌信息」并禁用保存。
 - 订单号优先从 `<合同目录>/电气图纸及装箱打印资料` 的一级子文件夹名中提取第一个
   10 位连续数字（如 `订单 2026123456`），找不到时回退合同顺序号。
   `/project-nameplate/options/` 只返回合同顺序号兜底，**不要在下拉接口里扫描共享目录**：
   项目多时逐个 `contract_base()` 会拖到前端 30 秒超时，表现为「项目下拉为空」。选中项目后
   前端再请求 `GET /api/project-nameplate/order-number/?plan=<id>` 获取真实订单号；
   创建接口也走 `api/core/project_files.py` 的 `project_order_number()`，不要在前端另写解析。
-- 保存时只提交 `plan/content/order_number/factory_date`，后端 `validate_plan`
-  会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌。
+- 保存时提交 `plan/content/order_number/power/frequency/factory_date`，后端
+  `validate_plan` 会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌；
+  `power/frequency` 为空时后端回填铭牌库默认值。
 - 前端 `content` 显示为「备注（选填）」，允许留空；后端字段本来就是
   `blank=True, default=''`，PDF 的 `H8` 留空即可。
-- 编辑页其它参数按「电源输出 / 供电条件 / 冷却水」分组展示；列表操作列有
-  「重新生成」按钮，调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
+- 编辑页采用左表单、右「单据生成」两栏：电源功率/频率是可编辑输入，供电条件/冷却水
+  只读；右侧可直接生成三类单据和重新生成铭牌 PDF。列表操作列也保留「编辑铭牌 /
+  生成单据 / 更多（重新生成、删除）」，单据生成逻辑抽到
+  `frontend/src/views/system/shipping/nameplateDocs.js`，避免两处重复。
 - 产品铭牌库页 `LabelList.vue` 增加了「新增项目铭牌」入口，跳转
   `/shipping-docs/new`；权限码为 `projectnameplate_list/add/edit/delete`，
   已加入 `cono/tools/auth_profile.py` 与 `cono_new/settings.py` 的 admin/upkeeper 权限。

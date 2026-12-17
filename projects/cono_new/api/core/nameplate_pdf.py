@@ -94,7 +94,11 @@ def _fill_workbook(nameplate, label, destination):
     sheet['D10'].number_format = '@'
 
     for field_name, cell in LABEL_FIELDS:
-        value = getattr(label, field_name, '') if label else ''
+        value = ''
+        if field_name in ('power', 'frequency'):
+            value = getattr(nameplate, field_name, '') or ''
+        if not value and label:
+            value = getattr(label, field_name, '')
         sheet[cell] = '' if value is None else str(value)
 
     content = (nameplate.content or '').strip()

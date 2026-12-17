@@ -1030,8 +1030,8 @@ class ProjectNameplateSerializer(serializers.ModelSerializer):
         model = models.ProjectNameplate
         fields = (
             'id', 'plan', 'project_number', 'product_name', 'product_model',
-            'content', 'order_number', 'factory_date', 'label_available',
-            'create_time', 'update_time',
+            'content', 'order_number', 'power', 'frequency', 'factory_date',
+            'label_available', 'create_time', 'update_time',
         )
         read_only_fields = (
             'project_number', 'product_name', 'product_model', 'label_available',
@@ -1079,6 +1079,18 @@ class ProjectNameplateSerializer(serializers.ModelSerializer):
         elif self.instance is None and plan is not None and plan.contract_id:
             from api.core.project_files import project_order_number
             attrs['order_number'] = project_order_number(plan.contract)
+
+        label = None
+        if plan is not None and plan.product_id:
+            label = models.ProductLabel.objects.filter(
+                product_id=plan.product_id, is_delete=False,
+            ).order_by('-id').first()
+        for field in ('power', 'frequency'):
+            if field in attrs:
+                attrs[field] = (attrs[field] or '').strip()
+            current = attrs.get(field) or getattr(self.instance, field, '')
+            if not current and label is not None:
+                attrs[field] = getattr(label, field, '') or ''
         return attrs
 
 

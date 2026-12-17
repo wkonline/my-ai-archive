@@ -94,8 +94,8 @@ class MenuColumn(ModelBase):
 class ProjectNameplate(ModelBase):
     """项目铭牌：记录某个项目产品的铭牌内容。
 
-    其它铭牌参数（功率、频率、压力等）实时从 ProductLabel 读取，不复制到本表；
-    这里只保存项目、铭牌内容、订单号和出厂日期。
+    电源功率和电源频率允许按项目覆盖，保存在本表；其余参数仍实时从
+    ProductLabel 读取，不复制到本表。
     """
     plan = models.ForeignKey(
         Plan, on_delete=models.PROTECT, related_name='project_nameplates',
@@ -103,6 +103,10 @@ class ProjectNameplate(ModelBase):
     content = models.TextField(blank=True, default='', verbose_name='铭牌内容')
     order_number = models.CharField(
         max_length=50, blank=True, default='', verbose_name='订单号')
+    power = models.CharField(
+        max_length=20, blank=True, default='', verbose_name='电源功率(kW)')
+    frequency = models.CharField(
+        max_length=20, blank=True, default='', verbose_name='电源频率(kHz)')
     factory_date = models.DateField(
         null=True, blank=True, verbose_name='出厂日期')
 

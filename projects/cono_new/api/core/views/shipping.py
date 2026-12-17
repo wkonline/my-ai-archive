@@ -169,8 +169,15 @@ class ProjectNameplateViewSet(BaseModelViewSet):
                 'products': [],
             })
             # 同一项目重复排同一型号时只保留一个 tab；一个项目两种产品则保留两个。
-            if any(item['product_id'] == plan.product_id
-                   for item in project['products']):
+            # 若重复计划中只有某一条已录铭牌，tab 要指向那条计划，否则编辑页找不到记录。
+            nameplate_id = nameplate_by_plan.get(plan.id)
+            existing = next(
+                (item for item in project['products']
+                 if item['product_id'] == plan.product_id), None)
+            if existing is not None:
+                if nameplate_id and not existing['nameplate_id']:
+                    existing['plan_id'] = plan.id
+                    existing['nameplate_id'] = nameplate_id
                 continue
             project['products'].append({
                 'plan_id': plan.id,
@@ -179,7 +186,7 @@ class ProjectNameplateViewSet(BaseModelViewSet):
                     plan.productcategory.name if plan.productcategory_id else ''),
                 'product_model': plan.product.model if plan.product_id else '',
                 'has_label': plan.product_id in label_product_ids,
-                'nameplate_id': nameplate_by_plan.get(plan.id),
+                'nameplate_id': nameplate_id,
             })
         return Response({'projects': list(projects.values())})
 

@@ -142,6 +142,8 @@ const hydrateForm = async (product) => {
       form.id = data.id
       form.content = data.content || ''
       form.order_number = data.order_number || form.order_number
+      form.power = data.power || ''
+      form.frequency = data.frequency || ''
       form.factory_date = data.factory_date || ''
     } catch { /* 记录读取失败时保留空表单，用户可重新填写 */ }
   }
@@ -152,6 +154,8 @@ const hydrateForm = async (product) => {
     if (data?.id) {
       form.label = data
       form.hasLabel = true
+      if (!form.power) form.power = data.power || ''
+      if (!form.frequency) form.frequency = data.frequency || ''
     } else {
       form.label = null
       form.hasLabel = false
@@ -174,6 +178,8 @@ const onProjectChange = async (value, preferredPlanId = null) => {
       id: product.nameplate_id || null,
       content: '',
       order_number: project.value.order_number || '',
+      power: '',
+      frequency: '',
       factory_date: '',
       label: null,
       hasLabel: false,
@@ -209,12 +215,16 @@ const saveForm = async (form) => {
       plan: form.plan_id,
       content: form.content?.trim() || '',
       order_number: form.order_number || '',
+      power: form.power?.trim() || '',
+      frequency: form.frequency?.trim() || '',
       factory_date: form.factory_date,
     }
     const data = form.id
       ? await request.put(`/project-nameplate/${form.id}/`, payload)
       : await request.post('/project-nameplate/', payload)
     form.id = data.id
+    form.power = data.power || form.power
+    form.frequency = data.frequency || form.frequency
     showPdfResult(data.pdf, '保存成功')
   } finally {
     form.saving = false
