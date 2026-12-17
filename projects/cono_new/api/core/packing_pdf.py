@@ -291,6 +291,9 @@ def generate_accessory_packing_pdfs(contract, plan=None, user=None):
         return PdfResult(error=error), PdfResult(error=error)
 
     cables = _cables(contract)
+    if not cables:
+        error = '请补充附件信息后再重试'
+        return PdfResult(error=error), PdfResult(error=error)
     number = _number(contract, plan)
     base = contract_base(contract)
     packing = _write_pdf(

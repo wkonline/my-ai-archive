@@ -208,7 +208,7 @@ const handlePacking = async (row, kind) => {
         }
         ElMessage.success(message)
       } else {
-        ElMessage.warning(`附件装箱清单生成失败：${packing?.error || '未知错误'}`)
+        ElMessage.warning(packing?.error || '附件装箱清单生成失败：未知错误')
       }
       return
     }
@@ -218,7 +218,7 @@ const handlePacking = async (row, kind) => {
     if (packing?.generated) {
       ElMessage.success('电源装箱清单已生成')
     } else {
-      ElMessage.warning(`电源装箱清单生成失败：${packing?.error || '未知错误'}`)
+      ElMessage.warning(packing?.error || '电源装箱清单生成失败：未知错误')
     }
   } finally {
     packingId.value = null

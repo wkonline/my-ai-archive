@@ -107,6 +107,7 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(packing['C8'].value, 'RVVS-2*1.5（6米）')
         self.assertEqual(packing['D8'].value, 2)
         self.assertEqual(packing['F8'].value, '加长')
+        self.assertIsNone(packing['B9'].value)
         self.assertEqual(packing['D13'].value, '=SUM(D7:D12)')
         self.assertEqual(packing['A14'].value, '制单：王魁')
 
@@ -117,7 +118,7 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(task['E14'].value, '生产部：')
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
-    def test_accessory_packing_clears_template_sample_rows(self, convert):
+    def test_accessory_packing_requires_cables(self, convert):
         self.parameter.cables.all().delete()
         captured = []
         convert.side_effect = self._fake_convert(captured)
@@ -125,11 +126,13 @@ class PackingPdfTests(APITestCase):
             f'/api/project-nameplate/{self.nameplate.id}/'
             'generate-accessory-packing/')
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertTrue(response.json()['packing']['generated'])
-        sheet = captured[0].active
-        self.assertIsNone(sheet['B7'].value)
-        self.assertIsNone(sheet['C7'].value)
-        self.assertEqual(sheet['D13'].value, '=SUM(D7:D12)')
+        data = response.json()
+        self.assertFalse(data['packing']['generated'])
+        self.assertFalse(data['task']['generated'])
+        self.assertEqual(data['packing']['error'], '请补充附件信息后再重试')
+        self.assertEqual(data['task']['error'], '请补充附件信息后再重试')
+        self.assertFalse(captured)
+        self.assertFalse(ProjectDocument.objects.filter(is_delete=False).exists())
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_accessory_packing_inserts_rows_for_many_cables(self, convert):
