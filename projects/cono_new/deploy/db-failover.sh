@@ -180,14 +180,20 @@ cmd_promote() {
     [ "$answer" = "yes" ] || die "已取消"
   fi
 
-  local status
+  local status lag
   status=$(mysql_exec "SHOW REPLICA STATUS\G" 2>&1 || true)
-  if ! printf '%s' "$status" | grep -q 'Replica_SQL_Running: Yes'; then
+  if ! printf '%s' "$status" | grep -q 'Replica_IO_Running: Yes' \
+     || ! printf '%s' "$status" | grep -q 'Replica_SQL_Running: Yes'; then
     if [ "${FORCE:-0}" != "1" ]; then
       printf '%s\n' "$status" | tail -20
       die "复制未运行；确认要强制提升请加 FORCE=1"
     fi
     echo "!! 复制状态异常，FORCE=1 继续提升"
+  fi
+
+  lag=$(printf '%s\n' "$status" | sed -n 's/^ *Seconds_Behind_Source: //p' | head -1)
+  if [ "${lag:-}" != "0" ] && [ "${FORCE:-0}" != "1" ]; then
+    die "从库延迟为 ${lag:-未知} 秒；等追平后再提升，或加 FORCE=1 强制继续"
   fi
 
   echo "==> 停止复制并取消只读 ..."
