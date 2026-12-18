@@ -920,25 +920,52 @@ class InvoiceViewSet(BaseModelViewSet):
             'month_top_customers': month_customers_data,
         })
 
+    def _pending_invoice_contracts(self):
+        """有可开票余额的合同。
+
+        不直接依赖 contract.invoice_completed：该标记是缓存值，历史数据或
+        删除发票后可能没及时回写，会导致下拉框漏掉仍可开票的合同。
+        """
+        money = DecimalField(max_digits=12, decimal_places=2)
+        inv_sum = models.Invoice.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('amount')).values('total')
+        return models.Contract.objects.filter(is_delete=False).annotate(
+            invoiced_amount=Coalesce(
+                Subquery(inv_sum, output_field=money),
+                Value(Decimal('0'), output_field=money),
+                output_field=money,
+            ),
+        ).filter(invoiced_amount__lt=F('total_price'))
+
     @action(detail=False, methods=['get'], url_path='contracts')
     def contracts(self, request):
-        """获取指定客户的未完结发票合同（与原版 get_invoice_contracts 一致）"""
+        """获取指定客户所有仍有开票余额的合同，并返回余额和附件。"""
         customer_id = request.query_params.get('customer_id')
         if not customer_id:
             return Response([])
-        contracts = models.Contract.objects.filter(
-            customer_id=customer_id, is_delete=False, invoice_completed=False,
-        ).values('id', 'contract_number')
-        return Response(list(contracts))
+        contracts = self._pending_invoice_contracts().filter(
+            customer_id=customer_id,
+        ).order_by('-order_number', '-id')
+        return Response([
+            {
+                'id': c.id,
+                'contract_number': c.contract_number,
+                'total_price': float(c.total_price or 0),
+                'invoiced_amount': float(c.invoiced_amount or 0),
+                'invoice_balance': float((c.total_price or 0) - (c.invoiced_amount or 0)),
+                'attachment': c.attachment.name if c.attachment else '',
+            }
+            for c in contracts
+        ])
 
     @action(detail=False, methods=['get'], url_path='customers')
     def customers(self, request):
-        """获取有未完结发票的客户列表（与原版 invoice_create 一致）"""
-        from django.db.models import Exists, OuterRef
+        """获取有可开票余额的客户列表。"""
         query = request.query_params.get('q', '').strip()
         customers = models.Customer.objects.filter(
-            Exists(models.Contract.objects.filter(
-                customer=OuterRef('pk'), is_delete=False, invoice_completed=False)))
+            id__in=self._pending_invoice_contracts().values('customer_id'),
+        )
         if query:
             customers = customers.filter(company_name__icontains=query)
         customers = customers.order_by('company_name')[:DROPDOWN_SEARCH_LIMIT]

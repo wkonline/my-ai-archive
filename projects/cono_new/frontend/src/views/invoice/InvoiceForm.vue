@@ -19,9 +19,17 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="合同编号" required>
-              <el-select v-model="form.contract" filterable :disabled="!form.customer" placeholder="选择未完结发票合同" style="width:100%">
-                <el-option v-for="c in contractOptions" :key="c.id" :label="c.contract_number" :value="c.id" />
+              <el-select v-model="form.contract" filterable :disabled="!form.customer" placeholder="选择待开票合同" style="width:100%" @change="onContractChange">
+                <el-option v-for="c in contractOptions" :key="c.id" :label="contractLabel(c)" :value="c.id">
+                  <span>{{ c.contract_number }}</span>
+                  <span class="option-balance">余额 ¥{{ money(c.invoice_balance) }}</span>
+                </el-option>
               </el-select>
+              <div v-if="selectedContract" class="contract-meta">
+                <span>发票余额：<strong>¥{{ money(selectedContract.invoice_balance) }}</strong></span>
+                <el-link v-if="selectedContract.attachment" type="primary" :underline="false"
+                  @click="openContractFile(selectedContract)">查看文件</el-link>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -85,6 +93,15 @@ const form = reactive({
 
 const customerOptions = ref([])
 const contractOptions = ref([])
+const initialContractId = ref(null)
+
+const selectedContract = computed(() =>
+  contractOptions.value.find(c => c.id === form.contract) || null)
+
+const money = (value) => Number(value || 0).toLocaleString('zh-CN', {
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+})
+const contractLabel = (c) => `${c.contract_number}（发票余额 ¥${money(c.invoice_balance)}）`
 
 const searchCustomers = async (q) => {
   try {
@@ -93,18 +110,52 @@ const searchCustomers = async (q) => {
   } catch {}
 }
 
+const loadContractOptions = async (customerId, keep = null) => {
+  if (!customerId) {
+    contractOptions.value = []
+    return
+  }
+  try {
+    const data = await request.get('/invoice/contracts/', {
+      params: { customer_id: customerId },
+    })
+    contractOptions.value = data || []
+  } catch {
+    contractOptions.value = []
+  }
+  if (keep && !contractOptions.value.some(c => c.id === keep.id)) {
+    contractOptions.value.unshift(keep)
+  }
+}
+
 const onCustomerChange = async (cid) => {
   form.contract = null
-  contractOptions.value = []
-  try {
-    const data = await request.get('/invoice/contracts/', { params: { customer_id: cid } })
-    contractOptions.value = data || []
-  } catch {}
+  form.amount = 0
+  initialContractId.value = null
+  await loadContractOptions(cid)
+}
+
+const onContractChange = (id) => {
+  const contract = contractOptions.value.find(c => c.id === id)
+  if (!contract) return
+  // 编辑时保留原发票金额；只有改选其他合同时才按新合同的待开余额填充。
+  if (isEdit.value && id === initialContractId.value) return
+  form.amount = Number(contract.invoice_balance || 0)
+}
+
+const openContractFile = (contract) => {
+  if (!contract?.attachment) return
+  const raw = String(contract.attachment)
+  const url = /^https?:\/\//i.test(raw)
+    ? raw
+    : `/media/${raw.replace(/^\/+/, '')}`
+  window.open(url, '_blank')
 }
 
 const loadData = async () => {
   if (!isEdit.value) {
     Object.assign(form, { id: null, customer: null, contract: null, date: today(), amount: 0, invoice_number: '', invoice_man_name: '' })
+    initialContractId.value = null
     await searchCustomers('')
     return
   }
@@ -119,8 +170,15 @@ const loadData = async () => {
       invoice_number: data.invoice_number,
       invoice_man_name: data.invoice_man_name || '',
     })
+    initialContractId.value = data.contract
     customerOptions.value = mergeSelectedOption(customerOptions.value, data.customer, data.customer_name)
-    contractOptions.value = [{ id: data.contract, contract_number: data.contract_number }]
+    const current = {
+      id: data.contract,
+      contract_number: data.contract_number,
+      invoice_balance: 0,
+      attachment: '',
+    }
+    await loadContractOptions(data.customer, current)
   } catch {}
 }
 
@@ -128,6 +186,7 @@ const handleSave = async () => {
   if (!form.customer) { ElMessage.warning('请选择客户名称'); return }
   if (!form.contract) { ElMessage.warning('请选择合同编号'); return }
   if (!form.date) { ElMessage.warning('请选择开票日期'); return }
+  if (!form.amount || Number(form.amount) <= 0) { ElMessage.warning('请输入发票金额'); return }
   if (!form.invoice_number) { ElMessage.warning('请输入发票号'); return }
   saving.value = true
   try {
@@ -138,11 +197,9 @@ const handleSave = async () => {
       amount: form.amount,
       invoice_number: form.invoice_number,
     }
-    console.log('Saving invoice:', payload)
     const url = form.id ? `/invoice/${form.id}/` : '/invoice/'
     const method = form.id ? 'put' : 'post'
-    const res = await request[method](url, payload)
-    console.log('Save response:', res)
+    await request[method](url, payload)
     ElMessage.success('保存成功')
     router.push('/invoice')
   } catch (e) {
@@ -168,4 +225,10 @@ onMounted(loadData)
   border-top: 1px solid #e4e7ed;
   display: flex; justify-content: flex-end; gap: 8px;
 }
+.option-balance { float: right; margin-left: 16px; color: #909399; font-size: 12px; }
+.contract-meta {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 4px; color: #606266; font-size: 12px; line-height: 1.5;
+}
+.contract-meta strong { color: #e6a23c; }
 </style>

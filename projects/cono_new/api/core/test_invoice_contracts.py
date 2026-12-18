@@ -1,0 +1,78 @@
+from decimal import Decimal
+
+from rest_framework.test import APITestCase
+
+from cono import models
+
+
+class InvoicePendingContractsTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        department = models.Department.objects.create(title='发票下拉测试部')
+        cls.user = models.User.objects.create(
+            username='invoice_dropdown_tester', password='x', role='admin',
+            id_number='110101199001019999', phone='13800009999',
+            address='测试地址', department=department, create_date='2026-01-01')
+        cls.customer = models.Customer.objects.create(
+            company_name='发票下拉测试客户', saler=cls.user)
+        cls.full_only_customer = models.Customer.objects.create(
+            company_name='发票已开完客户', saler=cls.user)
+
+        cls.partial = models.Contract.objects.create(
+            order_number=1, date='2026-12-01', customer=cls.customer,
+            contract_number='INV-PARTIAL', quantity=1,
+            total_price=Decimal('1000.00'), attachment='contracts/partial.pdf')
+        cls.full = models.Contract.objects.create(
+            order_number=2, date='2026-12-02', customer=cls.customer,
+            contract_number='INV-FULL', quantity=1,
+            total_price=Decimal('500.00'))
+        cls.stale = models.Contract.objects.create(
+            order_number=3, date='2026-12-03', customer=cls.customer,
+            contract_number='INV-STALE', quantity=1,
+            total_price=Decimal('800.00'))
+        cls.full_only = models.Contract.objects.create(
+            order_number=4, date='2026-12-04', customer=cls.full_only_customer,
+            contract_number='INV-FULL-ONLY', quantity=1,
+            total_price=Decimal('300.00'))
+
+        for contract, amount, number in (
+            (cls.partial, '400.00', 'INV-001'),
+            (cls.full, '500.00', 'INV-002'),
+            (cls.stale, '200.00', 'INV-003'),
+            (cls.full_only, '300.00', 'INV-004'),
+        ):
+            models.Invoice.objects.create(
+                date='2026-12-10', customer=contract.customer, contract=contract,
+                invoice_number=number, amount=Decimal(amount), invoice_man=cls.user)
+
+        # 模拟历史脏标记：仍有余额，但 invoice_completed 被错误置为 True。
+        models.Contract.objects.filter(pk=cls.stale.pk).update(invoice_completed=True)
+        models.Contract.objects.filter(pk=cls.full.pk).update(invoice_completed=True)
+        models.Contract.objects.filter(pk=cls.full_only.pk).update(invoice_completed=True)
+
+    def setUp(self):
+        self.client.force_authenticate(user=self.user)
+
+    def test_contracts_returns_all_contracts_with_remaining_balance(self):
+        response = self.client.get(
+            '/api/invoice/contracts/', {'customer_id': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {row['contract_number']: row for row in response.json()}
+
+        self.assertEqual(set(rows), {'INV-PARTIAL', 'INV-STALE'})
+        self.assertEqual(rows['INV-PARTIAL']['invoice_balance'], 600.0)
+        self.assertEqual(rows['INV-PARTIAL']['invoiced_amount'], 400.0)
+        self.assertEqual(rows['INV-PARTIAL']['attachment'], 'contracts/partial.pdf')
+        self.assertEqual(rows['INV-STALE']['invoice_balance'], 600.0)
+
+    def test_customers_only_include_customers_with_remaining_invoice(self):
+        response = self.client.get('/api/invoice/customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        names = {row['company_name'] for row in response.json()}
+        self.assertIn(self.customer.company_name, names)
+        self.assertNotIn(self.full_only_customer.company_name, names)
+
+    def test_contracts_requires_customer_id(self):
+        response = self.client.get('/api/invoice/contracts/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])
