@@ -106,7 +106,11 @@ urlpatterns = [
     path('backup/list/', views.backup_list, name='backup_list'),
     path('backup/create/', views.backup_create, name='backup_create'),
     path('backup/restore/', views.backup_restore, name='backup_restore'),
+    path('backup/restore/latest/', views.backup_restore_latest, name='backup_restore_latest'),
     path('backup/restore/status/', views.backup_restore_status, name='backup_restore_status'),
     path('backup/delete/', views.backup_delete, name='backup_delete'),
+    path('database/info/', views.database_info, name='database_info'),
+    path('database/test/', views.database_test, name='database_test'),
+    path('database/switch/', views.database_switch, name='database_switch'),
     path('', include(router.urls)),
 ]

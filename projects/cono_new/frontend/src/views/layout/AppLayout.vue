@@ -129,6 +129,9 @@ const hasKeyword = computed(() => menuKeyword.value.trim().length > 0)
 const subIndex = (m) => 'sub:' + m.path
 
 const menuAllowed = (m) => {
+  // 管理员始终拥有全部权限和菜单；不依赖登录时缓存的旧 user_menus，
+  // 否则新增栏目后管理员可能要先退出重登才能看到。
+  if (userStore.isAdmin) return true
   // 1) 权限码校验（后端已按角色权限过滤）
   const required = menuPerm[m.path]
   if (required && !(userStore.hasPerm(required[0]) || required.some(c => userStore.hasPerm(c)))) {

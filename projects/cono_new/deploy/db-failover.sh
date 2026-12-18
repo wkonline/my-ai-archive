@@ -26,6 +26,22 @@ if [ -f "$DB_ENV_FILE" ]; then
   . "$DB_ENV_FILE"
   set +a
 fi
+
+# 数据库管理页可能已经把 NAS 上的 db.env 改成 NAS 主库；运维脚本默认读远端，
+# 避免在 Mac 上还拿着旧的 201 配置重复 promote。DB_ENV_USE_REMOTE=0 可禁用。
+if [ "${DB_ENV_USE_REMOTE:-1}" = "1" ]; then
+  _remote_db_env=$(ssh "${SSH_OPTS[@]}" "$HOST" "cat '$DEST/deploy/db.env' 2>/dev/null" || true)
+  if [ -n "$_remote_db_env" ]; then
+    _remote_db_tmp=$(mktemp)
+    printf '%s\n' "$_remote_db_env" > "$_remote_db_tmp"
+    DB_ENV_FILE="$_remote_db_tmp"
+    set -a
+    # shellcheck disable=SC1090
+    . "$_remote_db_tmp"
+    set +a
+    trap 'rm -f "$_remote_db_tmp"' EXIT
+  fi
+fi
 DB_HOST="${DB_HOST:-192.168.1.201}"
 DB_PORT="${DB_PORT:-3306}"
 DB_NAME="${DB_NAME:-cono}"
@@ -33,6 +49,8 @@ DB_USER="${DB_USER:-cono}"
 DB_PASSWORD="${DB_PASSWORD:-cono2024}"
 DB_STANDBY_HOST="${DB_STANDBY_HOST:-192.168.1.202}"
 DB_STANDBY_PORT="${DB_STANDBY_PORT:-3307}"
+DB_NAS_HOST="${DB_NAS_HOST:-$DB_STANDBY_HOST}"
+DB_NAS_PORT="${DB_NAS_PORT:-$DB_STANDBY_PORT}"
 DB_READ_ONLY="${DB_READ_ONLY:-ON}"
 DB_SUPER_READ_ONLY="${DB_SUPER_READ_ONLY:-ON}"
 
@@ -53,6 +71,7 @@ usage() {
   DB_ROOT_PASSWORD   NAS MySQL root 密码，status/promote 需要
   FORCE=1            跳过确认或复制异常检查（谨慎使用）
   DB_ENV_FILE        指定其他 db.env 文件
+  DB_ENV_USE_REMOTE=0  不读取 NAS 上的 db.env，只用本地文件
 EOF
 }
 
@@ -174,13 +193,17 @@ verify_apps() {
 cmd_status() {
   require_root status
   echo "==> 应用当前数据库: $DB_HOST:$DB_PORT"
-  echo "==> 备用库: $DB_STANDBY_HOST:$DB_STANDBY_PORT (read_only=$DB_READ_ONLY)"
+  echo "==> NAS 数据库: $DB_NAS_HOST:$DB_NAS_PORT (read_only=$DB_READ_ONLY)"
+  if [ "$DB_HOST" = "$DB_NAS_HOST" ] && [ "$DB_PORT" = "$DB_NAS_PORT" ]; then
+    echo "==> 当前已运行在 NAS 数据库，复制已停止"
+    return 0
+  fi
   mysql_status || die "NAS 从库复制未配置或不可用"
 }
 
 cmd_promote() {
   require_root promote
-  local new_host="$DB_STANDBY_HOST" new_port="$DB_STANDBY_PORT"
+  local new_host="$DB_NAS_HOST" new_port="$DB_NAS_PORT"
   [ "$new_host" != "$DB_HOST" ] || die "当前应用已经连在 NAS 上（$DB_HOST:$DB_PORT），不需要 promote"
 
   if [ "${FORCE:-0}" != "1" ]; then
@@ -219,6 +242,10 @@ cmd_promote() {
 
   echo "==> 更新数据库配置 ..."
   update_env "$new_host" "$new_port" OFF OFF "$DB_HOST" "$DB_PORT"
+  set_kv DB_NAS_HOST "$new_host" "$DB_ENV_FILE"
+  set_kv DB_NAS_PORT "$new_port" "$DB_ENV_FILE"
+  DB_NAS_HOST="$new_host"
+  DB_NAS_PORT="$new_port"
   sync_env_to_nas
 
   echo "==> 以可写模式重建 NAS MySQL 容器 ..."

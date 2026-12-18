@@ -895,6 +895,25 @@ def warehouse_delete(request):
 - 老版 `AccountVaultModelForm` 使用下拉框；新版 `VaultForm.vue` 使用 `el-select`，两边保持一致。
 - 历史自由文本分类在编辑时临时加入选项，避免旧记录被迫丢失原值；新增只展示两个内置分类。
 
+## 数据库管理（2026-12）
+
+- 新版「系统管理 → 数据库管理」路由 `/database`（旧 `/backup` 重定向），页面
+  `frontend/src/views/system/BackupView.vue`；菜单权限仍是 `backup_database` /
+  `restore_database`，切换库额外要求 `systemsetting_edit`。
+- API：`/api/backup/*` 负责备份列表/创建/恢复/删除，`/api/backup/restore/latest/`
+  恢复最新备份；`/api/database/info|test|switch/` 查看、测试和切换主备库。
+- `cono/tools/runtime_db.py` 的 `RuntimeDatabaseMiddleware` 已加入新 API 和老系统
+  `MIDDLEWARE`。每个请求读取 `deploy/db.env`，参数变化时关闭本线程连接并替换
+  `connections.databases['default']`，因此不重启容器也能让所有 worker 切库。
+- 切换接口用页面输入的 NAS root 密码连接 3307，检查 `SHOW REPLICA STATUS` 后执行
+  `STOP REPLICA / RESET REPLICA ALL / SET GLOBAL super_read_only=OFF, read_only=OFF`，
+  再改 `deploy/db.env`。密码不落库、不写日志。
+- 备份/恢复、`cono_backup` 定时任务都优先读 `db.env` 的当前库，切到 NAS 后备份也走 NAS。
+- `deploy/sync.sh` 默认保留 NAS 上的 `deploy/db.env`，`DB_ENV_PUSH=1` 才用本地覆盖；
+  `db-failover.sh` 默认读取 NAS 版本，避免 Mac 旧 201 配置把线上切回故障库。
+- 201 完全宕机时 API 无法登录，数据库管理页不可用；仍需
+  `DB_ROOT_PASSWORD=... ./deploy/sync.sh db-promote` 带外切换。
+
 ## 老版 Django（8000）性能与维护（2026-12）
 
 - 图表按月聚合统一走 `cono/tools/chart_data.py` 的 `monthly_series` / `monthly_series_by_year`；

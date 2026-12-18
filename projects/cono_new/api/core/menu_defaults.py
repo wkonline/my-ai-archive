@@ -43,7 +43,7 @@ MENU_COLUMN_DEFAULTS = (
     {'path': '/auth/role', 'parent_path': 'group:system', 'title': '权限管理', 'sort': 40},
     {'path': '/announcement', 'parent_path': 'group:system', 'title': '公告管理', 'sort': 50},
     {'path': '/log', 'parent_path': 'group:system', 'title': '操作日志', 'sort': 60},
-    {'path': '/backup', 'parent_path': 'group:system', 'title': '数据备份', 'sort': 70},
+    {'path': '/database', 'parent_path': 'group:system', 'title': '数据库管理', 'sort': 70},
     {'path': '/account-vault', 'parent_path': 'group:system', 'title': '账号密码', 'sort': 80},
 )
 

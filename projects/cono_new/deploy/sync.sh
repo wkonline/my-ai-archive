@@ -36,13 +36,33 @@ if [ -f "$DB_ENV_FILE" ]; then
   . "$DB_ENV_FILE"
   set +a
 fi
-[ -n "$_saved_db_host" ] && DB_HOST="$_saved_db_host"
-[ -n "$_saved_db_port" ] && DB_PORT="$_saved_db_port"
 DB_HOST="${DB_HOST:-192.168.1.201}"
 DB_PORT="${DB_PORT:-3306}"
 DB_NAME="${DB_NAME:-cono}"
 DB_USER="${DB_USER:-cono}"
 DB_PASSWORD="${DB_PASSWORD:-cono2024}"
+
+# 数据库管理页切换主备库后会改写 NAS 上的 deploy/db.env。默认以远端为准，
+# 避免下次部署用 Mac 上的旧值把应用切回已故障的 201；要强制推送本地配置时设
+# DB_ENV_PUSH=1。
+case "${1:-}" in
+  old|new|vue|announce|all) _read_remote_db_env=1 ;;
+  *) _read_remote_db_env=0 ;;
+esac
+if [ "$_read_remote_db_env" = "1" ] && [ "${DB_ENV_PUSH:-0}" != "1" ]; then
+  _remote_db_env=$(ssh "${SSH_OPTS[@]}" "$HOST" "cat '$DEST/deploy/db.env' 2>/dev/null" || true)
+  if [ -n "$_remote_db_env" ]; then
+    _remote_db_tmp=$(mktemp)
+    printf '%s\n' "$_remote_db_env" > "$_remote_db_tmp"
+    set -a
+    # shellcheck disable=SC1090
+    . "$_remote_db_tmp"
+    set +a
+    rm -f "$_remote_db_tmp"
+  fi
+fi
+[ -n "$_saved_db_host" ] && DB_HOST="$_saved_db_host"
+[ -n "$_saved_db_port" ] && DB_PORT="$_saved_db_port"
 unset _saved_db_host _saved_db_port
 
 # NAS 上的 /usr/bin/rsync 是群晖 setuid 特制版，不支持 --server 模式
@@ -59,7 +79,7 @@ EXCLUDES=(
   --exclude='.vscode' --exclude='.chrome-profile' --exclude='.vite'
   --exclude='db.sqlite3' --exclude='local_cono.sqlite3'
   --exclude='media' --exclude='staticfiles' --exclude='backups' --exclude='frontend/dist'
-  --exclude='合同电子版'
+  --exclude='合同电子版' --exclude='deploy/db.env'
 )
 
 PRUNE_FIND=(
@@ -68,7 +88,7 @@ PRUNE_FIND=(
   -not -path '*/__pycache__/*' -not -path './media/*' -not -path './backups/*'
   -not -path './staticfiles/*' -not -path './frontend/dist/*' -not -path './合同电子版/*'
   -not -path './.idea/*' -not -path './.vscode/*' -not -path './.chrome-profile/*'
-  -not -path './.vite/*'
+  -not -path './.vite/*' -not -path './deploy/db.env'
   -not -name '*.pyc' -not -name '.DS_Store' -not -name '._*'
   -not -name 'db.sqlite3' -not -name 'local_cono.sqlite3'
 )
@@ -126,7 +146,7 @@ count_sync_files() {
       \( -name .git -o -name .venv -o -name node_modules -o -name __pycache__ \
          -o -name .idea -o -name .vscode -o -name .chrome-profile -o -name .vite \
          -o -name media -o -name staticfiles -o -name backups -o -name 合同电子版 \
-         -o -path './frontend/dist' \) -prune -o \
+         -o -path './frontend/dist' -o -path './deploy/db.env' \) -prune -o \
       \( -type f -o -type l \) \
       ! -name '*.pyc' ! -name '.DS_Store' ! -name '._*' \
       ! -name 'db.sqlite3' ! -name 'local_cono.sqlite3' -print \
@@ -175,6 +195,13 @@ sync_repo() {
   COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - "${EXCLUDES[@]}" -C "$ROOT" . \
     2> >(tar_progress "整仓同步" "$total" >&2) \
     | nas "mkdir -p $DEST && tar -xzf - -C $DEST" 2> >(filter_tar_noise >&2)
+
+  if [ "${DB_ENV_PUSH:-0}" = "1" ] || ! nas "test -f '$DEST/deploy/db.env'"; then
+    nas "mkdir -p '$DEST/deploy' && cat > '$DEST/deploy/db.env'" < "$DB_ENV_FILE"
+    echo "    已推送本地 deploy/db.env"
+  else
+    echo "    保留 NAS 上的 deploy/db.env（DB_ENV_PUSH=1 可强制覆盖）"
+  fi
 
   if [ "${PRUNE:-1}" = "0" ]; then
     echo "    (PRUNE=0，保留远端多余文件)"
@@ -636,8 +663,9 @@ usage() {
 环境变量：
   DRY_RUN=1    只打印将要从 NAS 删除的文件，不实际删除
   PRUNE=0      不同步删除，保留 NAS 上多余的文件
-  DB_HOST=...  临时覆盖数据库地址（默认读取 deploy/db.env）
+  DB_HOST=...  临时覆盖数据库地址（默认读取 NAS 上的 deploy/db.env）
   DB_PORT=...
+  DB_ENV_PUSH=1  用本地 deploy/db.env 覆盖 NAS 配置（默认保留 NAS 上的主备切换结果）
 
 线上架构：
   8000  cono_web      老版 Django（容器，代码 bind mount）

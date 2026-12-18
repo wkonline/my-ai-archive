@@ -30,6 +30,7 @@ class MenuColumnTests(APITestCase):
         self.assertEqual(
             by_path['/contract']['parent_path'], 'group:business')
         self.assertEqual(by_path['/menu-columns']['title'], '栏目管理')
+        self.assertEqual(by_path['/database']['title'], '数据库管理')
 
     def test_rename_does_not_change_path(self):
         item = self._by_path()['/contract']

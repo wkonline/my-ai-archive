@@ -6,6 +6,8 @@ import subprocess
 from django.conf import settings
 from django.utils import timezone
 
+from cono.tools.runtime_db import read_db_env
+
 AUTO_PREFIX = 'auto'
 
 
@@ -18,15 +20,27 @@ def backup_dir():
 
 
 def db_config():
-    """当前数据库连接参数。"""
+    """当前数据库连接参数；优先读取运行中的 db.env，支持不重启切库。"""
     config = settings.DATABASES['default']
-    return {
+    result = {
         'user': config['USER'],
         'password': config['PASSWORD'],
         'name': config['NAME'],
         'host': config.get('HOST') or 'localhost',
         'port': str(config.get('PORT') or '3306'),
     }
+    if config.get('ENGINE') != 'django.db.backends.mysql':
+        return result
+    env = read_db_env()
+    if env.get('DB_HOST'):
+        result.update({
+            'user': env.get('DB_USER', result['user']),
+            'password': env.get('DB_PASSWORD', result['password']),
+            'name': env.get('DB_NAME', result['name']),
+            'host': env.get('DB_HOST', result['host']),
+            'port': str(env.get('DB_PORT', result['port'])),
+        })
+    return result
 
 
 def no_ssl_args(client):

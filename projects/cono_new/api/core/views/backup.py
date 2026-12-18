@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 from django.core.cache import cache
+from django.db import connections
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -24,6 +25,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
 
 from api.core.permissions import get_effective_permissions
+from cono.tools.runtime_db import apply_runtime_db, read_db_env, update_db_env
 
 # 备份文件名只允许这些字符，杜绝 ../ 与绝对路径穿越
 _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_.-]+\.sql$')
@@ -57,22 +59,74 @@ def _backup_file(name):
     return _backup_dir() / name
 
 
-def _redact(text):
+def _redact(text, extra_secret=None):
     """把 stderr 里的数据库密码替换成 ******，避免随接口返回或落日志。"""
-    password = _db_config()['password']
-    if password and text:
-        return text.replace(password, '******')
+    if not text:
+        return text
+    for secret in (_db_config()['password'], extra_secret):
+        if secret:
+            text = text.replace(secret, '******')
     return text
 
 
 def _db_config():
+    """当前生效的数据库连接，而不是进程启动时的环境变量。"""
+    try:
+        config = connections['default'].settings_dict
+    except Exception:
+        config = {}
     return {
-        'user': os.environ.get('DJANGO_DB_USER', 'cono'),
-        'password': os.environ.get('DJANGO_DB_PASSWORD', 'cono2024'),
-        'name': os.environ.get('DJANGO_DB_NAME', 'cono'),
-        'host': os.environ.get('DJANGO_DB_HOST', '192.168.1.201'),
-        'port': os.environ.get('DJANGO_DB_PORT', '3306'),
+        'user': config.get('USER') or os.environ.get('DJANGO_DB_USER', 'cono'),
+        'password': config.get('PASSWORD') or os.environ.get('DJANGO_DB_PASSWORD', 'cono2024'),
+        'name': config.get('NAME') or os.environ.get('DJANGO_DB_NAME', 'cono'),
+        'host': config.get('HOST') or os.environ.get('DJANGO_DB_HOST', '192.168.1.201'),
+        'port': str(config.get('PORT') or os.environ.get('DJANGO_DB_PORT', '3306')),
     }
+
+
+def _can_switch(user):
+    if getattr(user, 'role', '') == 'admin':
+        return True
+    perms = get_effective_permissions(user)
+    return perms is None or 'systemsetting_edit' in perms
+
+
+def _backup_items():
+    d = _backup_dir()
+    files = sorted(d.glob('*.sql'), key=os.path.getmtime, reverse=True)
+    items = []
+    for f in files:
+        st = f.stat()
+        items.append({
+            'name': f.name,
+            'size': f'{st.st_size / 1024:.1f} KB',
+            'size_bytes': st.st_size,
+            'created': datetime.datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
+        })
+    return items
+
+
+def _latest_backup():
+    files = sorted(_backup_dir().glob('*.sql'), key=os.path.getmtime, reverse=True)
+    return files[0] if files else None
+
+
+def _test_mysql(host, port, user, password, name, timeout=5):
+    import pymysql
+    conn = pymysql.connect(
+        host=host, port=int(port), user=user, password=password,
+        database=name, connect_timeout=timeout, read_timeout=timeout,
+        write_timeout=timeout, charset='utf8mb4',
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute('SELECT 1')
+            cur.fetchone()
+            cur.execute('SELECT @@read_only, @@super_read_only')
+            row = cur.fetchone()
+        return {'read_only': int(row[0]), 'super_read_only': int(row[1])}
+    finally:
+        conn.close()
 
 
 def _no_ssl_args(client):
@@ -148,18 +202,173 @@ def backup_list(request):
     denied = _auth_error(request, 'backup_database')
     if denied:
         return denied
-    d = _backup_dir()
-    files = sorted(d.glob('*.sql'), key=os.path.getmtime, reverse=True)
-    items = []
-    for f in files:
-        st = f.stat()
-        items.append({
-            'name': f.name,
+    return JsonResponse(_backup_items(), safe=False)
+
+
+@csrf_exempt
+def database_info(request):
+    denied = _auth_error(request, 'backup_database')
+    if denied:
+        return denied
+    env = read_db_env()
+    current = _db_config()
+    nas_host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
+    nas_port = env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307')
+    standby_host = env.get('DB_STANDBY_HOST', nas_host)
+    standby_port = env.get('DB_STANDBY_PORT', nas_port)
+    latest = _latest_backup()
+    latest_item = None
+    if latest:
+        st = latest.stat()
+        latest_item = {
+            'name': latest.name,
             'size': f'{st.st_size / 1024:.1f} KB',
-            'size_bytes': st.st_size,
             'created': datetime.datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
+        }
+    return JsonResponse({
+        'current': {
+            'host': current['host'], 'port': current['port'],
+            'name': current['name'], 'user': current['user'],
+        },
+        'nas': {
+            'host': nas_host, 'port': nas_port,
+            'read_only': env.get('DB_READ_ONLY', 'ON').upper() == 'ON',
+        },
+        'standby': {'host': standby_host, 'port': standby_port},
+        'configured_host': env.get('DB_HOST', current['host']),
+        'configured_port': env.get('DB_PORT', current['port']),
+        'backup_count': len(_backup_items()),
+        'latest_backup': latest_item,
+        'can_switch': _can_switch(request.user),
+        'is_on_standby': str(current['host']) == str(nas_host)
+                         and str(current['port']) == str(nas_port),
+    })
+
+
+@csrf_exempt
+def database_test(request):
+    denied = _auth_error(request, 'backup_database')
+    if denied:
+        return denied
+    try:
+        data = json.loads(request.body) if request.body else {}
+    except Exception:
+        data = {}
+    target = (data.get('target') or 'current').strip()
+    env = read_db_env()
+    if target in ('standby', 'nas'):
+        host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
+        port = env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307')
+    else:
+        host = env.get('DB_HOST', '192.168.1.201')
+        port = env.get('DB_PORT', '3306')
+    user = env.get('DB_USER', 'cono')
+    password = env.get('DB_PASSWORD', 'cono2024')
+    name = env.get('DB_NAME', 'cono')
+    try:
+        info = _test_mysql(host, port, user, password, name)
+        return JsonResponse({'ok': True, 'target': target, 'host': host, 'port': port, **info})
+    except Exception as exc:
+        return JsonResponse({
+            'ok': False, 'target': target, 'host': host, 'port': port,
+            'detail': _redact(str(exc)),
+        }, status=502)
+
+
+@csrf_exempt
+def database_switch(request):
+    """把 NAS 只读从库提升为可写主库，并切换当前应用连接。"""
+    denied = _auth_error(request, 'systemsetting_edit')
+    if denied:
+        return denied
+    try:
+        data = json.loads(request.body) if request.body else {}
+    except Exception:
+        data = {}
+    target = (data.get('target') or 'standby').strip()
+    if target != 'standby':
+        return JsonResponse({'detail': '当前只支持切换到 NAS 备用库'}, status=400)
+    root_password = data.get('root_password') or ''
+    if not root_password:
+        return JsonResponse({'detail': '请提供 NAS MySQL root 密码'}, status=400)
+    force = bool(data.get('force'))
+
+    env = read_db_env()
+    current = _db_config()
+    standby_host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
+    standby_port = str(env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307'))
+    if str(current['host']) == str(standby_host) and str(current['port']) == standby_port:
+        return JsonResponse({'detail': '当前已经连接 NAS 备用库'}, status=409)
+
+    import pymysql
+    from pymysql.cursors import DictCursor
+    try:
+        conn = pymysql.connect(
+            host=standby_host, port=int(standby_port), user='root',
+            password=root_password, connect_timeout=5,
+            read_timeout=15, write_timeout=15, charset='utf8mb4',
+            autocommit=True, cursorclass=DictCursor,
+        )
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SHOW REPLICA STATUS')
+                status = cur.fetchone()
+                if not status and not force:
+                    return JsonResponse({
+                        'detail': 'NAS 尚未配置复制；如果已经恢复备份，可勾选强制切换',
+                    }, status=409)
+                if status:
+                    sql_thread = status.get('Replica_SQL_Running')
+                    lag = status.get('Seconds_Behind_Source')
+                    if not force:
+                        if sql_thread != 'Yes':
+                            return JsonResponse({
+                                'detail': '从库 SQL 线程未运行；确认数据完整后可勾选强制切换',
+                            }, status=409)
+                        if lag not in (0, '0', None, 'NULL'):
+                            return JsonResponse({
+                                'detail': f'从库延迟 {lag} 秒，等追平后再切换',
+                            }, status=409)
+                    cur.execute('STOP REPLICA')
+                    cur.execute('RESET REPLICA ALL')
+                for sql in (
+                    'SET GLOBAL super_read_only=OFF',
+                    'SET GLOBAL read_only=OFF',
+                ):
+                    cur.execute(sql)
+                cur.execute('SELECT @@read_only AS r, @@super_read_only AS sr')
+                flags = cur.fetchone()
+        finally:
+            conn.close()
+
+        if int(flags['r']) != 0 or int(flags['sr']) != 0:
+            return JsonResponse({'detail': 'NAS 数据库仍处于只读状态，切换未完成'}, status=500)
+
+        # 先确认应用账号能连上新库，再改配置，避免把应用切到一个连不上的库。
+        _test_mysql(
+            standby_host, standby_port,
+            env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
+            env.get('DB_NAME', 'cono'),
+        )
+        update_db_env({
+            'DB_HOST': standby_host,
+            'DB_PORT': standby_port,
+            'DB_READ_ONLY': 'OFF',
+            'DB_SUPER_READ_ONLY': 'OFF',
+            'DB_STANDBY_HOST': current['host'],
+            'DB_STANDBY_PORT': current['port'],
+            'DB_NAS_HOST': standby_host,
+            'DB_NAS_PORT': standby_port,
         })
-    return JsonResponse(items, safe=False)
+        apply_runtime_db(force=True)
+        return JsonResponse({
+            'message': f'已切换到 NAS 数据库 {standby_host}:{standby_port}',
+            'current': {'host': standby_host, 'port': standby_port},
+        })
+    except pymysql.MySQLError as exc:
+        return JsonResponse({'detail': _redact(str(exc), root_password)}, status=502)
+    except Exception as exc:
+        return JsonResponse({'detail': _redact(str(exc), root_password)}, status=500)
 
 
 @csrf_exempt
@@ -199,6 +408,13 @@ def backup_create(request):
         return JsonResponse({'detail': '备份超时（超过 5 分钟）'}, status=504)
 
 
+def _start_restore(name):
+    job_id = uuid.uuid4().hex
+    t = threading.Thread(target=_run_restore_job, args=(job_id, name), daemon=True)
+    t.start()
+    return job_id
+
+
 @csrf_exempt
 def backup_restore(request):
     """从指定的 .sql 文件恢复数据库（异步执行，立即返回 job_id）。"""
@@ -216,10 +432,23 @@ def backup_restore(request):
     backup_file = _backup_file(name)
     if backup_file is None or not backup_file.exists():
         return JsonResponse({'detail': f'备份文件不存在：{name}'}, status=404)
-    job_id = uuid.uuid4().hex
-    t = threading.Thread(target=_run_restore_job, args=(job_id, name), daemon=True)
-    t.start()
-    return JsonResponse({'job_id': job_id, 'message': '恢复任务已启动'})
+    return JsonResponse({'job_id': _start_restore(name), 'message': '恢复任务已启动'})
+
+
+@csrf_exempt
+def backup_restore_latest(request):
+    """恢复备份目录中最新的一份备份。"""
+    denied = _auth_error(request, 'restore_database')
+    if denied:
+        return denied
+    latest = _latest_backup()
+    if latest is None:
+        return JsonResponse({'detail': '备份目录里没有 .sql 备份文件'}, status=404)
+    return JsonResponse({
+        'job_id': _start_restore(latest.name),
+        'name': latest.name,
+        'message': f'正在恢复最新备份 {latest.name}',
+    })
 
 
 @csrf_exempt

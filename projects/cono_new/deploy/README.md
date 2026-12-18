@@ -203,7 +203,8 @@ sudo env DB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
 sudo -n /var/packages/ContainerManager/target/usr/bin/docker ps
 ```
 
-同时把本地仓库的 `deploy/db.env` 也改回 `ON`，否则下次 `sync.sh` 会用旧值覆盖 NAS。
+`sync.sh` 默认保留 NAS 上的 `deploy/db.env`，不会再拿本地旧值覆盖线上主备切换结果；
+确实要强制推送本地配置时用 `DB_ENV_PUSH=1 ./deploy/sync.sh ...`。
 
 ### 日常检查
 
@@ -235,6 +236,35 @@ DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-promote
 
 > 当前 201 是 `lower_case_table_names=1`、`gtid_mode=OFF`，NAS 必须保持
 > `lower-case-table-names=1`，复制使用 binlog 文件名 + 位置，不使用 GTID。
+
+### 新版「数据库管理」页
+
+新版 8001 的「系统管理 → 数据库管理」包含两个页签：
+
+- **备份与恢复**：创建、恢复、删除备份；恢复使用异步任务，页面会轮询进度。
+- **数据库设置**：查看当前库、NAS 备用库、最近备份；测试连接；一键提升 NAS
+  从库并切换新老系统；恢复最近一次备份。
+
+切换流程由 `POST /api/database/switch/` 完成：用页面输入的 NAS root 密码连接
+3307，检查复制延迟，执行 `STOP REPLICA / RESET REPLICA ALL / SET GLOBAL
+read_only=OFF`，确认应用账号可连接后原子改写 NAS 上的 `deploy/db.env`。如果 NAS
+还没有配置复制、但已经恢复过最新备份，可勾选“强制切换”跳过复制检查。新版 API
+和老版 `cono_web` 的 `RuntimeDatabaseMiddleware` 会在下一个请求读取该文件并切换
+Django 连接，不需要重启容器；`cono_backup` 的备份命令也优先读 `db.env`，后续
+定时备份会落到 NAS 主库。
+
+> 201 完全宕机时，8001 页面通常也无法登录（JWT 校验要查库）。此时仍使用
+> `DB_ROOT_PASSWORD=... ./deploy/sync.sh db-promote` 做带外切换；数据库管理页适合
+> 计划内切换、演练，以及 201 还可访问时的提前操作。
+
+`deploy/db.env` 不再参与整仓同步：`sync.sh` 默认读取并保留 NAS 上的版本，
+`db-failover.sh` 也优先读取 NAS 版本，避免 Mac 上的旧 201 配置把线上切回去。
+需要把本地 `db.env` 强推到 NAS 时使用 `DB_ENV_PUSH=1`。
+
+> 页面切换只执行 MySQL 的 `SET GLOBAL`，不会重建 `cono_db_replica` 容器。切换后
+> 不要手动 `docker restart cono_db_replica`；确实需要重启时，用
+> `docker compose --env-file deploy/db.env -f deploy/docker-compose.db-replica.yml up -d`
+> 让 `DB_READ_ONLY=OFF` 进入容器启动参数。
 
 ## 测试账号
 `USE_SQLITE=1 ./start.sh` 会建本地测试账号 **admin / admin123**。
