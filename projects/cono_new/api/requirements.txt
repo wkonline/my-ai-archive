@@ -8,6 +8,7 @@ pandas==2.2.3
 openpyxl==3.1.5
 xlrd==2.0.1
 PyMySQL==1.1.1
+cryptography==44.0.0
 django-filter==24.3
 gunicorn==23.0.0
 Pillow==13.0.0
