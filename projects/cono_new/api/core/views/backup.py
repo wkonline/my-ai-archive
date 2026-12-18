@@ -129,6 +129,19 @@ def _test_mysql(host, port, user, password, name, timeout=5):
         conn.close()
 
 
+def _mysql_error_detail(exc, label, user, db_name):
+    args = getattr(exc, 'args', ()) or ()
+    if args and args[0] == 1045:
+        if label == 'NAS 数据库':
+            return (
+                f'{label}拒绝应用账号 {user}：请先在 NAS 上创建同名账号，'
+                f'密码与 deploy/db.env 一致，并授予 {db_name} 库权限'
+                '（见 deploy/README.md「首次配置 NAS 从库」）。'
+            )
+        return f'{label}拒绝应用账号 {user}：请检查 DB_USER / DB_PASSWORD 是否正确。'
+    return _redact(str(exc))
+
+
 def _no_ssl_args(client):
     """MariaDB 客户端默认校验服务端证书，连自签证书的 MySQL 会报 TLS 错误，需关闭 SSL。
     两种客户端参数不同：MariaDB 只认 --skip-ssl，Oracle MySQL 只认 --ssl-mode=DISABLED。"""
@@ -269,9 +282,10 @@ def database_test(request):
         info = _test_mysql(host, port, user, password, name)
         return JsonResponse({'ok': True, 'target': target, 'host': host, 'port': port, **info})
     except Exception as exc:
+        label = 'NAS 数据库' if target in ('standby', 'nas') else '当前数据库'
         return JsonResponse({
             'ok': False, 'target': target, 'host': host, 'port': port,
-            'detail': _redact(str(exc)),
+            'detail': _mysql_error_detail(exc, label, user, name),
         }, status=502)
 
 
@@ -310,6 +324,20 @@ def database_switch(request):
             autocommit=True, cursorclass=DictCursor,
         )
         try:
+            # 先确认应用账号能连上从库；账号缺失时不要先停止复制、打开写入。
+            try:
+                _test_mysql(
+                    standby_host, standby_port,
+                    env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
+                    env.get('DB_NAME', 'cono'),
+                )
+            except Exception as exc:
+                return JsonResponse({
+                    'detail': _mysql_error_detail(
+                        exc, 'NAS 数据库', env.get('DB_USER', 'cono'), env.get('DB_NAME', 'cono'),
+                    ),
+                }, status=409)
+
             with conn.cursor() as cur:
                 cur.execute('SHOW REPLICA STATUS')
                 status = cur.fetchone()

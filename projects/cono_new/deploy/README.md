@@ -164,6 +164,25 @@ mysqldump --single-transaction --quick --routines --triggers --events \
 mysql -h 127.0.0.1 -P 3307 -u root -p < cono.sql
 ```
 
+`mysqldump --databases cono` 只导出业务库，不会导出 MySQL 账号。NAS 上必须另外创建
+应用账号，密码与 `deploy/db.env` 的 `DB_PASSWORD` 一致，否则页面测试会报
+`1045 Access denied for user 'cono'@'192.168.1.202'`：
+
+```bash
+sudo docker exec -it cono_db_replica mysql -uroot -p
+```
+
+```sql
+CREATE USER IF NOT EXISTS 'cono'@'%' IDENTIFIED BY '与 db.env 相同的密码';
+ALTER USER 'cono'@'%' IDENTIFIED BY '与 db.env 相同的密码';
+GRANT ALL PRIVILEGES ON cono.* TO 'cono'@'%';
+FLUSH PRIVILEGES;
+```
+
+如果容器已经处于 `super_read_only=ON`，先临时执行
+`SET GLOBAL super_read_only=OFF;`，建好账号后再改回 `ON`。应用账号只需要 `cono`
+库的权限，不要给全局权限。
+
 4. 在 201 创建复制账号：
 
 ```sql
