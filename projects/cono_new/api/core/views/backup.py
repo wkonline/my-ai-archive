@@ -138,6 +138,8 @@ def _mysql_error_detail(exc, label, user, db_name):
                 f'密码与 deploy/db.env 一致，并授予 {db_name} 库权限'
                 '（见 deploy/README.md「首次配置 NAS 从库」）。'
             )
+        if label == '原主库 201':
+            return f'{label}拒绝应用账号 {user}：请确认 201 上的 cono 账号和密码仍然有效。'
         return f'{label}拒绝应用账号 {user}：请检查 DB_USER / DB_PASSWORD 是否正确。'
     return _redact(str(exc))
 
@@ -227,6 +229,8 @@ def database_info(request):
     current = _db_config()
     nas_host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
     nas_port = env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307')
+    primary_host = env.get('DB_PRIMARY_HOST') or '192.168.1.201'
+    primary_port = env.get('DB_PRIMARY_PORT') or '3306'
     standby_host = env.get('DB_STANDBY_HOST', nas_host)
     standby_port = env.get('DB_STANDBY_PORT', nas_port)
     latest = _latest_backup()
@@ -247,6 +251,7 @@ def database_info(request):
             'host': nas_host, 'port': nas_port,
             'read_only': env.get('DB_READ_ONLY', 'ON').upper() == 'ON',
         },
+        'primary': {'host': primary_host, 'port': primary_port},
         'standby': {'host': standby_host, 'port': standby_port},
         'configured_host': env.get('DB_HOST', current['host']),
         'configured_port': env.get('DB_PORT', current['port']),
@@ -255,6 +260,8 @@ def database_info(request):
         'can_switch': _can_switch(request.user),
         'is_on_standby': str(current['host']) == str(nas_host)
                          and str(current['port']) == str(nas_port),
+        'is_on_primary': str(current['host']) == str(primary_host)
+                         and str(current['port']) == str(primary_port),
     })
 
 
@@ -272,6 +279,9 @@ def database_test(request):
     if target in ('standby', 'nas'):
         host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
         port = env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307')
+    elif target == 'primary':
+        host = env.get('DB_PRIMARY_HOST') or '192.168.1.201'
+        port = env.get('DB_PRIMARY_PORT') or '3306'
     else:
         host = env.get('DB_HOST', '192.168.1.201')
         port = env.get('DB_PORT', '3306')
@@ -282,16 +292,162 @@ def database_test(request):
         info = _test_mysql(host, port, user, password, name)
         return JsonResponse({'ok': True, 'target': target, 'host': host, 'port': port, **info})
     except Exception as exc:
-        label = 'NAS 数据库' if target in ('standby', 'nas') else '当前数据库'
+        if target in ('standby', 'nas'):
+            label = 'NAS 数据库'
+        elif target == 'primary':
+            label = '原主库 201'
+        else:
+            label = '当前数据库'
         return JsonResponse({
             'ok': False, 'target': target, 'host': host, 'port': port,
             'detail': _mysql_error_detail(exc, label, user, name),
         }, status=502)
 
 
+def _switch_to_nas(env, current, nas_host, nas_port, primary_host, primary_port,
+                   root_password, force):
+    """把 NAS 从库提升为可写主库，并把应用切到 NAS。"""
+    if str(current['host']) == str(nas_host) and str(current['port']) == str(nas_port):
+        return JsonResponse({'detail': '当前已经连接 NAS 数据库'}, status=409)
+
+    import pymysql
+    from pymysql.cursors import DictCursor
+    conn = pymysql.connect(
+        host=nas_host, port=int(nas_port), user='root',
+        password=root_password, connect_timeout=5,
+        read_timeout=15, write_timeout=15, charset='utf8mb4',
+        autocommit=True, cursorclass=DictCursor,
+    )
+    try:
+        # 先确认应用账号能连上从库；账号缺失时不要先停止复制、打开写入。
+        try:
+            _test_mysql(
+                nas_host, nas_port,
+                env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
+                env.get('DB_NAME', 'cono'),
+            )
+        except Exception as exc:
+            return JsonResponse({
+                'detail': _mysql_error_detail(
+                    exc, 'NAS 数据库', env.get('DB_USER', 'cono'), env.get('DB_NAME', 'cono'),
+                ),
+            }, status=409)
+
+        with conn.cursor() as cur:
+            cur.execute('SHOW REPLICA STATUS')
+            status = cur.fetchone()
+            if not status and not force:
+                return JsonResponse({
+                    'detail': 'NAS 尚未配置复制；如果已经恢复备份，可勾选强制切换',
+                }, status=409)
+            if status:
+                sql_thread = status.get('Replica_SQL_Running')
+                lag = status.get('Seconds_Behind_Source')
+                if not force:
+                    if sql_thread != 'Yes':
+                        return JsonResponse({
+                            'detail': '从库 SQL 线程未运行；确认数据完整后可勾选强制切换',
+                        }, status=409)
+                    if lag not in (0, '0', None, 'NULL'):
+                        return JsonResponse({
+                            'detail': f'从库延迟 {lag} 秒，等追平后再切换',
+                        }, status=409)
+                cur.execute('STOP REPLICA')
+                cur.execute('RESET REPLICA ALL')
+            for sql in (
+                'SET GLOBAL super_read_only=OFF',
+                'SET GLOBAL read_only=OFF',
+            ):
+                cur.execute(sql)
+            cur.execute('SELECT @@read_only AS r, @@super_read_only AS sr')
+            flags = cur.fetchone()
+    finally:
+        conn.close()
+
+    if int(flags['r']) != 0 or int(flags['sr']) != 0:
+        return JsonResponse({'detail': 'NAS 数据库仍处于只读状态，切换未完成'}, status=500)
+
+    _test_mysql(
+        nas_host, nas_port,
+        env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
+        env.get('DB_NAME', 'cono'),
+    )
+    update_db_env({
+        'DB_HOST': nas_host,
+        'DB_PORT': nas_port,
+        'DB_READ_ONLY': 'OFF',
+        'DB_SUPER_READ_ONLY': 'OFF',
+        'DB_STANDBY_HOST': current['host'],
+        'DB_STANDBY_PORT': current['port'],
+        'DB_NAS_HOST': nas_host,
+        'DB_NAS_PORT': nas_port,
+        'DB_PRIMARY_HOST': primary_host,
+        'DB_PRIMARY_PORT': primary_port,
+    })
+    apply_runtime_db(force=True)
+    return JsonResponse({
+        'message': f'已切换到 NAS 数据库 {nas_host}:{nas_port}',
+        'current': {'host': nas_host, 'port': nas_port},
+    })
+
+
+def _switch_to_primary(env, current, nas_host, nas_port, primary_host, primary_port,
+                       root_password):
+    """切回原 201 主库，并把 NAS 设回只读。"""
+    if str(current['host']) == str(primary_host) and str(current['port']) == str(primary_port):
+        return JsonResponse({'detail': '当前已经连接原主库 201'}, status=409)
+
+    try:
+        info = _test_mysql(
+            primary_host, primary_port,
+            env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
+            env.get('DB_NAME', 'cono'),
+        )
+    except Exception as exc:
+        return JsonResponse({
+            'detail': _mysql_error_detail(
+                exc, '原主库 201', env.get('DB_USER', 'cono'), env.get('DB_NAME', 'cono'),
+            ),
+        }, status=409)
+    if int(info.get('read_only', 0)) or int(info.get('super_read_only', 0)):
+        return JsonResponse({'detail': '原主库 201 当前处于只读状态，不能切回'}, status=409)
+
+    import pymysql
+    conn = pymysql.connect(
+        host=nas_host, port=int(nas_port), user='root',
+        password=root_password, connect_timeout=5,
+        read_timeout=15, write_timeout=15, charset='utf8mb4',
+        autocommit=True,
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute('SET GLOBAL read_only=ON')
+            cur.execute('SET GLOBAL super_read_only=ON')
+    finally:
+        conn.close()
+
+    update_db_env({
+        'DB_HOST': primary_host,
+        'DB_PORT': primary_port,
+        'DB_READ_ONLY': 'ON',
+        'DB_SUPER_READ_ONLY': 'ON',
+        'DB_STANDBY_HOST': nas_host,
+        'DB_STANDBY_PORT': nas_port,
+        'DB_NAS_HOST': nas_host,
+        'DB_NAS_PORT': nas_port,
+        'DB_PRIMARY_HOST': primary_host,
+        'DB_PRIMARY_PORT': primary_port,
+    })
+    apply_runtime_db(force=True)
+    return JsonResponse({
+        'message': f'已切回原主库 {primary_host}:{primary_port}，请恢复最近备份补齐数据',
+        'current': {'host': primary_host, 'port': primary_port},
+    })
+
+
 @csrf_exempt
 def database_switch(request):
-    """把 NAS 只读从库提升为可写主库，并切换当前应用连接。"""
+    """切换当前应用连接：NAS 从库提升，或切回原 201 主库。"""
     denied = _auth_error(request, 'systemsetting_edit')
     if denied:
         return denied
@@ -300,8 +456,8 @@ def database_switch(request):
     except Exception:
         data = {}
     target = (data.get('target') or 'standby').strip()
-    if target != 'standby':
-        return JsonResponse({'detail': '当前只支持切换到 NAS 备用库'}, status=400)
+    if target not in ('standby', 'nas', 'primary'):
+        return JsonResponse({'detail': '只支持切换到 NAS 或原主库 201'}, status=400)
     root_password = data.get('root_password') or ''
     if not root_password:
         return JsonResponse({'detail': '请提供 NAS MySQL root 密码'}, status=400)
@@ -309,90 +465,22 @@ def database_switch(request):
 
     env = read_db_env()
     current = _db_config()
-    standby_host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
-    standby_port = str(env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307'))
-    if str(current['host']) == str(standby_host) and str(current['port']) == standby_port:
-        return JsonResponse({'detail': '当前已经连接 NAS 备用库'}, status=409)
+    nas_host = env.get('DB_NAS_HOST') or env.get('DB_STANDBY_HOST', '192.168.1.202')
+    nas_port = str(env.get('DB_NAS_PORT') or env.get('DB_STANDBY_PORT', '3307'))
+    primary_host = env.get('DB_PRIMARY_HOST') or '192.168.1.201'
+    primary_port = str(env.get('DB_PRIMARY_PORT') or '3306')
 
     import pymysql
-    from pymysql.cursors import DictCursor
     try:
-        conn = pymysql.connect(
-            host=standby_host, port=int(standby_port), user='root',
-            password=root_password, connect_timeout=5,
-            read_timeout=15, write_timeout=15, charset='utf8mb4',
-            autocommit=True, cursorclass=DictCursor,
+        if target in ('standby', 'nas'):
+            return _switch_to_nas(
+                env, current, nas_host, nas_port, primary_host, primary_port,
+                root_password, force,
+            )
+        return _switch_to_primary(
+            env, current, nas_host, nas_port, primary_host, primary_port,
+            root_password,
         )
-        try:
-            # 先确认应用账号能连上从库；账号缺失时不要先停止复制、打开写入。
-            try:
-                _test_mysql(
-                    standby_host, standby_port,
-                    env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
-                    env.get('DB_NAME', 'cono'),
-                )
-            except Exception as exc:
-                return JsonResponse({
-                    'detail': _mysql_error_detail(
-                        exc, 'NAS 数据库', env.get('DB_USER', 'cono'), env.get('DB_NAME', 'cono'),
-                    ),
-                }, status=409)
-
-            with conn.cursor() as cur:
-                cur.execute('SHOW REPLICA STATUS')
-                status = cur.fetchone()
-                if not status and not force:
-                    return JsonResponse({
-                        'detail': 'NAS 尚未配置复制；如果已经恢复备份，可勾选强制切换',
-                    }, status=409)
-                if status:
-                    sql_thread = status.get('Replica_SQL_Running')
-                    lag = status.get('Seconds_Behind_Source')
-                    if not force:
-                        if sql_thread != 'Yes':
-                            return JsonResponse({
-                                'detail': '从库 SQL 线程未运行；确认数据完整后可勾选强制切换',
-                            }, status=409)
-                        if lag not in (0, '0', None, 'NULL'):
-                            return JsonResponse({
-                                'detail': f'从库延迟 {lag} 秒，等追平后再切换',
-                            }, status=409)
-                    cur.execute('STOP REPLICA')
-                    cur.execute('RESET REPLICA ALL')
-                for sql in (
-                    'SET GLOBAL super_read_only=OFF',
-                    'SET GLOBAL read_only=OFF',
-                ):
-                    cur.execute(sql)
-                cur.execute('SELECT @@read_only AS r, @@super_read_only AS sr')
-                flags = cur.fetchone()
-        finally:
-            conn.close()
-
-        if int(flags['r']) != 0 or int(flags['sr']) != 0:
-            return JsonResponse({'detail': 'NAS 数据库仍处于只读状态，切换未完成'}, status=500)
-
-        # 先确认应用账号能连上新库，再改配置，避免把应用切到一个连不上的库。
-        _test_mysql(
-            standby_host, standby_port,
-            env.get('DB_USER', 'cono'), env.get('DB_PASSWORD', 'cono2024'),
-            env.get('DB_NAME', 'cono'),
-        )
-        update_db_env({
-            'DB_HOST': standby_host,
-            'DB_PORT': standby_port,
-            'DB_READ_ONLY': 'OFF',
-            'DB_SUPER_READ_ONLY': 'OFF',
-            'DB_STANDBY_HOST': current['host'],
-            'DB_STANDBY_PORT': current['port'],
-            'DB_NAS_HOST': standby_host,
-            'DB_NAS_PORT': standby_port,
-        })
-        apply_runtime_db(force=True)
-        return JsonResponse({
-            'message': f'已切换到 NAS 数据库 {standby_host}:{standby_port}',
-            'current': {'host': standby_host, 'port': standby_port},
-        })
     except pymysql.MySQLError as exc:
         return JsonResponse({'detail': _redact(str(exc), root_password)}, status=502)
     except Exception as exc:

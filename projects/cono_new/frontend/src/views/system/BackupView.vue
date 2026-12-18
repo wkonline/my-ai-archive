@@ -59,6 +59,9 @@
             <el-descriptions-item label="当前库名">
               {{ dbInfo?.current?.name || '-' }}
             </el-descriptions-item>
+            <el-descriptions-item label="原主库 201">
+              {{ dbInfo?.primary?.host || '-' }}:{{ dbInfo?.primary?.port || '-' }}
+            </el-descriptions-item>
             <el-descriptions-item label="NAS 数据库">
               {{ dbInfo?.nas?.host || '-' }}:{{ dbInfo?.nas?.port || '-' }}
             </el-descriptions-item>
@@ -77,18 +80,24 @@
 
           <div class="toolbar settings-actions">
             <el-button :loading="testing === 'current'" @click="testTarget('current')">测试当前库</el-button>
+            <el-button :loading="testing === 'primary'" @click="testTarget('primary')">测试原主库 201</el-button>
             <el-button :loading="testing === 'nas'" @click="testTarget('nas')">测试 NAS 数据库</el-button>
             <el-button type="warning" :disabled="!dbInfo?.latest_backup" :loading="restoringLatest"
               @click="restoreLatest">恢复最近备份</el-button>
             <el-button type="danger" :disabled="!canSwitch || dbInfo?.is_on_standby"
-              @click="openSwitchDialog">切换到 NAS 数据库</el-button>
+              @click="openSwitchDialog('standby')">切换到 NAS 数据库</el-button>
+            <el-button type="primary" :disabled="!canSwitch || dbInfo?.is_on_primary"
+              @click="openSwitchDialog('primary')">切换回原主库 201</el-button>
           </div>
 
           <el-alert v-if="!canSwitch" type="info" :closable="false" show-icon
             title="切换数据库需要「系统设置 - 编辑」权限。备份和恢复不受影响。" />
 
           <el-alert v-if="dbInfo?.is_on_standby" type="success" :closable="false" show-icon
-            title="当前已经连接 NAS 数据库，无需重复切换。" />
+            title="当前已经连接 NAS 数据库。201 恢复后可切回原主库，再恢复最近备份补齐数据。" />
+
+          <el-alert v-if="dbInfo?.is_on_primary" type="success" :closable="false" show-icon
+            title="当前已经连接原主库 201。若刚从 NAS 切回，请点击「恢复最近备份」补齐最新数据。" />
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -103,15 +112,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="switchDialogVisible" title="切换到 NAS 备用库" width="520px" :close-on-click-away="false">
-      <el-alert type="error" :closable="false" show-icon
-        title="此操作会把 NAS 从库提升为可写主库，并切换新老系统连接。请确认 201 已不可用或已停止写入。" />
+    <el-dialog v-model="switchDialogVisible" :title="switchTitle" width="520px" :close-on-click-away="false">
+      <el-alert type="error" :closable="false" show-icon :title="switchWarning" />
       <el-form label-width="150px" class="switch-form">
         <el-form-item label="NAS MySQL root 密码" required>
           <el-input v-model="switchForm.root_password" type="password" show-password
-            autocomplete="new-password" placeholder="只用于本次提升，不会保存" />
+            autocomplete="new-password" placeholder="只用于本次切换，不会保存" />
         </el-form-item>
-        <el-form-item label="强制切换">
+        <el-form-item v-if="switchTarget === 'standby'" label="强制切换">
           <el-checkbox v-model="switchForm.force">强制切换（未配置复制、SQL 线程异常或延迟未知时）</el-checkbox>
         </el-form-item>
       </el-form>
@@ -147,9 +155,18 @@ const restoreRunning = ref(false)
 const restorePercent = ref(0)
 const restoreMsg = ref('')
 const switchDialogVisible = ref(false)
+const switchTarget = ref('standby')
 const switchForm = reactive({ root_password: '', force: false })
 
 const canSwitch = computed(() => hasPerm('systemsetting_edit'))
+const switchTitle = computed(() => (
+  switchTarget.value === 'primary' ? '切换回原主库 201' : '切换到 NAS 备用库'
+))
+const switchWarning = computed(() => (
+  switchTarget.value === 'primary'
+    ? '将把应用切回 201，并把 NAS 设回只读。切换后请恢复最近备份，补齐 NAS 上产生的新数据。'
+    : '此操作会把 NAS 从库提升为可写主库，并切换新老系统连接。请确认 201 已不可用或已停止写入。'
+))
 let pollTimer = null
 
 const stopPoll = () => {
@@ -311,7 +328,7 @@ const testTarget = async (target) => {
   testing.value = target
   try {
     const res = await request.post('/database/test/', { target })
-    const label = target === 'nas' ? 'NAS 数据库' : '当前库'
+    const label = target === 'nas' ? 'NAS 数据库' : target === 'primary' ? '原主库 201' : '当前库'
     ElMessage.success(`${label}连接正常：${res.host}:${res.port}，read_only=${res.read_only}`)
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '连接失败')
@@ -320,7 +337,8 @@ const testTarget = async (target) => {
   }
 }
 
-const openSwitchDialog = () => {
+const openSwitchDialog = (target = 'standby') => {
+  switchTarget.value = target
   switchForm.root_password = ''
   switchForm.force = false
   switchDialogVisible.value = true
@@ -331,9 +349,12 @@ const submitSwitch = async () => {
     ElMessage.warning('请输入 NAS MySQL root 密码')
     return
   }
+  const toPrimary = switchTarget.value === 'primary'
   try {
     await ElMessageBox.confirm(
-      '确认把 NAS 从库提升为主库并切换新老系统？此操作不可自动回滚。',
+      toPrimary
+        ? '确认切回原主库 201，并把 NAS 设回只读？切换后请恢复最近备份。'
+        : '确认把 NAS 从库提升为主库并切换新老系统？此操作不可自动回滚。',
       '最后确认',
       { type: 'error', confirmButtonText: '确认切换', cancelButtonText: '取消' },
     )
@@ -341,13 +362,13 @@ const submitSwitch = async () => {
   switching.value = true
   try {
     const res = await request.post('/database/switch/', {
-      target: 'standby',
+      target: switchTarget.value,
       root_password: switchForm.root_password,
-      force: switchForm.force,
+      force: toPrimary ? false : switchForm.force,
     })
     switchDialogVisible.value = false
     switchForm.root_password = ''
-    ElMessage.success(res.message || '已切换到 NAS 数据库')
+    ElMessage.success(res.message || (toPrimary ? '已切回原主库 201' : '已切换到 NAS 数据库'))
     await refreshAll()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '切换失败')

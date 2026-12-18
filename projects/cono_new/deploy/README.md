@@ -261,8 +261,8 @@ DB_ROOT_PASSWORD='NAS 的 MySQL root 密码' ./deploy/sync.sh db-promote
 新版 8001 的「系统管理 → 数据库管理」包含两个页签：
 
 - **备份与恢复**：创建、恢复、删除备份；恢复使用异步任务，页面会轮询进度。
-- **数据库设置**：查看当前库、NAS 备用库、最近备份；测试连接；一键提升 NAS
-  从库并切换新老系统；恢复最近一次备份。
+- **数据库设置**：查看当前库、原主库 201、NAS 备用库、最近备份；测试连接；
+  一键提升 NAS 从库、切回原主库 201；恢复最近一次备份。
 
 切换流程由 `POST /api/database/switch/` 完成：用页面输入的 NAS root 密码连接
 3307，检查复制延迟，执行 `STOP REPLICA / RESET REPLICA ALL / SET GLOBAL
@@ -275,6 +275,18 @@ Django 连接，不需要重启容器；`cono_backup` 的备份命令也优先�
 > 201 完全宕机时，8001 页面通常也无法登录（JWT 校验要查库）。此时仍使用
 > `DB_ROOT_PASSWORD=... ./deploy/sync.sh db-promote` 做带外切换；数据库管理页适合
 > 计划内切换、演练，以及 201 还可访问时的提前操作。
+
+### 从 NAS 切回 201
+
+201 恢复后，先在 NAS 主库上手动创建一份最新备份，再进入「数据库设置」：
+
+1. 点击「切换回原主库 201」，输入 NAS MySQL root 密码。
+2. 系统确认 201 可写后，把 NAS 设回 `read_only=ON`，并把 `DB_HOST` 改回 201。
+3. 切换完成后点击「恢复最近备份」，把 NAS 上产生的新数据恢复到 201。
+4. 恢复完成后检查业务数据、用户和日志，再确认是否恢复 NAS 从库复制。
+
+`deploy/db.env` 中的 `DB_PRIMARY_HOST` / `DB_PRIMARY_PORT` 固定指向原主库 201，
+即使当前已经切到 NAS 也不会丢失，用于页面判断和切回。
 
 `deploy/db.env` 不再参与整仓同步：`sync.sh` 默认读取并保留 NAS 上的版本，
 `db-failover.sh` 也优先读取 NAS 版本，避免 Mac 上的旧 201 配置把线上切回去。

@@ -23,6 +23,8 @@ class DatabaseManagementApiTests(APITestCase):
         data = response.json()
         self.assertIn('current', data)
         self.assertIn('standby', data)
+        self.assertIn('primary', data)
+        self.assertIn('is_on_primary', data)
         self.assertFalse(data['can_switch'])
 
     def test_switch_requires_system_setting_edit(self):
