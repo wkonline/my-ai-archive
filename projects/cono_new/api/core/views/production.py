@@ -1,6 +1,7 @@
 """生产模块：生产计划/派任务单/项目资料/产品铭牌/发货信息"""
 import datetime
 import logging
+from collections import defaultdict
 
 from django.db import DatabaseError, transaction
 from django.utils import timezone
@@ -29,6 +30,7 @@ from api.core.plan_parameters import (
 from api.core.plan_remark_parser import (
     merge_parsed_parameters, parse_project_parameters as parse_remark_parameters,
 )
+from api.core.project_progress import build_project_payload, project_key
 from api.core.packing_pdf import generate_accessory_task_pdf
 from api.core.task_instruction_pdf import (
     delete_contract_task_instruction_pdf,
@@ -975,7 +977,7 @@ class PlanViewSet(BaseModelViewSet):
 
 
 class ProjectProgressViewSet(BaseModelViewSet):
-    """项目进度表：按生产计划汇总图纸、派单和发货节点。"""
+    """项目进度表：按项目汇总共享节点，再展开到产品级节点。"""
 
     queryset = models.Plan.objects.select_related(
         'contract', 'contract__customer', 'reserve_batch',
@@ -984,32 +986,21 @@ class ProjectProgressViewSet(BaseModelViewSet):
     permission_codes = 'plan_list'
     http_method_names = ['get', 'head', 'options']
 
-    STATUS_KEYS = ('pending', 'electrical', 'mechanical', 'producing', 'completed')
+    STATUS_KEYS = (
+        'plan', 'preparation', 'purchase', 'production',
+        'packaging', 'shipping', 'completed',
+    )
+    STATUS_ALIASES = {
+        'pending': 'plan',
+        'electrical': 'preparation',
+        'mechanical': 'preparation',
+        'producing': 'production',
+    }
 
     def get_queryset(self):
         qs = super().get_queryset()
         year = _parse_year(self.request.query_params.get('year'))
         qs = qs.filter(effective_date__year=year)
-        task_exists = models.ProductionTask.objects.filter(
-            contract_id=OuterRef('pk'), is_delete=False)
-        delivery_exists = models.ProductDelivery.objects.filter(
-            contract_id=OuterRef('pk'), is_delete=False)
-        task_date = models.ProductionTask.objects.filter(
-            contract_id=OuterRef('pk'), is_delete=False,
-        ).order_by('date').values('date')[:1]
-        delivery_date = models.ProductDelivery.objects.filter(
-            contract_id=OuterRef('pk'), is_delete=False,
-        ).order_by('date').values('date')[:1]
-        qs = qs.annotate(
-            task_exists=Exists(task_exists),
-            delivery_exists=Exists(delivery_exists),
-            task_date=Subquery(task_date),
-            delivery_date_actual=Subquery(delivery_date),
-        )
-        # 项目进度只跟未发货项目；include_delivered 仅用于排查/导出历史数据。
-        if not _truthy(self.request.query_params.get('include_delivered')):
-            qs = qs.filter(delivery_exists=False)
-
         start_date = self.request.query_params.get('start_date')
         end_date = self.request.query_params.get('end_date')
         if start_date and end_date:
@@ -1022,12 +1013,72 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 Q(reserve_batch__code__icontains=keyword) |
                 Q(product__model__icontains=keyword) |
                 Q(productcategory__name__icontains=keyword))
-        return qs.order_by('-id')
+        return qs.order_by('id')
+
+    def _load_context(self, plans):
+        contract_ids = {plan.contract_id for plan in plans if plan.contract_id}
+        plan_ids = [plan.id for plan in plans]
+
+        docs_by_contract = defaultdict(list)
+        if contract_ids:
+            docs = models.ProjectDocument.objects.filter(
+                contract_id__in=contract_ids, is_delete=False, missing=False,
+            ).order_by('mtime', 'id')
+            for doc in docs:
+                docs_by_contract[doc.contract_id].append(doc)
+
+        tasks_by_plan = defaultdict(list)
+        for task in models.ProductionTask.objects.filter(
+                contract_id__in=plan_ids, is_delete=False,
+        ).order_by('date', 'id'):
+            tasks_by_plan[task.contract_id].append(task)
+
+        deliveries_by_plan = defaultdict(list)
+        for delivery in models.ProductDelivery.objects.filter(
+                contract_id__in=plan_ids, is_delete=False,
+        ).order_by('date', 'id'):
+            deliveries_by_plan[delivery.contract_id].append(delivery)
+
+        nameplates_by_plan = defaultdict(list)
+        for nameplate in models.ProjectNameplate.objects.filter(
+                plan_id__in=plan_ids, is_delete=False,
+        ).order_by('create_time', 'id'):
+            nameplates_by_plan[nameplate.plan_id].append(nameplate)
+
+        return docs_by_contract, tasks_by_plan, deliveries_by_plan, nameplates_by_plan
+
+    def _build_projects(self, plans):
+        groups = {}
+        for plan in plans:
+            groups.setdefault(project_key(plan), []).append(plan)
+        docs, tasks, deliveries, nameplates = self._load_context(plans)
+
+        projects = []
+        for group in groups.values():
+            contract_id = group[0].contract_id
+            project = build_project_payload(
+                group,
+                docs=docs.get(contract_id, []) if contract_id else [],
+                tasks=tasks,
+                deliveries=deliveries,
+                nameplates=nameplates,
+            )
+            if project is not None:
+                projects.append(project)
+
+        projects.sort(key=lambda item: (
+            not item['is_overdue'],
+            item['days_to_delivery'] is None,
+            item['days_to_delivery'] if item['days_to_delivery'] is not None else 0,
+            item['project_number'] or '',
+        ))
+        return projects
 
     def _summary(self, rows):
         by_status = {key: 0 for key in self.STATUS_KEYS}
         overdue = 0
         missing_drawings = 0
+        missing = 0
         for row in rows:
             by_status[row['progress_status']] = by_status.get(
                 row['progress_status'], 0) + 1
@@ -1035,33 +1086,36 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 overdue += 1
             if not (row['has_electrical'] and row['has_mechanical']):
                 missing_drawings += 1
+            if row['missing_items']:
+                missing += 1
         return {
             'year': _parse_year(self.request.query_params.get('year')),
             'total': len(rows),
             'by_status': by_status,
             'overdue': overdue,
             'missing_drawings': missing_drawings,
+            'missing': missing,
         }
 
     def list(self, request, *args, **kwargs):
-        # 状态依赖图纸目录实时检测，无法直接在 SQL 里过滤；先序列化再筛，
-        # 同时得到看板需要的统计数字。项目数量在可控范围内。
-        queryset = self.filter_queryset(self.get_queryset())
-        rows = list(self.get_serializer(queryset, many=True).data)
+        plans = list(self.filter_queryset(self.get_queryset()))
+        rows = self._build_projects(plans)
         summary = self._summary(rows)
 
-        if _truthy(request.query_params.get('overdue')):
-            rows = [row for row in rows if row['is_overdue']]
-        if _truthy(request.query_params.get('missing')):
-            rows = [
-                row for row in rows
-                if not (row['has_electrical'] and row['has_mechanical'])
-            ]
         statuses = {
             item.strip() for item in
             (request.query_params.get('status') or '').split(',')
             if item.strip()
         }
+        statuses = {self.STATUS_ALIASES.get(item, item) for item in statuses}
+
+        include_delivered = _truthy(request.query_params.get('include_delivered'))
+        if not include_delivered and 'completed' not in statuses:
+            rows = [row for row in rows if not row['has_delivery']]
+        if _truthy(request.query_params.get('overdue')):
+            rows = [row for row in rows if row['is_overdue']]
+        if _truthy(request.query_params.get('missing')):
+            rows = [row for row in rows if row['missing_items']]
         if statuses:
             rows = [row for row in rows if row['progress_status'] in statuses]
 

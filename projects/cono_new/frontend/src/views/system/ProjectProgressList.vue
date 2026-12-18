@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>项目进度</h2>
-        <p class="page-sub">按项目跟踪筹备、生产、包装和发货节点 · 仅显示本年度未发货生产计划</p>
+        <p class="page-sub">按项目跟踪筹备、采购、生产、包装入库和客户发货 · 默认只看未发完项目</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchData">
@@ -54,12 +54,12 @@
           style="width: 260px"
           @keyup.enter="onSearch"
         />
-        <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 135px" @change="onSearch">
-          <el-option label="全部状态" value="" />
+        <el-select v-model="statusFilter" placeholder="全部阶段" clearable style="width: 145px" @change="onSearch">
+          <el-option label="全部阶段" value="" />
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-checkbox v-model="onlyOverdue" @change="onSearch">仅看逾期</el-checkbox>
-        <el-checkbox v-model="onlyMissing" @change="onSearch">仅看缺图纸</el-checkbox>
+        <el-checkbox v-model="onlyMissing" @change="onSearch">仅看缺资料</el-checkbox>
         <el-button type="primary" @click="onSearch">
           <el-icon><Search /></el-icon>&nbsp;查询
         </el-button>
@@ -135,6 +135,7 @@ const summary = ref({
   by_status: {},
   overdue: 0,
   missing_drawings: 0,
+  missing: 0,
 })
 const loading = ref(false)
 const loadError = ref('')
@@ -149,10 +150,13 @@ const drawerVisible = ref(false)
 const selected = ref(null)
 
 const statusOptions = [
-  { value: 'pending', label: '待排产' },
-  { value: 'electrical', label: '电气图纸已上传' },
-  { value: 'mechanical', label: '机构图纸已上传' },
-  { value: 'producing', label: '生产中' },
+  { value: 'plan', label: '生产计划' },
+  { value: 'preparation', label: '项目筹备' },
+  { value: 'purchase', label: '待采购' },
+  { value: 'production', label: '生产中' },
+  { value: 'packaging', label: '包装入库' },
+  { value: 'shipping', label: '待发货' },
+  { value: 'completed', label: '已完成' },
 ]
 
 const statCards = computed(() => {
@@ -160,12 +164,13 @@ const statCards = computed(() => {
   const year = summary.value.year || new Date().getFullYear()
   return [
     { key: 'all', label: `${year} 年项目`, value: summary.value.total || 0, color: '#1f5fbf' },
-    { key: 'pending', label: '待排产', value: byStatus.pending || 0, color: '#909399', status: 'pending' },
-    { key: 'electrical', label: '电气图纸', value: byStatus.electrical || 0, color: '#409eff', status: 'electrical' },
-    { key: 'mechanical', label: '机构图纸', value: byStatus.mechanical || 0, color: '#36cfc9', status: 'mechanical' },
-    { key: 'producing', label: '生产中', value: byStatus.producing || 0, color: '#e6a23c', status: 'producing' },
+    { key: 'preparation', label: '筹备中', value: byStatus.preparation || 0, color: '#409eff', status: 'preparation' },
+    { key: 'purchase', label: '待采购', value: byStatus.purchase || 0, color: '#b88230', status: 'purchase' },
+    { key: 'production', label: '生产中', value: byStatus.production || 0, color: '#e6a23c', status: 'production' },
+    { key: 'packaging', label: '包装入库', value: byStatus.packaging || 0, color: '#36cfc9', status: 'packaging' },
+    { key: 'shipping', label: '待发货', value: byStatus.shipping || 0, color: '#67c23a', status: 'shipping' },
     { key: 'overdue', label: '逾期', value: summary.value.overdue || 0, color: '#f56c6c', overdue: true },
-    { key: 'missing', label: '缺图纸', value: summary.value.missing_drawings || 0, color: '#ff9f43', missing: true },
+    { key: 'missing', label: '缺资料', value: summary.value.missing ?? summary.value.missing_drawings ?? 0, color: '#ff9f43', missing: true },
   ]
 })
 
@@ -206,6 +211,7 @@ const fetchData = async () => {
       by_status: {},
       overdue: 0,
       missing_drawings: 0,
+      missing: 0,
     }
   } catch (error) {
     rows.value = []
@@ -215,6 +221,7 @@ const fetchData = async () => {
       by_status: {},
       overdue: 0,
       missing_drawings: 0,
+      missing: 0,
     }
     const status = error?.response?.status
     if (!status) {

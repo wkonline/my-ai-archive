@@ -17,20 +17,19 @@
         <template #default="{ row }">
           <div class="project-cell">
             <div class="project-head">
-              <span class="plan-number">{{ row.plan_number }}</span>
+              <span class="plan-number">{{ row.project_number }}</span>
               <el-tag v-if="!row.has_contract" size="small" type="warning" effect="plain">
                 未关联合同
               </el-tag>
             </div>
             <div class="product-line">
-              <span class="product-name">{{ row.productcategory_name }}</span>
-              <span class="model">{{ row.product_model }}</span>
+              <span class="product-name">{{ customerLabel(row) }}</span>
             </div>
             <div class="product-meta">
-              <span>{{ row.quantity }} {{ row.unit_display }}</span>
-              <template v-if="row.production_man_name">
+              <span>{{ row.product_count }} 个产品</span>
+              <template v-if="row.products?.[0]">
                 <span class="meta-divider">·</span>
-                <span>负责人 {{ row.production_man_name }}</span>
+                <span>{{ row.products[0].productcategory_name }} / {{ row.products[0].product_model }}</span>
               </template>
             </div>
           </div>
@@ -48,7 +47,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="进度" min-width="215">
+      <el-table-column label="当前阶段" min-width="210">
         <template #default="{ row }">
           <div class="progress-cell">
             <div class="progress-head">
@@ -65,24 +64,31 @@
             />
             <div class="prep-line">
               <span>筹备 {{ preparationDone(row) }}/3</span>
-              <span v-if="row.progress_status === 'completed'" class="done-text">已完成</span>
+              <span>产品 {{ productDone(row) }}/{{ row.product_count }}</span>
             </div>
           </div>
         </template>
       </el-table-column>
 
-      <el-table-column label="资料" min-width="200">
+      <el-table-column label="阶段资料" min-width="230">
         <template #default="{ row }">
           <div class="doc-tags">
-            <el-tag :type="row.has_electrical ? 'success' : 'info'" size="small" effect="plain">
-              电气{{ row.has_electrical ? '✓' : '×' }}
+            <el-tag :type="stageDone(row, 'electrical') ? 'success' : 'info'" size="small" effect="plain">
+              电气{{ stageDone(row, 'electrical') ? '✓' : '×' }}
             </el-tag>
-            <el-tag :type="row.has_mechanical ? 'success' : 'info'" size="small" effect="plain">
-              机械{{ row.has_mechanical ? '✓' : '×' }}
+            <el-tag :type="stageDone(row, 'mechanical') ? 'success' : 'info'" size="small" effect="plain">
+              机械{{ stageDone(row, 'mechanical') ? '✓' : '×' }}
+            </el-tag>
+            <el-tag type="success" size="small" effect="plain">BOM 自动</el-tag>
+            <el-tag :type="stageDone(row, 'power_packing') ? 'success' : 'info'" size="small" effect="plain">
+              电源装箱{{ stageDone(row, 'power_packing') ? '✓' : '×' }}
+            </el-tag>
+            <el-tag v-if="row.accessory_required" :type="stageDone(row, 'accessory_packing') ? 'success' : 'info'" size="small" effect="plain">
+              附件装箱{{ stageDone(row, 'accessory_packing') ? '✓' : '×' }}
             </el-tag>
           </div>
           <div v-if="row.missing_items?.length" class="missing">
-            缺 {{ row.missing_items.join('、') }}
+            缺 {{ row.missing_items.slice(0, 3).join('、') }}{{ row.missing_items.length > 3 ? '…' : '' }}
           </div>
           <div v-else class="doc-ok">资料齐全</div>
         </template>
@@ -114,6 +120,8 @@
 </template>
 
 <script setup>
+import { customerLabel } from './customer'
+
 defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
@@ -122,26 +130,37 @@ defineProps({
 defineEmits(['select'])
 
 const statusType = (status) => ({
-  pending: 'info',
-  electrical: 'primary',
-  mechanical: 'warning',
-  producing: 'warning',
+  plan: 'info',
+  preparation: 'primary',
+  purchase: 'warning',
+  production: 'warning',
+  packaging: 'warning',
+  shipping: 'success',
   completed: 'success',
 }[status] || 'info')
 
 const progressColor = (row) => ({
-  pending: '#909399',
-  electrical: '#409eff',
-  mechanical: '#36cfc9',
-  producing: '#e6a23c',
+  plan: '#909399',
+  preparation: '#409eff',
+  purchase: '#b88230',
+  production: '#e6a23c',
+  packaging: '#36cfc9',
+  shipping: '#67c23a',
   completed: '#67c23a',
 }[row.progress_status] || '#409eff')
 
-const preparationDone = (row) => [
-  row.milestones?.bom_confirmed,
-  row.has_electrical,
-  row.has_mechanical,
-].filter(Boolean).length
+const stageDone = (row, code) => Boolean(
+  row.stages?.find(stage => stage.code === code)?.done,
+)
+
+const preparationDone = (row) => ['bom', 'electrical', 'mechanical']
+  .filter(code => stageDone(row, code)).length
+
+const productDone = (row) => (row.products || []).filter(product => {
+  const main = product.stages?.find(stage => stage.code === 'main_task')?.done
+  const nameplate = product.stages?.find(stage => stage.code === 'nameplate')?.done
+  return main && nameplate
+}).length
 
 const rowClassName = ({ row }) => {
   if (row.is_overdue) return 'row-overdue'
@@ -180,7 +199,6 @@ const rowClassName = ({ row }) => {
   font-size: 12px;
 }
 .product-name { font-weight: 500; }
-.model { color: #909399; }
 .product-meta {
   display: flex;
   flex-wrap: wrap;
@@ -221,7 +239,6 @@ const rowClassName = ({ row }) => {
   color: #a8abb2;
   font-size: 10.5px;
 }
-.done-text { color: #67c23a; }
 .doc-tags {
   display: flex;
   flex-wrap: wrap;

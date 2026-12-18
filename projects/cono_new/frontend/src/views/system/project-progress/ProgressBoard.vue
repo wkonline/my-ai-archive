@@ -15,23 +15,22 @@
           @click="$emit('select', row)"
         >
           <div class="card-top">
-            <span class="plan-number">{{ row.plan_number }}</span>
+            <span class="plan-number">{{ row.project_number }}</span>
             <div class="card-tags">
               <el-tag v-if="!row.has_contract" size="small" type="warning" effect="plain">
                 未关联合同
               </el-tag>
-              <el-tag v-if="row.missing_drawings?.length" size="small" type="danger" effect="plain">
-                缺图纸
+              <el-tag v-if="row.missing_items?.length" size="small" type="danger" effect="plain">
+                缺资料
               </el-tag>
             </div>
           </div>
           <div class="customer">{{ customerLabel(row) }}</div>
           <div class="product">
-            <span>{{ row.productcategory_name }}</span>
-            <span class="model">{{ row.product_model }}</span>
+            <span>{{ productLabel(row) }}</span>
           </div>
           <div class="meta">
-            <span>{{ row.quantity }} {{ row.unit_display }}</span>
+            <span>{{ row.product_count }} 个产品</span>
             <span>交期 {{ row.delivery_date || '未定' }}</span>
           </div>
           <div class="progress-line">
@@ -48,7 +47,7 @@
               {{ deliveryHint(row) }}
             </span>
             <span v-if="row.missing_items?.length" class="missing">
-              缺 {{ row.missing_items.join('、') }}
+              缺 {{ row.missing_items.slice(0, 2).join('、') }}{{ row.missing_items.length > 2 ? '…' : '' }}
             </span>
           </div>
         </div>
@@ -69,16 +68,19 @@ const props = defineProps({
 defineEmits(['select'])
 
 const columns = [
-  { key: 'pending', label: '待排产', color: '#909399' },
-  { key: 'electrical', label: '电气图纸', color: '#409eff' },
-  { key: 'mechanical', label: '机构图纸', color: '#36cfc9' },
-  { key: 'producing', label: '生产中', color: '#e6a23c' },
+  { key: 'plan', label: '生产计划', color: '#909399' },
+  { key: 'preparation', label: '项目筹备', color: '#409eff' },
+  { key: 'purchase', label: '待采购', color: '#b88230' },
+  { key: 'production', label: '生产中', color: '#e6a23c' },
+  { key: 'packaging', label: '包装入库', color: '#36cfc9' },
+  { key: 'shipping', label: '待发货', color: '#67c23a' },
+  { key: 'completed', label: '已完成', color: '#67c23a' },
 ]
 
 const grouped = computed(() => {
   const result = Object.fromEntries(columns.map(column => [column.key, []]))
   for (const row of props.rows) {
-    const target = result[row.progress_status] || result.pending
+    const target = result[row.progress_status] || result.plan
     target.push(row)
   }
   for (const rows of Object.values(result)) {
@@ -90,11 +92,20 @@ const grouped = computed(() => {
   return result
 })
 
+const productLabel = (row) => {
+  const first = row.products?.[0]
+  if (!first) return '暂无产品'
+  const name = [first.productcategory_name, first.product_model].filter(Boolean).join(' / ')
+  return row.product_count > 1 ? `${name} 等 ${row.product_count} 个产品` : name
+}
+
 const progressColor = (row) => ({
-  pending: '#909399',
-  electrical: '#409eff',
-  mechanical: '#36cfc9',
-  producing: '#e6a23c',
+  plan: '#909399',
+  preparation: '#409eff',
+  purchase: '#b88230',
+  production: '#e6a23c',
+  packaging: '#36cfc9',
+  shipping: '#67c23a',
   completed: '#67c23a',
 }[row.progress_status] || '#409eff')
 
@@ -111,14 +122,14 @@ const deliveryHint = (row) => {
 <style scoped>
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(230px, 1fr));
+  grid-template-columns: repeat(7, minmax(210px, 1fr));
   gap: 12px;
   align-items: start;
   overflow-x: auto;
   padding-bottom: 4px;
 }
 .board-column {
-  min-width: 230px;
+  min-width: 210px;
   background: #f5f7fa;
   border: 1px solid #ebeef5;
   border-radius: 8px;
@@ -202,15 +213,13 @@ const deliveryHint = (row) => {
   white-space: nowrap;
 }
 .product {
-  display: flex;
-  gap: 6px;
   margin-top: 5px;
   overflow: hidden;
   color: #303133;
   font-size: 12px;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.model { color: #909399; }
 .meta {
   display: flex;
   justify-content: space-between;
@@ -250,6 +259,6 @@ const deliveryHint = (row) => {
   white-space: normal;
 }
 @media (max-width: 1200px) {
-  .board { grid-template-columns: repeat(4, 220px); }
+  .board { grid-template-columns: repeat(7, 210px); }
 }
 </style>

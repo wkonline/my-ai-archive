@@ -11,7 +11,7 @@
       >
         <header class="card-head">
           <div class="head-main">
-            <span class="plan-number">{{ row.plan_number }}</span>
+            <span class="plan-number">{{ row.project_number }}</span>
             <el-tag v-if="!row.has_contract" size="small" type="warning" effect="plain">
               未关联合同
             </el-tag>
@@ -20,7 +20,7 @@
           <div class="head-meta">
             <span>{{ customerLabel(row) }}</span>
             <span class="meta-sep">·</span>
-            <span>{{ row.productcategory_name }} / {{ row.product_model }}</span>
+            <span>{{ row.product_count }} 个产品</span>
           </div>
         </header>
 
@@ -30,39 +30,44 @@
               <span class="stepper-fill" :style="{ width: fillWidth(row) }" />
             </div>
             <div
-              v-for="(step, index) in steps(row)"
-              :key="step.key"
+              v-for="(phase, index) in row.phases"
+              :key="phase.key"
               class="step"
               :class="{
-                done: step.done,
-                current: !step.done && index === activeIndex(row),
-                future: !step.done && index !== activeIndex(row),
-                auto: step.auto,
+                done: phase.done,
+                current: !phase.done && index === activeIndex(row),
+                future: !phase.done && index !== activeIndex(row),
               }"
             >
-              <span class="step-label">{{ step.label }}</span>
+              <span class="step-label">{{ phase.label }}</span>
               <span
                 class="step-dot"
                 role="button"
                 tabindex="0"
-                :title="`${step.label}${step.auto ? '（自动确认）' : ''}${step.date ? '：' + step.date : '：待完成'}，点击查看详情`"
+                :title="`${phase.label}：${phase.done ? '已完成' : '待完成'}`"
                 @click.stop="$emit('select', row)"
                 @keyup.enter.stop="$emit('select', row)"
               />
-              <span class="step-date">{{ stepDate(step) }}</span>
-              <div v-if="step.children" class="prep-branches">
-                <div
-                  v-for="child in step.children"
-                  :key="child.key"
-                  class="prep-child"
-                  :class="{ done: child.done, current: child.current }"
+              <span class="step-date">{{ phaseDate(phase) }}</span>
+              <div v-if="phase.stages?.length || phase.products?.length" class="sub-list">
+                <span
+                  v-for="stage in phase.stages"
+                  :key="stage.code"
+                  class="sub-item"
+                  :class="{ done: stage.done, skipped: stage.status === 'skipped' }"
                 >
-                  <span class="prep-dot" />
-                  <span class="prep-copy">
-                    <span class="prep-label">{{ child.label }}</span>
-                    <span class="prep-date">{{ stepDate(child) }}</span>
-                  </span>
-                </div>
+                  {{ stage.label }}
+                  <em>{{ stage.status === 'skipped' ? '不适用' : (stage.done ? '✓' : '待') }}</em>
+                </span>
+                <span
+                  v-for="item in phase.products"
+                  :key="`p-${item.id}`"
+                  class="sub-item product-item"
+                  :class="{ done: item.done }"
+                >
+                  {{ item.label || item.plan_number }}
+                  <em>{{ item.done ? '✓' : '待' }}</em>
+                </span>
               </div>
             </div>
           </div>
@@ -89,92 +94,46 @@
 <script setup>
 import { customerLabel } from './customer'
 
-const props = defineProps({
+defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
 })
 defineEmits(['select'])
 
 const STATUS_COLORS = {
-  pending: '#909399',
-  electrical: '#409eff',
-  mechanical: '#36cfc9',
-  producing: '#e6a23c',
+  plan: '#909399',
+  preparation: '#409eff',
+  purchase: '#b88230',
+  production: '#e6a23c',
+  packaging: '#36cfc9',
+  shipping: '#67c23a',
   completed: '#67c23a',
 }
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
 
-const preparationItems = (row) => {
-  const electricalAt = formatDate(row.milestones?.electrical_uploaded)
-  const mechanicalAt = formatDate(row.milestones?.mechanical_uploaded)
-  return [
-    {
-      key: 'bom',
-      label: '生产BOM确认',
-      date: formatDate(row.milestones?.bom_confirmed),
-      done: !!row.milestones?.bom_confirmed,
-      auto: true,
-    },
-    {
-      key: 'electrical',
-      label: '电气图纸确认',
-      date: electricalAt,
-      done: !!row.has_electrical,
-    },
-    {
-      key: 'mechanical',
-      label: '机械图纸确认',
-      date: mechanicalAt,
-      done: !!row.has_mechanical,
-    },
-  ]
-}
-
-const withPendingState = (items) => items.map(item => ({
-  ...item,
-  // 三项确认是并行关系，未完成项都算当前待办，不分先后。
-  current: !item.done,
-}))
-
-const steps = (row) => {
-  const preparation = withPendingState(preparationItems(row))
-  const preparationDone = preparation.every(item => item.done)
-  const taskAt = formatDate(row.milestones?.task_created)
-  const deliveryAt = formatDate(row.milestones?.delivery_created)
-  return [
-    { key: 'plan', label: '生产计划制定', date: formatDate(row.effective_date), done: true },
-    {
-      key: 'preparation',
-      label: '项目筹备中',
-      done: preparationDone,
-      summary: `${preparation.filter(item => item.done).length}/3`,
-      children: preparation,
-    },
-    { key: 'purchase', label: '采购确认', date: taskAt, done: !!row.has_task, auto: true },
-    { key: 'producing', label: '生产进行中', date: taskAt, done: !!row.has_task },
-    { key: 'packaged', label: '包装入库', date: deliveryAt, done: !!row.has_delivery, auto: true },
-    { key: 'shipped', label: '客户发货', date: deliveryAt, done: !!row.has_delivery },
-  ]
-}
-
-const stepDate = (step) => {
-  if (step.summary) return step.summary
-  if (step.auto) return step.done ? '自动' : '待自动'
-  return step.date || '待完成'
+const phaseDate = (phase) => {
+  const dates = (phase.stages || [])
+    .map(item => formatDate(item.date))
+    .filter(Boolean)
+  if (dates.length) return dates.sort().slice(-1)[0]
+  if (phase.products?.length) {
+    const done = phase.products.filter(item => item.done).length
+    return `${done}/${phase.products.length} 产品`
+  }
+  return phase.done ? '已完成' : '待完成'
 }
 
 const activeIndex = (row) => {
-  const items = steps(row)
-  const index = items.findIndex(step => !step.done)
-  return index === -1 ? items.length - 1 : index
+  const index = row.phases.findIndex(phase => !phase.done)
+  return index === -1 ? row.phases.length - 1 : index
 }
 
 const accent = (row) => STATUS_COLORS[row.progress_status] || '#409eff'
 
 const fillWidth = (row) => {
   const index = activeIndex(row)
-  return `${(index / (steps(row).length - 1)) * 100}%`
+  return `${(index / Math.max(row.phases.length - 1, 1)) * 100}%`
 }
 </script>
 
@@ -245,8 +204,8 @@ const fillWidth = (row) => {
 .stepper {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, minmax(110px, 1fr));
-  min-width: 760px;
+  grid-template-columns: repeat(6, minmax(145px, 1fr));
+  min-width: 900px;
   padding: 0 4px;
 }
 .stepper-line {
@@ -307,79 +266,34 @@ const fillWidth = (row) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 项目筹备中的三个确认项是并行关系，用同一个分支框承载，不串成一条线。 */
-.prep-branches {
-  position: relative;
+.sub-list {
   box-sizing: border-box;
   width: 100%;
-  padding: 7px 5px 5px;
+  padding: 7px 6px 5px;
   margin-top: 9px;
   background: #f5f9ff;
   border: 1px dashed #cfe3ff;
   border-radius: 7px;
 }
-.prep-branches::before {
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  width: 2px;
-  height: 9px;
-  background: #cfe3ff;
-  content: '';
-}
-.prep-child {
+.sub-item {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 4px;
-  min-width: 0;
   color: #c0c4cc;
-  line-height: 1.25;
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: nowrap;
 }
-.prep-child + .prep-child { margin-top: 5px; }
-.prep-dot {
+.sub-item em {
   flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  background: #e4e7ed;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #dcdfe6;
-}
-.prep-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-.prep-label {
-  overflow: hidden;
-  max-width: 100%;
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prep-date {
   color: #c0c4cc;
-  font-size: 9.5px;
-  line-height: 14px;
-  white-space: nowrap;
+  font-style: normal;
 }
-.prep-child.done .prep-label { color: #606266; }
-.prep-child.current .prep-label,
-.prep-child.current .prep-date {
-  color: var(--accent);
-  font-weight: 600;
-}
-.prep-child.done .prep-dot,
-.prep-child.current .prep-dot {
-  background: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.prep-child.current .prep-dot {
-  box-shadow: 0 0 0 3px rgb(64 158 255 / 16%);
-}
+.sub-item.done { color: #606266; }
+.sub-item.done em { color: #67c23a; }
+.sub-item.skipped { color: #a8abb2; }
+.product-item { border-top: 1px dashed #e4eefc; margin-top: 3px; padding-top: 3px; }
 .step.done .step-label,
 .step.current .step-label {
   color: #606266;
@@ -397,12 +311,8 @@ const fillWidth = (row) => {
 .step.current .step-dot {
   box-shadow: 0 0 0 4px rgb(64 158 255 / 16%);
 }
-.step.done .step-date {
-  color: #909399;
-}
-.step.future .step-date {
-  color: #c0c4cc;
-}
+.step.done .step-date { color: #909399; }
+.step.future .step-date { color: #c0c4cc; }
 .card-foot {
   display: flex;
   flex-wrap: wrap;
@@ -434,6 +344,6 @@ const fillWidth = (row) => {
     text-align: left;
   }
   .timeline-list { overflow-x: auto; }
-  .progress-card { min-width: 860px; }
+  .progress-card { min-width: 940px; }
 }
 </style>
