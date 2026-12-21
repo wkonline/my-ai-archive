@@ -204,6 +204,26 @@ struct AdminFormView: View {
                         return AdminOption(id: String(id), label: name, intValue: id)
                     }
                 }
+            case .plans:
+                if let json = try? await APIClient.shared.adminJSON(path: "project-nameplate/options/"),
+                   let dict = json as? [String: Any],
+                   let projects = dict["projects"] as? [[String: Any]] {
+                    var items: [AdminOption] = []
+                    for project in projects {
+                        let projectNumber = project["project_number"] as? String ?? ""
+                        let customer = project["customer_name"] as? String ?? ""
+                        for product in project["products"] as? [[String: Any]] ?? [] {
+                            guard let planID = product["plan_id"] as? Int else { continue }
+                            let name = product["product_name"] as? String ?? ""
+                            let model = product["product_model"] as? String ?? ""
+                            let label = [projectNumber, customer, name, model]
+                                .filter { !$0.isEmpty }.joined(separator: " · ")
+                            items.append(AdminOption(
+                                id: String(planID), label: label, intValue: planID))
+                        }
+                    }
+                    options[.plans] = items
+                }
             }
         }
     }
@@ -290,6 +310,7 @@ struct AdminFormView: View {
                 if raw.isEmpty { continue }
                 if field.optionSource == .users || field.optionSource == .departments ||
                     field.optionSource == .categories || field.optionSource == .warehouses ||
+                    field.optionSource == .plans ||
                     field.key == "gender" || field.key == "kind" {
                     if let int = Int(raw) { payload[field.key] = int }
                 } else {

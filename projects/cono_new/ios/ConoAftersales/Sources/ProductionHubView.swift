@@ -10,6 +10,7 @@ struct ProductionHubView: View {
         if auth.can("plan_list") { result.append(.init(id: "progress", title: "项目进度", icon: "chart.bar", color: .teal)) }
         if auth.can("task_list") { result.append(.init(id: "task", title: "派任务单", icon: "paperplane", color: .orange)) }
         if auth.can("delivery_list") { result.append(.init(id: "delivery", title: "发货管理", icon: "shippingbox", color: .green)) }
+        if auth.can("projectnameplate_list") { result.append(.init(id: "shippingDocs", title: "发货资料", icon: "doc.text", color: .teal)) }
         return result
     }
 
@@ -23,6 +24,7 @@ struct ProductionHubView: View {
                         case "progress": ProjectProgressView()
                         case "task": TaskListView()
                         case "delivery": DeliveryListView()
+                        case "shippingDocs": AdminListView(module: .shippingDocs)
                         default: PlanListView()
                         }
                     }

@@ -97,7 +97,7 @@ fun MainShell(
                 )
                 1 -> HubScreen(
                     title = "生产交付",
-                    allowedKeys = listOf("plan", "projectProgress", "task", "delivery"),
+                    allowedKeys = listOf("plan", "projectProgress", "task", "delivery", "shippingDocs"),
                     user = user,
                     onOpenDetail = onOpenModuleDetail,
                     onOpenForm = onOpenModuleForm,

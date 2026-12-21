@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -306,6 +307,12 @@ class BackupViewModel @Inject constructor(private val repo: ConoRepository) : Vi
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    var dbInfo by mutableStateOf<JsonObject?>(null)
+        private set
+    var testingTarget by mutableStateOf<String?>(null)
+        private set
+    var switching by mutableStateOf(false)
+        private set
 
     init {
         load()
@@ -323,10 +330,69 @@ class BackupViewModel @Inject constructor(private val repo: ConoRepository) : Vi
                     else -> JsonArray(emptyList())
                 }
                 backups = array.map { AdminRecord.fromJson(it) }
+                dbInfo = runCatching { repo.databaseInfo() as? JsonObject }.getOrNull()
             } catch (e: Exception) {
                 error = e.message ?: "加载失败"
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    fun endpointText(key: String): String {
+        val obj = dbInfo?.get(key) as? JsonObject ?: return "-"
+        val host = obj["host"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val port = obj["port"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        return listOf(host, port).filter { it.isNotBlank() }.joinToString(":") +
+            (if (name.isBlank()) "" else " / $name")
+    }
+
+    fun backupCount(): Int =
+        (dbInfo?.get("backup_count") as? JsonPrimitive)?.intOrNull ?: 0
+
+    fun latestBackup(): String =
+        ((dbInfo?.get("latest_backup") as? JsonObject)?.get("name") as? JsonPrimitive)
+            ?.contentOrNull.orEmpty()
+
+    fun canSwitch(): Boolean =
+        (dbInfo?.get("can_switch") as? JsonPrimitive)?.booleanOrNull == true
+
+    fun testDatabase(target: String) {
+        if (testingTarget != null) return
+        testingTarget = target
+        message = null
+        viewModelScope.launch {
+            try {
+                val result = repo.databaseTest(target) as? JsonObject
+                message = if ((result?.get("ok") as? JsonPrimitive)?.booleanOrNull == true) {
+                    val host = result?.get("host")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val port = result?.get("port")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    "连接正常：$host:$port"
+                } else {
+                    result?.get("detail")?.jsonPrimitive?.contentOrNull ?: "连接失败"
+                }
+            } catch (e: Exception) {
+                message = e.message ?: "连接失败"
+            } finally {
+                testingTarget = null
+            }
+        }
+    }
+
+    fun switchDatabase(target: String, rootPassword: String, force: Boolean) {
+        if (switching) return
+        switching = true
+        message = null
+        viewModelScope.launch {
+            try {
+                val result = repo.databaseSwitch(target, rootPassword, force) as? JsonObject
+                message = result?.get("message")?.jsonPrimitive?.contentOrNull ?: "数据库已切换"
+                load()
+            } catch (e: Exception) {
+                message = e.message ?: "切换失败"
+            } finally {
+                switching = false
             }
         }
     }
@@ -378,7 +444,7 @@ class BackupViewModel @Inject constructor(private val repo: ConoRepository) : Vi
                         delay(2000)
                         val status = repo.restoreStatus(jobId) as? JsonObject
                         val state = status?.get("status")?.jsonPrimitive?.contentOrNull ?: ""
-                        val detail = status?.get("message")?.jsonPrimitive?.contentOrNull
+                        val detail = status?.get("detail")?.jsonPrimitive?.contentOrNull
                         if (state == "success" || state == "completed") {
                             message = detail ?: "恢复完成"
                             return@launch
@@ -407,8 +473,12 @@ class BackupViewModel @Inject constructor(private val repo: ConoRepository) : Vi
 fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel()) {
     var pendingRestore by remember { mutableStateOf<AdminRecord?>(null) }
     var pendingDelete by remember { mutableStateOf<AdminRecord?>(null) }
+    var showSwitch by remember { mutableStateOf(false) }
+    var switchTarget by remember { mutableStateOf("standby") }
+    var rootPassword by remember { mutableStateOf("") }
+    var forceSwitch by remember { mutableStateOf(false) }
     PageScaffold(
-        title = "数据备份",
+        title = "数据库管理",
         onBack = onBack,
         actions = {
             TextButton(onClick = { viewModel.create() }, enabled = !viewModel.busy) { Text("新建备份") }
@@ -418,6 +488,51 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
             viewModel.loading -> LoadingView()
             viewModel.error != null && viewModel.backups.isEmpty() -> ErrorView(viewModel.error!!) { viewModel.load() }
             else -> Column(Modifier.padding(padding).fillMaxSize()) {
+                viewModel.dbInfo?.let { info ->
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("数据库状态", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("当前：${viewModel.endpointText("current")}", style = IOS.Subheadline)
+                        Text("原主库：${viewModel.endpointText("primary")}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("NAS/备用：${viewModel.endpointText("standby")}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("备份 ${viewModel.backupCount()} 个 · 最近 ${viewModel.latestBackup().ifBlank { "-" }}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("current" to "当前", "nas" to "NAS", "primary" to "原主库").forEach { (target, label) ->
+                                TextButton(
+                                    onClick = { viewModel.testDatabase(target) },
+                                    enabled = viewModel.testingTarget == null,
+                                ) {
+                                    Text(if (viewModel.testingTarget == target) "测试中…" else "测试$label")
+                                }
+                            }
+                        }
+                        if (viewModel.canSwitch()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        switchTarget = "standby"
+                                        rootPassword = ""
+                                        forceSwitch = false
+                                        showSwitch = true
+                                    },
+                                    enabled = !viewModel.switching,
+                                ) { Text("切换到 NAS") }
+                                Button(
+                                    onClick = {
+                                        switchTarget = "primary"
+                                        rootPassword = ""
+                                        forceSwitch = false
+                                        showSwitch = true
+                                    },
+                                    enabled = !viewModel.switching,
+                                ) { Text("切回原主库") }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
                 viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
                 if (viewModel.backups.isEmpty()) {
                     EmptyView("暂无备份")
@@ -426,7 +541,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                         items(viewModel.backups, key = { it.id }) { record ->
                             ListItem(
                                 headlineContent = { Text(record.string("name")) },
-                                supportingContent = { Text(record.string("created_at")) },
+                                supportingContent = { Text(record.string("created")) },
                                 trailingContent = {
                                     Row {
                                         IconButton(onClick = { pendingRestore = record }) {
@@ -473,10 +588,55 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
     }
+    if (showSwitch) {
+        AlertDialog(
+            onDismissRequest = { if (!viewModel.switching) showSwitch = false },
+            title = { Text(if (switchTarget == "primary") "切回原主库 201" else "切换到 NAS 备用库") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (switchTarget == "primary") {
+                            "切换后请恢复最近备份，补齐 NAS 上产生的新数据。"
+                        } else {
+                            "会把 NAS 从库提升为可写主库，请确认原主库已停止写入。"
+                        },
+                        style = IOS.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = rootPassword,
+                        onValueChange = { rootPassword = it },
+                        label = { Text("NAS MySQL root 密码") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (switchTarget != "primary") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = forceSwitch, onCheckedChange = { forceSwitch = it })
+                            Text("强制切换（已恢复备份但未配置复制时）", style = IOS.Caption)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.switchDatabase(switchTarget, rootPassword, forceSwitch)
+                        showSwitch = false
+                    },
+                    enabled = rootPassword.isNotBlank() && !viewModel.switching,
+                ) { Text("确认切换") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSwitch = false }, enabled = !viewModel.switching) { Text("取消") }
+            },
+        )
+    }
     viewModel.message?.let { text ->
         AlertDialog(
             onDismissRequest = { viewModel.clearMessage() },
-            title = { Text("数据备份") },
+            title = { Text("数据库管理") },
             text = { Text(text) },
             confirmButton = { TextButton(onClick = { viewModel.clearMessage() }) { Text("好") } },
         )

@@ -95,6 +95,39 @@ class ConoRepository @Inject constructor(
     suspend fun projectProgress(): JsonElement =
         api.get("project-progress/", query = mapOf("all" to "1"))
 
+    suspend fun powerModelBootstrap(): JsonElement = api.get("power-model/bootstrap/")
+
+    suspend fun powerModelPreview(payload: JsonObject): JsonElement =
+        api.post("power-model/preview/", payload)
+
+    suspend fun powerModelRecords(): JsonElement =
+        api.get("power-model/records/", query = mapOf("page_size" to "100"))
+
+    suspend fun savePowerModel(payload: JsonObject): JsonElement =
+        api.post("power-model/records/", payload)
+
+    suspend fun powerModelAttachments(industry: String): JsonElement =
+        api.get(
+            "power-model/config/attachments/",
+            query = mapOf(
+                "industry" to industry,
+                "active" to "1",
+                "page_size" to "500",
+            ),
+        )
+
+    suspend fun databaseInfo(): JsonElement = api.get("database/info/")
+
+    suspend fun databaseTest(target: String): JsonElement =
+        api.post("database/test/", buildJsonObject { put("target", target) })
+
+    suspend fun databaseSwitch(target: String, rootPassword: String, force: Boolean): JsonElement =
+        api.post("database/switch/", buildJsonObject {
+            put("target", target)
+            put("root_password", rootPassword)
+            put("force", force)
+        })
+
     suspend fun contractCharts(): JsonElement = api.get("contract/charts/")
 
     suspend fun accounts(keyword: String): JsonElement =

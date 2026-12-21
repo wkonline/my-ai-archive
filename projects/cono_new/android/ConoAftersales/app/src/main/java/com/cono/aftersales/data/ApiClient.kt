@@ -6,6 +6,7 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -193,6 +194,9 @@ class ApiClient @Inject constructor(private val session: SessionStore) {
         )
         if (search.isNotBlank() && searchKey != null) query[searchKey] = search
         val element = get(path, query = query)
+        if (element is JsonArray) {
+            return Paginated(count = element.size, results = element.toList())
+        }
         return json.decodeFromJsonElement(Paginated.serializer(JsonElement.serializer()), element)
     }
 

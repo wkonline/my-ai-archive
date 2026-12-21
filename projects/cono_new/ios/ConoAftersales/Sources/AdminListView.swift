@@ -25,6 +25,8 @@ struct AdminListView: View {
                 SystemSettingFormView()
             case .backup:
                 BackupView()
+            case .powerModel:
+                PowerModelView()
             default:
                 content
                     .centeredNavTitle(module.title)

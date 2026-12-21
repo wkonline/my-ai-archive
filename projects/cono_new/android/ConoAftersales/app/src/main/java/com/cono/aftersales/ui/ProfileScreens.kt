@@ -220,14 +220,14 @@ private data class ProfileCategory(val label: String, val keys: List<String>, va
 private val profileCategories = listOf(
     ProfileCategory(
         "基础资料",
-        listOf("customer", "product", "productCategory", "warehouse", "department", "company"),
+        listOf("customer", "product", "productCategory", "warehouse", "department", "company", "powerModel"),
         Icons.Filled.GridView,
     ),
     ProfileCategory("业务单据", listOf("accounts"), Icons.Filled.BusinessCenter),
     ProfileCategory("生产交付", listOf("contractFile", "productLabel"), Icons.Filled.Build),
     ProfileCategory(
         "系统设置",
-        listOf("systemSetting", "user", "role", "announcement", "log", "backup", "accountVault"),
+        listOf("systemSetting", "menuColumns", "user", "role", "announcement", "log", "backup", "accountVault"),
         Icons.Filled.Settings,
     ),
 )

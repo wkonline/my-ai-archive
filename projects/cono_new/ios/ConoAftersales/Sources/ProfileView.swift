@@ -52,7 +52,7 @@ struct ProfileView: View {
 
                     ForEach(AdminCategory.allCases) { category in
                         let modules = AdminModule.allCases.filter {
-                            $0 != .contractProduct && $0.category == category && $0.isVisible(auth)
+                            $0 != .contractProduct && $0 != .shippingDocs && $0.category == category && $0.isVisible(auth)
                         }
                         if !modules.isEmpty {
                             SectionCard(category.rawValue, icon: category.icon) {

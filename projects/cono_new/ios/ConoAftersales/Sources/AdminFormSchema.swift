@@ -16,6 +16,7 @@ enum AdminOptionSource: Hashable {
     case roles
     case categories
     case warehouses
+    case plans
 }
 
 struct AdminOption: Identifiable {
@@ -48,7 +49,10 @@ extension AdminModule {
         case .company: return Color(red: 0.10, green: 0.55, blue: 0.75)
         case .contractFile: return Color(red: 0.25, green: 0.55, blue: 0.90)
         case .productLabel: return Color(red: 0.85, green: 0.45, blue: 0.20)
+        case .shippingDocs: return Color(red: 0.20, green: 0.62, blue: 0.55)
+        case .powerModel: return Color(red: 0.95, green: 0.60, blue: 0.10)
         case .contractProduct: return Color(red: 0.20, green: 0.55, blue: 0.45)
+        case .menuColumns: return Color(red: 0.40, green: 0.45, blue: 0.60)
         case .accounts: return Color(red: 0.90, green: 0.55, blue: 0.10)
         case .systemSetting: return Color(red: 0.35, green: 0.42, blue: 0.50)
         case .user: return Color(red: 0.15, green: 0.50, blue: 0.85)
@@ -70,14 +74,17 @@ extension AdminModule {
         case .company: return "公司抬头与银行信息"
         case .contractFile: return "合同资料上传"
         case .productLabel: return "产品铭牌参数"
+        case .shippingDocs: return "项目铭牌与发货资料"
+        case .powerModel: return "按参数生成电源型号"
         case .contractProduct: return "合同产品明细"
+        case .menuColumns: return "栏目名称与显示"
         case .accounts: return "应收应付统计"
         case .systemSetting: return "网站标题与分页"
         case .user: return "账号与角色"
         case .role: return "角色权限配置"
         case .announcement: return "公告与通知"
         case .log: return "操作记录"
-        case .backup: return "数据库备份恢复"
+        case .backup: return "数据库状态、备份与切换"
         case .accountVault: return "账号密码保管"
         }
     }
@@ -154,6 +161,20 @@ extension AdminModule {
                 AdminField(key: "password", label: "登录密码", kind: .secure, placeholder: "选填"),
                 AdminField(key: "remark", label: "备注", kind: .multiline, placeholder: "选填")
             ]
+        case .shippingDocs:
+            return [
+                AdminField(key: "plan", label: "项目/产品", kind: .picker, required: true, optionSource: .plans),
+                AdminField(key: "content", label: "铭牌内容", kind: .multiline, placeholder: "选填"),
+                AdminField(key: "order_number", label: "合同顺序号", placeholder: "选填"),
+                AdminField(key: "power", label: "功率", placeholder: "选填"),
+                AdminField(key: "frequency", label: "频率", placeholder: "选填"),
+                AdminField(key: "factory_date", label: "出厂日期", kind: .date)
+            ]
+        case .menuColumns:
+            return [
+                AdminField(key: "title", label: "栏目名称", required: true, placeholder: "请输入栏目名称"),
+                AdminField(key: "is_visible", label: "显示", kind: .toggle)
+            ]
         default:
             return []
         }
@@ -162,19 +183,22 @@ extension AdminModule {
     var canCreate: Bool {
         switch self {
         case .customer, .product, .productCategory, .warehouse, .department,
-             .user, .role, .announcement, .accountVault:
+             .shippingDocs, .user, .role, .announcement, .accountVault:
             return true
         default:
             return false
         }
     }
 
-    var canEdit: Bool { canCreate }
+    var canEdit: Bool {
+        if case .menuColumns = self { return true }
+        return canCreate
+    }
 
     var canDelete: Bool {
         switch self {
         case .customer, .product, .productCategory, .warehouse, .department,
-             .user, .role, .announcement, .accountVault:
+             .shippingDocs, .user, .role, .announcement, .accountVault:
             return true
         default:
             return false

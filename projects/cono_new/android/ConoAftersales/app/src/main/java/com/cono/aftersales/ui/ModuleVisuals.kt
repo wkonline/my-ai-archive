@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AssignmentReturn
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -40,6 +42,9 @@ fun moduleIcon(key: String): ImageVector = when (key) {
     "accounts" -> Icons.Filled.AccountBalance
     "plan" -> Icons.Filled.CalendarMonth
     "projectProgress" -> Icons.Filled.ListAlt
+    "shippingDocs" -> Icons.Filled.Inventory2
+    "powerModel" -> Icons.Filled.Bolt
+    "menuColumns" -> Icons.Filled.ViewList
     "task" -> Icons.Filled.Send
     "delivery" -> Icons.Filled.LocalShipping
     "contractFile" -> Icons.Filled.Folder
@@ -81,6 +86,9 @@ fun moduleTint(key: String): Color = when (key) {
     "collection" -> IOS.Green
     "plan" -> IOS.Blue
     "projectProgress" -> IOS.Indigo
+    "shippingDocs" -> IOS.Teal
+    "powerModel" -> IOS.Orange
+    "menuColumns" -> IOS.Gray
     "task" -> IOS.Orange
     "delivery" -> IOS.Green
     "service" -> IOS.Blue
