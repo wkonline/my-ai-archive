@@ -65,6 +65,19 @@ class InvoicePendingContractsTests(APITestCase):
         self.assertEqual(rows['INV-PARTIAL']['attachment'], 'contracts/partial.pdf')
         self.assertEqual(rows['INV-STALE']['invoice_balance'], 600.0)
 
+
+    def test_invoice_list_returns_contract_remaining_uninvoiced(self):
+        response = self.client.get('/api/invoice/', {'page_size': 50})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {
+            row['invoice_number']: row
+            for row in response.json()['results']
+        }
+        self.assertEqual(rows['INV-001']['contract_uninvoiced_amount'], 600.0)
+        self.assertEqual(rows['INV-002']['contract_uninvoiced_amount'], 0.0)
+        self.assertEqual(rows['INV-003']['contract_uninvoiced_amount'], 600.0)
+        self.assertEqual(rows['INV-004']['contract_uninvoiced_amount'], 0.0)
+
     def test_customers_only_include_customers_with_remaining_invoice(self):
         response = self.client.get('/api/invoice/customers/')
         self.assertEqual(response.status_code, 200, response.content)

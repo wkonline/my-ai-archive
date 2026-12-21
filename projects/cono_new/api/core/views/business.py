@@ -865,6 +865,18 @@ class InvoiceViewSet(BaseModelViewSet):
         contract_id = self.request.query_params.get('contract')
         if contract_id:
             qs = qs.filter(contract_id=contract_id)
+
+        money = DecimalField(max_digits=12, decimal_places=2)
+        invoiced_sum = models.Invoice.objects.filter(
+            contract=OuterRef('contract_id'), is_delete=False,
+        ).values('contract').annotate(total=Sum('amount')).values('total')
+        qs = qs.annotate(
+            contract_invoiced_total=Coalesce(
+                Subquery(invoiced_sum, output_field=money),
+                Value(Decimal('0'), output_field=money),
+                output_field=money,
+            ),
+        )
         return qs.order_by('-date')
 
     @action(detail=False, methods=['get'])

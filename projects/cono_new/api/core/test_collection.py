@@ -50,3 +50,4 @@ class CollectionCreateTests(APITestCase):
         invoice = models.Invoice.objects.get(invoice_number='INVOICE-TEST-1')
         self.assertEqual(invoice.customer_id, self.customer.id)
         self.assertEqual(invoice.invoice_man_id, self.user.id)
+        self.assertEqual(response.data['contract_uninvoiced_amount'], 900.0)

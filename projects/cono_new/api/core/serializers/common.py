@@ -364,6 +364,7 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     contract_total_price = serializers.SerializerMethodField()
     contract_invoice_ratio = serializers.SerializerMethodField()
     contract_balance = serializers.SerializerMethodField()
+    contract_uninvoiced_amount = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Invoice
@@ -412,6 +413,13 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
 
     def get_contract_balance(self, obj):
         return float(obj.contract.outstanding_balance() or 0)
+
+    def get_contract_uninvoiced_amount(self, obj):
+        invoiced = getattr(obj, 'contract_invoiced_total', None)
+        if invoiced is None:
+            invoiced = obj.contract.total_invoice()
+        remaining = (obj.contract.total_price or 0) - invoiced
+        return float(max(remaining, 0))
 
 
 class ServiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):

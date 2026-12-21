@@ -148,6 +148,13 @@
         <el-table-column label="开票金额" width="130" align="right">
           <template #default="{ row }"><span class="amount">¥{{ Number(row.amount || 0).toLocaleString() }}</span></template>
         </el-table-column>
+        <el-table-column label="剩余未开发票" width="140" align="right">
+          <template #default="{ row }">
+            <span class="remaining" :class="{ clear: Number(row.contract_uninvoiced_amount || 0) <= 0 }">
+              ¥{{ Number(row.contract_uninvoiced_amount || 0).toLocaleString() }}
+            </span>
+          </template>
+        </el-table-column>
         <el-table-column prop="date" label="开票日期" width="135" align="center" />
         <el-table-column prop="invoice_number" label="发票号" width="330"/>
         <el-table-column prop="invoice_man_name" label="开票人" width="125" align="center" />
@@ -423,6 +430,8 @@ onMounted(() => {
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .filter-body { padding-top: 4px; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.remaining { color: #e6a23c; font-weight: 600; }
+.remaining.clear { color: #67c23a; }
 .amount { font-weight: 600; color: #f56c6c; }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 </style>
