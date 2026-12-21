@@ -83,12 +83,6 @@ const grouped = computed(() => {
     const target = result[row.progress_status] || result.plan
     target.push(row)
   }
-  for (const rows of Object.values(result)) {
-    rows.sort((a, b) => {
-      if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1
-      return (a.days_to_delivery ?? 99999) - (b.days_to_delivery ?? 99999)
-    })
-  }
   return result
 })
 

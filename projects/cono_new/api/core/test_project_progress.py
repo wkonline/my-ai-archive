@@ -379,6 +379,25 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(response.json()['count'], 1)
         self.assertLessEqual(len(queries), 12)
 
+
+    def test_projects_are_sorted_newest_first(self):
+        contract = models.Contract.objects.create(
+            order_number=2, date=datetime.date(self.year, 1, 1),
+            customer=self.customer, contract_number='CN2026P0002',
+            quantity=1, total_price=100)
+        models.Plan.objects.create(
+            contract=contract,
+            productcategory=self.plan.productcategory,
+            product=self.plan.product, quantity=1,
+            production_man=self.user, configuration='最新项目配置',
+            effective_date=datetime.date(self.year, 1, 1),
+            delivery_date=datetime.date(self.year, 2, 1))
+
+        response = self.client.get('/api/project-progress/', {'all': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        numbers = [row['project_number'] for row in response.json()['results']]
+        self.assertEqual(numbers, ['CN2026P0002', 'CN2026P0001'])
+
     def test_overdue_flag(self):
         today = timezone.localdate()
         self.plan.delivery_date = today - datetime.timedelta(days=3)

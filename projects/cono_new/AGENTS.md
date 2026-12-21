@@ -321,6 +321,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 包装阶段检查电源装箱清单、附件装箱清单（仅附件线缆需要）和产品铭牌入库；装箱清单按项目资料
   文件名前缀 `电源装箱清单-`、`附件装箱清单-` 识别。
 - 默认只返回未发完项目：`has_delivery=False`；`include_delivered=1` 或 `status=completed` 可查看已发完项目。
+- 项目按最新生产计划倒序排列，看板每列、时间轴和列表都保持最新项目在前。
 - 接口支持 `all=1`（看板/时间轴一次取全量）、`status`、`overdue=1`、`missing=1`、日期和关键词筛选；
   `summary` 返回各状态数量、逾期数、缺图纸数和缺资料数。
 - 性能：默认按 `ProjectDocument` 文件索引判断图纸/装箱状态，不逐项目扫共享盘；任务、发货、铭牌、

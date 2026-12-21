@@ -1017,7 +1017,7 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 Q(reserve_batch__code__icontains=keyword) |
                 Q(product__model__icontains=keyword) |
                 Q(productcategory__name__icontains=keyword))
-        return qs.order_by('id')
+        return qs.order_by('-id')
 
     def _load_context(self, plans):
         contract_ids = {plan.contract_id for plan in plans if plan.contract_id}
@@ -1088,15 +1088,11 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 verify_files=verify_files,
             )
             if project is not None:
-                projects.append(project)
+                projects.append((max(plan.id for plan in group), project))
 
-        projects.sort(key=lambda item: (
-            not item['is_overdue'],
-            item['days_to_delivery'] is None,
-            item['days_to_delivery'] if item['days_to_delivery'] is not None else 0,
-            item['project_number'] or '',
-        ))
-        return projects
+        # 最新生产计划所在项目排在最前面。
+        projects.sort(key=lambda item: item[0], reverse=True)
+        return [project for _plan_id, project in projects]
 
     def _summary(self, rows):
         by_status = {key: 0 for key in self.STATUS_KEYS}
