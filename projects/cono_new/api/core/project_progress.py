@@ -12,7 +12,7 @@ from api.core import models
 from api.core.project_files import (
     ELECTRICAL_FOLDER_KEYWORDS, ELECTRICAL_FOLDER_NAMES,
     MECHANICAL_FOLDER_KEYWORDS, MECHANICAL_FOLDER_NAMES,
-    folder_files_info,
+    contract_folder, folder_files_info,
 )
 
 PHASES = (
@@ -119,6 +119,30 @@ def _first_doc(docs, prefix):
     return None
 
 
+def _docs_folder_info(contract, docs, folder_names, keywords=()):
+    """从已批量加载的文件索引判断图纸目录，避免逐项目扫共享盘。"""
+    names = set(folder_names)
+    base = contract_folder(contract) if contract else ''
+    has_files = False
+    latest = None
+    for doc in docs:
+        relative = (doc.relative_path or '').replace('\\', '/')
+        if base and relative.startswith(base + '/'):
+            relative = relative[len(base) + 1:]
+        dirs = relative.split('/')[:-1]
+        matched = any(part in names for part in dirs)
+        if not matched and keywords:
+            matched = any(
+                any(keyword in part for keyword in keywords)
+                for part in dirs)
+        if not matched:
+            continue
+        has_files = True
+        if doc.mtime and (latest is None or doc.mtime > latest):
+            latest = doc.mtime
+    return has_files, latest
+
+
 def _has_cables(contract):
     if contract is None:
         return False
@@ -210,7 +234,8 @@ def _phase_payload(key, label, stages, done, product_stages=None):
 
 
 def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
-                          nameplates=None):
+                          nameplates=None, cable_contract_ids=None,
+                          verify_files=False):
     """构建一个项目的进度数据。
 
     调用方应尽量批量传入 docs/tasks/deliveries/nameplates，避免逐项目查询。
@@ -237,15 +262,26 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
     electrical, electrical_at = (False, None)
     mechanical, mechanical_at = (False, None)
     if contract:
-        electrical, electrical_at = folder_files_info(
-            contract, ELECTRICAL_FOLDER_NAMES, ELECTRICAL_FOLDER_KEYWORDS)
-        mechanical, mechanical_at = folder_files_info(
-            contract, MECHANICAL_FOLDER_NAMES, MECHANICAL_FOLDER_KEYWORDS)
+        if verify_files:
+            electrical, electrical_at = folder_files_info(
+                contract, ELECTRICAL_FOLDER_NAMES, ELECTRICAL_FOLDER_KEYWORDS)
+            mechanical, mechanical_at = folder_files_info(
+                contract, MECHANICAL_FOLDER_NAMES, MECHANICAL_FOLDER_KEYWORDS)
+        else:
+            electrical, electrical_at = _docs_folder_info(
+                contract, docs, ELECTRICAL_FOLDER_NAMES,
+                ELECTRICAL_FOLDER_KEYWORDS)
+            mechanical, mechanical_at = _docs_folder_info(
+                contract, docs, MECHANICAL_FOLDER_NAMES,
+                MECHANICAL_FOLDER_KEYWORDS)
 
     accessory_task_doc = _first_doc(docs, '附件生产任务单-')
     power_packing_doc = _first_doc(docs, '电源装箱清单-')
     accessory_packing_doc = _first_doc(docs, '附件装箱清单-')
-    accessory_required = _has_cables(contract)
+    accessory_required = (
+        contract.id in cable_contract_ids
+        if contract is not None and cable_contract_ids is not None
+        else _has_cables(contract))
 
     all_tasks = [
         task for plan in plans for task in tasks_by_plan.get(plan.id, [])]

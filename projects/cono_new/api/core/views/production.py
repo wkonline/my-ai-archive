@@ -977,7 +977,11 @@ class PlanViewSet(BaseModelViewSet):
 
 
 class ProjectProgressViewSet(BaseModelViewSet):
-    """项目进度表：按项目汇总共享节点，再展开到产品级节点。"""
+    """项目进度表：按项目汇总共享节点，再展开到产品级节点。
+
+    默认按 ProjectDocument 索引计算图纸/装箱状态，避免逐项目扫共享盘；
+    需要确认文件实际存在时可传 ?verify=1（较慢）。
+    """
 
     queryset = models.Plan.objects.select_related(
         'contract', 'contract__customer', 'reserve_batch',
@@ -1021,37 +1025,55 @@ class ProjectProgressViewSet(BaseModelViewSet):
 
         docs_by_contract = defaultdict(list)
         if contract_ids:
+            doc_filter = (
+                Q(relative_path__contains='电气') |
+                Q(relative_path__contains='机械') |
+                Q(relative_path__contains='机构') |
+                Q(filename__startswith='附件生产任务单-') |
+                Q(filename__startswith='电源装箱清单-') |
+                Q(filename__startswith='附件装箱清单-')
+            )
             docs = models.ProjectDocument.objects.filter(
-                contract_id__in=contract_ids, is_delete=False, missing=False,
-            ).order_by('mtime', 'id')
+                doc_filter, contract_id__in=contract_ids, is_delete=False,
+                missing=False,
+            ).only('contract_id', 'relative_path', 'filename', 'mtime').order_by(
+                'mtime', 'id')
             for doc in docs:
                 docs_by_contract[doc.contract_id].append(doc)
 
         tasks_by_plan = defaultdict(list)
         for task in models.ProductionTask.objects.filter(
                 contract_id__in=plan_ids, is_delete=False,
-        ).order_by('date', 'id'):
+        ).only('contract_id', 'date', 'quantity').order_by('date', 'id'):
             tasks_by_plan[task.contract_id].append(task)
 
         deliveries_by_plan = defaultdict(list)
         for delivery in models.ProductDelivery.objects.filter(
                 contract_id__in=plan_ids, is_delete=False,
-        ).order_by('date', 'id'):
+        ).only('contract_id', 'date', 'quantity').order_by('date', 'id'):
             deliveries_by_plan[delivery.contract_id].append(delivery)
 
         nameplates_by_plan = defaultdict(list)
         for nameplate in models.ProjectNameplate.objects.filter(
                 plan_id__in=plan_ids, is_delete=False,
-        ).order_by('create_time', 'id'):
+        ).only('plan_id', 'create_time').order_by('create_time', 'id'):
             nameplates_by_plan[nameplate.plan_id].append(nameplate)
 
-        return docs_by_contract, tasks_by_plan, deliveries_by_plan, nameplates_by_plan
+        cable_contract_ids = set()
+        if contract_ids:
+            cable_contract_ids = set(models.PlanCable.objects.filter(
+                parameter__contract_id__in=contract_ids, is_delete=False,
+            ).values_list('parameter__contract_id', flat=True).distinct())
 
-    def _build_projects(self, plans):
+        return (docs_by_contract, tasks_by_plan, deliveries_by_plan,
+                nameplates_by_plan, cable_contract_ids)
+
+    def _build_projects(self, plans, verify_files=False):
         groups = {}
         for plan in plans:
             groups.setdefault(project_key(plan), []).append(plan)
-        docs, tasks, deliveries, nameplates = self._load_context(plans)
+        (docs, tasks, deliveries, nameplates,
+         cable_contract_ids) = self._load_context(plans)
 
         projects = []
         for group in groups.values():
@@ -1062,6 +1084,8 @@ class ProjectProgressViewSet(BaseModelViewSet):
                 tasks=tasks,
                 deliveries=deliveries,
                 nameplates=nameplates,
+                cable_contract_ids=cable_contract_ids,
+                verify_files=verify_files,
             )
             if project is not None:
                 projects.append(project)
@@ -1099,7 +1123,8 @@ class ProjectProgressViewSet(BaseModelViewSet):
 
     def list(self, request, *args, **kwargs):
         plans = list(self.filter_queryset(self.get_queryset()))
-        rows = self._build_projects(plans)
+        rows = self._build_projects(
+            plans, verify_files=_truthy(request.query_params.get('verify')))
         summary = self._summary(rows)
 
         statuses = {

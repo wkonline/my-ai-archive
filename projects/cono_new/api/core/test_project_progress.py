@@ -3,7 +3,9 @@ import os
 import shutil
 import tempfile
 
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -75,6 +77,18 @@ class ProjectProgressTests(APITestCase):
         os.makedirs(path, exist_ok=True)
         with open(os.path.join(path, filename), 'wb') as f:
             f.write(b'%PDF-1.4 test')
+        if not filename.startswith('.'):
+            relative = '{}/{}/{}'.format(
+                contract_folder(self.contract), folder, filename)
+            ProjectDocument.objects.update_or_create(
+                relative_path=relative,
+                defaults={
+                    'contract': self.contract,
+                    'filename': filename,
+                    'size': 11,
+                    'mtime': timezone.now(),
+                    'missing': False,
+                })
 
     def _document(self, filename):
         return ProjectDocument.objects.create(
@@ -292,7 +306,7 @@ class ProjectProgressTests(APITestCase):
             '/api/project-progress/', {'all': 1, 'year': self.year - 1})
         self.assertEqual(response.json()['count'], 1)
 
-    def test_stale_document_index_does_not_hide_missing_drawing(self):
+    def test_fast_mode_uses_document_index_and_verify_rechecks_files(self):
         ProjectDocument.objects.create(
             contract=self.contract,
             relative_path='{}/{}/old.pdf'.format(
@@ -301,6 +315,9 @@ class ProjectProgressTests(APITestCase):
             missing=False)
 
         row = self._row()
+        self.assertTrue(row['has_electrical'])
+
+        row = self._row(verify=1)
         self.assertFalse(row['has_electrical'])
         self.assertIn('电气图纸', row['missing_drawings'])
 
@@ -343,6 +360,24 @@ class ProjectProgressTests(APITestCase):
             if item['project_number'] == 'CN2026P0002')
         self.assertEqual(row['customer_id'], customer.id)
         self.assertEqual(row['customer_name'], f'客户 #{customer.id}')
+
+
+    def test_progress_uses_a_bounded_number_of_queries(self):
+        for index in range(4):
+            models.Plan.objects.create(
+                contract=self.contract,
+                productcategory=self.plan.productcategory,
+                product=self.plan.product, quantity=1,
+                production_man=self.user, configuration=f'批量查询配置 {index}',
+                effective_date=datetime.date(self.year, 1, 1),
+                delivery_date=datetime.date(self.year, 2, 1))
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/project-progress/', {'all': 1})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['count'], 1)
+        self.assertLessEqual(len(queries), 12)
 
     def test_overdue_flag(self):
         today = timezone.localdate()
