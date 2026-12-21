@@ -725,7 +725,12 @@ def warehouse_delete(request):
 - 业务员销售占比使用 SwiftUI `Canvas` 绘制真实饼图，再配图例与金额。
 - 合同产品列表只展示合同号、客户名称、产品名称、产品型号、数量、单价、金额。
 - 业务顶部标签为合同管理、合同产品、回款管理、发票管理；合同管理不再显示统计卡片。
-- 生产顶部标签为生产计划、派任务单、发货管理。
+- 生产顶部标签为生产计划、项目进度、派任务单、发货管理。项目进度调用
+  `project-progress/?all=1`，列表显示状态、完成度、交期与缺资料，详情展示阶段/节点；
+  `ProjectProgressView.swift` 不做二次排序，沿用后端最新项目在前的顺序。
+- 发票列表显示「剩余未开发票」（`contract_uninvoiced_amount`），金额为 0 显示绿色，
+  仍有余额显示橙色；发票编辑页的「当前合同」也显示该字段。
+- 合同产品展示按后端返回顺序展示，后端已按合同序号倒序，App 不再自行排序。
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
 - 基础资料分组与网站侧边栏一致：基础资料=客户管理/产品管理/产品分类/仓库管理/部门管理/公司信息；
   生产交付=项目资料/产品铭牌；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
@@ -764,6 +769,8 @@ def warehouse_delete(request):
 - **WinUI 3 + WebView2 桌面壳**（Windows App SDK 1.8.x）+ .NET 8，目标 `net8.0-windows10.0.19041.0`，
   非打包（`WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`），版本 1.8.0（文件版本 1.8.0.25），
   与 iOS 对齐。`MainWindow` 加载 NAS 前端 `http://192.168.1.202:8001`，不再走原生页面。
+- Windows 端加载 NAS 上的 Vue 前端，项目进度、发票剩余未开发票、合同产品倒序等
+  Web 新功能随前端部署自动生效，无需改原生壳；只有壳本身（地址、下载、窗口行为）变更才需重打包。
 - 结构：`MainWindow`（WebView2 壳：加载中/失败重试、站内新窗口留在应用内、外链走系统浏览器）、
   `Services/`、`Models/`、`Modules/ModuleCatalog.cs`；`Views/` 下的原生页面保留但当前壳不再使用。
 - WebView2 使用默认用户数据目录，登录态会保留；
@@ -785,6 +792,11 @@ def warehouse_delete(request):
 - **原生 Kotlin + Jetpack Compose（Material3）**，已从 WebView 壳重写；Hilt 依赖注入，
   Vico 2.0.2 图表，Coil 图片，DataStore + EncryptedSharedPreferences 会话。
   包名 `com.cono.aftersales`，显示名固定「科诺」，最低 Android 7.0（API 24），targetSdk 35。
+- 生产顶部标签包含「项目进度」（`ProjectProgressScreen.kt`），读取
+  `project-progress/?all=1`，卡片展示状态、完成度、交期、缺资料，点击查看阶段节点；
+  权限沿用 `plan_list`，不提供新增/编辑/删除。
+- 发票行显示「剩余未开发票」（`contract_uninvoiced_amount`），0 为绿色、有余额为橙色。
+- 合同产品列表直接使用接口顺序；后端按合同序号倒序，客户端不再排序。
 - 结构：`ConoApp.kt`（`@HiltAndroidApp`）→ `MainActivity.kt`（`@AndroidEntryPoint`）→
   `ui/AppNav.kt` 的 `ConoNavHost`；底部导航「业务 / 生产 / 售后 / 统计 / 我的」。
   `ui/MainShell.kt` 放 iOS 风格底部 Tab、大标题和内嵌 `NavHost` 的胶囊二级 Tab；

@@ -92,6 +92,9 @@ class ConoRepository @Inject constructor(
 
     suspend fun home(): JsonElement = api.get("home/")
 
+    suspend fun projectProgress(): JsonElement =
+        api.get("project-progress/", query = mapOf("all" to "1"))
+
     suspend fun contractCharts(): JsonElement = api.get("contract/charts/")
 
     suspend fun accounts(keyword: String): JsonElement =

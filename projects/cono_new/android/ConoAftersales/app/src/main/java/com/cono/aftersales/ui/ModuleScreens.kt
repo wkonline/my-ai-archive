@@ -201,6 +201,7 @@ fun ModuleListScreen(
         "systemSetting" -> SystemSettingScreen(onBack)
         "backup" -> BackupScreen(onBack)
         "accounts" -> AccountsScreen(onBack)
+        "projectProgress" -> ProjectProgressScreen(inline = inline)
         else -> GenericModuleList(module, onBack, onOpenDetail, onOpenForm, inline)
     }
 }

@@ -289,6 +289,14 @@ private fun InvoiceRow(record: AdminRecord, shape: Shape, showDivider: Boolean, 
             )
             Meta(record.textOf("invoice_man_name"), style = IOS.Caption2)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Meta("剩余未开发票", Modifier.weight(1f), style = IOS.Caption2)
+            Meta(
+                money(record.double("contract_uninvoiced_amount")),
+                style = IOS.Caption2,
+                color = if (record.double("contract_uninvoiced_amount") > 0) IOS.Orange else IOS.Green,
+            )
+        }
     }
 }
 

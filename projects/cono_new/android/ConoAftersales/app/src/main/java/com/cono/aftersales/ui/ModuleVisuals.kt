@@ -39,6 +39,7 @@ fun moduleIcon(key: String): ImageVector = when (key) {
     "invoice" -> Icons.Filled.Receipt
     "accounts" -> Icons.Filled.AccountBalance
     "plan" -> Icons.Filled.CalendarMonth
+    "projectProgress" -> Icons.Filled.ListAlt
     "task" -> Icons.Filled.Send
     "delivery" -> Icons.Filled.LocalShipping
     "contractFile" -> Icons.Filled.Folder
@@ -79,6 +80,7 @@ fun moduleTint(key: String): Color = when (key) {
     "backup" -> Color(0xFF4D8C99)
     "collection" -> IOS.Green
     "plan" -> IOS.Blue
+    "projectProgress" -> IOS.Indigo
     "task" -> IOS.Orange
     "delivery" -> IOS.Green
     "service" -> IOS.Blue

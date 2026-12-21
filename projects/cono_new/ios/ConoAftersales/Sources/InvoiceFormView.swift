@@ -118,6 +118,7 @@ struct InvoiceFormView: View {
                         InfoRow(title: "合同金额", value: "¥\(Money.string(record.contractTotalPrice ?? 0, decimals: true))")
                         InfoRow(title: "开票进度", value: "\(record.contractInvoiceRatio ?? 0)%")
                         InfoRow(title: "尾款", value: "¥\(Money.string(record.contractBalance ?? 0, decimals: true))")
+                        InfoRow(title: "剩余未开发票", value: "¥\(Money.string(record.contractUninvoicedAmount ?? 0, decimals: true))")
                         InfoRow(title: "开票人", value: record.invoiceManName)
                     }
                 }

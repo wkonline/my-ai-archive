@@ -406,6 +406,7 @@ struct InvoiceRecord: Decodable, Identifiable {
     let contractTotalPrice: Double?
     let contractInvoiceRatio: Int?
     let contractBalance: Double?
+    let contractUninvoicedAmount: Double?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -421,6 +422,7 @@ struct InvoiceRecord: Decodable, Identifiable {
         case contractTotalPrice = "contract_total_price"
         case contractInvoiceRatio = "contract_invoice_ratio"
         case contractBalance = "contract_balance"
+        case contractUninvoicedAmount = "contract_uninvoiced_amount"
     }
 
     init(from decoder: Decoder) throws {
@@ -438,6 +440,7 @@ struct InvoiceRecord: Decodable, Identifiable {
         contractTotalPrice = container.decodeFlexibleDoubleIfPresent(forKey: .contractTotalPrice)
         contractInvoiceRatio = try? container.decode(Int.self, forKey: .contractInvoiceRatio)
         contractBalance = container.decodeFlexibleDoubleIfPresent(forKey: .contractBalance)
+        contractUninvoicedAmount = container.decodeFlexibleDoubleIfPresent(forKey: .contractUninvoicedAmount)
     }
 }
 

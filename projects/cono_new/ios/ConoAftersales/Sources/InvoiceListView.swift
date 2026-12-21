@@ -202,6 +202,17 @@ struct InvoiceRowView: View {
                         .foregroundColor(.secondary)
                 }
             }
+
+            HStack {
+                Text("剩余未开发票")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Text("¥\(Money.string(record.contractUninvoicedAmount ?? 0, decimals: true))")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor((record.contractUninvoicedAmount ?? 0) > 0 ? .orange : .green)
+            }
         }
         .padding(.vertical, 5)
     }

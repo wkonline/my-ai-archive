@@ -7,6 +7,7 @@ struct ProductionHubView: View {
     private var tabs: [ModuleTabItem] {
         var result: [ModuleTabItem] = []
         if auth.can("plan_list") { result.append(.init(id: "plan", title: "生产计划", icon: "calendar", color: .blue)) }
+        if auth.can("plan_list") { result.append(.init(id: "progress", title: "项目进度", icon: "chart.bar", color: .teal)) }
         if auth.can("task_list") { result.append(.init(id: "task", title: "派任务单", icon: "paperplane", color: .orange)) }
         if auth.can("delivery_list") { result.append(.init(id: "delivery", title: "发货管理", icon: "shippingbox", color: .green)) }
         return result
@@ -19,6 +20,7 @@ struct ProductionHubView: View {
                     ModuleTabBar(items: tabs, selection: $selection)
                     Group {
                         switch selection {
+                        case "progress": ProjectProgressView()
                         case "task": TaskListView()
                         case "delivery": DeliveryListView()
                         default: PlanListView()

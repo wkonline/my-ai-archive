@@ -704,6 +704,13 @@ final class APIClient {
         try await dataRequest(path: "delivery/export/", query: filters.queryItems)
     }
 
+    func projectProgress() async throws -> ProjectProgressResponse {
+        try await rawExecute(
+            path: "project-progress/",
+            query: [URLQueryItem(name: "all", value: "1")]
+        )
+    }
+
     func contractRecords(filters: ContractFilters, page: Int, pageSize: Int) async throws -> Paginated<ContractRecord> {
         var query = [
             URLQueryItem(name: "page", value: String(page)),
