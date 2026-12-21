@@ -3,7 +3,7 @@
 #
 #   ./scripts/sync.sh pull        git → 本地（拉取远程更新）
 #   ./scripts/sync.sh push        本地 → git （提交并推送）
-#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | all | db-status | db-promote，默认 all）
+#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | announce | all | db-status | db-promote，默认 all）
 #   ./scripts/sync.sh all         依次 pull → push → nas
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
@@ -112,8 +112,8 @@ do_push() {
 do_nas() {
     local target="${1:-all}"
     case "$target" in
-        old|new|vue|all|db-status|db-promote) ;;
-        *) die "nas 目标只能是 old / new / vue / all / db-status / db-promote，收到：$target" ;;
+        old|new|vue|announce|all|db-status|db-promote) ;;
+        *) die "nas 目标只能是 old / new / vue / announce / all / db-status / db-promote，收到：$target" ;;
     esac
     [ -x "$NAS_SYNC" ] || die "找不到部署脚本 $NAS_SYNC"
 
@@ -176,7 +176,7 @@ usage() {
 
   pull            git → 本地（只快进，分叉时拒绝）
   push            本地 → git（提交 + 变基 + 推送）
-  nas [目标]      本地 → NAS，目标：old | new | vue | all | db-status | db-promote
+  nas [目标]      本地 → NAS，目标：old | new | vue | announce | all | db-status | db-promote
                   （默认 all）
   all [目标]      依次 pull → push → nas
   status          查看本地 / 远程状态
