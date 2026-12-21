@@ -289,19 +289,19 @@ class AuthRoleViewSet(BaseModelViewSet):
     def permission_options(self, request):
         """返回已分组的权限与栏目，供角色编辑页直接渲染。
 
-        分组规则统一由 cono.tools.auth_profile 提供，与老系统权限页共用同一套，
-        前端不再自行维护映射表（曾经前后端各写一套，分组名对不上）。
+        权限分组沿用 cono.tools.auth_profile；栏目分组读取「栏目管理」当前配置，
+        同时返回 canonical title 和 display_title，改名后授权关系不变。
         """
         _ensure_default_roles()
         from cono.tools.auth_profile import (
-            ROLE_NAMES, all_permission_codes,
-            grouped_menus, grouped_permission_items,
+            ROLE_NAMES, all_permission_codes, grouped_permission_items,
         )
+        from api.core.permissions import grouped_menu_columns
 
         return Response({
             'role_names': ROLE_NAMES,
             'permission_groups': grouped_permission_items(),
-            'menu_groups': grouped_menus(),
+            'menu_groups': grouped_menu_columns(),
             'all_codes': all_permission_codes(),
             'permission_labels': _permission_labels(),
         })

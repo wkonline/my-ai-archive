@@ -1,18 +1,98 @@
 """API 权限校验：基于用户角色对应的 AuthRole.permissions。"""
 from rest_framework.permissions import BasePermission
 from rest_framework.exceptions import PermissionDenied
-from api.core.models import AuthRole, AuthUserProfile
+from api.core.models import AuthRole, AuthUserProfile, MenuColumn
 
 
-def permission_catalog():
+# CONO_MENU 的标题是角色授权使用的稳定标识；栏目管理允许改显示名，两者需要分开。
+CANONICAL_MENU_TITLE_BY_PATH = {
+    '/database': '数据备份',
+    '/system-setting': '系统设置',
+}
+
+
+def grouped_menu_columns():
+    """按「栏目管理」的当前配置返回菜单分组。
+
+    角色和用户权限保存的是 CONO_MENU 的 canonical title，不能直接改成栏目显示名；
+    但权限管理页应当看到管理员刚改过的名称、顺序和隐藏状态。这里用 path 把两边
+    对上，item 同时返回 title（保存用）和 display_title（展示用）。
+    """
+    try:
+        from cono.tools.auth_profile import canonical_menus, grouped_menus
+    except Exception:
+        return []
+
+    try:
+        from api.core.menu_defaults import (
+            MENU_COLUMN_DEFAULTS, ensure_default_menu_columns,
+        )
+        ensure_default_menu_columns()
+        rows = list(MenuColumn.objects.all().order_by('sort', 'id'))
+    except Exception:
+        return grouped_menus()
+
+    if not rows:
+        return grouped_menus()
+
+    canonical = {item.get('title'): item for item in canonical_menus()}
+    canonical_titles = {
+        item['path']: item['title'] for item in MENU_COLUMN_DEFAULTS
+    }
+    canonical_titles.update(CANONICAL_MENU_TITLE_BY_PATH)
+
+    def build_item(row):
+        canonical_title = canonical_titles.get(row.path) or row.title
+        base = canonical.get(canonical_title) or {
+            'title': canonical_title,
+            'url': row.path + '/',
+        }
+        return {
+            'title': canonical_title,
+            'url': base.get('url') or '',
+            'display_title': row.title,
+            'path': row.path,
+            'is_visible': row.is_visible,
+        }
+
+    children = {}
+    for row in rows:
+        children.setdefault(row.parent_path, []).append(row)
+
+    groups = []
+    seen = set()
+    for parent in (row for row in rows if not row.parent_path):
+        items = [build_item(row) for row in children.get(parent.path, [])]
+        if not items:
+            continue
+        seen.update(item['title'] for item in items)
+        groups.append({
+            'name': parent.title,
+            'path': parent.path,
+            'is_visible': parent.is_visible,
+            'items': items,
+        })
+
+    missing = [
+        dict(item, display_title=item.get('title', ''), path='', is_visible=True)
+        for title, item in canonical.items() if title not in seen
+    ]
+    if missing:
+        groups.append({'name': '其他权限', 'items': missing})
+    return groups
+
+
+def permission_catalog(with_menus=True):
     """权限/菜单分组与中文名，供权限管理页面勾选。
 
     直接复用老版 cono/tools/auth_profile.py 的分组逻辑，避免两套分组规则不一致；
-    老版模块不可用时退回 CONO_PERMISSION 平铺 + 简单分组。
+    老版模块不可用时退回 CONO_PERMISSION 平铺 + 简单分组。保存用户权限只需要
+    校验权限码，不需要再查一次栏目表。
     """
     try:
-        from cono.tools.auth_profile import grouped_permission_items, grouped_menus
-        return grouped_permission_items(), grouped_menus()
+        from cono.tools.auth_profile import grouped_permission_items
+        menus = grouped_menu_columns() if with_menus else []
+        return grouped_permission_items(), menus
     except Exception:
         from django.conf import settings
         cono_perm = getattr(settings, 'CONO_PERMISSION', {}) or {}
@@ -24,7 +104,7 @@ def permission_catalog():
             for item in (items or []):
                 if item.get('title'):
                     titles[item['title']] = {'title': item['title'], 'url': item.get('url', '')}
-        menus = [{'name': '顶部栏目', 'items': list(titles.values())}]
+        menus = [{'name': '顶部栏目', 'items': list(titles.values())}] if with_menus else []
         return groups, menus
 
 

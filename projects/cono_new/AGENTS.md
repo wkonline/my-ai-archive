@@ -543,6 +543,10 @@ def warehouse_delete(request):
   静态菜单仍是路由、图标和权限码的唯一来源，配置只覆盖名称/顺序/可见性。
 - 权限校验使用 `menuTitle`（后端 `CONO_MENU` 的原始标题），不是显示名；因此管理员改名不会
   影响角色菜单授权。`/system-setting` 的显示名是「基本设置」，`menuTitle` 仍是「系统设置」。
+- 新版权限管理页的栏目分组由 `api/core/permissions.py:grouped_menu_columns()` 读取
+  `menu_column` 当前配置生成：`title` 是保存用的 canonical title，`display_title` 是栏目
+  当前显示名，分组名称/顺序/隐藏状态也跟随「栏目管理」。角色/用户保存时仍提交 `title`，
+  不要改成 `display_title`，否则栏目改名后授权会丢。
 - 老系统（8000）没有该页面，`cono/templatetags/menu.py` 的 `LEGACY_HIDDEN_MENUS` 已把
   「栏目管理」隐藏，避免老侧边栏出现 404 链接。
 

@@ -34,14 +34,17 @@
       <el-tabs v-if="!isAdminRole" v-model="activeTab" class="role-tabs">
         <el-tab-pane label="菜单栏目" name="menus">
           <div class="perm-groups">
-            <div v-for="group in menuGroupList" :key="group.name" class="perm-group">
+            <div v-for="group in menuGroupList" :key="group.path || group.name" class="perm-group">
               <div class="perm-group-title">
                 <el-checkbox v-model="group._all" @change="toggleGroupMenus(group)">全选「{{ group.name }}」</el-checkbox>
+                <el-tag v-if="group.is_visible === false" size="small" type="info" effect="plain">分组已隐藏</el-tag>
+                <span class="perm-count">{{ group._checkedCount }}/{{ group.items.length }}</span>
               </div>
               <el-row :gutter="8">
                 <el-col v-for="item in group.items" :key="item.title" :span="4">
                   <el-checkbox v-model="item._checked" @change="syncMenusFromFlags(group)">
-                    {{ item.title }}
+                    {{ item.display_title || item.title }}
+                    <el-tag v-if="item.is_visible === false" size="small" type="info" effect="plain">已隐藏</el-tag>
                   </el-checkbox>
                 </el-col>
               </el-row>
@@ -103,11 +106,13 @@ const menuTitleSet = computed(() => {
 })
 
 function buildMenuGroups() {
-  // 后端已按侧边栏同款分组返回 [{name, items:[{title,url}]}]，这里只补勾选态
+  // 后端按栏目管理当前配置返回分组；title 用于提交，display_title 用于展示
   menuGroupList.value = (options.value.menu_groups || []).map(g => {
     const items = (g.items || []).map(m => ({ ...m, _checked: menuTitleSet.value.has(m.title) }))
     return {
       name: g.name,
+      path: g.path,
+      is_visible: g.is_visible,
       items,
       _all: items.length > 0 && items.every(i => i._checked),
       _checkedCount: items.filter(i => i._checked).length,
@@ -139,7 +144,8 @@ function toggleGroupMenus(group) {
 }
 function syncMenusFromFlags(group) {
   group._all = group.items.every(i => i._checked)
-  // 只提交 title/url：_checked 是纯前端勾选态，落库后会污染角色配置
+  group._checkedCount = group.items.filter(i => i._checked).length
+  // title 是后端 CONO_MENU 的 canonical title，display_title 只用于展示，不能提交
   const picked = new Map()
   menuGroupList.value.forEach(g => g.items.forEach(i => {
     if (i._checked) picked.set(i.title, { title: i.title, url: i.url || '' })

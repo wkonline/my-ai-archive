@@ -100,6 +100,8 @@ const mobileMenuOpen = ref(false)
 
 const refreshAuthContext = () => {
   userStore.refreshContext().catch(() => { /* 网络异常时沿用当前菜单 */ })
+  // 栏目管理可能在另一个标签页改过名称/顺序/可见性，聚焦时一起刷新侧边栏
+  menuColumnsStore.load(true).catch(() => { /* 沿用当前栏目配置 */ })
 }
 onMounted(() => {
   window.addEventListener('focus', refreshAuthContext)

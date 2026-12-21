@@ -235,7 +235,7 @@ class UserViewSet(BaseModelViewSet):
                 user.role = role_key
                 user.save(update_fields=['role'])
 
-        groups, _ = permission_catalog()
+        groups, _ = permission_catalog(with_menus=False)
         known = {item['code'] for g in groups for item in g['items']}
         extra = [c for c in (data.get('extra_permissions') or []) if c in known]
         denied = [c for c in (data.get('denied_permissions') or []) if c in known]

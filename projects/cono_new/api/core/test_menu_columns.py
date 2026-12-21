@@ -84,6 +84,26 @@ class MenuColumnTests(APITestCase):
 
         self.assertEqual(self.client.get('/api/menu-columns/').status_code, 200)
 
+    def test_permission_options_follow_current_column_names(self):
+        item = self._by_path()['/contract']
+        response = self.client.patch(
+            '/api/menu-columns/{}/'.format(item['id']),
+            {'title': '合同台账'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+
+        response = self.client.get('/api/auth-role/permission-options/')
+        self.assertEqual(response.status_code, 200, response.content)
+        groups = response.json()['menu_groups']
+        items = {
+            item['title']: item
+            for group in groups for item in group.get('items', [])
+        }
+        self.assertEqual(items['合同管理']['display_title'], '合同台账')
+        self.assertEqual(items['合同管理']['path'], '/contract')
+        # CONO_MENU 的 canonical title 与栏目显示名不同，权限页要显示后者
+        self.assertEqual(items['数据备份']['display_title'], '数据库管理')
+        self.assertEqual(items['系统设置']['display_title'], '基本设置')
+
     def test_read_only_user_cannot_rename(self):
         role = models.AuthRole.objects.create(
             key='menu_column_viewer', name='栏目查看角色',

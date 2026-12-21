@@ -67,10 +67,14 @@
 
         <el-tab-pane label="顶部栏目" name="menus">
           <div class="group-grid">
-            <div v-for="group in menuGroups" :key="group.name" class="group-card">
+            <div v-for="group in menuGroups" :key="group.path || group.name" class="group-card">
               <div class="group-head">
-                <span class="group-title">{{ group.name }}</span>
+                <span class="group-title">
+                  {{ group.name }}
+                  <el-tag v-if="group.is_visible === false" size="small" type="info" effect="plain">分组已隐藏</el-tag>
+                </span>
                 <div class="group-actions">
+                  <span class="group-count">{{ menuCount(group) }}/{{ group.items.length }}</span>
                   <el-button size="small" @click="setMenuGroup(group, true)">全选</el-button>
                   <el-button size="small" @click="setMenuGroup(group, false)">清空</el-button>
                 </div>
@@ -80,7 +84,10 @@
                   v-for="item in group.items" :key="item.title"
                   :model-value="menuSet.has(item.title)"
                   @change="v => setMenu(item.title, v)"
-                >{{ item.title }}</el-checkbox>
+                >
+                  {{ item.display_title || item.title }}
+                  <el-tag v-if="item.is_visible === false" size="small" type="info" effect="plain">已隐藏</el-tag>
+                </el-checkbox>
               </div>
             </div>
           </div>
@@ -145,6 +152,7 @@ const setGroup = (group, mode) => {
 
 const setMenu = (title, checked) => { checked ? menuSet.add(title) : menuSet.delete(title) }
 const setMenuGroup = (group, checked) => group.items.forEach(i => setMenu(i.title, checked))
+const menuCount = (group) => group.items.filter(i => menuSet.has(i.title)).length
 
 const loadData = async () => {
   loading.value = true
@@ -201,7 +209,8 @@ onMounted(loadData)
 .group-card { border: 1px solid #e4e7ed; border-radius: 8px; overflow: hidden; }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #f7f9fa; border-bottom: 1px solid #e4e7ed; }
 .group-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
-.group-actions { display: flex; gap: 6px; }
+.group-actions { display: flex; align-items: center; gap: 6px; }
+.group-count { font-size: 12px; color: #909399; }
 .perm-list { max-height: 320px; overflow-y: auto; padding: 6px 12px; }
 .perm-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #f0f2f5; }
 .perm-row:last-child { border-bottom: 0; }

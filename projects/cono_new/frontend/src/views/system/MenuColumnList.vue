@@ -118,6 +118,7 @@ const saveTitle = async (row) => {
     refreshSidebar()
   } catch {
     row.title = row._originalTitle
+    ElMessage.error('栏目名称保存失败，请重试')
   }
 }
 
@@ -131,6 +132,7 @@ const saveVisible = async (row) => {
     refreshSidebar()
   } catch {
     row.is_visible = !row.is_visible
+    ElMessage.error('显示状态保存失败，请重试')
   }
 }
 
