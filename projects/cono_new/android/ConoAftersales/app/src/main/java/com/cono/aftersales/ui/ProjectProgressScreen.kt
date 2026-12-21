@@ -3,6 +3,7 @@ package com.cono.aftersales.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -535,6 +536,17 @@ private fun ProjectPhaseTimelineRow(phase: ProjectProgressPhase, isLast: Boolean
             }
         }
     }
+}
+
+private fun projectStatusColor(status: String): Color = when (status) {
+    "completed" -> IOS.Green
+    "blocked" -> IOS.Red
+    "shipping" -> IOS.Orange
+    "packaging" -> IOS.Purple
+    "production" -> IOS.Blue
+    "purchase" -> IOS.Teal
+    "preparation" -> IOS.Indigo
+    else -> IOS.Gray
 }
 
 private fun JsonObject.str(key: String): String =
