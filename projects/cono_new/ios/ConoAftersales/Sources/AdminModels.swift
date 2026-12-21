@@ -54,7 +54,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .product: return "产品管理"
         case .warehouse: return "仓库管理"
         case .productLabel: return "产品铭牌"
-        case .contractFile: return "资料上传"
+        case .contractFile: return "项目资料"
         case .shippingDocs: return "发货资料"
         case .powerModel: return "电源型号选型"
         case .contractProduct: return "合同产品展示"
@@ -100,9 +100,9 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
     var category: AdminCategory {
         switch self {
         case .customer, .product, .productCategory, .warehouse, .department, .company,
-             .powerModel:
+             .productLabel, .powerModel:
             return .basic
-        case .contractFile, .productLabel, .shippingDocs:
+        case .contractFile, .shippingDocs:
             return .production
         case .contractProduct, .accounts:
             return .business

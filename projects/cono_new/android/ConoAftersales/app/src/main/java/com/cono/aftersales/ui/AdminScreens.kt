@@ -4,21 +4,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -26,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -41,9 +56,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -481,79 +499,145 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
         title = "数据库管理",
         onBack = onBack,
         actions = {
-            TextButton(onClick = { viewModel.create() }, enabled = !viewModel.busy) { Text("新建备份") }
+            TextButton(
+                onClick = { viewModel.create() },
+                enabled = !viewModel.busy,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = IOS.Green,
+                    disabledContentColor = IOS.Gray,
+                ),
+            ) {
+                if (viewModel.busy) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = IOS.Green)
+                } else {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("新建备份")
+                }
+            }
         },
     ) { padding ->
         when {
             viewModel.loading -> LoadingView()
             viewModel.error != null && viewModel.backups.isEmpty() -> ErrorView(viewModel.error!!) { viewModel.load() }
-            else -> Column(Modifier.padding(padding).fillMaxSize()) {
-                viewModel.dbInfo?.let { info ->
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text("数据库状态", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("当前：${viewModel.endpointText("current")}", style = IOS.Subheadline)
-                        Text("原主库：${viewModel.endpointText("primary")}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("NAS/备用：${viewModel.endpointText("standby")}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("备份 ${viewModel.backupCount()} 个 · 最近 ${viewModel.latestBackup().ifBlank { "-" }}", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("current" to "当前", "nas" to "NAS", "primary" to "原主库").forEach { (target, label) ->
-                                TextButton(
-                                    onClick = { viewModel.testDatabase(target) },
-                                    enabled = viewModel.testingTarget == null,
-                                ) {
-                                    Text(if (viewModel.testingTarget == target) "测试中…" else "测试$label")
-                                }
-                            }
-                        }
-                        if (viewModel.canSwitch()) {
+            else -> Column(
+                Modifier.padding(padding).fillMaxSize().background(pageGradientBrush()),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    viewModel.error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = IOS.Subheadline)
+                    }
+                    viewModel.dbInfo?.let { info ->
+                        SectionCard("数据库状态", Icons.Filled.Storage) {
+                            BackupStatusLine("当前", viewModel.endpointText("current"), IOS.Blue)
+                            BackupStatusLine("原主库", viewModel.endpointText("primary"), IOS.Indigo)
+                            BackupStatusLine("NAS/备用", viewModel.endpointText("standby"), IOS.Teal)
+                            BackupStatusLine(
+                                "备份",
+                                "${viewModel.backupCount()} 个 · 最近 ${viewModel.latestBackup().ifBlank { "-" }}",
+                                IOS.Green,
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
+                                BackupTestChip(
+                                    title = if (viewModel.testingTarget == "current") "测试中…" else "测试当前",
+                                    icon = Icons.Filled.Dns,
+                                    tint = IOS.Blue,
+                                    loading = viewModel.testingTarget == "current",
+                                    enabled = viewModel.testingTarget == null,
+                                    modifier = Modifier.weight(1f),
+                                ) { viewModel.testDatabase("current") }
+                                BackupTestChip(
+                                    title = if (viewModel.testingTarget == "nas") "测试中…" else "测试 NAS",
+                                    icon = Icons.Filled.Storage,
+                                    tint = IOS.Teal,
+                                    loading = viewModel.testingTarget == "nas",
+                                    enabled = viewModel.testingTarget == null,
+                                    modifier = Modifier.weight(1f),
+                                ) { viewModel.testDatabase("nas") }
+                                BackupTestChip(
+                                    title = if (viewModel.testingTarget == "primary") "测试中…" else "测试原主库",
+                                    icon = Icons.Filled.Storage,
+                                    tint = IOS.Indigo,
+                                    loading = viewModel.testingTarget == "primary",
+                                    enabled = viewModel.testingTarget == null,
+                                    modifier = Modifier.weight(1f),
+                                ) { viewModel.testDatabase("primary") }
+                            }
+                            if (viewModel.canSwitch()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    BackupActionButton(
+                                        title = "切换到 NAS",
+                                        subtitle = "备用库提升为主库",
+                                        icon = Icons.Filled.SwapHoriz,
+                                        tint = IOS.Purple,
+                                        filled = true,
+                                        enabled = !viewModel.switching,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
                                         switchTarget = "standby"
                                         rootPassword = ""
                                         forceSwitch = false
                                         showSwitch = true
-                                    },
-                                    enabled = !viewModel.switching,
-                                ) { Text("切换到 NAS") }
-                                Button(
-                                    onClick = {
+                                    }
+                                    BackupActionButton(
+                                        title = "切回原主库",
+                                        subtitle = "恢复 201 主库",
+                                        icon = Icons.Filled.SwapHoriz,
+                                        tint = IOS.Teal,
+                                        enabled = !viewModel.switching,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
                                         switchTarget = "primary"
                                         rootPassword = ""
                                         forceSwitch = false
                                         showSwitch = true
-                                    },
-                                    enabled = !viewModel.switching,
-                                ) { Text("切回原主库") }
+                                    }
+                                }
                             }
                         }
                     }
-                    HorizontalDivider()
+                    SectionCard("快捷操作", Icons.Filled.Storage) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BackupActionButton(
+                                title = "新建备份",
+                                subtitle = "立即创建数据库备份",
+                                icon = Icons.Filled.Add,
+                                tint = IOS.Green,
+                                filled = true,
+                                enabled = !viewModel.busy,
+                                modifier = Modifier.weight(1f),
+                            ) { viewModel.create() }
+                            BackupActionButton(
+                                title = "刷新状态",
+                                subtitle = "重新读取数据库信息",
+                                icon = Icons.Filled.Refresh,
+                                tint = IOS.Blue,
+                                enabled = !viewModel.loading,
+                                modifier = Modifier.weight(1f),
+                            ) { viewModel.load() }
+                        }
+                    }
                 }
-                viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 if (viewModel.backups.isEmpty()) {
-                    EmptyView("暂无备份")
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        EmptyView("暂无备份")
+                    }
                 } else {
-                    LazyColumn(Modifier.weight(1f)) {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         items(viewModel.backups, key = { it.id }) { record ->
-                            ListItem(
-                                headlineContent = { Text(record.string("name")) },
-                                supportingContent = { Text(record.string("created")) },
-                                trailingContent = {
-                                    Row {
-                                        IconButton(onClick = { pendingRestore = record }) {
-                                            Icon(Icons.Filled.Restore, contentDescription = "恢复")
-                                        }
-                                        IconButton(onClick = { pendingDelete = record }) {
-                                            Icon(Icons.Filled.Delete, contentDescription = "删除")
-                                        }
-                                    }
-                                },
+                            BackupRecordRow(
+                                record = record,
+                                onRestore = { pendingRestore = record },
+                                onDelete = { pendingDelete = record },
                             )
-                            HorizontalDivider()
                         }
                     }
                 }
@@ -569,7 +653,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                 TextButton(onClick = {
                     viewModel.restore(record)
                     pendingRestore = null
-                }) { Text("恢复") }
+                }) { Text("恢复", color = IOS.Orange) }
             },
             dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("取消") } },
         )
@@ -583,7 +667,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                 TextButton(onClick = {
                     viewModel.delete(record)
                     pendingDelete = null
-                }) { Text("删除") }
+                }) { Text("删除", color = IOS.Red) }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
@@ -626,7 +710,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                         showSwitch = false
                     },
                     enabled = rootPassword.isNotBlank() && !viewModel.switching,
-                ) { Text("确认切换") }
+                ) { Text("确认切换", color = if (switchTarget == "primary") IOS.Teal else IOS.Purple) }
             },
             dismissButton = {
                 TextButton(onClick = { showSwitch = false }, enabled = !viewModel.switching) { Text("取消") }
@@ -640,6 +724,140 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
             text = { Text(text) },
             confirmButton = { TextButton(onClick = { viewModel.clearMessage() }) { Text("好") } },
         )
+    }
+}
+
+@Composable
+private fun BackupStatusLine(label: String, value: String, tint: Color) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+        Text(label, style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp))
+        Text(
+            value.ifBlank { "-" },
+            style = IOS.Subheadline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun BackupTestChip(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    loading: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .clickable(enabled = enabled && !loading, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp, color = tint)
+        } else {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
+        }
+        Text(
+            title,
+            style = IOS.Caption2.copy(fontWeight = FontWeight.SemiBold),
+            color = if (enabled) tint else tint.copy(alpha = 0.45f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun BackupActionButton(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val contentColor = if (filled) Color.White else tint
+    Row(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (filled) tint else tint.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(
+                if (filled) Color.White.copy(alpha = 0.18f) else tint.copy(alpha = 0.13f)
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = IOS.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = IOS.Caption2,
+                color = contentColor.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackupRecordRow(record: AdminRecord, onRestore: () -> Unit, onDelete: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(record.string("name"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            val created = record.string("created")
+            val size = record.string("size")
+            Text(listOf(created, size).filter { it.isNotBlank() }.joinToString(" · "), style = IOS.Caption)
+        },
+        trailingContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BackupRecordAction(Icons.Filled.Restore, "恢复", IOS.Orange, onRestore)
+                BackupRecordAction(Icons.Filled.Delete, "删除", IOS.Red, onDelete)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+    )
+}
+
+@Composable
+private fun BackupRecordAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(17.dp))
     }
 }
 

@@ -4,22 +4,35 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,9 +45,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -133,11 +150,12 @@ fun ProjectProgressScreen(
             )
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    horizontal = 16.dp, vertical = 10.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    ProjectProgressSummary(viewModel.records)
+                }
                 items(viewModel.records, key = { it.id }) { item ->
                     ProjectProgressCard(item) { selected = item }
                 }
@@ -146,7 +164,7 @@ fun ProjectProgressScreen(
                         "共 ${viewModel.records.size} 个项目",
                         style = IOS.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     )
                 }
             }
@@ -159,143 +177,305 @@ fun ProjectProgressScreen(
 }
 
 @Composable
+private fun ProjectProgressSummary(records: List<ProjectProgressItem>) {
+    val average = if (records.isEmpty()) 0 else records.sumOf { it.progressPercent } / records.size
+    val overdue = records.count { it.isOverdue }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProjectProgressMetric(
+            value = "${records.size}",
+            label = "项目",
+            icon = Icons.Filled.Folder,
+            tint = IOS.Blue,
+            modifier = Modifier.weight(1f),
+        )
+        ProjectProgressMetric(
+            value = "$average%",
+            label = "平均进度",
+            icon = Icons.Filled.ListAlt,
+            tint = IOS.Teal,
+            modifier = Modifier.weight(1f),
+        )
+        ProjectProgressMetric(
+            value = "$overdue",
+            label = "逾期",
+            icon = Icons.Filled.Warning,
+            tint = if (overdue > 0) IOS.Red else IOS.Green,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ProjectProgressMetric(
+    value: String,
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f),
+                RoundedCornerShape(14.dp),
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(value, style = IOS.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = IOS.Caption2, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+@Composable
 private fun ProjectProgressCard(item: ProjectProgressItem, onClick: () -> Unit) {
     val color = projectStatusColor(item.progressStatus)
     Column(
         Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(IOS.Corner))
+            .clip(RoundedCornerShape(IOS.Corner))
+            .background(MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f),
                 RoundedCornerShape(IOS.Corner),
             )
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable(onClick = onClick),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.projectNumber,
-                style = IOS.Headline,
-                modifier = Modifier.weight(1f),
-            )
-            StatusBadge(item.progressStatusDisplay, color)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.customerName.ifBlank { "-" },
-                style = IOS.Subheadline,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text("${item.productCount} 个产品", style = IOS.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinearProgressIndicator(
-                progress = { item.progressPercent.coerceIn(0, 100) / 100f },
-                modifier = Modifier.weight(1f).height(6.dp),
-                color = color,
-                trackColor = color.copy(alpha = 0.12f),
-            )
-            Text(
-                "${item.progressPercent}%",
-                style = IOS.Caption.copy(fontWeight = FontWeight.SemiBold),
-                color = color,
-                modifier = Modifier.width(42.dp),
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (item.deliveryDate.isBlank()) "未设置交期" else "交期 ${item.deliveryDate}",
-                style = IOS.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            val days = item.daysToDelivery
-            when {
-                item.isOverdue -> Text("已逾期", style = IOS.Caption2, color = IOS.Red)
-                days != null -> Text(
-                    if (days >= 0) "剩 $days 天" else "已逾期 ${-days} 天",
-                    style = IOS.Caption2,
-                    color = if (days < 7) IOS.Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+        Box(Modifier.fillMaxWidth().height(3.dp).background(color.copy(alpha = 0.85f)))
+        Column(
+            Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.projectNumber, style = IOS.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        item.customerName.ifBlank { "-" },
+                        style = IOS.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                StatusBadge(item.progressStatusDisplay, color)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ProjectProgressChip(Icons.Filled.Inventory2, "${item.productCount} 个产品")
+                if (item.currentPhaseDisplay.isNotBlank()) {
+                    ProjectProgressChip(Icons.Filled.Flag, item.currentPhaseDisplay)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("完成度", style = IOS.Caption2, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${item.progressPercent}%",
+                        style = IOS.Caption.copy(fontWeight = FontWeight.SemiBold),
+                        color = color,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { item.progressPercent.coerceIn(0, 100) / 100f },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = color,
+                    trackColor = color.copy(alpha = 0.12f),
                 )
             }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(
+                    Icons.Filled.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    if (item.deliveryDate.isBlank()) "未设置交期" else "交期 ${item.deliveryDate}",
+                    style = IOS.Caption2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                val days = item.daysToDelivery
+                val badge = when {
+                    item.isOverdue -> "已逾期" to IOS.Red
+                    days == null -> "未设置" to IOS.Gray
+                    days < 0 -> "已逾期 ${-days} 天" to IOS.Red
+                    days < 7 -> "剩 $days 天" to IOS.Orange
+                    else -> "剩 $days 天" to IOS.Gray
+                }
+                StatusBadge(badge.first, badge.second)
+            }
+
+            if (item.missingItems.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = IOS.Orange, modifier = Modifier.size(12.dp))
+                    Text(
+                        "缺 ${item.missingItems.size} 项资料",
+                        style = IOS.Caption2.copy(fontWeight = FontWeight.SemiBold),
+                        color = IOS.Orange,
+                    )
+                    Text(
+                        item.missingItems.take(2).joinToString("、"),
+                        style = IOS.Caption2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (item.phases.isNotEmpty()) {
+                ProjectPhaseStrip(item.phases)
+            }
         }
-        if (item.missingItems.isNotEmpty()) {
-            Text(
-                "缺：${item.missingItems.joinToString("、")}",
-                style = IOS.Caption2,
-                color = IOS.Orange,
-            )
+    }
+}
+
+@Composable
+private fun ProjectProgressChip(icon: ImageVector, text: String) {
+    Row(
+        Modifier.clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(10.dp))
+        Text(
+            text,
+            style = IOS.Caption2,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ProjectPhaseStrip(phases: List<ProjectProgressPhase>) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        phases.forEach { phase ->
+            val tint = if (phase.done) IOS.Green else IOS.Blue
+            Row(
+                Modifier.clip(CircleShape)
+                    .background(tint.copy(alpha = 0.08f))
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(tint.copy(alpha = if (phase.done) 1f else 0.45f)))
+                Text(
+                    phase.label,
+                    style = IOS.Caption2,
+                    color = if (phase.done) IOS.Green else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ProjectProgressDetailDialog(item: ProjectProgressItem, onDismiss: () -> Unit) {
+    val color = projectStatusColor(item.progressStatus)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(item.projectNumber) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.projectNumber, style = IOS.Headline, maxLines = 1)
+                    Text(
+                        item.customerName.ifBlank { "-" },
+                        style = IOS.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                StatusBadge(item.progressStatusDisplay, color)
+            }
+        },
         text = {
             Column(
-                Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                InfoRow("客户", item.customerName)
-                InfoRow("当前阶段", item.currentPhaseDisplay.ifBlank { item.progressStatusDisplay })
-                InfoRow("完成度", "${item.progressPercent}%")
-                InfoRow("交期", item.deliveryDate)
-                InfoRow("产品数", "${item.productCount}")
-                if (item.missingItems.isNotEmpty()) {
-                    Text("缺资料", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(item.missingItems.joinToString("、"), style = IOS.Subheadline, color = IOS.Orange)
-                }
-                Text("阶段", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                item.phases.forEach { phase ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(phase.label, style = IOS.SubheadlineSemibold, modifier = Modifier.weight(1f))
-                            StatusBadge(
-                                if (phase.done) "已完成" else "进行中",
-                                if (phase.done) IOS.Green else IOS.Blue,
-                            )
-                        }
-                        if (phase.stages.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${item.progressPercent}%",
+                            style = IOS.LargeTitle.copy(fontSize = 30.sp),
+                            color = color,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                "产品级节点，请查看项目进度列表",
+                                item.currentPhaseDisplay.ifBlank { item.progressStatusDisplay },
+                                style = IOS.SubheadlineSemibold,
+                            )
+                            Text(
+                                "当前阶段",
                                 style = IOS.Caption2,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        } else {
-                            phase.stages.forEach { stage ->
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text(
-                                        if (stage.done) "✓" else "○",
-                                        style = IOS.Caption,
-                                        color = if (stage.done) IOS.Green else IOS.Gray,
-                                        modifier = Modifier.width(18.dp),
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(stage.label, style = IOS.Caption)
-                                        if (stage.note.isNotBlank()) {
-                                            Text(
-                                                stage.note,
-                                                style = IOS.Caption2,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                    if (stage.date.isNotBlank()) {
-                                        Text(
-                                            stage.date.take(10),
-                                            style = IOS.Caption2,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
+                    LinearProgressIndicator(
+                        progress = { item.progressPercent.coerceIn(0, 100) / 100f },
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                        color = color,
+                        trackColor = color.copy(alpha = 0.12f),
+                    )
+                }
+
+                InfoRow("交期", item.deliveryDate)
+                InfoRow("产品数", "${item.productCount}")
+                InfoRow(
+                    "距交期",
+                    when {
+                        item.isOverdue -> "已逾期"
+                        item.daysToDelivery == null -> "-"
+                        item.daysToDelivery!! >= 0 -> "剩 ${item.daysToDelivery} 天"
+                        else -> "已逾期 ${-item.daysToDelivery!!} 天"
+                    },
+                )
+
+                if (item.missingItems.isNotEmpty()) {
+                    Text("缺资料", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    item.missingItems.forEach { missing ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Filled.Warning, contentDescription = null, tint = IOS.Orange, modifier = Modifier.size(12.dp))
+                            Text(missing, style = IOS.Subheadline, color = IOS.Orange)
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = IOS.Green, modifier = Modifier.size(13.dp))
+                        Text("资料齐全", style = IOS.Subheadline, color = IOS.Green)
+                    }
+                }
+
+                Text("阶段进度", style = IOS.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item.phases.forEachIndexed { index, phase ->
+                    ProjectPhaseTimelineRow(
+                        phase = phase,
+                        isLast = index == item.phases.lastIndex,
+                    )
                 }
             }
         },
@@ -303,15 +483,58 @@ private fun ProjectProgressDetailDialog(item: ProjectProgressItem, onDismiss: ()
     )
 }
 
-private fun projectStatusColor(status: String): Color = when (status) {
-    "completed" -> IOS.Green
-    "blocked" -> IOS.Red
-    "shipping" -> IOS.Orange
-    "packaging" -> IOS.Purple
-    "production" -> IOS.Blue
-    "purchase" -> IOS.Teal
-    "preparation" -> IOS.Indigo
-    else -> IOS.Gray
+@Composable
+private fun ProjectPhaseTimelineRow(phase: ProjectProgressPhase, isLast: Boolean) {
+    val tint = if (phase.done) IOS.Green else IOS.Blue
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(tint))
+            if (!isLast) {
+                Box(Modifier.width(1.dp).height(30.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            }
+        }
+        Column(Modifier.weight(1f).padding(bottom = if (isLast) 0.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(phase.label, style = IOS.SubheadlineSemibold, modifier = Modifier.weight(1f))
+                StatusBadge(if (phase.done) "已完成" else "进行中", tint)
+            }
+            if (phase.stages.isEmpty()) {
+                Text(
+                    "产品级节点，请查看项目进度列表",
+                    style = IOS.Caption2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                phase.stages.forEach { stage ->
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(
+                            if (stage.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (stage.done) IOS.Green else IOS.Gray,
+                            modifier = Modifier.size(12.dp).padding(top = 1.dp),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(stage.label, style = IOS.Caption)
+                            if (stage.note.isNotBlank()) {
+                                Text(
+                                    stage.note,
+                                    style = IOS.Caption2,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (stage.date.isNotBlank()) {
+                            Text(
+                                stage.date.take(10),
+                                style = IOS.Caption2,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun JsonObject.str(key: String): String =

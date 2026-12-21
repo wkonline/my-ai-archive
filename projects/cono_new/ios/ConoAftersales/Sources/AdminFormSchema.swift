@@ -72,7 +72,7 @@ extension AdminModule {
         case .warehouse: return "仓库档案"
         case .department: return "组织部门"
         case .company: return "公司抬头与银行信息"
-        case .contractFile: return "合同资料上传"
+        case .contractFile: return "项目资料上传"
         case .productLabel: return "产品铭牌参数"
         case .shippingDocs: return "项目铭牌与发货资料"
         case .powerModel: return "按参数生成电源型号"

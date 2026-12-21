@@ -34,31 +34,64 @@ struct BackupView: View {
                     InfoRow(title: "备份数", value: "\(info["backup_count"] as? Int ?? 0)")
                     InfoRow(title: "最近备份", value: (info["latest_backup"] as? [String: Any])?["name"] as? String)
 
-                    HStack(spacing: 12) {
-                        testButton("当前", target: "current")
-                        testButton("NAS", target: "nas")
-                        testButton("原主库", target: "primary")
+                    HStack(spacing: 8) {
+                        testButton("当前", target: "current", icon: "server.rack", tint: .blue)
+                        testButton("NAS", target: "nas", icon: "externaldrive.connected.to.line.below", tint: .teal)
+                        testButton("原主库", target: "primary", icon: "externaldrive", tint: .indigo)
                     }
 
                     if (info["can_switch"] as? Bool) == true {
-                        HStack(spacing: 12) {
-                            Button("切换到 NAS") {
+                        HStack(spacing: 10) {
+                            BackupActionButton(
+                                title: "切换到 NAS",
+                                subtitle: "备用库提升为主库",
+                                icon: "arrow.triangle.2.circlepath",
+                                tint: .purple,
+                                filled: true
+                            ) {
                                 switchTarget = "standby"
                                 rootPassword = ""
                                 forceSwitch = false
                                 showSwitch = true
                             }
-                            .buttonStyle(.borderedProminent)
-
-                            Button("切回原主库") {
+                            BackupActionButton(
+                                title: "切回原主库",
+                                subtitle: "恢复 201 主库",
+                                icon: "arrow.uturn.backward.circle",
+                                tint: .teal
+                            ) {
                                 switchTarget = "primary"
                                 rootPassword = ""
                                 forceSwitch = false
                                 showSwitch = true
                             }
-                            .buttonStyle(.bordered)
                         }
                     }
+                }
+            }
+
+            Section("快捷操作") {
+                HStack(spacing: 10) {
+                    BackupActionButton(
+                        title: "新建备份",
+                        subtitle: isCreating ? "正在创建…" : "立即创建数据库备份",
+                        icon: "plus.circle.fill",
+                        tint: .green,
+                        filled: true
+                    ) {
+                        Task { await create() }
+                    }
+                    .disabled(isCreating)
+
+                    BackupActionButton(
+                        title: "刷新状态",
+                        subtitle: "重新读取数据库信息",
+                        icon: "arrow.clockwise.circle",
+                        tint: .blue
+                    ) {
+                        Task { await load() }
+                    }
+                    .disabled(isLoading)
                 }
             }
 
@@ -113,6 +146,7 @@ struct BackupView: View {
                         Image(systemName: "plus.circle.fill")
                     }
                 }
+                .tint(.green)
                 .disabled(isCreating)
             }
         }
@@ -202,12 +236,16 @@ struct BackupView: View {
             (name.isEmpty ? "" : " / \(name)")
     }
 
-    private func testButton(_ title: String, target: String) -> some View {
-        Button(testingTarget == target ? "测试中…" : title) {
+    private func testButton(_ title: String, target: String, icon: String, tint: Color) -> some View {
+        BackupTestChip(
+            title: testingTarget == target ? "测试中…" : "测试\(title)",
+            icon: icon,
+            tint: tint,
+            loading: testingTarget == target,
+            disabled: testingTarget != nil
+        ) {
             Task { await testDatabase(target: target) }
         }
-        .buttonStyle(.bordered)
-        .disabled(testingTarget != nil)
     }
 
     private func testDatabase(target: String) async {
@@ -323,5 +361,85 @@ struct BackupView: View {
         }
         message = "恢复耗时较长，请稍后刷新查看"
         isError = false
+    }
+}
+
+
+private struct BackupActionButton: View {
+    let title: String
+    let subtitle: String
+    let icon: String
+    let tint: Color
+    var filled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 30, height: 30)
+                    .background(filled ? Color.white.opacity(0.18) : tint.opacity(0.13))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 9))
+                        .opacity(0.78)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(filled ? .white : tint)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(filled ? tint : tint.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(tint.opacity(filled ? 0 : 0.22), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct BackupTestChip: View {
+    let title: String
+    let icon: String
+    let tint: Color
+    let loading: Bool
+    let disabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if loading {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(tint)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(tint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(tint.opacity(0.12))
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.18), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled && !loading ? 0.45 : 1)
     }
 }
