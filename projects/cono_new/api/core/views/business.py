@@ -556,7 +556,7 @@ class ContractProductViewSet(BaseModelViewSet):
                 Q(category__name__icontains=kw) |
                 Q(product__model__icontains=kw)
             )
-        return qs.order_by('-id')
+        return qs.order_by('-contract__order_number', 'id')
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):

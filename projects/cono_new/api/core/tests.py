@@ -347,6 +347,28 @@ class ContractProductSearchTests(TestCase):
             contract_type='sale', quantity=1, price=Decimal('100.00'),
             total_price=Decimal('100.00'))
 
+
+    def test_orders_by_contract_order_number_desc(self):
+        contract = models.Contract.objects.create(
+            order_number=2, date='2024-01-02',
+            customer=self.contract_customer,
+            contract_number='CONTRACT-PRODUCT-SEARCH-2', quantity=1,
+            total_price=Decimal('200.00'))
+        models.Contract_Product.objects.create(
+            contract=contract, customer=self.contract_customer,
+            category=self.category, product=self.product,
+            contract_type='sale', quantity=1, price=Decimal('200.00'),
+            total_price=Decimal('200.00'))
+
+        response = self.client.get('/api/contract-product/', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        numbers = [
+            row['contract_order_number']
+            for row in response.json()['results']
+        ]
+        self.assertEqual(numbers, [2, 1])
+
     def test_search_by_contract_customer_name(self):
         response = self.client.get(
             '/api/contract-product/', {'keyword': '合同真实客户'}, **self.auth)
