@@ -40,6 +40,20 @@
               }"
             >
               <span class="step-label">{{ phase.label }}</span>
+
+              <div class="branch-slot branch-top">
+                <div
+                  v-if="topItem(phase)"
+                  class="branch-item"
+                  :class="itemClass(topItem(phase))"
+                >
+                  <span class="branch-chip">
+                    {{ topItem(phase).label }}
+                    <em>{{ itemState(topItem(phase)) }}</em>
+                  </span>
+                </div>
+              </div>
+
               <span
                 class="step-dot"
                 role="button"
@@ -48,26 +62,21 @@
                 @click.stop="$emit('select', row)"
                 @keyup.enter.stop="$emit('select', row)"
               />
+
               <span class="step-date">{{ phaseDate(phase) }}</span>
-              <div v-if="phase.stages?.length || phase.products?.length" class="sub-list">
-                <span
-                  v-for="stage in phase.stages"
-                  :key="stage.code"
-                  class="sub-item"
-                  :class="{ done: stage.done, skipped: stage.status === 'skipped' }"
+
+              <div class="branch-slot branch-bottom">
+                <div
+                  v-for="item in bottomItems(phase)"
+                  :key="item.key"
+                  class="branch-item"
+                  :class="itemClass(item)"
                 >
-                  {{ stage.label }}
-                  <em>{{ stage.status === 'skipped' ? '不适用' : (stage.done ? '✓' : '待') }}</em>
-                </span>
-                <span
-                  v-for="item in phase.products"
-                  :key="`p-${item.id}`"
-                  class="sub-item product-item"
-                  :class="{ done: item.done }"
-                >
-                  {{ item.label || item.plan_number }}
-                  <em>{{ item.done ? '✓' : '待' }}</em>
-                </span>
+                  <span class="branch-chip">
+                    {{ item.label }}
+                    <em>{{ itemState(item) }}</em>
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -111,6 +120,49 @@ const STATUS_COLORS = {
 }
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
+
+const phaseItems = (phase) => {
+  const items = (phase.stages || []).map(stage => ({
+    key: `stage-${stage.code}`,
+    label: stage.label,
+    done: stage.done,
+    status: stage.status,
+    auto: stage.auto,
+  }))
+  if (phase.products?.length) {
+    const done = phase.products.filter(item => item.done).length
+    items.push({
+      key: `products-${phase.key}`,
+      label: `产品 ${done}/${phase.products.length}`,
+      done: done === phase.products.length,
+      status: done === phase.products.length ? 'done' : 'pending',
+      auto: false,
+    })
+  }
+  return items
+}
+
+const topItem = (phase) => {
+  const items = phaseItems(phase)
+  return items.length >= 2 ? items[0] : null
+}
+
+const bottomItems = (phase) => {
+  const items = phaseItems(phase)
+  return items.length >= 2 ? items.slice(1) : items
+}
+
+const itemClass = (item) => ({
+  done: item.done,
+  skipped: item.status === 'skipped',
+  auto: item.auto,
+})
+
+const itemState = (item) => {
+  if (item.status === 'skipped') return '不适用'
+  if (item.done) return '✓'
+  return item.auto ? '待自动' : '待'
+}
 
 const phaseDate = (phase) => {
   const dates = (phase.stages || [])
@@ -210,7 +262,7 @@ const fillWidth = (row) => {
 }
 .stepper-line {
   position: absolute;
-  top: 36px;
+  top: 54px;
   right: calc(100% / 12);
   left: calc(100% / 12);
   height: 4px;
@@ -240,10 +292,80 @@ const fillWidth = (row) => {
   line-height: 18px;
   white-space: nowrap;
 }
+.branch-slot {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.branch-top {
+  justify-content: flex-end;
+  height: 28px;
+  padding-bottom: 2px;
+}
+.branch-bottom {
+  gap: 3px;
+  min-height: 28px;
+  padding-top: 2px;
+}
+.branch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.branch-top .branch-item::after,
+.branch-bottom .branch-item:first-child::before {
+  width: 1px;
+  height: 5px;
+  background: #cfe3ff;
+  content: '';
+}
+.branch-bottom .branch-item:first-child::before {
+  margin-bottom: 1px;
+}
+.branch-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 2px 6px;
+  overflow: hidden;
+  color: #909399;
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: #f5f9ff;
+  border: 1px solid #e1edfb;
+  border-radius: 9px;
+}
+.branch-chip em {
+  flex: 0 0 auto;
+  color: #c0c4cc;
+  font-style: normal;
+}
+.branch-item.done .branch-chip {
+  color: #606266;
+  border-color: #d4ead0;
+  background: #f7fcf5;
+}
+.branch-item.done .branch-chip em { color: #67c23a; }
+.branch-item.skipped .branch-chip {
+  color: #a8abb2;
+  background: #fafafa;
+  border-color: #ebeef5;
+}
+.branch-item.skipped .branch-chip em { color: #a8abb2; }
+.branch-item.auto:not(.done) .branch-chip em { color: #b88230; }
 .step-dot {
   width: 14px;
   height: 14px;
-  margin: 10px 0 8px;
+  margin: 0 0 8px;
   background: #e4e7ed;
   border: 3px solid #fff;
   border-radius: 50%;
@@ -266,34 +388,6 @@ const fillWidth = (row) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sub-list {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 7px 6px 5px;
-  margin-top: 9px;
-  background: #f5f9ff;
-  border: 1px dashed #cfe3ff;
-  border-radius: 7px;
-}
-.sub-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  color: #c0c4cc;
-  font-size: 10px;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.sub-item em {
-  flex: 0 0 auto;
-  color: #c0c4cc;
-  font-style: normal;
-}
-.sub-item.done { color: #606266; }
-.sub-item.done em { color: #67c23a; }
-.sub-item.skipped { color: #a8abb2; }
-.product-item { border-top: 1px dashed #e4eefc; margin-top: 3px; padding-top: 3px; }
 .step.done .step-label,
 .step.current .step-label {
   color: #606266;
