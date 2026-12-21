@@ -736,17 +736,17 @@ def warehouse_delete(request):
   仍有余额显示橙色；发票编辑页的「当前合同」也显示该字段。
 - 合同产品展示按后端返回顺序展示，后端已按合同序号倒序，App 不再自行排序。
 - 业务员销售饼图调用 `/contract/charts/` 的第三个图表 `salesman`，标题使用接口 `year`，显示为「YYYY年度业务员销售业绩占比」。
-- 基础资料分组与网站侧边栏一致：基础资料=客户管理/产品管理/产品分类/仓库管理/部门管理/公司信息；
-  生产交付=项目资料/产品铭牌；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
+- 基础资料分组与网站侧边栏一致：基础资料=客户管理/产品管理/产品分类/仓库管理/部门管理/公司信息/产品铭牌；
+  生产交付=项目资料；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
 - 公司信息用 `CompanyInfoView` 直接展示并编辑 10 个字段（公司名称/税号/银行账号/开户行/银行行号/
   电话/地址/传真/邮箱/网址），走 `company/` 的 GET/POST/PUT；客户详情补税号/开户行/账号/开户行号。
 - 用户管理显示身份证号/入职时间，权限管理显示权限数/菜单数。
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。
 - 图标是纯色底 + 单色 logo，入库用 **RGB（color type 2）1024×1024 PNG、无 alpha**；不要用调色板 PNG（color type 3）：`actool`/Pillow 对调色板 PNG 兼容性差，容易编译失败或显示不出图标。2026-12-07 的 `app.png` 就是调色板 PNG，已重编码为 RGB（约 36KB，IPA ≈2.1MB）。
-- 版本：1.8.0（Build 34）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
+- 版本：1.8.0（Build 35）；升级时同步 `project.yml` 的 `MARKETING_VERSION` /
   `CURRENT_PROJECT_VERSION`、`ios/build` 里的 IPA 和发布说明中的 SHA256。
-- 1.8.0（Build 34）的 IPA SHA256：`1586f25bef69d50d3dffb5b4a73e62dee5840f9ac528a39579106779e0a1c9d3`。
+- 1.8.0（Build 35）的 IPA SHA256：`eb5234a47dba7d4dfceaf2dc276134d2f4883f00de3b6ef65dac48ca6cc4a8b2`。
 - 桌面显示名固定「科诺」，不带版本号：`Info.plist` 的 `CFBundleDisplayName` 为「科诺」。
 - 页面背景统一使用 `PageBackground`（`DesignSystem.swift`）：顶部淡蓝 → 系统分组背景的
   竖向渐变；业务/生产/售后 Hub 的 `ModuleTabBar` 也用该渐变，统计/我的/登录页直接作为
@@ -833,7 +833,7 @@ def warehouse_delete(request):
   CI 把 `ANDROID_USER_HOME` 固定到项目内 `.android-user/`，并缓存
   `.android-user/debug.keystore`（key `cono-android-debug-keystore-v2`），保证后续版本
   同一签名；缓存丢失会导致签名变化，需要卸载重装。
-- 版本：1.8.0（versionCode 12），与 iOS 1.8.0 功能对齐。升版本时改
+- 版本：1.8.0（versionCode 13），与 iOS 1.8.0 功能对齐。升版本时改
   `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 - 依赖注意：Kotlin **2.1.0** + Compose compiler 2.1.0 + KSP `2.1.0-1.0.29`；
   Vico 必须用 **2.0.2**（2.4/2.5 用 Kotlin 2.3 编译，2.0.21 编译器读不了；
@@ -841,8 +841,8 @@ def warehouse_delete(request):
   避免传递依赖升到 1.16/1.17 触发 AGP/compileSdk 升级要求。
 - 安装包：仓库内 `android/build/ConoAftersales-<版本>-build<构建号>.apk`
   （随 Release 更新，只留最新包，避免仓库里留旧包导致装回旧版本，和 iOS 的
-  `ios/build` 一致）。当前 1.8.0 build 12：`ConoAftersales-1.8.0-build12.apk`（iOS 风格重做），
-  约 15.9 MB，SHA256 `8b49a914b4c0c03c5b0b462acf18b3a7e354381a11a8c9bb78c8dd099e07f7e4`。
+  `ios/build` 一致）。当前 1.8.0 build 13：`ConoAftersales-1.8.0-build13.apk`（项目资料、数据库按钮与项目进度优化），
+  约 16.0 MB，SHA256 `093a8fe6969aeefdc06e1808ce92a48e8d2dc919f8cbc3799686863ceb3f248c`。
 
 ## 个人资料与头像（2026-12）
 
