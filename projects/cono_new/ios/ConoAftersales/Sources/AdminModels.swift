@@ -121,7 +121,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .productLabel: return ["productlabel_list"]
         case .shippingDocs: return ["projectnameplate_list"]
         case .powerModel: return ["power_model_list", "power_model_generate", "power_config_view"]
-        case .contractFile: return ["contract_file_list", "contract_file"]
+        case .contractFile: return ["project_file_list"]
         case .contractProduct: return ["contract_product", "contract_list"]
         case .department: return ["department_list"]
         case .user: return ["user_list"]
@@ -149,7 +149,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .product: return "product/"
         case .warehouse: return "warehouse/"
         case .productLabel: return "product-label/"
-        case .contractFile: return "contract-file/"
+        case .contractFile: return nil
         case .shippingDocs: return "project-nameplate/"
         case .powerModel: return nil
         case .contractProduct: return "contract-product/"
@@ -167,7 +167,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
 
     var searchKey: String? {
         switch self {
-        case .customer, .productCategory, .product, .contractFile, .contractProduct:
+        case .customer, .productCategory, .product, .contractProduct:
             return "keyword"
         case .warehouse, .department, .user, .role, .announcement, .log, .accountVault:
             return "search"
@@ -175,7 +175,8 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
             return "q"
         case .shippingDocs:
             return "search"
-        case .accounts, .company, .systemSetting, .backup, .powerModel, .menuColumns:
+        case .contractFile, .accounts, .company, .systemSetting, .backup,
+             .powerModel, .menuColumns:
             return nil
         }
     }
@@ -188,7 +189,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .warehouse: return "搜索仓库名称"
         case .productLabel: return "搜索产品型号"
         case .shippingDocs: return "搜索项目号、型号或顺序号"
-        case .contractFile: return "搜索项目编号或产品型号"
+        case .contractFile: return "搜索项目资料"
         case .contractProduct: return "搜索客户、合同号、产品或型号"
         case .department: return "搜索部门名称"
         case .user: return "搜索姓名或手机"
@@ -225,10 +226,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
                     .init(key: "power", title: "功率(kW)"),
                     .init(key: "frequency", title: "频率(kHz)")]
         case .contractFile:
-            return [.init(key: "plan_number", title: "项目编号"),
-                    .init(key: "productcategory_name", title: "产品名称"),
-                    .init(key: "product_model", title: "型号"),
-                    .init(key: "quantity", title: "数量")]
+            return []
         case .shippingDocs:
             return [.init(key: "project_number", title: "项目编号"),
                     .init(key: "product_name", title: "产品名称"),

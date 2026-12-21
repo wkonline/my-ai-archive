@@ -140,8 +140,9 @@ filter_tar_noise() {
   done
 }
 
-# 统计整仓要同步的文件数，用于进度条。规则与上面的 EXCLUDES 保持一致。
-count_sync_files() {
+# 生成与 EXCLUDES 一致的待同步文件清单。tar 和进度条共用这份清单，
+# 避免 find 统计数量与 tar 实际归档数量不一致。
+sync_file_list() {
   ( cd "$ROOT" && find . \
       \( -name .git -o -name .venv -o -name node_modules -o -name __pycache__ \
          -o -name .idea -o -name .vscode -o -name .chrome-profile -o -name .vite \
@@ -149,8 +150,11 @@ count_sync_files() {
          -o -path './frontend/dist' -o -path './deploy/db.env' \) -prune -o \
       \( -type f -o -type l \) \
       ! -name '*.pyc' ! -name '.DS_Store' ! -name '._*' \
-      ! -name 'db.sqlite3' ! -name 'local_cono.sqlite3' -print \
-    | wc -l | tr -d ' ' )
+      ! -name 'db.sqlite3' ! -name 'local_cono.sqlite3' -print )
+}
+
+count_sync_files() {
+  wc -l < "$1" | tr -d ' '
 }
 
 # 读取 tar -v 的文件名，按总数画进度条；目录和 tar 提示不计入。
@@ -189,12 +193,15 @@ tar_progress() {
 # 打包仓库并解到 NAS 上的 $DEST。原地覆盖，不换 inode：
 # nginx 容器的 html 是 bind mount，目录被 mv 换成新 inode 会让容器 403。
 sync_repo() {
-  local total
-  total=$(count_sync_files)
+  local total list
+  list=$(mktemp)
+  sync_file_list > "$list"
+  total=$(count_sync_files "$list")
   echo "==> 整仓同步到 $HOST:$DEST ...（$total 个文件）"
-  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - "${EXCLUDES[@]}" -C "$ROOT" . \
+  COPYFILE_DISABLE=1 tar $TAR_MAC_OPT -czvf - -C "$ROOT" -T "$list" \
     2> >(tar_progress "整仓同步" "$total" >&2) \
     | nas "mkdir -p $DEST && tar -xzf - -C $DEST" 2> >(filter_tar_noise >&2)
+  rm -f "$list"
 
   if [ "${DB_ENV_PUSH:-0}" = "1" ] || ! nas "test -f '$DEST/deploy/db.env'"; then
     nas "mkdir -p '$DEST/deploy' && cat > '$DEST/deploy/db.env'" < "$DB_ENV_FILE"

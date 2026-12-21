@@ -3,6 +3,7 @@ package com.cono.aftersales.data
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -184,6 +185,84 @@ class ConoRepository @Inject constructor(
     suspend fun saveSystemSetting(payload: JsonObject): JsonElement =
         api.patch("system-setting/1/", payload)
 
+    suspend fun projectContracts(): List<ProjectContract> {
+        val element = api.get("project-folder/contracts/")
+        return jsonArray(element).mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            val id = obj.string("id") ?: return@mapNotNull null
+            ProjectContract(
+                id = id,
+                number = obj.string("contract_number").orEmpty(),
+                customer = obj.string("customer_name").orEmpty(),
+            )
+        }
+    }
+
+    suspend fun projectRoot(contractId: String): ProjectFolder? {
+        val element = api.get(
+            "project-folder/root/",
+            query = mapOf("contract" to contractId),
+        )
+        return (element as? JsonObject)?.toProjectFolder()
+    }
+
+    suspend fun projectChildren(contractId: String, folder: String): List<ProjectFolder> {
+        val element = api.get(
+            "project-folder/children/",
+            query = mapOf("contract" to contractId, "folder" to folder),
+        )
+        return jsonArray(element).mapNotNull { (it as? JsonObject)?.toProjectFolder() }
+    }
+
+    suspend fun projectDocuments(contractId: String, folder: String): List<ProjectDocument> {
+        val element = api.get(
+            "project-document/",
+            query = mapOf(
+                "contract" to contractId,
+                "folder" to folder,
+                "page_size" to "500",
+            ),
+        )
+        return jsonArray(element).mapNotNull { (it as? JsonObject)?.toProjectDocument() }
+    }
+
+    suspend fun scanProjectFiles(contractId: String) {
+        api.post(
+            "project-document/scan/",
+            buildJsonObject { put("contract", contractId) },
+        )
+    }
+
+    suspend fun createProjectFolder(contractId: String, parent: String, name: String) {
+        api.post(
+            "project-folder/",
+            buildJsonObject {
+                put("contract", contractId)
+                put("parent", parent)
+                put("name", name)
+            },
+        )
+    }
+
+    suspend fun deleteProjectFolder(id: String) {
+        api.delete("project-folder/$id/")
+    }
+
+    suspend fun deleteProjectDocument(id: String) {
+        api.delete("project-document/$id/")
+    }
+
+    suspend fun uploadProjectFile(
+        contractId: String,
+        folder: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): JsonElement = api.uploadProjectFile(contractId, folder, bytes, fileName, mime)
+
+    suspend fun downloadProjectDocument(id: String): ByteArray =
+        api.downloadProjectDocument(id)
+
     suspend fun backups(): JsonElement = api.get("backup/list/")
 
     suspend fun createBackup(): JsonElement = api.post("backup/create/")
@@ -196,4 +275,46 @@ class ConoRepository @Inject constructor(
 
     suspend fun restoreStatus(jobId: String): JsonElement =
         api.get("backup/restore/status/", query = mapOf("job_id" to jobId))
+
+private fun jsonArray(element: JsonElement): List<JsonElement> = when (element) {
+    is JsonArray -> element.toList()
+    is JsonObject -> (element["results"] as? JsonArray)?.toList() ?: emptyList()
+    else -> emptyList()
+}
+
+private fun JsonObject.string(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull
+
+private fun JsonObject.int(key: String): Int? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+
+private fun JsonObject.long(key: String): Long? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+
+private fun JsonObject.bool(key: String): Boolean =
+    (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
+
+private fun JsonObject.toProjectFolder(): ProjectFolder? {
+    val id = string("id") ?: return null
+    return ProjectFolder(
+        id = id,
+        name = string("name").orEmpty().ifBlank { "未命名" },
+        relativePath = string("relative_path").orEmpty(),
+        parentPath = string("parent_path").orEmpty(),
+        isSystem = bool("is_system"),
+        fileCount = int("file_count") ?: 0,
+    )
+}
+
+private fun JsonObject.toProjectDocument(): ProjectDocument? {
+    val id = string("id") ?: return null
+    return ProjectDocument(
+        id = id,
+        filename = string("filename").orEmpty().ifBlank { "未命名文件" },
+        size = long("size") ?: 0L,
+        mtime = string("mtime").orEmpty(),
+        missing = bool("missing"),
+        folderPath = string("folder_path").orEmpty(),
+    )
+}
 }

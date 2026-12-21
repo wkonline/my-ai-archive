@@ -95,6 +95,33 @@ data class AdminRecord(val id: String, val values: Map<String, JsonElement>) {
 
 data class ProductImageItem(val id: Int, val url: String)
 
+data class ProjectContract(
+    val id: String,
+    val number: String,
+    val customer: String,
+) {
+    val displayTitle: String
+        get() = if (customer.isBlank()) number else "$number · $customer"
+}
+
+data class ProjectFolder(
+    val id: String,
+    val name: String,
+    val relativePath: String,
+    val parentPath: String,
+    val isSystem: Boolean,
+    val fileCount: Int,
+)
+
+data class ProjectDocument(
+    val id: String,
+    val filename: String,
+    val size: Long,
+    val mtime: String,
+    val missing: Boolean,
+    val folderPath: String,
+)
+
 enum class FieldKind { Text, Password, Multiline, Number, Date, Toggle, Picker }
 
 enum class OptionSource {

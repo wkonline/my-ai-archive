@@ -156,6 +156,47 @@ class ApiClient @Inject constructor(private val session: SessionStore) {
         json.decodeFromString(ListSerializer(String.serializer()), text)
     }
 
+    suspend fun uploadProjectFile(
+        contractId: String,
+        folder: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+        overwrite: Boolean = false,
+    ): JsonElement = withContext(Dispatchers.IO) {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("contract", contractId)
+            .addFormDataPart("folder", folder)
+            .addFormDataPart("overwrite", if (overwrite) "1" else "0")
+            .addFormDataPart("file", fileName, bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            .build()
+        val builder = Request.Builder().url(apiUrl("project-document/upload/")).post(body)
+        session.accessToken?.let { builder.header("Authorization", "Bearer $it") }
+        execute(builder.build())
+    }
+
+    suspend fun downloadProjectDocument(id: String): ByteArray = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(apiUrl("project-document/$id/download/")).get()
+        session.accessToken?.let { builder.header("Authorization", "Bearer $it") }
+        client.newCall(builder.build()).execute().use { response ->
+            if (response.code == 401) {
+                session.clearSession()
+                session.notifyExpired()
+                throw ApiException(401, "登录已过期，请重新登录")
+            }
+            if (!response.isSuccessful) {
+                val text = response.body?.string().orEmpty()
+                val message = runCatching {
+                    val obj = json.parseToJsonElement(text) as? JsonObject
+                    obj?.get("detail")?.jsonPrimitive?.content
+                }.getOrNull() ?: "下载失败（${response.code}）"
+                throw ApiException(response.code, message)
+            }
+            response.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
     suspend fun <T> getAs(
         path: String,
         deserializer: DeserializationStrategy<T>,

@@ -1047,4 +1047,125 @@ final class APIClient {
         )
         return response.unread
     }
+
+    // MARK: - 项目资料
+
+    func projectContracts() async throws -> [ProjectContract] {
+        let json = try await adminJSON(path: "project-folder/contracts/")
+        return (json as? [[String: Any]] ?? []).compactMap(ProjectContract.init(dict:))
+    }
+
+    func projectRoot(contractID: Int) async throws -> ProjectFolder? {
+        let json = try await adminJSON(
+            path: "project-folder/root/",
+            query: [URLQueryItem(name: "contract", value: String(contractID))]
+        )
+        guard let dict = json as? [String: Any] else { return nil }
+        return ProjectFolder(dict: dict)
+    }
+
+    func projectFolders(contractID: Int, folder: String) async throws -> [ProjectFolder] {
+        let json = try await adminJSON(
+            path: "project-folder/children/",
+            query: [
+                URLQueryItem(name: "contract", value: String(contractID)),
+                URLQueryItem(name: "folder", value: folder)
+            ]
+        )
+        return (json as? [[String: Any]] ?? []).compactMap(ProjectFolder.init(dict:))
+    }
+
+    func projectDocuments(contractID: Int, folder: String) async throws -> [ProjectDocument] {
+        let json = try await adminJSON(
+            path: "project-document/",
+            query: [
+                URLQueryItem(name: "contract", value: String(contractID)),
+                URLQueryItem(name: "folder", value: folder),
+                URLQueryItem(name: "page_size", value: "500")
+            ]
+        )
+        if let list = json as? [[String: Any]] {
+            return list.compactMap(ProjectDocument.init(dict:))
+        }
+        if let dict = json as? [String: Any],
+           let list = dict["results"] as? [[String: Any]] {
+            return list.compactMap(ProjectDocument.init(dict:))
+        }
+        return []
+    }
+
+    func scanProjectFiles(contractID: Int) async throws {
+        _ = try await adminSend(
+            path: "project-document/scan/",
+            method: "POST",
+            payload: ["contract": contractID]
+        )
+    }
+
+    func createProjectFolder(contractID: Int, parent: String, name: String) async throws -> Any {
+        try await adminSend(
+            path: "project-folder/",
+            method: "POST",
+            payload: ["contract": contractID, "parent": parent, "name": name]
+        )
+    }
+
+    func deleteProjectFolder(id: Int) async throws {
+        try await adminDelete(path: "project-folder/\(id)/")
+    }
+
+    func deleteProjectDocument(id: Int) async throws {
+        try await adminDelete(path: "project-document/\(id)/")
+    }
+
+    func downloadProjectDocument(id: Int) async throws -> Data {
+        try await dataRequest(path: "project-document/\(id)/download/")
+    }
+
+    func uploadProjectFile(
+        contractID: Int,
+        folder: String,
+        data: Data,
+        fileName: String,
+        mime: String,
+        overwrite: Bool = false
+    ) async throws -> [String: Any] {
+        guard let token = TokenStore.shared.accessToken else {
+            notifyUnauthorized()
+            throw APIError.unauthorized
+        }
+        var request = URLRequest(url: try makeURL(path: "project-document/upload/", query: []))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let boundary = "Boundary-\(UUID().uuidString)"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        func appendField(_ name: String, _ value: String) {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
+            body.append(Data("\(value)\r\n".utf8))
+        }
+        appendField("contract", String(contractID))
+        appendField("folder", folder)
+        appendField("overwrite", overwrite ? "1" : "0")
+
+        let safeName = fileName.replacingOccurrences(of: "\"", with: "_")
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(mime)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+
+        let (responseData, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                notifyUnauthorized()
+            }
+            throw APIError.http(http.statusCode, errorMessage(from: responseData, status: http.statusCode))
+        }
+        return (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] ?? [:]
+    }
 }

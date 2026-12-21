@@ -202,6 +202,7 @@ fun ModuleListScreen(
         "backup" -> BackupScreen(onBack)
         "accounts" -> AccountsScreen(onBack)
         "projectProgress" -> ProjectProgressScreen(inline = inline)
+        "projectFiles" -> ProjectFilesScreen(onBack)
         "powerModel" -> PowerModelScreen(onBack)
         else -> GenericModuleList(module, onBack, onOpenDetail, onOpenForm, inline)
     }

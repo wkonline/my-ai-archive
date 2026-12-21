@@ -25,6 +25,8 @@ struct AdminListView: View {
                 SystemSettingFormView()
             case .backup:
                 BackupView()
+            case .contractFile:
+                ProjectFilesView()
             case .powerModel:
                 PowerModelView()
             default:
