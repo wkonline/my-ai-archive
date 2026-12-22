@@ -147,6 +147,7 @@ const generateRepairForm = async () => {
     '/return-product/repair-form/',
     { ids: selectedRows.value.map(row => row.id) },
     `${nowStamp()}${customerName}.pdf`,
+    { saveAs: true },
   )
 }
 

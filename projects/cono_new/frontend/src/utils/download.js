@@ -10,7 +10,34 @@ function parseFilename(disposition, fallback) {
   return plain ? plain[1] : fallback
 }
 
-async function saveBlobResponse(config, fallbackName) {
+function canPromptSavePath() {
+  return typeof window !== 'undefined' && window.isSecureContext
+    && typeof window.showSaveFilePicker === 'function'
+}
+
+async function pickSaveHandle(name) {
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')) : ''
+  const types = ext.toLowerCase() === '.pdf'
+    ? [{ description: 'PDF 文件', accept: { 'application/pdf': ['.pdf'] } }]
+    : undefined
+  return window.showSaveFilePicker({ suggestedName: name, types })
+}
+
+async function saveBlobResponse(config, fallbackName, { saveAs = false } = {}) {
+  let handle = null
+  const promptSavePath = saveAs && canPromptSavePath()
+  if (saveAs && !promptSavePath) {
+    ElMessage.info('当前浏览器不支持弹出保存路径，文件将下载到默认下载目录')
+  }
+  if (promptSavePath) {
+    try {
+      handle = await pickSaveHandle(fallbackName)
+    } catch (error) {
+      // 用户取消保存时不再发起生成请求；其他异常退回普通下载。
+      if (error?.name === 'AbortError') return
+    }
+  }
+
   let response
   try {
     response = await request({ ...config, responseType: 'blob', rawResponse: true })
@@ -33,6 +60,19 @@ async function saveBlobResponse(config, fallbackName) {
   }
 
   const name = parseFilename(response.headers?.['content-disposition'], fallbackName)
+  if (handle) {
+    try {
+      const writable = await handle.createWritable()
+      await writable.write(response.data)
+      await writable.close()
+      ElMessage.success('PDF 已保存')
+      return
+    } catch {
+      ElMessage.error('保存失败')
+      return
+    }
+  }
+
   const href = URL.createObjectURL(response.data)
   const link = document.createElement('a')
   link.href = href
@@ -45,10 +85,10 @@ async function saveBlobResponse(config, fallbackName) {
 
 // 导出接口需要 Authorization 头，window.open 不会带 token 必然 401，
 // 所以统一走 axios 取 blob 再触发下载。
-export function download(url, params = {}, fallbackName = 'download.xlsx') {
-  return saveBlobResponse({ method: 'get', url, params }, fallbackName)
+export function download(url, params = {}, fallbackName = 'download.xlsx', options = {}) {
+  return saveBlobResponse({ method: 'get', url, params }, fallbackName, options)
 }
 
-export function downloadPost(url, data = {}, fallbackName = 'download.pdf') {
-  return saveBlobResponse({ method: 'post', url, data, timeout: 120000 }, fallbackName)
+export function downloadPost(url, data = {}, fallbackName = 'download.pdf', options = {}) {
+  return saveBlobResponse({ method: 'post', url, data, timeout: 120000 }, fallbackName, options)
 }

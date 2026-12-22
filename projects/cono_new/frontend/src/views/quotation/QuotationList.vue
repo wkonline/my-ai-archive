@@ -199,6 +199,7 @@ const generatePdf = async (row) => {
       `/quotation/${row.id}/pdf/`,
       {},
       `${stamp}${row.customer_name || '客户'}.pdf`,
+      { saveAs: true },
     )
   } finally {
     generatingId.value = null
