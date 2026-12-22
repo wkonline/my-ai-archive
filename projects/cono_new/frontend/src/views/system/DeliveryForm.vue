@@ -232,7 +232,7 @@ const loadContractItems = async (contractId) => {
       // 回显当前收货人：优先匹配联系人姓名，匹配不上时由 contactOptions 补「当前」项
       const currentIndex = contactOptions.value.findIndex(c => c.name === form.receiver)
       selectedContact.value = currentIndex >= 0 ? currentIndex : null
-    } else if (!form.ship_to_other) {
+    } else if (!form.ship_to_other && selectedContact.value === null) {
       const primaryIndex = contacts.value.findIndex(c => c.is_primary)
       if (primaryIndex >= 0) {
         selectedContact.value = primaryIndex
