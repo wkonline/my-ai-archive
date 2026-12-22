@@ -1,0 +1,128 @@
+import datetime
+from pathlib import Path
+from unittest import mock
+from urllib.parse import unquote
+
+from django.utils import timezone
+from openpyxl import load_workbook
+from rest_framework.test import APITestCase
+
+from cono import models
+from api.core.return_product_form import (
+    TEMPLATE_PATH,
+    RepairItem,
+    _fill_workbook,
+    group_repair_items,
+)
+
+
+class ReturnProductFormTests(APITestCase):
+    def setUp(self):
+        department = models.Department.objects.create(title='返件单测试部')
+        self.user = models.User.objects.create(
+            username='return_product_tester', password='x', role='admin',
+            id_number='110101199001016666', phone='13800006666',
+            address='测试地址', department=department, create_date='2026-01-01')
+        warehouse = models.Warehouse.objects.create(
+            name='返件单测试仓库', address='测试地址')
+        self.customer = models.Customer.objects.create(
+            company_name='返件单测试客户', phone='13800006666',
+            address='测试地址')
+        self.other_customer = models.Customer.objects.create(
+            company_name='另一个客户', phone='13800007777', address='测试地址')
+        self.category = models.ProductCategory.objects.create(name='IGBT驱动板')
+        self.product = models.Product.objects.create(
+            productcategory=self.category, model='CN-IGQD-4L-V3.1',
+            warehouse=warehouse)
+        self.service = models.Service.objects.create(
+            customer=self.customer, productcategory=self.category,
+            product=self.product, service_number='WX20260101001',
+            date=datetime.date(2026, 1, 1), repairman=self.user)
+        self.other_service = models.Service.objects.create(
+            customer=self.other_customer, productcategory=self.category,
+            product=self.product, service_number='WX20260101002',
+            date=datetime.date(2026, 1, 1), repairman=self.user)
+        self.return_product = models.ReturnProduct.objects.create(
+            customer=self.customer, service=self.service,
+            date=datetime.date(2026, 1, 2), user=self.user)
+        self.return_product_2 = models.ReturnProduct.objects.create(
+            customer=self.customer, service=self.service,
+            date=datetime.date(2026, 1, 3), user=self.user)
+        self.other_return_product = models.ReturnProduct.objects.create(
+            customer=self.other_customer, service=self.other_service,
+            date=datetime.date(2026, 1, 2), user=self.user)
+        self.client.force_authenticate(self.user)
+
+    def test_group_repair_items_merges_same_product(self):
+        items = group_repair_items([self.return_product, self.return_product_2])
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].quantity, 2)
+        self.assertEqual(items[0].received_date, datetime.date(2026, 1, 3))
+
+    def test_fill_workbook_merges_quantity_and_moves_total_row(self):
+        workbook = load_workbook(TEMPLATE_PATH)
+        try:
+            _fill_workbook(
+                workbook.active, '返件单测试客户',
+                [RepairItem('IGBT驱动板', 'CN-IGQD-4L-V3.1', 2,
+                            datetime.date(2026, 1, 3))])
+            sheet = workbook.active
+            self.assertEqual(sheet['A5'].value, '客户名称：返件单测试客户')
+            self.assertEqual(sheet['A7'].value, 1)
+            self.assertEqual(sheet['B7'].value, 'IGBT驱动板')
+            self.assertEqual(sheet['C7'].value, 'CN-IGQD-4L-V3.1')
+            self.assertEqual(sheet['D7'].value, 2)
+            self.assertEqual(sheet['A8'].value, '合计')
+            self.assertEqual(sheet['D8'].value, '=SUM(D7:D7)')
+            merged = {str(cell_range) for cell_range in sheet.merged_cells.ranges}
+            self.assertIn('A8:C8', merged)
+            self.assertIn('A9:F9', merged)
+            self.assertIn('A12:F12', merged)
+        finally:
+            workbook.close()
+
+    def test_fill_workbook_inserts_rows_for_more_than_five_items(self):
+        workbook = load_workbook(TEMPLATE_PATH)
+        try:
+            items = [
+                RepairItem(f'产品{i}', f'型号{i}', 1)
+                for i in range(1, 8)
+            ]
+            _fill_workbook(workbook.active, '返件单测试客户', items)
+            sheet = workbook.active
+            self.assertEqual(sheet['A13'].value, 7)
+            self.assertEqual(sheet['A14'].value, '合计')
+            self.assertEqual(sheet['D14'].value, '=SUM(D7:D13)')
+            self.assertEqual(sheet['A18'].value, timezone.localdate())
+            merged = {str(cell_range) for cell_range in sheet.merged_cells.ranges}
+            self.assertIn('A14:C14', merged)
+            self.assertIn('A18:F18', merged)
+        finally:
+            workbook.close()
+
+    @mock.patch('api.core.return_product_form._convert_to_pdf')
+    def test_repair_form_endpoint_returns_pdf(self, convert):
+        def fake_convert(xlsx_path, output_dir, profile_dir):
+            path = Path(output_dir) / f'{Path(xlsx_path).stem}.pdf'
+            path.write_bytes(b'%PDF-1.4 return product form')
+            return path
+
+        convert.side_effect = fake_convert
+        response = self.client.post(
+            '/api/return-product/repair-form/',
+            {'ids': [self.return_product.id, self.return_product_2.id]},
+            format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.content, b'%PDF-1.4 return product form')
+        disposition = response['Content-Disposition']
+        self.assertIn("filename*=UTF-8''", disposition)
+        filename = unquote(disposition.split("''", 1)[1])
+        self.assertRegex(filename, r'^\d{12}返件单测试客户\.pdf$')
+
+    def test_repair_form_rejects_multiple_customers(self):
+        response = self.client.post(
+            '/api/return-product/repair-form/',
+            {'ids': [self.return_product.id, self.other_return_product.id]},
+            format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()['detail'], '请选择同一客户的返件记录')

@@ -1,6 +1,8 @@
 """售后体系：售后服务/维修服务/售后返件"""
 import datetime
+import logging
 from io import BytesIO
+from urllib.parse import quote
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Count, Sum, Exists, OuterRef
 from django.http import HttpResponse
@@ -12,10 +14,13 @@ from api.core import models
 from api.core.flow_bridge import complete_archive_repair, reopen_archive_repair
 from cono.tools.numbering import NUMBER_RETRIES as SERVICE_NUMBER_RETRIES
 from cono.tools.numbering import build_service_number
+from api.core.return_product_form import generate_return_product_form_pdf
 from api.core.serializers.common import (
     ServiceSerializer, ServiceDetailSerializer, ReturnProductSerializer,
 )
 from api.core.views.base import BaseModelViewSet, DROPDOWN_SEARCH_LIMIT
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceViewSet(BaseModelViewSet):
@@ -520,6 +525,35 @@ class ReturnProductViewSet(BaseModelViewSet):
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         filename = 'return_product_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
         response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
+        return response
+
+    @action(detail=False, methods=['post'], url_path='repair-form')
+    def repair_form(self, request):
+        """按同一客户合并同型号返件，生成可下载的售后维修返件单 PDF。"""
+        ids = request.data.get('ids') or []
+        if not isinstance(ids, list) or not ids:
+            return Response({'detail': '请选择返件记录'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            ids = list(dict.fromkeys(int(value) for value in ids))
+        except (TypeError, ValueError):
+            return Response({'detail': '返件记录参数不正确'}, status=status.HTTP_400_BAD_REQUEST)
+
+        rows = list(self.get_queryset().filter(pk__in=ids))
+        if len(rows) != len(ids):
+            return Response({'detail': '部分返件记录不存在'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            filename, content = generate_return_product_form_pdf(rows)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            logger.exception('生成售后维修返件单失败：ids=%s', ids)
+            return Response(
+                {'detail': f'生成返件单失败：{exc}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        response = HttpResponse(content, content_type='application/pdf')
+        response['Content-Disposition'] = (
+            "attachment; filename*=UTF-8''{}".format(quote(filename)))
         return response
 
     @action(detail=False, methods=['get'], url_path='customers')

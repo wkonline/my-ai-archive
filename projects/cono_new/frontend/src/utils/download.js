@@ -10,12 +10,10 @@ function parseFilename(disposition, fallback) {
   return plain ? plain[1] : fallback
 }
 
-// 导出接口需要 Authorization 头，window.open 不会带 token 必然 401，
-// 所以统一走 axios 取 blob 再触发下载。
-export async function download(url, params = {}, fallbackName = 'download.xlsx') {
+async function saveBlobResponse(config, fallbackName) {
   let response
   try {
-    response = await request.get(url, { params, responseType: 'blob', rawResponse: true })
+    response = await request({ ...config, responseType: 'blob', rawResponse: true })
   } catch (error) {
     // 出错时后端返回 JSON blob，读出来给出可读提示（覆盖拦截器的通用「请求失败」）
     const blob = error?.response?.data
@@ -43,4 +41,14 @@ export async function download(url, params = {}, fallbackName = 'download.xlsx')
   link.click()
   link.remove()
   URL.revokeObjectURL(href)
+}
+
+// 导出接口需要 Authorization 头，window.open 不会带 token 必然 401，
+// 所以统一走 axios 取 blob 再触发下载。
+export function download(url, params = {}, fallbackName = 'download.xlsx') {
+  return saveBlobResponse({ method: 'get', url, params }, fallbackName)
+}
+
+export function downloadPost(url, data = {}, fallbackName = 'download.pdf') {
+  return saveBlobResponse({ method: 'post', url, data, timeout: 120000 }, fallbackName)
 }

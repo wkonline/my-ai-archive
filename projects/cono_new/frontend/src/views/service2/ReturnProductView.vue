@@ -6,6 +6,14 @@
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
         <el-button class="btn-import" @click="openBatchAdd"><el-icon><List /></el-icon>&nbsp;批量登记</el-button>
         <span class="spacer"></span>
+        <el-button
+          class="btn-generate"
+          :disabled="!selectedRows.length"
+          title="选择同一客户的多行，同型号会自动合并数量"
+          @click="generateRepairForm"
+        >
+          <el-icon><Document /></el-icon>&nbsp;生成返件单
+        </el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
         <span class="stat-text">共 {{ total }} 条记录</span>
       </div>
@@ -45,7 +53,8 @@
       <template #header>
         <span class="card-title"><el-icon><List /></el-icon> 售后返件列表</span>
       </template>
-      <el-table :data="list" stripe border v-loading="loading">
+      <el-table :data="list" stripe border v-loading="loading" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="46" fixed />
         <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" width="300" show-overflow-tooltip fixed />
         <el-table-column prop="productcategory_name" label="产品名称" width="140" show-overflow-tooltip />
@@ -80,11 +89,11 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Download, Search, Refresh, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, List, Edit, Delete, Document } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
-import { download } from '../../utils/download'
+import { download, downloadPost } from '../../utils/download'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
@@ -99,8 +108,10 @@ const startDate = ref(null)
 const endDate = ref(null)
 const serviceNumber = ref('')
 const searchCustomer = ref('')
+const selectedRows = ref([])
 
 const fetchList = async () => {
+  selectedRows.value = []
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
@@ -114,6 +125,29 @@ const fetchList = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const onSelectionChange = (rows) => { selectedRows.value = rows }
+
+const nowStamp = () => {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}`
+}
+
+const generateRepairForm = async () => {
+  if (!requirePerm(['return_product_list'], '生成返件单')) return
+  if (!selectedRows.value.length) { ElMessage.warning('请先选择返件记录'); return }
+  if (new Set(selectedRows.value.map(row => row.customer)).size > 1) {
+    ElMessage.warning('请选择同一客户的返件记录')
+    return
+  }
+  const customerName = selectedRows.value[0].customer_name || '售后维修返件单'
+  await downloadPost(
+    '/return-product/repair-form/',
+    { ids: selectedRows.value.map(row => row.id) },
+    `${nowStamp()}${customerName}.pdf`,
+  )
 }
 
 const onSearch = () => { page.value = 1; fetchList() }
