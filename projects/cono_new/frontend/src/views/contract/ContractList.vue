@@ -95,7 +95,7 @@
         左右滑动表格可查看其它列
       </div>
       <el-table :data="list" stripe border v-loading="loading" row-key="id" @sort-change="onSortChange">
-        <el-table-column type="expand" width="42">
+        <el-table-column type="expand" width="42" fixed="left">
           <template #default="{ row }">
             <div class="expand-wrap">
               <el-table
