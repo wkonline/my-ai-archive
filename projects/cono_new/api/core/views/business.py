@@ -44,6 +44,10 @@ class ContractViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        if getattr(self, 'action', None) in ('list', 'retrieve'):
+            qs = qs.prefetch_related(
+                'contract_product_set__category',
+                'contract_product_set__product')
         customer = self.request.query_params.get('customer')
         if customer:
             qs = qs.filter(customer_id=customer)

@@ -94,7 +94,36 @@
         <el-icon><Sort /></el-icon>
         左右滑动表格可查看其它列
       </div>
-      <el-table :data="list" stripe border v-loading="loading" @sort-change="onSortChange">
+      <el-table :data="list" stripe border v-loading="loading" row-key="id" @sort-change="onSortChange">
+        <el-table-column type="expand" width="42">
+          <template #default="{ row }">
+            <div class="expand-wrap">
+              <el-table
+                v-if="row.products && row.products.length"
+                :data="row.products"
+                size="small"
+                border
+                class="detail-table"
+              >
+                <el-table-column type="index" label="序号" width="60" align="center" />
+                <el-table-column prop="category_name" label="产品名称" min-width="140" show-overflow-tooltip />
+                <el-table-column prop="product_model" label="产品型号" min-width="150" show-overflow-tooltip />
+                <el-table-column prop="contract_type_display" label="服务类型" width="100" align="center" />
+                <el-table-column prop="quantity" label="数量" width="80" align="right" />
+                <el-table-column label="单价" width="110" align="right">
+                  <template #default="{ row: item }">¥{{ money(item.price) }}</template>
+                </el-table-column>
+                <el-table-column label="金额" width="120" align="right">
+                  <template #default="{ row: item }">
+                    <span class="amount-cell">¥{{ money(item.total_price) }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="description" label="备注" min-width="140" show-overflow-tooltip />
+              </el-table>
+              <div v-else class="empty-detail">暂无合同产品</div>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="order_number" label="序号" :width="isMobile ? 52 : 100" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" :min-width="isMobile ? 140 : 180" fixed show-overflow-tooltip />
         <el-table-column prop="date" label="合同日期" width="105" sortable="custom" />
@@ -187,6 +216,10 @@ const page = ref(1)
 const settingStore = useSystemSettingStore()
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
+const money = (value) => Number(value || 0).toLocaleString('zh-CN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
 const stats = ref({ count: 0, total_amount: 0, pending_count: 0, done_count: 0 })
 // ===== 图表数据 =====
 const chartYear = ref(new Date().getFullYear())
@@ -351,6 +384,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .stats-row { margin-bottom: 12px; }
+.expand-wrap { padding: 10px 18px 14px; background: #fafcff; }
+.detail-table { width: 100%; }
+.empty-detail { padding: 14px; color: #909399; font-size: 12px; text-align: center; }
+.amount-cell { font-weight: 600; color: #0078e0; }
 .scroll-tip {
   display: flex; align-items: center; gap: 4px;
   margin-bottom: 8px; padding: 6px 10px;

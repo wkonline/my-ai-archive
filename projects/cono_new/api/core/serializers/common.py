@@ -252,10 +252,26 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class ContractProductRowSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    product_model = serializers.CharField(source='product.model', read_only=True)
+    contract_type_display = serializers.CharField(
+        source='get_contract_type_display', read_only=True)
+
+    class Meta:
+        model = models.Contract_Product
+        fields = (
+            'id', 'category', 'category_name', 'product', 'product_model',
+            'contract_type', 'contract_type_display', 'quantity', 'price',
+            'total_price', 'description',
+        )
+
+
 class ContractSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.company_name', read_only=True)
     saler_name = serializers.CharField(source='customer.saler.username', read_only=True)
     attachment = serializers.CharField(read_only=True)
+    products = serializers.SerializerMethodField()
     total_collection = serializers.SerializerMethodField()
     total_invoice = serializers.SerializerMethodField()
     payment_ratio = serializers.SerializerMethodField()
@@ -265,6 +281,10 @@ class ContractSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Contract
         fields = '__all__'
+
+    def get_products(self, obj):
+        return ContractProductRowSerializer(
+            obj.contract_product_set.all(), many=True).data
 
     def get_total_collection(self, obj):
         from decimal import Decimal

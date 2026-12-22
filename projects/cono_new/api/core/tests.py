@@ -348,6 +348,19 @@ class ContractProductSearchTests(TestCase):
             total_price=Decimal('100.00'))
 
 
+    def test_contract_list_includes_products(self):
+        response = self.client.get('/api/contract/', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        row = next(item for item in rows if item['id'] == self.contract.id)
+        self.assertEqual(len(row['products']), 1)
+        product = row['products'][0]
+        self.assertEqual(product['category_name'], '合同产品测试分类')
+        self.assertEqual(product['product_model'], 'CONTRACT-PRODUCT-TEST-1')
+        self.assertEqual(product['contract_type_display'], '销售服务')
+        self.assertEqual(product['quantity'], 1)
+
     def test_orders_by_contract_order_number_desc(self):
         contract = models.Contract.objects.create(
             order_number=2, date='2024-01-02',
