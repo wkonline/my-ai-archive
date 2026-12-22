@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
+from api.core.pdf_fonts import SIMSUN_FONT_NAME
 from api.core.return_product_form import (
     TEMPLATE_PATH,
     RepairItem,
@@ -80,7 +81,7 @@ class ReturnProductFormTests(APITestCase):
             self.assertIn('A8:F8', merged)
             self.assertIn('A11:F11', merged)
             self.assertTrue(all(
-                cell.font.name == '宋体'
+                cell.font.name == SIMSUN_FONT_NAME
                 for row in sheet.iter_rows()
                 for cell in row
                 if cell.__class__.__name__ != 'MergedCell'

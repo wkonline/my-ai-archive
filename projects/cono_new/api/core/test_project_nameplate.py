@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
+from api.core.pdf_fonts import SIMSUN_FONT_NAME
 from api.core.models import ProjectDocument, ProjectNameplate
 from api.core.nameplate_pdf import TEMPLATE_PATH, _fill_workbook
 from api.core.project_files import (
@@ -247,7 +248,7 @@ class ProjectNameplateTests(APITestCase):
             self.assertEqual(sheet['H8'].value, '第一行\n第二行')
             self.assertTrue(sheet['H8'].alignment.wrap_text)
             self.assertTrue(all(
-                cell.font.name == '宋体'
+                cell.font.name == SIMSUN_FONT_NAME
                 for row in sheet.iter_rows()
                 for cell in row
                 if cell.__class__.__name__ != 'MergedCell'

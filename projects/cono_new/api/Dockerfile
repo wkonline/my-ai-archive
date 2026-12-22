@@ -15,6 +15,7 @@ RUN find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) 
       libreoffice-calc fonts-noto-cjk fonts-arphic-uming \
     && rm -rf /var/lib/apt/lists/*
 COPY fonts/99-simsun.conf /etc/fonts/conf.d/99-simsun.conf
+RUN fc-cache -f
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt

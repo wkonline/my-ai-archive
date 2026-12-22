@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
+from api.core.pdf_fonts import SIMSUN_FONT_NAME
 from api.core.quotation_pdf import (
     SHEET_NAME,
     TEMPLATE_PATH,
@@ -125,7 +126,7 @@ class QuotationTests(APITestCase):
             self.assertIn('C11:G11', merged)
             self.assertIn('A15:G15', merged)
             self.assertTrue(all(
-                cell.font.name == '宋体'
+                cell.font.name == SIMSUN_FONT_NAME
                 for row in sheet.iter_rows()
                 for cell in row
                 if cell.__class__.__name__ != 'MergedCell'
@@ -186,7 +187,7 @@ class QuotationTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.content, b'%PDF-1.4 quotation')
         self.assertEqual(seen['sheets'], ['报价单'])
-        self.assertEqual(seen['fonts'], {'宋体'})
+        self.assertEqual(seen['fonts'], {SIMSUN_FONT_NAME})
         disposition = response['Content-Disposition']
         self.assertIn("filename*=UTF-8''", disposition)
         filename = unquote(disposition.split("''", 1)[1])

@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 from openpyxl import load_workbook
 
-from api.core.pdf_fonts import apply_simsun_font_to_workbook
+from api.core.pdf_fonts import SIMSUN_FONT_NAME, apply_simsun_font_to_workbook
 from api.core.template_files import template_path
 
 TEMPLATES = (
@@ -30,7 +30,7 @@ class PdfFontTests(SimpleTestCase):
                         if cell.__class__.__name__ != 'MergedCell'
                     ]
                     self.assertEqual(
-                        {cell.font.name for cell in cells}, {'宋体'}, template)
+                        {cell.font.name for cell in cells}, {SIMSUN_FONT_NAME}, template)
                     self.assertEqual(
                         {cell.font.scheme for cell in cells}, {None}, template)
             finally:

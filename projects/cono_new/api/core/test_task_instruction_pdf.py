@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
+from api.core.pdf_fonts import SIMSUN_FONT_NAME
 from api.core.models import ProjectDocument
 from api.core.task_instruction_pdf import (
     _fill_workbook, generate_contract_task_instruction_pdf)
@@ -119,7 +120,7 @@ class TaskInstructionPdfTests(APITestCase):
             sheet['B12'].value, '客户要求线缆加长；柜体颜色按RAL7045')
         self.assertEqual(sheet['A15'].value, '=G5')
         self.assertTrue(all(
-            cell.font.name == '宋体'
+            cell.font.name == SIMSUN_FONT_NAME
             for row in sheet.iter_rows()
             for cell in row
             if cell.__class__.__name__ != 'MergedCell'
