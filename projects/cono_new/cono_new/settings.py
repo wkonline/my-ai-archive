@@ -227,6 +227,7 @@ CONO_MENU = {
     "servicer":[
         {"title":"生产计划","url":"/plan/" },
         {"title":"合同管理","url":"/contract/" },
+        {"title":"产品报价单","url":"/quotation/" },
         {"title":"回款登记","url":"/collection/" },
         {"title":"仓库管理","url":"/warehouse/" },
         {"title":"用户管理","url":"/user/" },
@@ -258,6 +259,7 @@ CONO_MENU = {
         {"title":"电源型号选型","url":"/power-model/" },
         {"title":"售后服务","url":"/service/" },
         {"title":"维修服务","url":"/servicedetail/" },
+        {"title":"产品报价单","url":"/quotation/" },
         {"title":"售后返件","url":"/return_product/" },
         {"title":"售后流转","url":"/flow/archive/" },
         {"title": "公司信息", "url": "/company/"},
@@ -376,6 +378,7 @@ CONO_PERMISSION = {
         'service_list', 'service_add', 'service_edit', 'service_delete', 'service_detail',
         'servicedetail_list', 'servicedetail_add', 'servicedetail_batch_add', 'servicedetail_edit', 'servicedetail_delete', 'servicedetail_knowledge',
         'contract_list', 'contract_add', 'contract_edit', 'contract_delete',
+        'quotation_list', 'quotation_add', 'quotation_edit', 'quotation_delete',
         'customer_list', 'customer_add', 'customer_edit', 'customer_delete','media',
         'collection_list', 'collection_add', 'collection_edit', 'collection_delete', 'get_collection_contracts', 'get_collection_customers',
     },
@@ -392,6 +395,8 @@ CONO_PERMISSION = {
         'warehouse_list',
         #售后服务
         'service_list', 'service_add', 'service_edit','service_download_excel', 'service_detail',
+        #产品报价单
+        'quotation_list', 'quotation_add', 'quotation_edit', 'quotation_delete',
         #维修服务
         'servicedetail_list', 'servicedetail_add', 'servicedetail_batch_add', 'servicedetail_edit', 'servicedetail_delete', 'servicedetail_knowledge',
         'get_servicedetail_services','get_product_model', 'servicedetail_download_excel',

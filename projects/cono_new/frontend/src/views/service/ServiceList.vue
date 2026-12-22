@@ -5,6 +5,14 @@
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button
+          class="btn-quotation"
+          :disabled="!selectedRows.length"
+          title="选中同一客户的多行，同型号会自动合并数量并转到产品报价单"
+          @click="goQuotation"
+        >
+          <el-icon><Document /></el-icon>&nbsp;转到报价单
+        </el-button>
         <span class="spacer"></span>
         <span class="stat-text">共 {{ total }} 条记录</span>
       </div>
@@ -63,7 +71,8 @@
       <template #header>
         <span class="card-title"><el-icon><List /></el-icon> 售后列表</span>
       </template>
-      <el-table :data="list" stripe border v-loading="loading">
+      <el-table :data="list" stripe border v-loading="loading" row-key="id" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="45" fixed />
         <el-table-column prop="order_number" label="序号" width="50" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" width="200" show-overflow-tooltip fixed />
         <el-table-column prop="productcategory_name" label="产品名称" width="120" show-overflow-tooltip />
@@ -111,7 +120,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, Histogram, PieChart, List, Edit, Delete, CopyDocument } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, Histogram, PieChart, List, Edit, Delete, CopyDocument, Document } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
@@ -130,6 +139,7 @@ const loading = ref(false)
 const searchRange = ref(null)
 const searchCustomer = ref('')
 const searchKeyword = ref('')
+const selectedRows = ref([])
 
 const chartData = ref({})
 
@@ -218,6 +228,8 @@ const fetchCharts = async () => {
   } catch {}
 }
 
+const onSelectionChange = (rows) => { selectedRows.value = rows }
+
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
   searchRange.value = null
@@ -235,6 +247,55 @@ const exportData = () => {
   if (searchCustomer.value) params.customer_name = searchCustomer.value
   if (searchKeyword.value) params.keyword = searchKeyword.value
   return download('/service/export/', params, 'service_data.xlsx')
+}
+
+const goQuotation = () => {
+  if (!requirePerm(['quotation_add'], '转到报价单')) return
+  if (!selectedRows.value.length) {
+    ElMessage.warning('请先选择售后记录')
+    return
+  }
+  const customerIds = new Set(selectedRows.value.map(row => row.customer))
+  if (customerIds.size !== 1) {
+    ElMessage.warning('请选择同一客户的售后记录')
+    return
+  }
+  if (selectedRows.value.some(row => !row.productcategory || !row.product)) {
+    ElMessage.warning('所选记录缺少产品名称或型号，无法转到报价单')
+    return
+  }
+
+  const grouped = new Map()
+  selectedRows.value.forEach(row => {
+    const key = `${row.productcategory}_${row.product}`
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        productcategory: row.productcategory,
+        product: row.product,
+        quantity: 0,
+      })
+    }
+    grouped.get(key).quantity += 1
+  })
+  const items = Array.from(grouped.values()).map(item => ({
+    ...item,
+    service_type: 'repair',
+    unit_price: 0,
+    amount: 0,
+    remark: '',
+  }))
+  const now = new Date()
+  const date = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-')
+  sessionStorage.setItem('quotation_prefill', JSON.stringify({
+    date,
+    customer: selectedRows.value[0].customer,
+    items,
+  }))
+  router.push('/quotation/new')
 }
 
 const openAdd = () => { if (!requirePerm(['service_add'], '新增售后')) return; router.push('/service/new') }

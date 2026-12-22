@@ -249,6 +249,19 @@ const ensureCustomerOption = async (customerId) => {
   } catch {}
 }
 
+const consumeQuotationPrefill = () => {
+  const raw = sessionStorage.getItem('quotation_prefill')
+  if (!raw) return null
+  sessionStorage.removeItem('quotation_prefill')
+  try {
+    const data = JSON.parse(raw)
+    if (!data || !data.customer || !Array.isArray(data.items)) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
 const loadData = async () => {
   try {
     const data = await request.get('/productcategory/', {
@@ -260,7 +273,28 @@ const loadData = async () => {
   await searchCustomers('')
 
   if (!isEdit.value) {
-    productRows.value = [emptyProductRow()]
+    const prefill = consumeQuotationPrefill()
+    if (prefill) {
+      Object.assign(form, {
+        date: prefill.date || form.date,
+        customer: prefill.customer,
+      })
+      await ensureCustomerOption(prefill.customer)
+      const items = prefill.items.map(item => ({
+        ...emptyProductRow(),
+        productcategory: item.productcategory,
+        product: item.product,
+        service_type: item.service_type || 'repair',
+        quantity: Number(item.quantity) || 1,
+        unit_price: Number(item.unit_price) || 0,
+        amount: Number(item.amount) || 0,
+        remark: item.remark || '',
+      }))
+      productRows.value = items.length ? items : [emptyProductRow()]
+      items.forEach(item => loadProductsByCategory(item.productcategory))
+    } else {
+      productRows.value = [emptyProductRow()]
+    }
     return
   }
 
