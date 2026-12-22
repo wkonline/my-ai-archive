@@ -2,6 +2,7 @@ import datetime
 import os
 import shutil
 import tempfile
+from io import BytesIO
 from pathlib import Path
 from unittest import mock
 
@@ -262,6 +263,7 @@ class TaskInstructionPdfTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         row = response.json()['results'][0]
         self.assertEqual(row['plan_number'], 'CN2026TI001')
+        self.assertEqual(row['customer_id'], self.customer.id)
         self.assertEqual(row['customer_name'], '任务单技术说明客户')
         self.assertEqual(row['plan_productcategory_name'], '感应加热电源')
         self.assertEqual(row['plan_product_model'], 'TI-500')
@@ -275,3 +277,13 @@ class TaskInstructionPdfTests(APITestCase):
             row['project_parameters']['cabinet_color_display'], 'RAL7045-灰')
         self.assertEqual(row['power_model_info']['rated_power'], '500kW')
         self.assertIn('01 · 标准', row['industry_attachment_display'])
+
+    def test_task_export_uses_customer_code(self):
+        response = self.client.get('/api/task/export/')
+        self.assertEqual(response.status_code, 200, response.content)
+        sheet = load_workbook(BytesIO(response.content)).active
+        headers = [cell.value for cell in sheet[1]]
+        customer_column = headers.index('客户编号') + 1
+        self.assertEqual(
+            sheet.cell(row=2, column=customer_column).value,
+            f'#{self.customer.id}')

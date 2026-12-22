@@ -1281,8 +1281,8 @@ class ProductionTaskViewSet(BaseModelViewSet):
                 ).aggregate(total=Sum('quantity'))['total'] or 0
             data.append({
                 '项目编号': plan.plan_number,
-                '客户名称': (contract.customer.company_name
-                             if contract and contract.customer else ''),
+                '客户编号': (f'#{contract.customer_id}'
+                             if contract and contract.customer_id else ''),
                 '产品名称': (plan.productcategory.name
                              if plan.productcategory_id else t.productcategory or ''),
                 '产品型号': (plan.product.model

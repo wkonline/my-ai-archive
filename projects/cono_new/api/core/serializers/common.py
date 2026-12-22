@@ -863,6 +863,7 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     force_fields = ('production_man',)
     production_man_name = serializers.CharField(source='production_man.username', read_only=True)
     plan_number = serializers.SerializerMethodField()
+    customer_id = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
     plan_quantity = serializers.SerializerMethodField()
     plan_productcategory_name = serializers.SerializerMethodField()
@@ -887,6 +888,10 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     def get_plan_number(self, obj):
         plan = obj.contract
         return plan.plan_number if plan else ''
+
+    def get_customer_id(self, obj):
+        plan = obj.contract
+        return plan.contract.customer_id if plan and plan.contract_id else None
 
     def get_customer_name(self, obj):
         plan = obj.contract

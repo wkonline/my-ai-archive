@@ -55,7 +55,7 @@
               {{ group.is_temp ? `临时计划：${group.contract_number}` : `项目编号：${group.contract_number}` }}
             </span>
             <span class="group-tags">
-              <el-tag v-if="group.customer" size="small" type="info">{{ group.customer }}</el-tag>
+              <el-tag v-if="group.customer_id" size="small" type="info">#{{ group.customer_id }}</el-tag>
               <el-tag size="small" :type="planStatusMeta(group.status).type">
                 {{ group.status_display || planStatusMeta(group.status).label }}
               </el-tag>
@@ -172,7 +172,7 @@ const groups = computed(() => {
     if (!g.has(key)) {
       g.set(key, {
         contract_number: row.plan_number || '',
-        customer: row.customer_name || '',
+        customer_id: row.customer_id || null,
         is_temp: row.is_temp_plan,
         status: row.plan_status,
         status_display: row.plan_status_display || '',
