@@ -144,10 +144,14 @@ const selectedCustomer = computed(() => (
   customers.value.find(c => c.id === form.customer) || null
 ))
 
-const contractProductText = (contract) => (contract.products || []).map((product) => {
-  const name = [product.productcategory, product.product].filter(Boolean).join(' ')
-  return `${name} ×${product.remaining ?? product.quantity ?? 0}`
-}).join('；')
+const contractProductText = (contract) => {
+  const products = contract.products || []
+  const text = products.slice(0, 2).map((product) => {
+    const name = [product.productcategory, product.product].filter(Boolean).join(' ')
+    return `${name} ×${product.remaining ?? product.quantity ?? 0}`
+  }).join('；')
+  return products.length > 2 ? `${text}…` : text
+}
 
 // 编辑态若原收货人已不在联系人表中，补一个「当前」选项，避免下拉框显示空值
 const contactOptions = computed(() => {
@@ -409,7 +413,7 @@ onMounted(loadData)
 .page-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
 .form-card { width: 100%; }
 .contract-option { display: flex; flex-direction: column; line-height: 1.35; }
-.contract-option-sub { color: #909399; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contract-option-sub { color: #909399; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty-tip { padding: 28px 0; text-align: center; color: #909399; background: #fafafa; border: 1px dashed #dcdfe6; border-radius: 4px; }
 .sum-row { margin-top: 12px; text-align: right; font-size: 14px; color: #606266; }
 .sum-num { font-size: 18px; font-weight: 700; color: var(--el-color-primary); }
