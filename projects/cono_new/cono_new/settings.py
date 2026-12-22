@@ -174,6 +174,7 @@ DB_BACKUP_KEEP = int(os.environ.get('DJANGO_DB_BACKUP_KEEP', '30'))
 CONO_MENU = {
     "admin":[
         {"title":"合同管理", "url": "/contract/"},
+        {"title":"产品报价单", "url": "/quotation/"},
         {"title":"回款登记", "url": "/collection/"},
         {"title":"发票登记", "url": "/invoice/"},
         {"title":"应收应付","url":"/chart/" },
@@ -207,6 +208,7 @@ CONO_MENU = {
     "saler":[
         {"title":"生产计划","url":"/plan/" },
         {"title":"合同管理","url":"/contract/" },
+        {"title":"产品报价单","url":"/quotation/" },
         {"title":"回款登记","url":"/collection/" },
         {"title":"仓库管理","url":"/warehouse/" },
         {"title":"用户管理","url":"/user/" },
@@ -300,6 +302,8 @@ CONO_PERMISSION = {
         #合同管理
         'contract_list', 'contract_edit','contract_delete','contract_create','contract_product','contract_download_excel',
         'contract_product_download_excel','contract_product_multi',
+        #产品报价单
+        'quotation_list', 'quotation_add', 'quotation_edit', 'quotation_delete',
         #客户管理
         'customer_list', 'customer_add', 'customer_edit','customer_delete',
         #用户管理
@@ -358,6 +362,7 @@ CONO_PERMISSION = {
         'service_list', 'service_add', 'service_edit', 'service_delete', 'service_detail',
         'servicedetail_list', 'servicedetail_add', 'servicedetail_batch_add', 'servicedetail_edit', 'servicedetail_delete', 'servicedetail_knowledge',
         'contract_list', 'contract_add', 'contract_edit', 'contract_delete',
+        'quotation_list', 'quotation_add', 'quotation_edit', 'quotation_delete',
         'customer_list', 'customer_add', 'customer_edit', 'customer_delete',
         'collection_list', 'collection_add', 'collection_edit', 'collection_delete', 'get_collection_contracts', 'get_collection_customers',
     },

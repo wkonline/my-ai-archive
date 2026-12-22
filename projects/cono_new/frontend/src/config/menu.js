@@ -9,6 +9,7 @@ import {
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
 export const MENU_PERM = {
   '/contract': ['contract_list'],
+  '/quotation': ['quotation_list'],
   '/service': ['service_list'],
   '/collection': ['collection_list'],
   '/invoice': ['invoice_list'],
@@ -54,6 +55,7 @@ export const SIDEBAR_ITEMS = [
     icon: Tickets,
     children: [
       { path: '/contract', title: '合同管理', icon: Document },
+      { path: '/quotation', title: '产品报价单', icon: Document },
       { path: '/collection', title: '回款登记', icon: Money },
       { path: '/invoice', title: '发票登记', icon: List },
       { path: '/accounts', title: '应收应付', icon: TrendCharts },

@@ -10,6 +10,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
+from api.core.pdf_fonts import apply_simsun_font
 from api.core.project_files import safe_component
 from api.core.template_files import template_path
 
@@ -122,6 +123,7 @@ def _fill_workbook(worksheet, customer_name, items):
     worksheet.cell(row=total_row + 4, column=1).value = timezone.localdate()
     worksheet.cell(row=total_row + 4, column=1).number_format = 'yyyy-mm-dd'
     _setup_page(worksheet, last_row)
+    apply_simsun_font(worksheet)
 
 
 def group_repair_items(rows):

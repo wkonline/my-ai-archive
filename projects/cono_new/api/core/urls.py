@@ -12,7 +12,7 @@ from api.core.views.basic import (
 )
 from api.core.views.business import (
     ContractViewSet, ContractProductViewSet,
-    CollectionViewSet, InvoiceViewSet,
+    CollectionViewSet, InvoiceViewSet, QuotationViewSet,
 )
 from api.core.views.service import (
     ServiceViewSet, ServiceDetailViewSet, ReturnProductViewSet,
@@ -54,6 +54,7 @@ router.register('productcategory', ProductCategoryViewSet)
 router.register('product', ProductViewSet)
 router.register('contract', ContractViewSet)
 router.register('contract-product', ContractProductViewSet)
+router.register('quotation', QuotationViewSet)
 router.register('collection', CollectionViewSet)
 router.register('invoice', InvoiceViewSet)
 router.register('service', ServiceViewSet)

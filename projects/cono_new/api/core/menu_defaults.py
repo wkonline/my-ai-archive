@@ -8,6 +8,7 @@ frontend/src/config/menu.js 的 SIDEBAR_ITEMS 保持一致。
 MENU_COLUMN_DEFAULTS = (
     {'path': 'group:business', 'parent_path': '', 'title': '业务单据', 'sort': 10},
     {'path': '/contract', 'parent_path': 'group:business', 'title': '合同管理', 'sort': 10},
+    {'path': '/quotation', 'parent_path': 'group:business', 'title': '产品报价单', 'sort': 15},
     {'path': '/collection', 'parent_path': 'group:business', 'title': '回款登记', 'sort': 20},
     {'path': '/invoice', 'parent_path': 'group:business', 'title': '发票登记', 'sort': 30},
     {'path': '/accounts', 'parent_path': 'group:business', 'title': '应收应付', 'sort': 40},

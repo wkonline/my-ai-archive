@@ -304,6 +304,42 @@ class ContractProductSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class QuotationItemSerializer(serializers.ModelSerializer):
+    productcategory_name = serializers.CharField(
+        source='productcategory.name', read_only=True)
+    product_model = serializers.CharField(source='product.model', read_only=True)
+    service_type_display = serializers.CharField(
+        source='get_service_type_display', read_only=True)
+
+    class Meta:
+        model = models.QuotationItem
+        fields = '__all__'
+
+
+class QuotationSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(
+        source='customer.company_name', read_only=True)
+    items = serializers.SerializerMethodField()
+    item_count = serializers.SerializerMethodField()
+    total_quantity = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.Quotation
+        fields = '__all__'
+
+    def _items(self, obj):
+        return [item for item in obj.items.all() if not item.is_delete]
+
+    def get_items(self, obj):
+        return QuotationItemSerializer(self._items(obj), many=True).data
+
+    def get_item_count(self, obj):
+        return len(self._items(obj))
+
+    def get_total_quantity(self, obj):
+        return sum(item.quantity for item in self._items(obj))
+
+
 class CollectionSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.company_name', read_only=True)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)

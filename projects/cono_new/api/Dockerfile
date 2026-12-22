@@ -12,8 +12,9 @@ RUN find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) 
     && apt-get update \
     && apt-get install -y --no-install-recommends \
       gcc default-libmysqlclient-dev pkg-config default-mysql-client \
-      libreoffice-calc fonts-noto-cjk \
+      libreoffice-calc fonts-noto-cjk fonts-arphic-uming \
     && rm -rf /var/lib/apt/lists/*
+COPY fonts/99-simsun.conf /etc/fonts/conf.d/99-simsun.conf
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt

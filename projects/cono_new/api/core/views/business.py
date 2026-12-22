@@ -1,24 +1,32 @@
-"""核心业务模块：合同/回款/发票"""
+"""核心业务模块：合同/产品报价单/回款/发票"""
 import datetime
 import json
+import logging
 import os
 from decimal import Decimal, InvalidOperation
+from urllib.parse import quote
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Max, OuterRef, Subquery, Value, F
 from django.db.models import DecimalField
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
+from django.utils.dateparse import parse_date
 from rest_framework import filters
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
+from api.core.quotation_pdf import generate_quotation_pdf
 from api.core.serializers.common import (
     ContractSerializer, ContractProductSerializer,
-    CollectionSerializer, InvoiceSerializer,
+    CollectionSerializer, InvoiceSerializer, QuotationSerializer,
 )
+
 from api.core.views.base import BaseModelViewSet, DROPDOWN_SEARCH_LIMIT
+
+logger = logging.getLogger(__name__)
 
 
 class ContractViewSet(BaseModelViewSet):
@@ -682,6 +690,163 @@ class ContractProductViewSet(BaseModelViewSet):
         if errors:
             message += '，{} 条失败（{}）'.format(len(errors), '；'.join(errors[:5]))
         return Response({'detail': message, 'success': success, 'errors': errors})
+
+
+class QuotationViewSet(BaseModelViewSet):
+    queryset = models.Quotation.objects.select_related('customer').prefetch_related(
+        'items__productcategory', 'items__product').all()
+    serializer_class = QuotationSerializer
+    permission_codes = 'quotation_list'
+    action_permission_codes = {
+        'create': ['quotation_add'],
+        'update': ['quotation_edit'],
+        'partial_update': ['quotation_edit'],
+        'destroy': ['quotation_delete'],
+        'pdf': ['quotation_list'],
+    }
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['customer__company_name']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+        if start_date and end_date:
+            qs = qs.filter(date__range=(start_date, end_date))
+        customer_name = self.request.query_params.get('customer_name')
+        if customer_name:
+            qs = qs.filter(customer__company_name__icontains=customer_name.strip())
+        return qs.order_by('-date', '-id')
+
+    def _parse_date(self, value, default):
+        parsed = parse_date(str(value)) if value else None
+        return parsed or default
+
+    def _collect_item_rows(self, items):
+        if isinstance(items, str):
+            try:
+                items = json.loads(items)
+            except ValueError:
+                raise ValueError('产品明细格式错误')
+        if not isinstance(items, list):
+            raise ValueError('产品明细格式错误')
+
+        rows = []
+        total_amount = Decimal('0.00')
+        for item in items:
+            category_id = item.get('productcategory') or item.get('category')
+            product_id = item.get('product')
+            if not category_id or not product_id:
+                continue
+            try:
+                quantity = int(item.get('quantity') or 0)
+            except (TypeError, ValueError):
+                raise ValueError('产品数量必须是整数')
+            if quantity < 1:
+                raise ValueError('产品数量必须大于 0')
+            try:
+                unit_price = Decimal(str(
+                    item.get('unit_price', item.get('price')) or 0))
+            except (InvalidOperation, TypeError, ValueError):
+                raise ValueError('产品单价格式不正确')
+            if unit_price < 0:
+                raise ValueError('产品单价不能为负数')
+            service_type = item.get('service_type') or 'sale'
+            if service_type not in ('sale', 'repair'):
+                raise ValueError('服务类型不正确')
+            amount = (Decimal(quantity) * unit_price).quantize(Decimal('0.01'))
+            rows.append({
+                'productcategory_id': int(category_id),
+                'product_id': int(product_id),
+                'service_type': service_type,
+                'quantity': quantity,
+                'unit_price': unit_price,
+                'amount': amount,
+                'remark': (item.get('remark') or '').strip(),
+            })
+            total_amount += amount
+
+        if not rows:
+            raise ValueError('请至少添加一条有效的产品明细')
+        if total_amount <= 0:
+            raise ValueError('报价金额不能为 0，请填写产品单价')
+        return rows, total_amount
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        customer = models.Customer.objects.filter(
+            pk=data.get('customer'), is_delete=False).first()
+        if not customer:
+            return Response({'detail': '请先选择客户名称'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            rows, total_amount = self._collect_item_rows(data.get('items') or [])
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                quotation = models.Quotation.objects.create(
+                    date=self._parse_date(data.get('date'), datetime.date.today()),
+                    customer=customer,
+                    total_amount=total_amount,
+                )
+                for row in rows:
+                    models.QuotationItem.objects.create(
+                        quotation=quotation, **row)
+            return Response(
+                self.get_serializer(quotation).data,
+                status=status.HTTP_201_CREATED)
+        except Exception as exc:
+            return Response(
+                {'detail': f'保存失败：{exc}'},
+                status=status.HTTP_400_BAD_REQUEST)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        data = request.data
+        customer_id = data.get('customer') or instance.customer_id
+        customer = models.Customer.objects.filter(
+            pk=customer_id, is_delete=False).first()
+        if not customer:
+            return Response({'detail': '请先选择客户名称'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            rows, total_amount = self._collect_item_rows(data.get('items') or [])
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                instance.date = self._parse_date(data.get('date'), instance.date)
+                instance.customer = customer
+                instance.total_amount = total_amount
+                instance.save()
+                models.QuotationItem.objects.filter(quotation=instance).delete()
+                for row in rows:
+                    models.QuotationItem.objects.create(
+                        quotation=instance, **row)
+            instance = self.get_queryset().get(pk=instance.pk)
+            return Response(self.get_serializer(instance).data)
+        except Exception as exc:
+            return Response(
+                {'detail': f'保存失败：{exc}'},
+                status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['get'], url_path='pdf')
+    def pdf(self, request, pk=None):
+        quotation = self.get_object()
+        try:
+            filename, content = generate_quotation_pdf(quotation)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            logger.exception('生成产品报价单失败：quotation=%s', quotation.id)
+            return Response(
+                {'detail': f'生成报价单失败：{exc}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        response = HttpResponse(content, content_type='application/pdf')
+        response['Content-Disposition'] = (
+            "attachment; filename*=UTF-8''{}".format(quote(filename)))
+        return response
 
 
 class CollectionViewSet(BaseModelViewSet):

@@ -389,6 +389,65 @@ class Contract_Product(models.Model):
         # 返回合同编号
         return str(self.contract)
 
+#产品报价单
+class Quotation(ModelBase):
+    """ 产品报价单表 """
+    # 报价日期
+    date = models.DateField(verbose_name="日期")
+    # 客户名称
+    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT)
+    # 报价总金额
+    total_amount = models.DecimalField(
+        verbose_name="报价总金额", max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = 'quotation'
+        ordering = ['-date', '-id']
+
+    def __str__(self):
+        return f'报价单 {self.id}'
+
+
+class QuotationItem(ModelBase):
+    """ 产品报价单明细 """
+    SERVICE_TYPE_CHOICES = (
+        ("sale", "销售服务"),
+        ("repair", "维修服务"),
+    )
+    quotation = models.ForeignKey(
+        verbose_name="报价单", to="Quotation", on_delete=models.CASCADE,
+        related_name="items")
+    # 产品名称
+    productcategory = models.ForeignKey(
+        verbose_name="产品名称", to="ProductCategory", on_delete=models.PROTECT)
+    # 产品型号
+    product = models.ForeignKey(
+        verbose_name="产品型号", to="Product", on_delete=models.PROTECT)
+    # 销售服务 / 维修服务
+    service_type = models.CharField(
+        verbose_name="服务类型", max_length=16,
+        choices=SERVICE_TYPE_CHOICES, default="sale")
+    # 数量
+    quantity = models.IntegerField(
+        verbose_name="数量", validators=[MinValueValidator(1)])
+    # 单价
+    unit_price = models.DecimalField(
+        verbose_name="单价", max_digits=10, decimal_places=2)
+    # 金额
+    amount = models.DecimalField(
+        verbose_name="金额", max_digits=12, decimal_places=2)
+    # 备注
+    remark = models.CharField(
+        verbose_name="备注", max_length=128, blank=True, null=True)
+
+    class Meta:
+        db_table = 'quotation_item'
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.quotation_id}-{self.product_id}'
+
+
 #合同回款表
 class Collection(ModelBase):
     """ 回款表 """

@@ -67,6 +67,7 @@ def default_role_key():
 PERMISSION_GROUPS = {
     '业务流程': [
         'contract_',
+        'quotation_',
         'collection_',
         'invoice_',
         'get_collection_contracts',
@@ -208,6 +209,10 @@ PERMISSION_LABELS = {
     'contract_download_excel': '合同管理 - 导出合同',
     'contract_product_download_excel': '合同管理 - 导出合同产品',
     'contract_product_multi': '合同管理 - 批量导入合同产品',
+    'quotation_list': '产品报价单 - 列表查看',
+    'quotation_add': '产品报价单 - 新增报价单',
+    'quotation_edit': '产品报价单 - 编辑报价单',
+    'quotation_delete': '产品报价单 - 删除报价单',
     'customer_list': '客户管理 - 列表查看',
     'customer_add': '客户管理 - 新增客户',
     'customer_edit': '客户管理 - 编辑客户',
@@ -344,6 +349,7 @@ def permission_label(code):
 # 只要用户拥有其中任意一个权限码，该入口就允许显示。
 MENU_PERMISSIONS = {
     '合同管理': ('contract_list',),
+    '产品报价单': ('quotation_list',),
     '回款登记': ('collection_list',),
     '发票登记': ('invoice_list',),
     '生产计划': ('plan_list',),

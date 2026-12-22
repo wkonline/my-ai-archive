@@ -20,6 +20,9 @@ const routes = [
       { path: 'contract/new', name: 'ContractNew', component: () => import('../views/contract/ContractForm.vue'), meta: { title: '新增合同' } },
       { path: 'contract/edit/:id', name: 'ContractEdit', component: () => import('../views/contract/ContractForm.vue'), meta: { title: '编辑合同' } },
       { path: 'contract/:id', name: 'ContractDetail', component: () => import('../views/contract/ContractDetail.vue'), meta: { title: '合同详情' } },
+      { path: 'quotation', name: 'Quotation', component: () => import('../views/quotation/QuotationList.vue'), meta: { title: '产品报价单' } },
+      { path: 'quotation/new', name: 'QuotationNew', component: () => import('../views/quotation/QuotationForm.vue'), meta: { title: '新增产品报价单' } },
+      { path: 'quotation/edit/:id', name: 'QuotationEdit', component: () => import('../views/quotation/QuotationForm.vue'), meta: { title: '编辑产品报价单' } },
       { path: 'service', name: 'Service', component: () => import('../views/service/ServiceList.vue'), meta: { title: '售后服务' } },
       { path: 'service/new', name: 'ServiceNew', component: () => import('../views/service/ServiceForm.vue'), meta: { title: '新增售后' } },
       { path: 'service/edit/:id', name: 'ServiceEdit', component: () => import('../views/service/ServiceForm.vue'), meta: { title: '编辑售后' } },
@@ -120,6 +123,7 @@ function isTokenExpired() {
 
 const ROUTE_PERM = {
   '/contract': ['contract_list'],
+  '/quotation': ['quotation_list'],
   '/contract-product': ['contract_product', 'contract_list'],
   '/service': ['service_list'],
   '/collection': ['collection_list'],
