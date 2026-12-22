@@ -67,17 +67,18 @@ class ReturnProductFormTests(APITestCase):
                 [RepairItem('IGBT驱动板', 'CN-IGQD-4L-V3.1', 2,
                             datetime.date(2026, 1, 3))])
             sheet = workbook.active
-            self.assertEqual(sheet['A5'].value, '客户名称：返件单测试客户')
-            self.assertEqual(sheet['A7'].value, 1)
-            self.assertEqual(sheet['B7'].value, 'IGBT驱动板')
-            self.assertEqual(sheet['C7'].value, 'CN-IGQD-4L-V3.1')
-            self.assertEqual(sheet['D7'].value, 2)
-            self.assertEqual(sheet['A8'].value, '合计')
-            self.assertEqual(sheet['D8'].value, '=SUM(D7:D7)')
+            self.assertEqual(sheet['A4'].value, '客户名称：返件单测试客户')
+            self.assertIsNone(sheet['A5'].value)
+            self.assertEqual(sheet['A6'].value, 1)
+            self.assertEqual(sheet['B6'].value, 'IGBT驱动板')
+            self.assertEqual(sheet['C6'].value, 'CN-IGQD-4L-V3.1')
+            self.assertEqual(sheet['D6'].value, 2)
+            self.assertEqual(sheet['A7'].value, '合计')
+            self.assertEqual(sheet['D7'].value, '=SUM(D6:D6)')
             merged = {str(cell_range) for cell_range in sheet.merged_cells.ranges}
-            self.assertIn('A8:C8', merged)
-            self.assertIn('A9:F9', merged)
-            self.assertIn('A12:F12', merged)
+            self.assertIn('A7:C7', merged)
+            self.assertIn('A8:F8', merged)
+            self.assertIn('A11:F11', merged)
         finally:
             workbook.close()
 
@@ -90,13 +91,13 @@ class ReturnProductFormTests(APITestCase):
             ]
             _fill_workbook(workbook.active, '返件单测试客户', items)
             sheet = workbook.active
-            self.assertEqual(sheet['A13'].value, 7)
-            self.assertEqual(sheet['A14'].value, '合计')
-            self.assertEqual(sheet['D14'].value, '=SUM(D7:D13)')
-            self.assertEqual(sheet['A18'].value, timezone.localdate())
+            self.assertEqual(sheet['A12'].value, 7)
+            self.assertEqual(sheet['A13'].value, '合计')
+            self.assertEqual(sheet['D13'].value, '=SUM(D6:D12)')
+            self.assertEqual(sheet['A17'].value, timezone.localdate())
             merged = {str(cell_range) for cell_range in sheet.merged_cells.ranges}
-            self.assertIn('A14:C14', merged)
-            self.assertIn('A18:F18', merged)
+            self.assertIn('A13:C13', merged)
+            self.assertIn('A17:F17', merged)
         finally:
             workbook.close()
 

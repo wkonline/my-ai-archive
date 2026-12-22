@@ -14,9 +14,9 @@ from api.core.project_files import safe_component
 from api.core.template_files import template_path
 
 TEMPLATE_PATH = template_path('service', '售后维修返件单.xlsx')
-DATA_START_ROW = 7
+DATA_START_ROW = 6
 TEMPLATE_DATA_ROWS = 5
-TOTAL_ROW = 12
+TOTAL_ROW = 11
 COLUMN_COUNT = 6
 
 
@@ -92,7 +92,7 @@ def _fill_workbook(worksheet, customer_name, items):
         raise ValueError('所选记录没有可生成的返件产品')
 
     total_row = _resize_data_rows(worksheet, len(items))
-    worksheet['A5'] = f'客户名称：{customer_name}'
+    worksheet['A4'] = f'客户名称：{customer_name}'
 
     for row in range(DATA_START_ROW, total_row):
         for column in range(1, COLUMN_COUNT + 1):
