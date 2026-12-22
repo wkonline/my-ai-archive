@@ -1509,6 +1509,63 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             qs = qs.filter(customer__company_name__icontains=customer_name.strip())
         return qs.order_by('-date')
 
+    @action(detail=False, methods=['get'])
+    def grouped(self, request):
+        """按发货批次返回列表，展开后显示该批次的产品明细。"""
+        qs = self.filter_queryset(self.get_queryset())
+        groups = {}
+        for delivery in qs:
+            plan = delivery.contract
+            contract_key = (
+                plan.contract_id if plan and plan.contract_id
+                else 'plan:{}'.format(plan.pk) if plan else '')
+            key = (
+                contract_key, delivery.date, delivery.customer_id,
+                delivery.receiver or '', delivery.receiver_phone or '',
+                delivery.receiver_address or '', delivery.delivery_man_id,
+            )
+            group = groups.get(key)
+            if group is None:
+                customer = delivery.customer
+                group = {
+                    'id': delivery.id,
+                    'customer': delivery.customer_id,
+                    'customer_name': customer.company_name if customer else '',
+                    'date': delivery.date,
+                    'contract_id': contract_key if isinstance(contract_key, int) else None,
+                    'contract_number': plan.plan_number if plan else '',
+                    'contact_person': delivery.receiver or (
+                        customer.primary_contact_name if customer else ''),
+                    'phone': delivery.receiver_phone or (
+                        customer.primary_contact_phone if customer else ''),
+                    'address': delivery.receiver_address or (
+                        customer.address if customer else ''),
+                    'delivery_man_name': (
+                        delivery.delivery_man.username
+                        if delivery.delivery_man else ''),
+                    'total_quantity': 0,
+                    'item_count': 0,
+                    'items': [],
+                }
+                groups[key] = group
+            quantity = delivery.quantity or 0
+            group['items'].append({
+                'id': delivery.id,
+                'plan': delivery.contract_id,
+                'productcategory': delivery.productcategory or (
+                    plan.productcategory.name
+                    if plan and plan.productcategory else ''),
+                'product': delivery.product or (
+                    plan.product.model if plan and plan.product else ''),
+                'quantity': quantity,
+                'unit': plan.get_unit_display() if plan else '',
+            })
+            group['total_quantity'] += quantity
+            group['item_count'] += 1
+
+        page = self.paginate_queryset(list(groups.values()))
+        return self.get_paginated_response(page)
+
     @action(detail=False, methods=['get'], url_path='contract-items')
     def contract_items(self, request):
         """按项目号（合同）返回待发货物料清单。

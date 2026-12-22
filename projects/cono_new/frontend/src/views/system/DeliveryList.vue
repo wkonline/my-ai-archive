@@ -59,24 +59,44 @@
     <el-card shadow="never">
       <template #header>
         <span class="card-title"><el-icon><List /></el-icon> 发货流水单</span>
+        <span class="card-hint">点击左侧箭头查看发货产品</span>
       </template>
-      <el-table :data="list" stripe border v-loading="loading">
+      <el-table :data="list" stripe border v-loading="loading" row-key="id">
+        <el-table-column type="expand" width="42" fixed="left">
+          <template #default="{ row }">
+            <div class="expand-wrap">
+              <el-table
+                v-if="row.items && row.items.length"
+                :data="row.items"
+                size="small"
+                border
+                class="detail-table"
+              >
+                <el-table-column type="index" label="序号" width="60" align="center" />
+                <el-table-column prop="productcategory" label="产品名称" min-width="180" show-overflow-tooltip />
+                <el-table-column prop="product" label="产品型号" min-width="160" show-overflow-tooltip />
+                <el-table-column prop="quantity" label="数量" width="80" align="center" />
+                <el-table-column prop="unit" label="单位" width="70" align="center" />
+                <el-table-column label="操作" class-name="op-cell" width="150" :show-overflow-tooltip="false">
+                  <template #default="{ row: item }">
+                    <el-button class="op-btn op-edit" size="small" @click="openEdit(item)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
+                    <el-button class="op-btn op-delete" size="small" @click="handleDelete(item)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <div v-else class="empty-detail">暂无发货产品</div>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" min-width="180" show-overflow-tooltip />
         <el-table-column prop="date" label="发货日期" width="105" align="center" />
         <el-table-column prop="contract_number" label="项目编号" min-width="155" show-overflow-tooltip />
-        <el-table-column prop="productcategory" label="产品名称" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="product" label="产品型号" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="quantity" label="数量" width="70" align="center" />
+        <el-table-column prop="total_quantity" label="发货数量" width="90" align="center" />
         <el-table-column prop="contact_person" label="收货人" min-width="95" show-overflow-tooltip />
         <el-table-column prop="phone" label="收货人联系电话" width="130" show-overflow-tooltip />
         <el-table-column prop="address" label="收货地址" min-width="160" show-overflow-tooltip />
         <el-table-column prop="delivery_man_name" label="发货人" min-width="95" />
-        <el-table-column label="操作" class-name="op-cell" width="150" fixed="right" :show-overflow-tooltip="false">
-          <template #default="{ row }">
-            <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button><el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
-          </template>
-        </el-table-column>
       </el-table>
       <div class="pagination-row">
         <el-pagination
@@ -94,6 +114,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, Histogram, List, Edit, Delete } from '@element-plus/icons-vue'
 import BaseChart from '../../components/BaseChart.vue'
 import { pickColors } from '../../components/chartColors'
@@ -140,7 +161,7 @@ const fetchList = async () => {
     if (startDate.value) params.start_date = startDate.value
     if (endDate.value) params.end_date = endDate.value
     if (customerName.value) params.customer_name = customerName.value
-    const d = await request.get('/delivery/', { params })
+    const d = await request.get('/delivery/grouped/', { params })
     list.value = (d.results || d).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = d.count || list.value.length
   } finally {
@@ -208,4 +229,16 @@ onMounted(() => {
 .filter-body { padding-top: 4px; }
 .card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.expand-wrap { padding: 10px 18px 14px; background: #fafcff; }
+.detail-table { width: 100%; }
+.empty-detail { padding: 14px; color: #909399; font-size: 12px; text-align: center; }
+.card-hint { margin-left: 8px; font-size: 12px; color: #909399; font-weight: normal; }
+:deep(.el-table) { --el-table-fixed-left-column: none; }
+:deep(.el-table .el-table-fixed-column--left.is-last-column::before) { box-shadow: none !important; }
+.op-btn { display: inline-flex; align-items: center; gap: 2px; border-radius: 6px; font-size: 12px !important; line-height: 1; }
+.op-btn + .op-btn { margin-left: 4px; }
+.op-edit { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
+.op-edit:hover { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+.op-delete { color: #f56c6c; border-color: #fbc4c4; background: #fef0f0; }
+.op-delete:hover { background: #f56c6c; color: #fff; border-color: #f56c6c; }
 </style>
