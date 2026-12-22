@@ -12,7 +12,7 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="客户名称" required>
-              <el-select v-model="form.customer" filterable remote :remote-method="searchCustomers" :loading="customerLoading" placeholder="输入客户名称搜索" style="width:100%" :disabled="isEdit" @change="onCustomerChange">
+              <el-select v-model="form.customer" filterable remote :remote-method="searchCustomers" :loading="customerLoading" placeholder="输入客户名称搜索（仅未发货客户）" style="width:100%" :disabled="isEdit" @change="onCustomerChange">
                 <el-option v-for="c in customers" :key="c.id" :label="c.company_name" :value="c.id" />
               </el-select>
             </el-form-item>
@@ -75,11 +75,11 @@
 
         <el-divider content-position="left"><el-icon><Goods /></el-icon> 发货产品</el-divider>
         <div v-if="!form.contract" class="empty-tip">请先选择项目编号，系统将自动带出该项目的全部产品</div>
-        <el-table v-else :data="items" border size="small" empty-text="该项目下暂无生产计划产品">
+        <el-table v-else :data="items" border size="small" empty-text="该项目下暂无合同产品">
           <el-table-column type="index" label="序号" width="60" align="center" />
           <el-table-column prop="productcategory" label="产品名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="product" label="产品型号" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="quantity" label="计划数量" width="95" align="center" />
+          <el-table-column prop="quantity" label="数量" width="95" align="center" />
           <el-table-column prop="delivered" label="已发数量" width="95" align="center" />
           <el-table-column prop="remaining" label="剩余数量" width="95" align="center" />
           <el-table-column label="本次发货数量" width="150" align="center">
@@ -167,7 +167,7 @@ const contactLabel = (c) => {
 const searchCustomers = async (q = '') => {
   customerLoading.value = true
   try {
-    const data = await request.get('/customer/', { params: { keyword: q, page_size: 200 }, silent: true })
+    const data = await request.get('/delivery/pending-customers/', { params: { keyword: q }, silent: true })
     customers.value = applySearchResults(data.results || data, form.customer, customers.value)
   } catch {
     // 搜索失败不清空候选：已选客户必须留在列表里，否则下拉会退化成显示 id
@@ -387,7 +387,11 @@ const handleSave = async () => {
         receiver_phone: form.receiver_phone,
         receiver_address: form.receiver_address,
         save_as_contact: form.save_as_contact,
-        items: rows.map(r => ({ plan: r.plan, quantity: r.send })),
+        items: rows.map(r => ({
+          plan: r.plan,
+          contract_product: r.contract_product,
+          quantity: r.send,
+        })),
       })
     }
     ElMessage.success('保存成功')

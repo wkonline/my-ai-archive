@@ -19,7 +19,7 @@ from api.core import models
 from api.core.serializers.common import (
     PlanSerializer, PlanProjectParameterSerializer, ProductionTaskSerializer,
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
-    ProjectProgressSerializer,
+    ProjectProgressSerializer, CustomerSerializer,
 )
 from api.core.views.base import BaseModelViewSet
 from api.core.project_files import ensure_contract_folder
@@ -1446,6 +1446,75 @@ class ProductLabelViewSet(BaseModelViewSet):
     search_fields = ['product__model']
 
 
+def _plan_delivery_row(plan):
+    quantity = plan.quantity or 0
+    delivered = plan.delivered or 0
+    return {
+        'plan': plan.id,
+        'contract_product': None,
+        'productcategory': (
+            plan.productcategory.name if plan.productcategory else ''),
+        'product': plan.product.model if plan.product else '',
+        'quantity': quantity,
+        'delivered': delivered,
+        'remaining': max(quantity - delivered, 0),
+        'unit': plan.get_unit_display(),
+        'completed_status': plan.completed_status,
+    }
+
+
+def _delivery_product_rows(contract):
+    """合并生产计划和未生成计划的合同产品，统一成发货行。
+
+    合同产品是发货数量的来源；已经生成生产计划的按计划剩余量计算，
+    尚未生成计划的部分按合同产品数量补一行，等实际发货时再补建计划。
+    """
+    contract_products = list(models.Contract_Product.objects.filter(
+        contract=contract,
+    ).select_related('category', 'product').order_by('id'))
+    delivered = models.ProductDelivery.objects.filter(
+        contract=OuterRef('pk'), is_delete=False,
+    ).values('contract').annotate(total=Sum('quantity')).values('total')
+    plans = list(models.Plan.objects.filter(
+        contract=contract, is_delete=False,
+    ).select_related('productcategory', 'product').annotate(
+        delivered=Coalesce(
+            Subquery(delivered, output_field=IntegerField()), 0),
+    ).order_by('id'))
+
+    plans_by_product = defaultdict(list)
+    for plan in plans:
+        plans_by_product[(plan.productcategory_id, plan.product_id)].append(plan)
+
+    rows = []
+    used_plan_ids = set()
+    for product in contract_products:
+        matched = plans_by_product.get(
+            (product.category_id, product.product_id), [])
+        for plan in matched:
+            used_plan_ids.add(plan.id)
+            rows.append(_plan_delivery_row(plan))
+        planned_quantity = sum((plan.quantity or 0) for plan in matched)
+        unplanned = max((product.quantity or 0) - planned_quantity, 0)
+        if unplanned:
+            rows.append({
+                'plan': None,
+                'contract_product': product.id,
+                'productcategory': (
+                    product.category.name if product.category else ''),
+                'product': product.product.model if product.product else '',
+                'quantity': unplanned,
+                'delivered': 0,
+                'remaining': unplanned,
+                'unit': dict(models.Plan.UNIT_CHOICES).get(1, '台'),
+                'completed_status': models.Plan.STATUS_PENDING,
+            })
+    for plan in plans:
+        if plan.id not in used_plan_ids:
+            rows.append(_plan_delivery_row(plan))
+    return rows
+
+
 class ProductDeliveryViewSet(BaseModelViewSet):
     queryset = models.ProductDelivery.objects.select_related(
         'customer', 'contract', 'contract__contract', 'contract__productcategory',
@@ -1509,6 +1578,45 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             qs = qs.filter(customer__company_name__icontains=customer_name.strip())
         return qs.order_by('-date')
 
+    @action(detail=False, methods=['get'], url_path='pending-customers')
+    def pending_customers(self, request):
+        """只返回存在未发货合同产品的客户。"""
+        delivered = models.ProductDelivery.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        plan_customer_ids = set(models.Plan.objects.filter(
+            contract__is_delete=False,
+            contract__customer_id__isnull=False,
+            is_delete=False,
+        ).annotate(
+            delivered=Coalesce(
+                Subquery(delivered, output_field=IntegerField()), 0),
+        ).filter(quantity__gt=F('delivered')).values_list(
+            'contract__customer_id', flat=True))
+
+        planned = models.Plan.objects.filter(
+            contract=OuterRef('contract'),
+            productcategory=OuterRef('category'),
+            product=OuterRef('product'),
+            is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        product_customer_ids = set(models.Contract_Product.objects.filter(
+            contract__is_delete=False,
+        ).annotate(
+            planned=Coalesce(
+                Subquery(planned, output_field=IntegerField()), 0),
+        ).filter(quantity__gt=F('planned')).values_list(
+            'contract__customer_id', flat=True))
+
+        customer_ids = plan_customer_ids | product_customer_ids
+        qs = models.Customer.objects.filter(
+            id__in=customer_ids, is_delete=False).prefetch_related('contacts')
+        keyword = (request.query_params.get('keyword') or '').strip()
+        if keyword:
+            qs = qs.filter(company_name__icontains=keyword)
+        qs = qs.order_by('company_name')[:200]
+        return Response(CustomerSerializer(qs, many=True).data)
+
     @action(detail=False, methods=['get'], url_path='pending-contracts')
     def pending_contracts(self, request):
         """返回客户名下仍有未发货产品的合同，供新增发货单选择。"""
@@ -1517,51 +1625,30 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             return Response([])
         include_contract = str(request.query_params.get('include_contract') or '')
 
-        delivered = models.ProductDelivery.objects.filter(
-            contract=OuterRef('pk'), is_delete=False,
-        ).values('contract').annotate(total=Sum('quantity')).values('total')
-        plans = models.Plan.objects.filter(
+        contract_ids = set(models.Contract_Product.objects.filter(
+            contract__customer_id=customer_id,
+            contract__is_delete=False,
+        ).values_list('contract_id', flat=True))
+        contract_ids.update(models.Plan.objects.filter(
             contract__customer_id=customer_id,
             contract__is_delete=False,
             is_delete=False,
-        ).select_related(
-            'contract', 'productcategory', 'product',
-        ).annotate(
-            delivered=Coalesce(
-                Subquery(delivered, output_field=IntegerField()), 0),
-        ).order_by('contract__order_number', 'contract_id', 'id')
+        ).values_list('contract_id', flat=True))
+        contracts = models.Contract.objects.filter(
+            id__in=contract_ids, customer_id=customer_id, is_delete=False,
+        ).select_related('customer').order_by('-order_number', '-id')
 
-        groups = {}
-        for plan in plans:
-            contract = plan.contract
-            remaining = max((plan.quantity or 0) - (plan.delivered or 0), 0)
-            group = groups.get(contract.id)
-            if group is None:
-                group = {
+        rows = []
+        for contract in contracts:
+            items = _delivery_product_rows(contract)
+            has_remaining = any(item['remaining'] > 0 for item in items)
+            if has_remaining or str(contract.id) == include_contract:
+                rows.append({
                     'id': contract.id,
                     'contract_number': contract.contract_number,
                     'customer': contract.customer_id,
-                    'has_remaining': False,
-                    'products': [],
-                }
-                groups[contract.id] = group
-            group['products'].append({
-                'plan': plan.id,
-                'productcategory': (
-                    plan.productcategory.name if plan.productcategory else ''),
-                'product': plan.product.model if plan.product else '',
-                'quantity': plan.quantity or 0,
-                'delivered': plan.delivered or 0,
-                'remaining': remaining,
-                'unit': plan.get_unit_display(),
-            })
-            if remaining > 0:
-                group['has_remaining'] = True
-
-        rows = []
-        for group in groups.values():
-            if group.pop('has_remaining') or str(group['id']) == include_contract:
-                rows.append(group)
+                    'products': items,
+                })
         return Response(rows)
 
     @action(detail=False, methods=['get'])
@@ -1636,30 +1723,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         if contract is None:
             return Response({'detail': '项目号不存在'}, status=404)
 
-        plans = models.Plan.objects.filter(
-            contract=contract, is_delete=False,
-        ).select_related('productcategory', 'product').order_by('id')
-
-        # 一次聚合出所有计划的已发数量，避免逐条查询
-        delivered_map = dict(
-            models.ProductDelivery.objects.filter(
-                contract__in=plans, is_delete=False,
-            ).values_list('contract_id').annotate(total=Sum('quantity'))
-        )
-
-        items = []
-        for plan in plans:
-            delivered = delivered_map.get(plan.id, 0) or 0
-            items.append({
-                'plan': plan.id,
-                'productcategory': plan.productcategory.name if plan.productcategory else '',
-                'product': plan.product.model if plan.product else '',
-                'unit': plan.get_unit_display(),
-                'quantity': plan.quantity,
-                'delivered': delivered,
-                'remaining': max(plan.quantity - delivered, 0),
-                'completed_status': plan.completed_status,
-            })
+        items = _delivery_product_rows(contract)
 
         customer = contract.customer
         contacts = [
@@ -1709,11 +1773,45 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         errors = []
         prepared = []
         for index, row in enumerate(rows, start=1):
+            plan = None
+            product = None
             plan_id = row.get('plan')
-            plan = models.Plan.objects.filter(pk=plan_id, contract=contract).first()
-            if plan is None:
-                errors.append('第 {} 行：产品不存在或不属于该项目号'.format(index))
+            contract_product_id = row.get('contract_product')
+            if plan_id:
+                plan = models.Plan.objects.filter(
+                    pk=plan_id, contract=contract).first()
+                if plan is None:
+                    errors.append('第 {} 行：产品不存在或不属于该项目号'.format(index))
+                    continue
+                remaining = max(plan.quantity - (
+                    models.ProductDelivery.objects.filter(
+                        contract=plan, is_delete=False,
+                    ).aggregate(total=Sum('quantity'))['total'] or 0), 0)
+                name = plan.productcategory.name if plan.productcategory else ''
+                model = plan.product.model if plan.product else ''
+            elif contract_product_id:
+                product = models.Contract_Product.objects.filter(
+                    pk=contract_product_id, contract=contract).select_related(
+                    'category', 'product').first()
+                if product is None:
+                    errors.append('第 {} 行：合同产品不存在或不属于该项目号'.format(index))
+                    continue
+                planned = models.Plan.objects.filter(
+                    contract=contract,
+                    productcategory=product.category,
+                    product=product.product,
+                    is_delete=False,
+                ).aggregate(total=Sum('quantity'))['total'] or 0
+                remaining = max((product.quantity or 0) - planned, 0)
+                if remaining <= 0:
+                    errors.append('第 {} 行：该合同产品已全部生成生产计划'.format(index))
+                    continue
+                name = product.category.name if product.category else ''
+                model = product.product.model if product.product else ''
+            else:
+                errors.append('第 {} 行：缺少产品或合同产品'.format(index))
                 continue
+
             try:
                 quantity = int(row.get('quantity') or 0)
             except (TypeError, ValueError):
@@ -1721,18 +1819,11 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             if quantity <= 0:
                 errors.append('第 {} 行：发货数量必须大于 0'.format(index))
                 continue
-            delivered = models.ProductDelivery.objects.filter(
-                contract=plan, is_delete=False,
-            ).aggregate(total=Sum('quantity'))['total'] or 0
-            remaining = max(plan.quantity - delivered, 0)
             if quantity > remaining:
                 errors.append('第 {} 行：{} {} 发货数量 {} 超出剩余数量 {}'.format(
-                    index,
-                    plan.productcategory.name if plan.productcategory else '',
-                    plan.product.model if plan.product else '',
-                    quantity, remaining))
+                    index, name, model, quantity, remaining))
                 continue
-            prepared.append((plan, quantity, row))
+            prepared.append((plan, product, quantity, row))
 
         if errors:
             return Response({'detail': '；'.join(errors)}, status=400)
@@ -1750,7 +1841,34 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         save_as_contact = _truthy(request.data.get('save_as_contact'))
 
         with transaction.atomic():
-            for plan, quantity, row in prepared:
+            for plan, product, quantity, row in prepared:
+                # 合同产品尚未生成计划时，发货即补建计划，后续状态推导仍沿用计划。
+                if plan is None:
+                    planned = models.Plan.objects.filter(
+                        contract=contract,
+                        productcategory=product.category,
+                        product=product.product,
+                        is_delete=False,
+                    ).aggregate(total=Sum('quantity'))['total'] or 0
+                    plan_quantity = max((product.quantity or 0) - planned, 0)
+                    if plan_quantity <= 0:
+                        raise ValidationError({
+                            'detail': '合同产品剩余数量已变化，请刷新后重试',
+                        })
+                    if quantity > plan_quantity:
+                        raise ValidationError({
+                            'detail': '发货数量超出合同产品剩余数量，请刷新后重试',
+                        })
+                    plan = models.Plan.objects.create(
+                        contract=contract,
+                        productcategory=product.category,
+                        product=product.product,
+                        quantity=plan_quantity,
+                        production_man=request.user,
+                        effective_date=date,
+                        delivery_date=date,
+                        configuration=product.description or '',
+                    )
                 models.ProductDelivery.objects.create(
                     customer=customer,
                     date=date,

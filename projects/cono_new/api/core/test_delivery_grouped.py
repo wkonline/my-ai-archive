@@ -95,3 +95,70 @@ class DeliveryGroupedApiTests(APITestCase):
         })
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.json()), 1)
+
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotIn(self.customer.id, [row['id'] for row in response.json()])
+
+    def test_contract_product_without_plan_appears_and_can_be_shipped(self):
+        contract = models.Contract.objects.create(
+            date=datetime.date(2026, 1, 1), customer=self.customer,
+            contract_number='GROUP-CONTRACT-2', total_price=40)
+        product = models.Contract_Product.objects.create(
+            contract=contract, customer=self.customer,
+            category=self.product_1.productcategory, product=self.product_1,
+            quantity=4, price=10, total_price=40)
+
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {row['contract_number']: row for row in response.json()}
+        self.assertIn('GROUP-CONTRACT-2', rows)
+        item = rows['GROUP-CONTRACT-2']['products'][0]
+        self.assertIsNone(item['plan'])
+        self.assertEqual(item['contract_product'], product.id)
+        self.assertEqual(item['remaining'], 4)
+
+        response = self.client.get(
+            '/api/delivery/contract-items/', {'contract': contract.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['items'][0]['contract_product'], product.id)
+
+        response = self.client.post('/api/delivery/batch-create/', {
+            'customer': self.customer.id,
+            'contract': contract.id,
+            'date': '2026-01-04',
+            'receiver': '张三',
+            'receiver_phone': '13900000000',
+            'receiver_address': '收货地址',
+            'items': [{'contract_product': product.id, 'quantity': 2}],
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        plan = models.Plan.objects.get(contract=contract)
+        self.assertEqual(plan.quantity, 4)
+        self.assertEqual(
+            models.ProductDelivery.objects.get(contract=plan).quantity, 2)
+
+    def test_pending_customers_only_returns_customers_with_remaining(self):
+        empty_customer = models.Customer.objects.create(
+            company_name='没有未发货合同的客户')
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        ids = [row['id'] for row in response.json()]
+        self.assertIn(self.customer.id, ids)
+        self.assertNotIn(empty_customer.id, ids)
+
+    def test_pending_customers_includes_contract_product_without_plan(self):
+        customer = models.Customer.objects.create(
+            company_name='只有合同产品没有计划的客户')
+        contract = models.Contract.objects.create(
+            date=datetime.date(2026, 1, 1), customer=customer,
+            contract_number='GROUP-CONTRACT-3', total_price=20)
+        models.Contract_Product.objects.create(
+            contract=contract, customer=customer,
+            category=self.product_1.productcategory, product=self.product_1,
+            quantity=2, price=10, total_price=20)
+
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(customer.id, [row['id'] for row in response.json()])
