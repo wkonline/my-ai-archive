@@ -384,6 +384,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .stats-row { margin-bottom: 12px; }
+/* 去掉固定列（客户名称）右侧的阴影，日期列前不再出现一条灰影 */
+:deep(.el-table) { --el-table-fixed-left-column: none; }
+:deep(.el-table .el-table-fixed-column--left.is-last-column::before) { box-shadow: none !important; }
 .expand-wrap { padding: 10px 18px 14px; background: #fafcff; }
 .detail-table { width: 100%; }
 .empty-detail { padding: 14px; color: #909399; font-size: 12px; text-align: center; }
