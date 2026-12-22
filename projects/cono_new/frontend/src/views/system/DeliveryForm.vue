@@ -146,11 +146,11 @@ const selectedCustomer = computed(() => (
 
 const contractProductText = (contract) => {
   const products = contract.products || []
-  const text = products.slice(0, 2).map((product) => {
+  const text = products.slice(0, 3).map((product) => {
     const name = [product.productcategory, product.product].filter(Boolean).join(' ')
     return `${name} ×${product.remaining ?? product.quantity ?? 0}`
   }).join('；')
-  return products.length > 2 ? `${text}…` : text
+  return products.length > 3 ? `${text}…` : text
 }
 
 // 编辑态若原收货人已不在联系人表中，补一个「当前」选项，避免下拉框显示空值
