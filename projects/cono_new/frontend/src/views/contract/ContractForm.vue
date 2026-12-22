@@ -79,12 +79,12 @@
               <el-input-number v-model="row.quantity" :min="1" :controls="false" style="width:100%" @change="recalcRow(row)" />
             </template>
           </el-table-column>
-          <el-table-column label="单价" width="100">
+          <el-table-column label="单价" width="140">
             <template #default="{ row }">
               <el-input-number v-model="row.price" :min="0" :precision="2" :controls="false" style="width:100%" @change="recalcRow(row)" />
             </template>
           </el-table-column>
-          <el-table-column label="金额" width="110">
+          <el-table-column label="金额" width="160">
             <template #default="{ row }">
               <span class="amount-cell">¥{{ (row.amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</span>
             </template>
