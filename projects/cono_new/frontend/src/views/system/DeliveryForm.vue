@@ -19,14 +19,32 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="项目编号" required>
-              <el-select v-model="form.contract" filterable :loading="contractLoading" placeholder="选择项目编号" style="width:100%" :disabled="isEdit" @change="onContractChange">
-                <el-option v-for="c in contractOptions" :key="c.id" :label="c.contract_number" :value="c.id" />
+              <el-select v-model="form.contract" filterable :loading="contractLoading" placeholder="选择项目编号" style="width:100%" :disabled="isEdit" @change="onContractChange" no-data-text="该客户暂无未发货合同">
+                <el-option v-for="c in contractOptions" :key="c.id" :label="c.contract_number" :value="c.id">
+                  <div class="contract-option">
+                    <span>{{ c.contract_number }}</span>
+                    <span class="contract-option-sub">{{ contractProductText(c) }}</span>
+                  </div>
+                </el-option>
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="发货日期" required>
               <el-date-picker v-model="form.date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-form-item label=" ">
+              <el-checkbox v-model="form.ship_to_other" @change="onShipToOtherChange">指定其他客户收货</el-checkbox>
+              <span class="tip">勾选后可选择其他客户的地址和联系人</span>
+            </el-form-item>
+          </el-col>
+          <el-col v-if="form.ship_to_other" :span="12">
+            <el-form-item label="收货客户">
+              <el-select v-model="form.receiver_customer" filterable remote :remote-method="searchReceiverCustomers" :loading="receiverCustomerLoading" placeholder="输入客户名称搜索" style="width:100%" @change="onReceiverCustomerChange">
+                <el-option v-for="c in receiverCustomers" :key="c.id" :label="c.company_name" :value="c.id" />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -47,7 +65,7 @@
               <el-input v-model="form.receiver_address" placeholder="收货地址" />
             </el-form-item>
           </el-col>
-          <el-col :span="24">
+          <el-col v-if="!form.ship_to_other" :span="24">
             <el-form-item label=" ">
               <el-checkbox v-model="form.save_as_contact">同时保存为客户联系人</el-checkbox>
               <span class="tip">默认只记录在本张发货单上，不修改客户档案</span>
@@ -107,11 +125,14 @@ const formRef = ref()
 const form = reactive({
   id: null, customer: null, contract: null, date: '',
   receiver: '', receiver_phone: '', receiver_address: '', save_as_contact: false,
+  ship_to_other: false, receiver_customer: null,
 })
 const customers = ref([])
 const customerLoading = ref(false)
 const contractOptions = ref([])
 const contractLoading = ref(false)
+const receiverCustomers = ref([])
+const receiverCustomerLoading = ref(false)
 const contacts = ref([])
 const items = ref([])
 const selectedContact = ref(null)
@@ -119,6 +140,14 @@ const editingPlanId = ref(null)
 const editingQuantity = ref(0)
 
 const totalSend = computed(() => items.value.reduce((sum, r) => sum + (Number(r.send) || 0), 0))
+const selectedCustomer = computed(() => (
+  customers.value.find(c => c.id === form.customer) || null
+))
+
+const contractProductText = (contract) => (contract.products || []).map((product) => {
+  const name = [product.productcategory, product.product].filter(Boolean).join(' ')
+  return `${name} ×${product.remaining ?? product.quantity ?? 0}`
+}).join('；')
 
 // 编辑态若原收货人已不在联系人表中，补一个「当前」选项，避免下拉框显示空值
 const contactOptions = computed(() => {
@@ -155,12 +184,13 @@ const ensureCustomerOption = async (cid) => {
   } catch {}
 }
 
-const loadContracts = async (customerId) => {
+const loadContracts = async (customerId, includeContractId = null) => {
   contractLoading.value = true
   try {
-    const params = { page_size: 200 }
+    const params = {}
     if (customerId) params.customer = customerId
-    contractOptions.value = (await request.get('/contract/', { params })).results || []
+    if (includeContractId) params.include_contract = includeContractId
+    contractOptions.value = await request.get('/delivery/pending-contracts/', { params })
   } catch {
     contractOptions.value = []
   } finally {
@@ -171,12 +201,13 @@ const loadContracts = async (customerId) => {
 const loadContractItems = async (contractId) => {
   if (!contractId) {
     items.value = []
-    contacts.value = []
     return
   }
   try {
     const data = await request.get('/delivery/contract-items/', { params: { contract: contractId } })
-    contacts.value = data.contacts || []
+    if (!form.ship_to_other) {
+      contacts.value = data.contacts || []
+    }
     let rows = (data.items || []).map(it => ({ ...it, send: 0 }))
     if (isEdit.value) {
       // 一条发货记录只对应一个产品，编辑态只保留该行，并把本次数量回填。
@@ -192,16 +223,18 @@ const loadContractItems = async (contractId) => {
       form.customer = data.customer
       await ensureCustomerOption(data.customer)
     }
-    if (!form.receiver && data.contact_person) form.receiver = data.contact_person
-    if (!form.receiver_phone && data.phone) form.receiver_phone = data.phone
-    if (!form.receiver_address && data.address) form.receiver_address = data.address
+    if (!form.ship_to_other) {
+      if (!form.receiver && data.contact_person) form.receiver = data.contact_person
+      if (!form.receiver_phone && data.phone) form.receiver_phone = data.phone
+      if (!form.receiver_address && data.address) form.receiver_address = data.address
+    }
     if (isEdit.value) {
       // 回显当前收货人：优先匹配联系人姓名，匹配不上时由 contactOptions 补「当前」项
       const currentIndex = contactOptions.value.findIndex(c => c.name === form.receiver)
       selectedContact.value = currentIndex >= 0 ? currentIndex : null
-    } else {
+    } else if (!form.ship_to_other) {
       const primaryIndex = contacts.value.findIndex(c => c.is_primary)
-      if (contacts.value.length > 1 && primaryIndex >= 0) {
+      if (primaryIndex >= 0) {
         selectedContact.value = primaryIndex
         onContactSelect(primaryIndex)
       }
@@ -211,19 +244,74 @@ const loadContractItems = async (contractId) => {
   }
 }
 
+const applyReceiverCustomer = (customer) => {
+  const list = customer?.contacts || []
+  contacts.value = list
+  const primaryIndex = list.findIndex(c => c.is_primary)
+  const index = primaryIndex >= 0 ? primaryIndex : (list.length ? 0 : null)
+  selectedContact.value = index
+  if (index !== null) onContactSelect(index)
+  form.receiver_address = customer?.address || ''
+}
+
 const onCustomerChange = async (cid) => {
   form.contract = null
   items.value = []
-  contacts.value = []
   selectedContact.value = null
+  form.ship_to_other = false
+  form.receiver_customer = null
+  receiverCustomers.value = []
+  form.save_as_contact = false
   form.receiver = ''
   form.receiver_phone = ''
   form.receiver_address = ''
+  const customer = customers.value.find(c => c.id === cid)
+  applyReceiverCustomer(customer)
   await loadContracts(cid)
 }
 
 const onContractChange = async (contractId) => {
   await loadContractItems(contractId)
+}
+
+const onShipToOtherChange = () => {
+  form.receiver_customer = null
+  receiverCustomers.value = []
+  form.save_as_contact = false
+  if (!form.ship_to_other) {
+    applyReceiverCustomer(selectedCustomer.value)
+    return
+  }
+  contacts.value = []
+  selectedContact.value = null
+  form.receiver = ''
+  form.receiver_phone = ''
+  form.receiver_address = ''
+  searchReceiverCustomers('')
+}
+
+const searchReceiverCustomers = async (q = '') => {
+  receiverCustomerLoading.value = true
+  try {
+    const data = await request.get('/customer/', { params: { keyword: q, page_size: 200 }, silent: true })
+    receiverCustomers.value = applySearchResults(
+      data.results || data, form.receiver_customer, receiverCustomers.value)
+  } catch {
+    // 保留已选客户，避免下拉显示成 id
+  } finally {
+    receiverCustomerLoading.value = false
+  }
+}
+
+const onReceiverCustomerChange = async (cid) => {
+  let customer = receiverCustomers.value.find(c => c.id === cid)
+  if (!customer && cid) {
+    try {
+      customer = await request.get(`/customer/${cid}/`)
+      receiverCustomers.value = [customer, ...receiverCustomers.value]
+    } catch {}
+  }
+  if (customer) applyReceiverCustomer(customer)
 }
 
 const onContactSelect = (index) => {
@@ -240,6 +328,7 @@ const loadData = async () => {
       id: null, customer: null, contract: null,
       date: new Date().toISOString().slice(0, 10),
       receiver: '', receiver_phone: '', receiver_address: '', save_as_contact: false,
+      ship_to_other: false, receiver_customer: null,
     })
     await loadContracts(null)
     return
@@ -257,9 +346,10 @@ const loadData = async () => {
       receiver_phone: data.phone || '',
       receiver_address: data.address || '',
       save_as_contact: false,
+      ship_to_other: false, receiver_customer: null,
     })
     await ensureCustomerOption(data.customer)
-    await loadContracts(data.customer)
+    await loadContracts(data.customer, data.contract_id)
     await loadContractItems(data.contract_id)
   } catch {}
 }
@@ -314,6 +404,8 @@ onMounted(loadData)
 .page-header { margin-bottom: 16px; }
 .page-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
 .form-card { width: 100%; }
+.contract-option { display: flex; flex-direction: column; line-height: 1.35; }
+.contract-option-sub { color: #909399; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty-tip { padding: 28px 0; text-align: center; color: #909399; background: #fafafa; border: 1px dashed #dcdfe6; border-radius: 4px; }
 .sum-row { margin-top: 12px; text-align: right; font-size: 14px; color: #606266; }
 .sum-num { font-size: 18px; font-weight: 700; color: var(--el-color-primary); }

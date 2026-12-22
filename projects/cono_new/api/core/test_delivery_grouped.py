@@ -18,25 +18,25 @@ class DeliveryGroupedApiTests(APITestCase):
         warehouse = models.Warehouse.objects.create(
             name='发货分组测试仓库', address='仓库地址')
         category = models.ProductCategory.objects.create(name='发货分组产品')
-        product_1 = models.Product.objects.create(
+        self.product_1 = models.Product.objects.create(
             productcategory=category, model='GROUP-MODEL-1', warehouse=warehouse)
-        product_2 = models.Product.objects.create(
+        self.product_2 = models.Product.objects.create(
             productcategory=category, model='GROUP-MODEL-2', warehouse=warehouse)
         self.contract = models.Contract.objects.create(
             date=datetime.date(2026, 1, 1), customer=self.customer,
             contract_number='GROUP-CONTRACT-1', total_price=100)
-        plan_1 = models.Plan.objects.create(
-            contract=self.contract, productcategory=category, product=product_1,
+        self.plan_1 = models.Plan.objects.create(
+            contract=self.contract, productcategory=category, product=self.product_1,
             quantity=10, production_man=self.user,
             effective_date=datetime.date(2026, 1, 1),
             delivery_date=datetime.date(2026, 1, 2))
-        plan_2 = models.Plan.objects.create(
-            contract=self.contract, productcategory=category, product=product_2,
+        self.plan_2 = models.Plan.objects.create(
+            contract=self.contract, productcategory=category, product=self.product_2,
             quantity=5, production_man=self.user,
             effective_date=datetime.date(2026, 1, 1),
             delivery_date=datetime.date(2026, 1, 2))
         for plan, product, quantity in (
-            (plan_1, product_1, 2), (plan_2, product_2, 3),
+            (self.plan_1, self.product_1, 2), (self.plan_2, self.product_2, 3),
         ):
             models.ProductDelivery.objects.create(
                 customer=self.customer, date=datetime.date(2026, 1, 3),
@@ -68,3 +68,30 @@ class DeliveryGroupedApiTests(APITestCase):
         rows = response.json()['results']
         self.assertEqual(len(rows), 2)
         self.assertTrue(all('productcategory' in row for row in rows))
+
+    def test_pending_contracts_includes_remaining_products(self):
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()
+        self.assertEqual(len(rows), 1)
+        products = {p['product']: p for p in rows[0]['products']}
+        self.assertEqual(products['GROUP-MODEL-1']['remaining'], 8)
+        self.assertEqual(products['GROUP-MODEL-2']['remaining'], 2)
+
+    def test_pending_contracts_excludes_fully_shipped_but_can_include_for_edit(self):
+        models.ProductDelivery.objects.filter(
+            contract=self.plan_1).update(quantity=10)
+        models.ProductDelivery.objects.filter(
+            contract=self.plan_2).update(quantity=5)
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), [])
+
+        response = self.client.get('/api/delivery/pending-contracts/', {
+            'customer': self.customer.id,
+            'include_contract': self.contract.id,
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(response.json()), 1)

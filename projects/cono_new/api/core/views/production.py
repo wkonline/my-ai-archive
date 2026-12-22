@@ -1509,6 +1509,61 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             qs = qs.filter(customer__company_name__icontains=customer_name.strip())
         return qs.order_by('-date')
 
+    @action(detail=False, methods=['get'], url_path='pending-contracts')
+    def pending_contracts(self, request):
+        """返回客户名下仍有未发货产品的合同，供新增发货单选择。"""
+        customer_id = request.query_params.get('customer')
+        if not customer_id:
+            return Response([])
+        include_contract = str(request.query_params.get('include_contract') or '')
+
+        delivered = models.ProductDelivery.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).values('contract').annotate(total=Sum('quantity')).values('total')
+        plans = models.Plan.objects.filter(
+            contract__customer_id=customer_id,
+            contract__is_delete=False,
+            is_delete=False,
+        ).select_related(
+            'contract', 'productcategory', 'product',
+        ).annotate(
+            delivered=Coalesce(
+                Subquery(delivered, output_field=IntegerField()), 0),
+        ).order_by('contract__order_number', 'contract_id', 'id')
+
+        groups = {}
+        for plan in plans:
+            contract = plan.contract
+            remaining = max((plan.quantity or 0) - (plan.delivered or 0), 0)
+            group = groups.get(contract.id)
+            if group is None:
+                group = {
+                    'id': contract.id,
+                    'contract_number': contract.contract_number,
+                    'customer': contract.customer_id,
+                    'has_remaining': False,
+                    'products': [],
+                }
+                groups[contract.id] = group
+            group['products'].append({
+                'plan': plan.id,
+                'productcategory': (
+                    plan.productcategory.name if plan.productcategory else ''),
+                'product': plan.product.model if plan.product else '',
+                'quantity': plan.quantity or 0,
+                'delivered': plan.delivered or 0,
+                'remaining': remaining,
+                'unit': plan.get_unit_display(),
+            })
+            if remaining > 0:
+                group['has_remaining'] = True
+
+        rows = []
+        for group in groups.values():
+            if group.pop('has_remaining') or str(group['id']) == include_contract:
+                rows.append(group)
+        return Response(rows)
+
     @action(detail=False, methods=['get'])
     def grouped(self, request):
         """按发货批次返回列表，展开后显示该批次的产品明细。"""
