@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 
 from api.core import models
 from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
+from api.core.pdf_fonts import apply_simsun_font_to_workbook
 from api.core.plan_parameters import get_contract_parameter
 from api.core.project_files import (
     apply_shared_permissions,
@@ -155,6 +156,7 @@ def _fill_workbook(contract, task, destination, plan=None, parameter=None):
     if sheet.sheet_properties.pageSetUpPr is not None:
         sheet.sheet_properties.pageSetUpPr.fitToPage = True
 
+    apply_simsun_font_to_workbook(workbook)
     workbook.save(destination)
     workbook.close()
 

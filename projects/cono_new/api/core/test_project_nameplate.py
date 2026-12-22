@@ -246,6 +246,12 @@ class ProjectNameplateTests(APITestCase):
             self.assertEqual(sheet['D20'].value, '0.2')
             self.assertEqual(sheet['H8'].value, '第一行\n第二行')
             self.assertTrue(sheet['H8'].alignment.wrap_text)
+            self.assertTrue(all(
+                cell.font.name == '宋体'
+                for row in sheet.iter_rows()
+                for cell in row
+                if cell.__class__.__name__ != 'MergedCell'
+            ))
 
     def test_fill_workbook_uses_custom_power_and_frequency(self):
         nameplate = ProjectNameplate.objects.create(

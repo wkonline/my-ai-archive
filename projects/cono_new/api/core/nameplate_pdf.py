@@ -21,6 +21,7 @@ from api.core.project_files import (
     safe_join,
 )
 from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
+from api.core.pdf_fonts import apply_simsun_font_to_workbook
 from api.core.template_files import template_path
 
 logger = logging.getLogger(__name__)
@@ -121,6 +122,7 @@ def _fill_workbook(nameplate, label, destination):
     sheet.page_setup.fitToHeight = 1
     if sheet.sheet_properties.pageSetUpPr is not None:
         sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    apply_simsun_font_to_workbook(workbook)
     workbook.save(destination)
     workbook.close()
 

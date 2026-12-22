@@ -12,6 +12,7 @@ from openpyxl.cell.cell import MergedCell
 
 from api.core import models
 from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
+from api.core.pdf_fonts import apply_simsun_font_to_workbook
 from api.core.plan_parameters import get_contract_parameter
 from api.core.project_files import (
     PACKING_FOLDER,
@@ -278,6 +279,7 @@ def _write_pdf(contract, template, relative_path, fill, user):
             xlsx_path = os.path.join(tmp, 'packing.xlsx')
             workbook = load_workbook(template)
             fill(workbook.active)
+            apply_simsun_font_to_workbook(workbook)
             workbook.save(xlsx_path)
             workbook.close()
             pdf_path = _convert_to_pdf(xlsx_path, tmp, profile_dir)

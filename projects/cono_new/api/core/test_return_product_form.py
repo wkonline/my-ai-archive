@@ -79,6 +79,12 @@ class ReturnProductFormTests(APITestCase):
             self.assertIn('A7:C7', merged)
             self.assertIn('A8:F8', merged)
             self.assertIn('A11:F11', merged)
+            self.assertTrue(all(
+                cell.font.name == '宋体'
+                for row in sheet.iter_rows()
+                for cell in row
+                if cell.__class__.__name__ != 'MergedCell'
+            ))
         finally:
             workbook.close()
 

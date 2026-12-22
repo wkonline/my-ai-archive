@@ -13,3 +13,8 @@ def apply_simsun_font(worksheet):
             if font.name != '宋体':
                 font.name = '宋体'
                 cell.font = font
+
+
+def apply_simsun_font_to_workbook(workbook):
+    for worksheet in workbook.worksheets:
+        apply_simsun_font(worksheet)

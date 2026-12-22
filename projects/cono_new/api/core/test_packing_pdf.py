@@ -112,6 +112,12 @@ class PackingPdfTests(APITestCase):
         self.assertIsNone(packing['B9'].value)
         self.assertEqual(packing['D13'].value, '=SUM(D7:D12)')
         self.assertEqual(packing['A14'].value, '制单：王魁')
+        self.assertTrue(all(
+            cell.font.name == '宋体'
+            for row in packing.iter_rows()
+            for cell in row
+            if cell.__class__.__name__ != 'MergedCell'
+        ))
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_accessory_task_generates_separate_pdf(self, convert):

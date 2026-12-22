@@ -118,6 +118,12 @@ class TaskInstructionPdfTests(APITestCase):
         self.assertEqual(
             sheet['B12'].value, '客户要求线缆加长；柜体颜色按RAL7045')
         self.assertEqual(sheet['A15'].value, '=G5')
+        self.assertTrue(all(
+            cell.font.name == '宋体'
+            for row in sheet.iter_rows()
+            for cell in row
+            if cell.__class__.__name__ != 'MergedCell'
+        ))
 
     def test_missing_project_parameter_shows_unconfigured(self):
         self.parameter.delete()
