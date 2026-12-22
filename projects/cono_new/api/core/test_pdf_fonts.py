@@ -23,12 +23,15 @@ class PdfFontTests(SimpleTestCase):
             try:
                 apply_simsun_font_to_workbook(workbook)
                 for worksheet in workbook.worksheets:
-                    names = {
-                        cell.font.name
+                    cells = [
+                        cell
                         for row in worksheet.iter_rows()
                         for cell in row
                         if cell.__class__.__name__ != 'MergedCell'
-                    }
-                    self.assertEqual(names, {'宋体'}, template)
+                    ]
+                    self.assertEqual(
+                        {cell.font.name for cell in cells}, {'宋体'}, template)
+                    self.assertEqual(
+                        {cell.font.scheme for cell in cells}, {None}, template)
             finally:
                 workbook.close()

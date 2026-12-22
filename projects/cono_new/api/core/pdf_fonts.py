@@ -10,8 +10,11 @@ def apply_simsun_font(worksheet):
             if isinstance(cell, MergedCell):
                 continue
             font = copy(cell.font)
-            if font.name != '宋体':
+            if font.name != '宋体' or font.scheme:
                 font.name = '宋体'
+                # 主题字体（scheme=minor/major）会覆盖显式字体名，
+                # 必须清掉，否则中文会回退到黑体。
+                font.scheme = None
                 cell.font = font
 
 
