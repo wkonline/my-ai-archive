@@ -19,6 +19,7 @@ from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
 from api.core.quotation_pdf import generate_quotation_pdf
+from api.core.sales_contract_pdf import generate_sales_contract_pdf
 from api.core.serializers.common import (
     ContractSerializer, ContractProductSerializer,
     CollectionSerializer, InvoiceSerializer, QuotationSerializer,
@@ -707,6 +708,7 @@ class QuotationViewSet(BaseModelViewSet):
         'partial_update': ['quotation_edit'],
         'destroy': ['quotation_delete'],
         'pdf': ['quotation_list'],
+        'sales_contract': ['quotation_list'],
     }
     filter_backends = [filters.SearchFilter]
     search_fields = ['customer__company_name']
@@ -834,6 +836,23 @@ class QuotationViewSet(BaseModelViewSet):
             return Response(
                 {'detail': f'保存失败：{exc}'},
                 status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['get'], url_path='sales-contract')
+    def sales_contract(self, request, pk=None):
+        quotation = self.get_object()
+        try:
+            filename, content = generate_sales_contract_pdf(quotation)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            logger.exception('生成销售合同失败：quotation=%s', quotation.id)
+            return Response(
+                {'detail': f'生成销售合同失败：{exc}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        response = HttpResponse(content, content_type='application/pdf')
+        response['Content-Disposition'] = (
+            "attachment; filename*=UTF-8''{}".format(quote(filename)))
+        return response
 
     @action(detail=True, methods=['get'], url_path='pdf')
     def pdf(self, request, pk=None):

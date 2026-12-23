@@ -19,7 +19,7 @@ import {
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
   Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
-  Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
+  Delete, Document, DocumentAdd, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
   Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   MagicStick,
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,
@@ -46,7 +46,7 @@ const components = [
 const icons = {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Back, Bell, Box, Briefcase,
   Calendar, CircleCheck, CircleClose, Clock, Close, CopyDocument, CreditCard,
-  Delete, Document, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
+  Delete, Document, DocumentAdd, Download, Edit, Files, Folder, FolderOpened, Goods, Grid,
   Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   MagicStick,
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,

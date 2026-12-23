@@ -13,7 +13,7 @@ def soffice_binary():
         path = shutil.which(name)
         if path:
             return path
-    raise RuntimeError('未安装 LibreOffice（soffice），无法把 Excel 转成 PDF')
+    raise RuntimeError('未安装 LibreOffice（soffice），无法把文档转成 PDF')
 
 
 def convert_to_pdf(xlsx_path, output_dir, profile_dir):
