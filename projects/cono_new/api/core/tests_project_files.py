@@ -99,6 +99,40 @@ class ProjectFileTests(TestCase):
         self.assertEqual(child.relative_path, new_path + '/装箱资料')
         self.assertEqual(doc.relative_path, new_path + '/装箱资料/test.pdf')
 
+    def test_ensure_contract_folder_uses_sequence_without_year(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        ensure_contract_folder(self.contract)
+        self.assertTrue(os.path.isdir(os.path.join(
+            self.tmp_root,
+            '2026年度/151----CN2026Z0403A----洛阳中壹马机械设备有限公司')))
+        self.assertFalse(os.path.isdir(os.path.join(
+            self.tmp_root,
+            '2026年度/2026151----CN2026Z0403A----洛阳中壹马机械设备有限公司')))
+
+    def test_ensure_contract_folder_migrates_legacy_sequence(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        old_path = ('2026年度/2026151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        new_path = ('2026年度/151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        os.makedirs(os.path.join(self.tmp_root, old_path, '装箱资料'))
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=old_path,
+            name=os.path.basename(old_path), parent_path='2026年度',
+            is_system=True)
+
+        ensure_contract_folder(self.contract)
+
+        self.assertFalse(os.path.isdir(os.path.join(self.tmp_root, old_path)))
+        self.assertTrue(os.path.isdir(os.path.join(self.tmp_root, new_path)))
+        for name in SYSTEM_FOLDERS:
+            self.assertTrue(os.path.isdir(os.path.join(
+                self.tmp_root, new_path, name)))
+        self.assertTrue(models.ProjectFolder.objects.filter(
+            contract=self.contract, relative_path=new_path).exists())
+
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
         base = self._base()

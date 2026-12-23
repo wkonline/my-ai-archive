@@ -10,6 +10,7 @@ import re
 from datetime import datetime
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
@@ -207,11 +208,78 @@ def project_order_number(contract):
     return electrical_order_number(contract) or str(contract.order_number or '')
 
 
+def _contract_folder_target(contract, actual):
+    """保留实际目录的合同号/客户部分，只把序号换成不带年份的序号。"""
+    parent, name = (actual.rsplit('/', 1) if '/' in actual else ('', actual))
+    match = re.match(r'^(?P<seq>\d+)----(?P<rest>.+)$', name)
+    if not match:
+        return actual
+    expected = '{:03d}'.format(contract_sequence(contract))
+    if match.group('seq') == expected:
+        return actual
+    new_name = '{}----{}'.format(expected, match.group('rest'))
+    return '{}/{}'.format(parent, new_name) if parent else new_name
+
+
+def _move_index_paths(contract, old, new, new_name):
+    for folder in models.ProjectFolder.objects.filter(relative_path=old):
+        folder.relative_path = new
+        folder.name = new_name
+        folder.parent_path = os.path.dirname(new)
+        folder.save(update_fields=['relative_path', 'name', 'parent_path'])
+    for folder in models.ProjectFolder.objects.filter(
+            relative_path__startswith=old + '/'):
+        folder.relative_path = new + folder.relative_path[len(old):]
+        folder.parent_path = os.path.dirname(folder.relative_path)
+        folder.save(update_fields=['relative_path', 'parent_path'])
+    for doc in models.ProjectDocument.objects.filter(
+            relative_path__startswith=old + '/'):
+        doc.relative_path = new + doc.relative_path[len(old):]
+        doc.save(update_fields=['relative_path'])
+
+
+def migrate_contract_folder(contract):
+    """把历史“年份+序号”合同目录就地改成纯序号目录。
+
+    项目资料“检测”会在建目录前调用这里，避免已经存在的旧目录一直沿用它。
+    只改序号，合同号和客户名保持实际目录里的写法；目标已存在时不合并。
+    """
+    if contract is None or not root():
+        return contract_base(contract) if contract is not None else None
+    actual = contract_base(contract)
+    target = _contract_folder_target(contract, actual)
+    if target == actual:
+        return actual
+    try:
+        old_abs = safe_join(actual)
+        new_abs = safe_join(target)
+    except ValueError:
+        return actual
+    if not os.path.isdir(old_abs) or os.path.exists(new_abs):
+        return actual
+    if models.ProjectFolder.objects.filter(relative_path=target).exists():
+        return actual
+    new_name = os.path.basename(target)
+    try:
+        os.rename(old_abs, new_abs)
+        try:
+            with transaction.atomic():
+                _move_index_paths(contract, actual, target, new_name)
+        except Exception:
+            os.rename(new_abs, old_abs)
+            raise
+        apply_shared_permissions(new_abs, is_dir=True)
+    except OSError:
+        logger.warning('迁移合同目录失败：%s -> %s', actual, target, exc_info=True)
+        return actual
+    return target
+
+
 def ensure_contract_folder(contract, user=None):
     """建合同主目录 + 4 个固定子目录，并同步索引。幂等。"""
     if contract is None:
         return None
-    relative = contract_base(contract)
+    relative = migrate_contract_folder(contract)
     main_abs = safe_join(relative)
     os.makedirs(main_abs, exist_ok=True)
     apply_shared_permissions(main_abs, is_dir=True)
