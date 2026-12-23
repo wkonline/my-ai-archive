@@ -167,6 +167,44 @@ class ProjectFileTests(TestCase):
         old_folder.refresh_from_db()
         self.assertTrue(old_folder.is_delete)
 
+    def test_scan_merges_duplicate_and_returns_one_root(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        old_path = ('2026年度/2026151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        new_path = ('2026年度/151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        old_abs = os.path.join(self.tmp_root, old_path)
+        new_abs = os.path.join(self.tmp_root, new_path)
+        os.makedirs(os.path.join(old_abs, '机构图纸', '2D'))
+        os.makedirs(os.path.join(new_abs, '机构图纸', '2D'))
+        with open(os.path.join(old_abs, '机构图纸', '2D', 'old.pdf'), 'wb') as f:
+            f.write(b'old')
+        with open(os.path.join(new_abs, '机构图纸', '2D', 'new.pdf'), 'wb') as f:
+            f.write(b'new')
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=old_path,
+            name=os.path.basename(old_path), parent_path='2026年度',
+            is_system=True)
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=new_path,
+            name=os.path.basename(new_path), parent_path='2026年度',
+            is_system=True)
+
+        response = self.client.post(
+            '/api/project-document/scan/',
+            data={'contract': self.contract.id},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        tree = self.client.get(
+            '/api/project-folder/tree/?contract={}'.format(self.contract.id),
+            **self.auth)
+        self.assertEqual(tree.status_code, 200, tree.content)
+        roots = tree.json()
+        self.assertEqual(len(roots), 1)
+        self.assertEqual(roots[0]['relative_path'], new_path)
+        self.assertFalse(os.path.isdir(old_abs))
+
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
         base = self._base()
