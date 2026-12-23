@@ -581,13 +581,16 @@ def scan_project_files(contract=None):
     """扫描共享目录，更新目录/文件索引；返回统计和未匹配目录。"""
     base = safe_join('')
     stats = {'folders': 0, 'documents': 0, 'updated': 0, 'missing': 0,
-             'unmatched': 0, 'root_exists': os.path.isdir(base)}
+             'folders_missing': 0, 'unmatched': 0,
+             'root_exists': os.path.isdir(base)}
     unmatched = []
     if not stats['root_exists']:
         logger.warning('共享目录不存在：%s', base)
         return stats, unmatched
 
     seen_docs = set()
+    seen_folders = set()
+    seen_contract_ids = set()
     for dirpath, _dirnames, filenames in os.walk(base):
         rel_dir = os.path.relpath(dirpath, base).replace(os.sep, '/')
         if rel_dir == '.':
@@ -605,6 +608,8 @@ def scan_project_files(contract=None):
                     unmatched.append(parts[1])
             continue
         folder = _upsert_folder(rel_dir, contract_obj)
+        seen_folders.add(rel_dir)
+        seen_contract_ids.add(contract_obj.pk)
         stats['folders'] += 1
         for filename in filenames:
             abs_file = os.path.join(dirpath, filename)
@@ -645,6 +650,19 @@ def scan_project_files(contract=None):
             doc.missing = True
             doc.save(update_fields=['missing'])
             stats['missing'] += 1
+
+    # 只对本次检测的合同清理旧目录索引，避免把其它合同/手工目录误删。
+    if contract is not None and contract.pk in seen_contract_ids:
+        stale_folders = models.ProjectFolder.objects.filter(
+            contract=contract, is_delete=False,
+        ).exclude(relative_path__in=seen_folders)
+        for folder in stale_folders:
+            models.ProjectDocument.objects.filter(
+                relative_path__startswith=folder.relative_path + '/',
+            ).update(is_delete=True)
+            folder.is_delete = True
+            folder.save(update_fields=['is_delete'])
+            stats['folders_missing'] += 1
     return stats, unmatched
 
 

@@ -205,6 +205,47 @@ class ProjectFileTests(TestCase):
         self.assertEqual(roots[0]['relative_path'], new_path)
         self.assertFalse(os.path.isdir(old_abs))
 
+    def test_scan_deletes_stale_duplicate_folder_indexes(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        new_path = ('2026年度/151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        new_abs = os.path.join(self.tmp_root, new_path)
+        os.makedirs(os.path.join(new_abs, '机构图纸'))
+        with open(os.path.join(new_abs, '机构图纸', 'keep.pdf'), 'wb') as f:
+            f.write(b'keep')
+        stale_paths = [
+            '2026年度/2026151----CN2026Z0403A----洛阳中壹马机械设备有限公司',
+            '2026年度/2026150----CN2026Z0403A----洛阳中壹马机械设备有限公司',
+        ]
+        for path in stale_paths:
+            models.ProjectFolder.objects.create(
+                contract=self.contract, relative_path=path,
+                name=os.path.basename(path), parent_path='2026年度',
+                is_system=True)
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=new_path,
+            name=os.path.basename(new_path), parent_path='2026年度',
+            is_system=True)
+
+        response = self.client.post(
+            '/api/project-document/scan/',
+            data={'contract': self.contract.id},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        tree = self.client.get(
+            '/api/project-folder/tree/?contract={}'.format(self.contract.id),
+            **self.auth)
+        self.assertEqual(tree.status_code, 200, tree.content)
+        self.assertEqual(
+            [row['relative_path'] for row in tree.json()], [new_path])
+        self.assertFalse(models.ProjectFolder.objects.filter(
+            contract=self.contract, relative_path__in=stale_paths,
+            is_delete=False).exists())
+        self.assertTrue(models.ProjectFolder.objects.filter(
+            contract=self.contract, relative_path__in=stale_paths,
+            is_delete=True).count() == 2)
+
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
         base = self._base()
