@@ -133,6 +133,40 @@ class ProjectFileTests(TestCase):
         self.assertTrue(models.ProjectFolder.objects.filter(
             contract=self.contract, relative_path=new_path).exists())
 
+    def test_ensure_contract_folder_merges_duplicate_folders(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        old_path = ('2026年度/2026151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        new_path = ('2026年度/151----CN2026Z0403A----'
+                    '洛阳中壹马机械设备有限公司')
+        old_abs = os.path.join(self.tmp_root, old_path)
+        new_abs = os.path.join(self.tmp_root, new_path)
+        os.makedirs(os.path.join(old_abs, '机构图纸', '2D'))
+        os.makedirs(os.path.join(new_abs, '机构图纸', '2D'))
+        with open(os.path.join(old_abs, '机构图纸', '2D', 'old.pdf'), 'wb') as f:
+            f.write(b'old')
+        with open(os.path.join(new_abs, '机构图纸', '2D', 'new.pdf'), 'wb') as f:
+            f.write(b'new')
+        old_folder = models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=old_path,
+            name=os.path.basename(old_path), parent_path='2026年度',
+            is_system=True)
+        models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=new_path,
+            name=os.path.basename(new_path), parent_path='2026年度',
+            is_system=True)
+
+        ensure_contract_folder(self.contract)
+
+        self.assertFalse(os.path.isdir(old_abs))
+        self.assertTrue(os.path.isfile(os.path.join(
+            new_abs, '机构图纸', '2D', 'old.pdf')))
+        self.assertTrue(os.path.isfile(os.path.join(
+            new_abs, '机构图纸', '2D', 'new.pdf')))
+        old_folder.refresh_from_db()
+        self.assertTrue(old_folder.is_delete)
+
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
         base = self._base()

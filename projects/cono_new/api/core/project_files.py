@@ -221,6 +221,69 @@ def _contract_folder_target(contract, actual):
     return '{}/{}'.format(parent, new_name) if parent else new_name
 
 
+def _folder_sequence(relative):
+    match = re.match(r'^(?P<seq>\d+)----', os.path.basename(relative))
+    return match.group('seq') if match else ''
+
+
+def _contract_folder_candidates(contract, computed):
+    """找出同一合同在年度目录下的所有主目录（可能同时存在新旧两个）。"""
+    years = {os.path.dirname(computed)}
+    try:
+        actual = contract_base(contract)
+        years.add(os.path.dirname(actual))
+    except (OSError, ValueError):
+        pass
+    candidates = []
+    for year in sorted(y for y in years if y):
+        try:
+            year_abs = safe_join(year)
+        except ValueError:
+            continue
+        if not os.path.isdir(year_abs):
+            continue
+        for entry in os.scandir(year_abs):
+            if not entry.is_dir():
+                continue
+            relative = '{}/{}'.format(year, entry.name)
+            if (relative == computed
+                    or _folder_matches_contract(contract, entry.name)):
+                if _folder_sequence(entry.name):
+                    candidates.append(relative)
+    return candidates
+
+
+def _merge_folder_tree(source, target):
+    """把 source 目录内容合并进 target；同名文件保留两份，不覆盖。"""
+    source_abs = safe_join(source)
+    target_abs = safe_join(target)
+    os.makedirs(target_abs, exist_ok=True)
+    for entry in list(os.scandir(source_abs)):
+        destination = os.path.join(target_abs, entry.name)
+        if not os.path.exists(destination):
+            os.rename(entry.path, destination)
+        elif entry.is_dir() and os.path.isdir(destination):
+            _merge_folder_tree(
+                '{}/{}'.format(source, entry.name),
+                '{}/{}'.format(target, entry.name))
+        else:
+            safe_name = _unique_name(target_abs, entry.name)
+            os.rename(entry.path, os.path.join(target_abs, safe_name))
+    try:
+        os.rmdir(source_abs)
+    except OSError:
+        logger.warning('旧合同目录未能完全清空：%s', source, exc_info=True)
+
+
+def _mark_index_deleted(relative):
+    models.ProjectFolder.objects.filter(relative_path=relative).update(
+        is_delete=True)
+    models.ProjectFolder.objects.filter(
+        relative_path__startswith=relative + '/').update(is_delete=True)
+    models.ProjectDocument.objects.filter(
+        relative_path__startswith=relative + '/').update(is_delete=True)
+
+
 def _move_index_paths(contract, old, new, new_name):
     for folder in models.ProjectFolder.objects.filter(relative_path=old):
         folder.relative_path = new
@@ -239,39 +302,56 @@ def _move_index_paths(contract, old, new, new_name):
 
 
 def migrate_contract_folder(contract):
-    """把历史“年份+序号”合同目录就地改成纯序号目录。
+    """把历史“年份+序号”合同目录改成纯序号目录，并合并重复目录。
 
-    项目资料“检测”会在建目录前调用这里，避免已经存在的旧目录一直沿用它。
-    只改序号，合同号和客户名保持实际目录里的写法；目标已存在时不合并。
+    项目资料“检测”会在建目录前调用这里。只改序号；目标已存在时把旧目录
+    内容合并进去，同名文件保留两份，避免丢文件。
     """
-    if contract is None or not root():
-        return contract_base(contract) if contract is not None else None
-    actual = contract_base(contract)
-    target = _contract_folder_target(contract, actual)
-    if target == actual:
-        return actual
-    try:
-        old_abs = safe_join(actual)
-        new_abs = safe_join(target)
-    except ValueError:
-        return actual
-    if not os.path.isdir(old_abs) or os.path.exists(new_abs):
-        return actual
-    if models.ProjectFolder.objects.filter(relative_path=target).exists():
-        return actual
-    new_name = os.path.basename(target)
-    try:
-        os.rename(old_abs, new_abs)
+    if contract is None:
+        return None
+    if not root():
+        return contract_base(contract)
+    computed = contract_folder(contract)
+    expected = '{:03d}'.format(contract_sequence(contract))
+    candidates = _contract_folder_candidates(contract, computed)
+    expected_candidates = [
+        path for path in candidates
+        if _folder_sequence(path) == expected
+    ]
+    target = expected_candidates[0] if expected_candidates else computed
+    legacy = [
+        path for path in candidates
+        if path != target and _folder_sequence(path) != expected
+    ]
+    if not legacy:
+        return target
+
+    # 没有现成的目标目录时，把第一个旧目录改名为目标，再把其余旧目录合并进来。
+    if not os.path.exists(safe_join(target)):
+        first = legacy.pop(0)
+        target = _contract_folder_target(contract, first)
         try:
-            with transaction.atomic():
-                _move_index_paths(contract, actual, target, new_name)
+            os.rename(safe_join(first), safe_join(target))
+            try:
+                with transaction.atomic():
+                    _move_index_paths(contract, first, target, os.path.basename(target))
+            except Exception:
+                os.rename(safe_join(target), safe_join(first))
+                raise
+            apply_shared_permissions(safe_join(target), is_dir=True)
         except Exception:
-            os.rename(new_abs, old_abs)
-            raise
-        apply_shared_permissions(new_abs, is_dir=True)
-    except OSError:
-        logger.warning('迁移合同目录失败：%s -> %s', actual, target, exc_info=True)
-        return actual
+            logger.warning('迁移合同目录失败：%s -> %s', first, target, exc_info=True)
+            return first
+
+    for source in legacy:
+        if source == target or not os.path.isdir(safe_join(source)):
+            continue
+        try:
+            _merge_folder_tree(source, target)
+            _mark_index_deleted(source)
+        except Exception:
+            logger.warning('合并合同目录失败：%s -> %s', source, target, exc_info=True)
+    apply_shared_permissions(safe_join(target), is_dir=True)
     return target
 
 
