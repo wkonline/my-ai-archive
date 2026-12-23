@@ -19,7 +19,9 @@ from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
 from api.core.quotation_pdf import generate_quotation_pdf
-from api.core.sales_contract_pdf import generate_sales_contract_pdf
+from api.core.sales_contract_pdf import (
+    build_contract_number, generate_sales_contract_pdf,
+)
 from api.core.serializers.common import (
     ContractSerializer, ContractProductSerializer,
     CollectionSerializer, InvoiceSerializer, QuotationSerializer,
@@ -39,6 +41,7 @@ class ContractViewSet(BaseModelViewSet):
         'update': ['contract_edit'],
         'partial_update': ['contract_edit'],
         'destroy': ['contract_delete'],
+        'next_number': ['contract_add', 'contract_create', 'contract_edit'],
     }
     filter_backends = [filters.SearchFilter]
     search_fields = ['contract_number', 'customer__company_name']
@@ -278,6 +281,21 @@ class ContractViewSet(BaseModelViewSet):
             'top_customers': top_customers_data,
             'salesman': salesman_data,
         })
+
+    @action(detail=False, methods=['get'], url_path='next-number')
+    def next_number(self, request):
+        """按客户业务员和合同日期生成合同编号。"""
+        customer = models.Customer.objects.select_related('saler').filter(
+            pk=request.query_params.get('customer'), is_delete=False).first()
+        if customer is None:
+            return Response({'detail': '请先选择客户'}, status=status.HTTP_400_BAD_REQUEST)
+        contract_date = parse_date(request.query_params.get('date') or '')
+        try:
+            number = build_contract_number(
+                customer, contract_date or datetime.date.today())
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'contract_number': number})
 
     @action(detail=False, methods=['get'], url_path='check-number')
     def check_number(self, request):

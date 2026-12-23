@@ -17,7 +17,7 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="客户名称" prop="customer">
-              <el-select v-model="form.customer" filterable remote :remote-method="searchCustomers" :loading="customerLoading" placeholder="输入客户名称搜索" style="width:100%" no-data-text="未找到匹配客户">
+              <el-select v-model="form.customer" filterable remote :remote-method="searchCustomers" :loading="customerLoading" placeholder="输入客户名称搜索" style="width:100%" no-data-text="未找到匹配客户" @change="onCustomerChange">
                 <el-option v-for="c in customers" :key="c.id" :label="c.company_name" :value="c.id" />
               </el-select>
             </el-form-item>
@@ -275,6 +275,21 @@ const defaultContractNumber = () => {
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   const dd = String(d.getDate()).padStart(2, '0')
   return `CN${d.getFullYear()}W${mm}${dd}`
+}
+
+const onCustomerChange = async (customerId) => {
+  if (!customerId || isEdit.value) return
+  try {
+    const data = await request.get('/contract/next-number/', {
+      params: { customer: customerId, date: form.date || undefined },
+      silent: true,
+    })
+    form.contract_number = data.contract_number || form.contract_number
+    await checkContractNumber()
+  } catch (e) {
+    form.contract_number = ''
+    contractNumberStatus.value = e?.response?.data?.detail || '合同编号生成失败'
+  }
 }
 
 const searchCustomers = async (q = '') => {

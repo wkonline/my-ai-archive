@@ -50,7 +50,11 @@ class SalesContractTests(APITestCase):
         self.client.force_authenticate(self.admin)
 
     def test_manager_code_and_contract_number(self):
-        self.assertEqual(sales_manager_code(self.customer), 'W')
+        for name, code in (
+            ('王传智', 'W'), ('郑朋辉', 'Z'), ('董晓波', 'B')):
+            customer = mock.Mock()
+            customer.saler.username = name
+            self.assertEqual(sales_manager_code(customer), code)
         number = build_contract_number(
             self.customer, datetime.datetime(2026, 8, 21, 10, 6))
         self.assertEqual(number, 'CN2026W0821')
@@ -95,6 +99,22 @@ class SalesContractTests(APITestCase):
         self.assertEqual(seen['rows'][3][4], '1')
         self.assertIn('壹万肆仟元整', seen['rows'][4][0])
         self.assertIn('￥:14000.00', seen['rows'][4][6])
+
+    def test_next_contract_number_endpoint_uses_customer_saler_and_date(self):
+        response = self.client.get('/api/contract/next-number/', {
+            'customer': self.customer.id, 'date': '2026-08-21',
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['contract_number'], 'CN2026W0821')
+
+    def test_next_contract_number_rejects_unknown_saler(self):
+        self.customer.saler = self.admin
+        self.customer.save(update_fields=['saler'])
+        response = self.client.get('/api/contract/next-number/', {
+            'customer': self.customer.id, 'date': '2026-08-21',
+        })
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('王传智', response.json()['detail'])
 
     @mock.patch('api.core.sales_contract_pdf._convert_to_pdf')
     def test_sales_contract_endpoint_fills_template_and_returns_pdf(self, convert):
