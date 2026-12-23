@@ -79,11 +79,31 @@ def safe_component(name):
     return name[:200] or '未命名'
 
 
+def contract_sequence(contract):
+    """合同目录序号：去掉 order_number 里的年份前缀。
+
+    order_number 从 2024 年起是 2026001 这种格式，但共享目录里只需要
+    001、151 这样的年度内序号，否则同一年的文件夹会重复带年份。
+    """
+    value = contract.order_number or 0
+    text = str(value)
+    year = getattr(getattr(contract, 'date', None), 'year', None)
+    year_text = str(year) if year else ''
+    if year_text and text.startswith(year_text) and len(text) > 4:
+        text = text[len(year_text):]
+    elif len(text) >= 7 and text[:4].isdigit() and 2000 <= int(text[:4]) <= 2099:
+        text = text[4:]
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return 0
+
+
 def contract_folder(contract):
     year = contract.date.year if getattr(contract, 'date', None) else ''
     return '{year}年度/{seq:03d}----{number}----{customer}'.format(
         year=year,
-        seq=contract.order_number or 0,
+        seq=contract_sequence(contract),
         number=safe_component(contract.contract_number),
         customer=safe_component(
             contract.customer.company_name if contract.customer else ''),

@@ -2,8 +2,10 @@ import datetime
 import os
 import shutil
 import tempfile
+from io import StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -51,6 +53,51 @@ class ProjectFileTests(TestCase):
         self.assertEqual(
             contract_folder(self.contract),
             '2026年度/052----CN2026Z0403A----洛阳中壹马机械设备有限公司')
+
+    def test_contract_folder_name_strips_year_prefix(self):
+        self.contract.order_number = 2026151
+        self.assertEqual(
+            contract_folder(self.contract),
+            '2026年度/151----CN2026Z0403A----洛阳中壹马机械设备有限公司')
+
+    def test_rename_contract_folder_strips_year_prefix(self):
+        self.contract.order_number = 2026151
+        self.contract.save(update_fields=['order_number'])
+        old_name = '2026151----CN2026Z0403A----洛阳中壹马机械设备有限公司'
+        new_name = '151----CN2026Z0403A----洛阳中壹马机械设备有限公司'
+        old_path = '2026年度/' + old_name
+        new_path = '2026年度/' + new_name
+        old_abs = os.path.join(self.tmp_root, old_path)
+        os.makedirs(os.path.join(old_abs, '装箱资料'))
+        with open(os.path.join(old_abs, '装箱资料', 'test.pdf'), 'wb') as f:
+            f.write(b'test')
+        main = models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=old_path,
+            name=old_name, parent_path='2026年度', is_system=True)
+        child = models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=old_path + '/装箱资料',
+            name='装箱资料', parent_path=old_path, is_system=True)
+        doc = models.ProjectDocument.objects.create(
+            contract=self.contract, folder=child,
+            relative_path=old_path + '/装箱资料/test.pdf',
+            filename='test.pdf', size=4)
+
+        call_command('rename_contract_folder_seq', '--contract',
+                     str(self.contract.id), stdout=StringIO())
+        self.assertTrue(os.path.isdir(old_abs))
+        self.assertFalse(os.path.isdir(os.path.join(self.tmp_root, new_path)))
+
+        call_command('rename_contract_folder_seq', '--apply', '--contract',
+                     str(self.contract.id), stdout=StringIO())
+        self.assertFalse(os.path.isdir(old_abs))
+        self.assertTrue(os.path.isdir(os.path.join(self.tmp_root, new_path)))
+        main.refresh_from_db()
+        child.refresh_from_db()
+        doc.refresh_from_db()
+        self.assertEqual(main.relative_path, new_path)
+        self.assertEqual(main.name, new_name)
+        self.assertEqual(child.relative_path, new_path + '/装箱资料')
+        self.assertEqual(doc.relative_path, new_path + '/装箱资料/test.pdf')
 
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
