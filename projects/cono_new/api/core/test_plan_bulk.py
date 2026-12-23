@@ -117,6 +117,40 @@ class PlanBulkCreateTests(TestCase):
         self.assertIn(
             self.contract.id, {row['id'] for row in response.json()['results']})
 
+    def test_contract_products_excludes_unrelated_categories(self):
+        unrelated = models.ProductCategory.objects.create(name='其他产品分类')
+        product = models.Product.objects.create(
+            productcategory=unrelated, model='BULK-OTHER',
+            warehouse=self.warehouse)
+        models.Contract_Product.objects.create(
+            contract=self.contract, customer=self.customer, category=unrelated,
+            product=product, contract_type='sale', quantity=1,
+            price=Decimal('100.00'), total_price=Decimal('100.00'))
+
+        response = self.client.get(
+            '/api/plan/contract-products/',
+            {'contract': self.contract.id}, **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            [row['product_model'] for row in response.json()['results']],
+            ['BULK-500', 'BULK-800'])
+
+    def test_bulk_create_rejects_unrelated_category(self):
+        unrelated = models.ProductCategory.objects.create(name='其他产品分类')
+        product = models.Product.objects.create(
+            productcategory=unrelated, model='BULK-OTHER-CREATE',
+            warehouse=self.warehouse)
+        contract = self._contract_for_category('PLAN-BULK-OTHER', unrelated)
+
+        response = self.client.post('/api/plan/bulk-create/', data={
+            'items': [self._item(product, 1, contract=contract.id,
+                                  productcategory=unrelated.id)],
+        }, content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('感应加热电源', str(response.json()))
+
     def test_contract_products_returns_both_products(self):
         response = self.client.get(
             '/api/plan/contract-products/',

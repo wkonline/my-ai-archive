@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
 from api.core.plan_parameters import get_project_parameter, save_project_parameters
+from cono.tools.plan_categories import is_production_plan_category
 from cono.tools.power_model import power_model_info
 
 
@@ -671,6 +672,14 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         return models.ProductDelivery.objects.filter(
             contract=obj, is_delete=False,
         ).aggregate(total=Sum('quantity'))['total'] or 0
+
+    def validate_productcategory(self, value):
+        if is_production_plan_category(value):
+            return value
+        if self.instance is None or self.instance.productcategory_id != value.id:
+            raise serializers.ValidationError(
+                '生产计划只支持感应加热电源和感应斩波电源')
+        return value
 
     def validate(self, attrs):
         # 保护①：计划量可以改，但不能改到比已经发生的业务量还小，

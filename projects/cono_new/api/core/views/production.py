@@ -37,6 +37,7 @@ from api.core.task_instruction_pdf import (
     generate_contract_task_instruction_pdf,
 )
 from cono.tools import plan_status
+from cono.tools.plan_categories import production_plan_category_q
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
     attachment_from_snapshot as _attachment_from_snapshot,
@@ -345,13 +346,9 @@ class PlanViewSet(BaseModelViewSet):
     @action(detail=False, methods=['get'], url_path='project-options')
     def project_options(self, request):
         """新增计划的项目候选：只保留感应加热/斩波电源，或分类 id 10/20。"""
-        category_filter = (
-            Q(category__name__icontains='感应加热电源') |
-            Q(category__name__icontains='感应斩波电源') |
-            Q(category_id__in=(10, 20))
-        )
         contract_ids = models.Contract_Product.objects.filter(
-            category_filter).values_list('contract_id', flat=True).distinct()
+            production_plan_category_q('category'),
+        ).values_list('contract_id', flat=True).distinct()
         planned_contract_ids = models.Plan.objects.filter(
             is_delete=False, contract_id__isnull=False,
         ).values_list('contract_id', flat=True)
@@ -495,6 +492,8 @@ class PlanViewSet(BaseModelViewSet):
             return Response({'results': [], 'project_parameters': None})
         rows = list(models.Contract_Product.objects.filter(
             contract_id=contract_id,
+        ).filter(
+            production_plan_category_q('category'),
         ).select_related('category', 'product').order_by('id'))
         attachments = _power_model_attachment_map(
             row.product.model for row in rows if row.product_id)

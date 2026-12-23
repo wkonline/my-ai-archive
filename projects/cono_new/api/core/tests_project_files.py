@@ -33,7 +33,7 @@ class ProjectFileTests(TestCase):
             order_number=52, date=datetime.date(2026, 1, 1),
             customer=self.customer, contract_number='CN2026Z0403A',
             quantity=1, total_price=100)
-        self.category = models.ProductCategory.objects.create(name='项目文件分类')
+        self.category = models.ProductCategory.objects.create(name='感应加热电源')
         self.warehouse = models.Warehouse.objects.create(
             name='项目文件仓库', address='测试地址')
         self.product = models.Product.objects.create(

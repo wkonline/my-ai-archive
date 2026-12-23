@@ -360,7 +360,20 @@ const rowsLoading = ref(false)
 let rowSeq = 0
 
 const dictStore = useDictStore()
-const categories = computed(() => dictStore.categories)
+const PLAN_CATEGORY_IDS = [10, 20]
+const PLAN_CATEGORY_NAMES = ['感应加热电源', '感应斩波电源']
+const categories = computed(() => {
+  // 生产计划只允许两类产品；编辑历史计划时保留当前分类，避免下拉框变空。
+  const currentIds = [
+    form.productcategory,
+    ...planRows.value.map(row => row.productcategory),
+  ].filter(Boolean)
+  return dictStore.categories.filter(c => (
+    PLAN_CATEGORY_IDS.includes(c.id) ||
+    PLAN_CATEGORY_NAMES.some(name => (c.name || '').includes(name)) ||
+    currentIds.includes(c.id)
+  ))
+})
 const products = computed(() => dictStore.products)
 const projectOptions = ref([])
 const contractOptions = computed(() => (

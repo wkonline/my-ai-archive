@@ -6,6 +6,7 @@ from cono import models
 from cono.tools.pagination import Pagination
 from cono.tools.form import PlanModelForm
 from cono.tools import plan_status
+from cono.tools.plan_categories import production_plan_category_q
 import datetime
 from datetime import  timedelta
 from io import BytesIO
@@ -90,6 +91,8 @@ def plan_contract_products(request):
         return JsonResponse([], safe=False)
     products = models.Contract_Product.objects.filter(
         contract_id=contract_id,
+    ).filter(
+        production_plan_category_q('category'),
     ).select_related('category', 'product').order_by('id').values(
         'category_id',
         'category__name',
@@ -103,9 +106,10 @@ def plan_contract_products(request):
 def plan_add(request):
     now = datetime.datetime.now()
     one_month_ago = now - timedelta(days=160)
-    categorys = models.ProductCategory.objects.all()
+    categorys = models.ProductCategory.objects.filter(
+        production_plan_category_q())
     valid_contract_ids = models.Contract_Product.objects.filter(
-        Q(category__name__icontains='感应加热电源') | Q(category__name__icontains='感应斩波电源')
+        production_plan_category_q('category')
     ).values_list('contract_id', flat=True).distinct()
     contract_list = models.Contract.objects.filter(
         Q(id__in=valid_contract_ids) & Q(payment_completed=False) & Q(date__gte=one_month_ago),
@@ -164,10 +168,19 @@ def plan_add(request):
         error = '该项目未获取到产品明细，请先确认合同产品信息'
 
     if not error:
+        allowed_category_ids = set(models.ProductCategory.objects.filter(
+            production_plan_category_q()).values_list('id', flat=True))
         for index, product_id in enumerate(product_ids):
             if not product_id:
                 continue
             category_id = category_ids[index] if index < len(category_ids) else ''
+            try:
+                category_id_int = int(category_id)
+            except (TypeError, ValueError):
+                category_id_int = 0
+            if category_id_int not in allowed_category_ids:
+                error = '生产计划只支持感应加热电源和感应斩波电源'
+                break
             try:
                 quantity = int(quantities[index]) if index < len(quantities) else 0
             except (TypeError, ValueError):
@@ -232,13 +245,21 @@ def plan_edit(request, nid):
     now = datetime.datetime.now()
     one_month_ago = now - timedelta(days=160)
     valid_contract_ids = models.Contract_Product.objects.filter(
-        Q(category__name__icontains='感应加热电源') | Q(category__name__icontains='感应斩波电源')
+        production_plan_category_q('category')
     ).values_list('contract_id', flat=True).distinct()
     contract_list = models.Contract.objects.filter(
         Q(id__in=valid_contract_ids) & Q(payment_completed=False) & Q(date__gte=one_month_ago),
     ).order_by('-date')
     if request.method == "GET":
         form = PlanModelForm(instance=row_object)
+        category_qs = models.ProductCategory.objects.filter(
+            production_plan_category_q())
+        if row_object.productcategory_id:
+            # 历史计划若属于其它分类，至少保留当前值，避免编辑时下拉框变空。
+            category_qs = models.ProductCategory.objects.filter(
+                Q(pk=row_object.productcategory_id) |
+                production_plan_category_q())
+        form.fields['productcategory'].queryset = category_qs
         return render(request, 'plan/plan_edit.html', {
             'title': title,
             'row_object': row_object,
