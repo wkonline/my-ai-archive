@@ -49,8 +49,8 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="收货人">
-              <el-select v-if="contactOptions.length" v-model="selectedContact" placeholder="选择联系人或直接输入" clearable filterable allow-create default-first-option style="width:100%" @change="onContactSelect">
-                <el-option v-for="(c, i) in contactOptions" :key="i" :label="contactLabel(c)" :value="i" />
+              <el-select v-if="contactOptions.length" v-model="form.receiver" placeholder="选择联系人或直接输入" clearable filterable allow-create default-first-option style="width:100%" @change="onReceiverChange">
+                <el-option v-for="(c, i) in contactOptions" :key="i" :label="contactLabel(c)" :value="c.name" />
               </el-select>
               <el-input v-else v-model="form.receiver" placeholder="收货人" />
             </el-form-item>
@@ -65,10 +65,9 @@
               <el-input v-model="form.receiver_address" placeholder="收货地址" />
             </el-form-item>
           </el-col>
-          <el-col v-if="!form.ship_to_other" :span="24">
+          <el-col :span="24">
             <el-form-item label=" ">
-              <el-checkbox v-model="form.save_as_contact">同时保存为客户联系人</el-checkbox>
-              <span class="tip">默认只记录在本张发货单上，不修改客户档案</span>
+              <span class="tip">收货人和联系电话只记录在本张发货单上，不修改客户档案</span>
             </el-form-item>
           </el-col>
         </el-row>
@@ -124,7 +123,7 @@ const saving = ref(false)
 const formRef = ref()
 const form = reactive({
   id: null, customer: null, contract: null, date: '',
-  receiver: '', receiver_phone: '', receiver_address: '', save_as_contact: false,
+  receiver: '', receiver_phone: '', receiver_address: '',
   ship_to_other: false, receiver_customer: null,
 })
 const customers = ref([])
@@ -135,7 +134,6 @@ const receiverCustomers = ref([])
 const receiverCustomerLoading = ref(false)
 const contacts = ref([])
 const items = ref([])
-const selectedContact = ref(null)
 const editingPlanId = ref(null)
 const editingQuantity = ref(0)
 
@@ -212,7 +210,7 @@ const loadContractItems = async (contractId) => {
     if (!form.ship_to_other) {
       contacts.value = data.contacts || []
     }
-    let rows = (data.items || []).map(it => ({ ...it, send: 0 }))
+    let rows = (data.items || []).map(it => ({ ...it, send: Number(it.remaining) || 0 }))
     if (isEdit.value) {
       // 一条发货记录只对应一个产品，编辑态只保留该行，并把本次数量回填。
       // 可发上限 = 剩余量 + 本条记录原本占用的数量，否则改小再改大会被自己的量卡住。
@@ -232,15 +230,11 @@ const loadContractItems = async (contractId) => {
       if (!form.receiver_phone && data.phone) form.receiver_phone = data.phone
       if (!form.receiver_address && data.address) form.receiver_address = data.address
     }
-    if (isEdit.value) {
-      // 回显当前收货人：优先匹配联系人姓名，匹配不上时由 contactOptions 补「当前」项
-      const currentIndex = contactOptions.value.findIndex(c => c.name === form.receiver)
-      selectedContact.value = currentIndex >= 0 ? currentIndex : null
-    } else if (!form.ship_to_other && selectedContact.value === null) {
-      const primaryIndex = contacts.value.findIndex(c => c.is_primary)
-      if (primaryIndex >= 0) {
-        selectedContact.value = primaryIndex
-        onContactSelect(primaryIndex)
+    if (!isEdit.value && !form.ship_to_other && !form.receiver) {
+      const primary = contacts.value.find(c => c.is_primary)
+      if (primary) {
+        form.receiver = primary.name || ''
+        form.receiver_phone = primary.phone || ''
       }
     }
   } catch {
@@ -253,19 +247,20 @@ const applyReceiverCustomer = (customer) => {
   contacts.value = list
   const primaryIndex = list.findIndex(c => c.is_primary)
   const index = primaryIndex >= 0 ? primaryIndex : (list.length ? 0 : null)
-  selectedContact.value = index
-  if (index !== null) onContactSelect(index)
+  if (index !== null) {
+    const contact = list[index]
+    form.receiver = contact.name || ''
+    form.receiver_phone = contact.phone || ''
+  }
   form.receiver_address = customer?.address || ''
 }
 
 const onCustomerChange = async (cid) => {
   form.contract = null
   items.value = []
-  selectedContact.value = null
   form.ship_to_other = false
   form.receiver_customer = null
   receiverCustomers.value = []
-  form.save_as_contact = false
   form.receiver = ''
   form.receiver_phone = ''
   form.receiver_address = ''
@@ -281,13 +276,11 @@ const onContractChange = async (contractId) => {
 const onShipToOtherChange = () => {
   form.receiver_customer = null
   receiverCustomers.value = []
-  form.save_as_contact = false
   if (!form.ship_to_other) {
     applyReceiverCustomer(selectedCustomer.value)
     return
   }
   contacts.value = []
-  selectedContact.value = null
   form.receiver = ''
   form.receiver_phone = ''
   form.receiver_address = ''
@@ -318,11 +311,9 @@ const onReceiverCustomerChange = async (cid) => {
   if (customer) applyReceiverCustomer(customer)
 }
 
-const onContactSelect = (index) => {
-  const c = contactOptions.value[index]
-  if (!c) return
-  form.receiver = c.name || ''
-  form.receiver_phone = c.phone || ''
+const onReceiverChange = (name) => {
+  const contact = contactOptions.value.find(c => c.name === name)
+  if (contact) form.receiver_phone = contact.phone || ''
 }
 
 const loadData = async () => {
@@ -331,7 +322,7 @@ const loadData = async () => {
     Object.assign(form, {
       id: null, customer: null, contract: null,
       date: new Date().toISOString().slice(0, 10),
-      receiver: '', receiver_phone: '', receiver_address: '', save_as_contact: false,
+      receiver: '', receiver_phone: '', receiver_address: '',
       ship_to_other: false, receiver_customer: null,
     })
     await loadContracts(null)
@@ -349,7 +340,6 @@ const loadData = async () => {
       receiver: data.contact_person || '',
       receiver_phone: data.phone || '',
       receiver_address: data.address || '',
-      save_as_contact: false,
       ship_to_other: false, receiver_customer: null,
     })
     await ensureCustomerOption(data.customer)
@@ -380,7 +370,6 @@ const handleSave = async () => {
         receiver: form.receiver,
         receiver_phone: form.receiver_phone,
         receiver_address: form.receiver_address,
-        save_as_contact: form.save_as_contact,
       })
     } else {
       await request.post('/delivery/batch-create/', {
@@ -390,7 +379,6 @@ const handleSave = async () => {
         receiver: form.receiver,
         receiver_phone: form.receiver_phone,
         receiver_address: form.receiver_address,
-        save_as_contact: form.save_as_contact,
         items: rows.map(r => ({
           plan: r.plan,
           contract_product: r.contract_product,
