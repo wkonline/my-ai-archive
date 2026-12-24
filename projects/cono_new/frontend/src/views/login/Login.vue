@@ -120,13 +120,17 @@ const handleLogin = async () => {
   loading.value = true
   try {
     const captchaKey = JSON.parse(localStorage.getItem('_captcha') || '{}')?.key || ''
-    await userStore.login({
+    const data = await userStore.login({
       ...form,
       captcha_key: captchaKey,
       captcha_code: captchaInput.value,
       rememberDuration: rememberDuration.value,
     })
-    router.push('/')
+    if (data.maintenance_mode && data.user?.role !== 'admin') {
+      router.replace('/maintenance')
+    } else {
+      router.push('/')
+    }
   } catch (e) {
     // 错误提示由 axios 拦截器统一弹出，这里不重复提示。
     // 验证码一次性使用：无论因何失败都要换新图，否则用户会反复提交同一个失效验证码

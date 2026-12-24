@@ -30,6 +30,7 @@ export const useSystemSettingStore = defineStore('systemSetting', {
   state: () => ({
     pageSize: FALLBACK_PAGE_SIZE,
     siteTitle: DEFAULT_SITE_TITLE,
+    maintenanceMode: false,
     loaded: false,
     _loading: null,
   }),
@@ -46,6 +47,7 @@ export const useSystemSettingStore = defineStore('systemSetting', {
           const size = Number(row?.page_size)
           if (size > 0) this.pageSize = size
           this.siteTitle = (row?.site_title || '').trim() || DEFAULT_SITE_TITLE
+          this.maintenanceMode = Boolean(row?.maintenance_mode)
         } catch {
           // 拿不到设置时保持兜底值，列表页照常工作
         } finally {
@@ -66,6 +68,7 @@ export const useSystemSettingStore = defineStore('systemSetting', {
       try {
         const d = await request.get('/site-title/', { silent: true })
         this.siteTitle = (d?.site_title || '').trim() || DEFAULT_SITE_TITLE
+        this.maintenanceMode = Boolean(d?.maintenance_mode)
       } catch {
         this.siteTitle = DEFAULT_SITE_TITLE
       }

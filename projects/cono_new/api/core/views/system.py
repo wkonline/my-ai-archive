@@ -156,23 +156,29 @@ class MenuColumnViewSet(BaseModelViewSet):
 
 
 class SiteTitleView(APIView):
-    """站点标题，供登录页等未登录场景读取。
+    """站点标题与维护状态，供登录页等未登录场景读取。
 
     登录页还没有 token，走不了 SystemSettingViewSet（需要认证），但标题必须
-    在登录页也正确，否则用户登录前看到的是写死的默认标题。这里只暴露标题
-    一个字段，不泄露其它配置。
+    在登录页也正确，否则用户登录前看到的是写死的默认标题。维护状态也要在
+    未登录时就能读到，才能直接打开维护页。这里不返回其它配置字段。
     """
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request):
         title = ''
+        maintenance_mode = False
         try:
-            title = models.SystemSetting.load().site_title or ''
+            setting = models.SystemSetting.load()
+            title = setting.site_title or ''
+            maintenance_mode = bool(setting.maintenance_mode)
         except Exception:
-            # 表未迁移或数据库不可达时不能让登录页 500，退回前端默认标题
+            # 表未迁移或数据库不可达时不能让登录页 500，退回前端默认值
             pass
-        return Response({'site_title': title})
+        return Response({
+            'site_title': title,
+            'maintenance_mode': maintenance_mode,
+        })
 
 
 class UserLogViewSet(BaseModelViewSet):

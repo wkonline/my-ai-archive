@@ -17,6 +17,16 @@
             新版各列表页默认显示的行数，范围 1–200。修改后立即生效，无需重启服务。
           </div>
         </el-form-item>
+        <el-form-item label="维护模式">
+          <el-switch
+            v-model="form.maintenance_mode"
+            active-text="开启"
+            inactive-text="关闭"
+          />
+          <div class="hint">
+            开启后除超级管理员外的用户会跳转到维护页面。超级管理员仍可登录并关闭维护模式。
+          </div>
+        </el-form-item>
       </el-form>
       <el-button type="primary" :loading="saving" @click="handleSave" style="margin-top:12px">保存</el-button>
     </el-card>
@@ -25,11 +35,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
-const form = ref({ page_size: 50, site_title: '' })
+const form = ref({ page_size: 50, site_title: '', maintenance_mode: false })
 const loading = ref(false)
 const saving = ref(false)
 const settingStore = useSystemSettingStore()
@@ -39,18 +49,36 @@ async function fetchOne() {
   try {
     const d = await request.get('/system-setting/')
     const row = (d.results && d.results[0]) || d
-    if (row) form.value = { page_size: row.page_size ?? 50, site_title: row.site_title || '' }
+    if (row) {
+      form.value = {
+        page_size: row.page_size ?? 50,
+        site_title: row.site_title || '',
+        maintenance_mode: Boolean(row.maintenance_mode),
+      }
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function handleSave() {
+  if (form.value.maintenance_mode) {
+    try {
+      await ElMessageBox.confirm(
+        '开启后所有非超级管理员用户将被跳转到维护页面，确认继续？',
+        '开启维护模式',
+        { type: 'warning', confirmButtonText: '确认开启', cancelButtonText: '取消' },
+      )
+    } catch {
+      return
+    }
+  }
   saving.value = true
   try {
     await request.patch('/system-setting/1/', {
       page_size: form.value.page_size,
       site_title: form.value.site_title,
+      maintenance_mode: form.value.maintenance_mode,
     })
     // 刷新全局缓存，其它列表页下次请求就用新值，标题也随即更新
     await settingStore.refresh()

@@ -1261,6 +1261,10 @@ class SystemSetting(models.Model):
         verbose_name="网站标题", max_length=60, blank=True, default='',
         help_text="浏览器标签页显示的标题，留空则使用默认「科诺智能管理平台」")
 
+    maintenance_mode = models.BooleanField(
+        verbose_name="维护模式", default=False,
+        help_text="开启后除超级管理员外的用户访问接口会跳转到维护页面")
+
     class Meta:
         db_table = 'system_setting'
         verbose_name = '系统设置'

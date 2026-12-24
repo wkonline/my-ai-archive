@@ -11,6 +11,7 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, Throttled
 
 from api.core.http_utils import client_ip
+from api.core.maintenance import enforce_maintenance
 from api.core.models import ApiCredential, User
 
 
@@ -53,6 +54,12 @@ def _check_rate_limit(credential):
 
 
 class CoreUserJWTAuthentication(JWTAuthentication):
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None:
+            enforce_maintenance(result[0])
+        return result
+
     def get_user(self, validated_token):
         try:
             user_id = validated_token[api_settings.USER_ID_CLAIM]
@@ -103,6 +110,7 @@ class ApiKeyAuthentication(BaseAuthentication):
             raise AuthenticationFailed('API 凭证的创建人不存在')
 
         user.api_role = credential.role or 'upkeeper'
+        enforce_maintenance(user)
         if (credential.last_used_at is None or
                 (now - credential.last_used_at).total_seconds() >= 60):
             ApiCredential.objects.filter(pk=credential.pk).update(last_used_at=now)

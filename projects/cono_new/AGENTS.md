@@ -534,9 +534,20 @@ def warehouse_delete(request):
 - 前端统一走 `stores/systemSetting.js` 的 `applySiteTitle()` 写 `document.title`，不要在页面里
   各自拼标题。`DEFAULT_SITE_TITLE` 与 `index.html` 的 `<title>` 必须一致，否则首屏会闪一下旧标题。
 - **登录页读标题要绕开认证**：登录页没有 token，`/system-setting/` 必然 401。为此后端加了公开端点
-  `GET /api/site-title/`（`SiteTitleView`，`authentication_classes=[]`），只返回标题一个字段。
-  路由守卫里 `to.path === '/login'` 时跳过 `settingStore.load()`，否则每次打开登录页都白打一个 401。
+  `GET /api/site-title/`（`SiteTitleView`，`authentication_classes=[]`），只返回标题和维护状态。
+  路由守卫里 `to.path === '/login'` 或 `/maintenance` 时跳过 `settingStore.load()`，否则会白打 401 / 503。
 - 老系统（8000）标题仍硬编码在 `cono/templates/layout.html` 等模板里，改这个字段不会影响老系统。
+
+## 维护模式
+
+- `system_setting.maintenance_mode`（迁移 `0077`）由「系统设置 → 基本设置」开关控制。
+- 超级管理员固定按 `user.role == 'admin'` 判断；API Key 按其 `api_role` 判断。开启后
+  `CoreUserJWTAuthentication` / `ApiKeyAuthentication` 对其它角色抛 503，响应带
+  `maintenance: true`，前端拦截器统一 `location.replace('/maintenance')`。
+- 登录接口仍允许非管理员登录，登录响应带 `maintenance_mode`；前端登录成功后直接把非管理员
+  送到维护页。这样超级管理员仍能登录并关闭维护模式，不会出现“开了维护后没人能关闭”。
+- `/maintenance` 是公开路由，不加载 `/system-setting/`；页面文案：系统更新维护中，
+  开发者将在完成更新后尽快恢复服务。
 
 ## 网站栏目管理
 

@@ -33,6 +33,12 @@ function redirectToLogin() {
   if (window.location.pathname !== '/login') window.location.href = '/login'
 }
 
+function redirectToMaintenance() {
+  if (window.location.pathname !== '/maintenance') {
+    window.location.replace('/maintenance')
+  }
+}
+
 // 并发请求同时收到 401 时只刷新一次，其余请求等待同一个 Promise
 let refreshPromise = null
 
@@ -95,6 +101,11 @@ request.interceptors.response.use(
     const detail = firstErrorMessage(error.response?.data) || '请求失败'
     const url = error.config?.url || ''
     const isAuthEndpoint = url.includes('/auth/login/') || url.includes('/auth/refresh/')
+
+    if (status === 503 && error.response?.data?.maintenance) {
+      redirectToMaintenance()
+      return Promise.reject(error)
+    }
 
     // access token 过期（8 小时）但 refresh token 仍有效时，静默换新并重放原请求，
     // 否则"记住登录一周/一个月"会在 8 小时后直接掉回登录页。

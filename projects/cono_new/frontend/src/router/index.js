@@ -11,6 +11,11 @@ const routes = [
     component: () => import('../views/login/Login.vue'),
   },
   {
+    path: '/maintenance',
+    name: 'Maintenance',
+    component: () => import('../views/Maintenance.vue'),
+  },
+  {
     path: '/',
     component: () => import('../views/layout/AppLayout.vue'),
     children: [
@@ -114,6 +119,8 @@ const router = createRouter({
   routes,
 })
 
+const PUBLIC_PATHS = new Set(['/login', '/maintenance'])
+
 function isTokenExpired() {
   const prefix = 'token_expiry_'
   const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage
@@ -207,7 +214,7 @@ router.beforeEach(async (to, from, next) => {
   }
   const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage
   const token = storage.getItem('access_token')
-  if (to.path !== '/login' && (!token || isTokenExpired())) {
+  if (!PUBLIC_PATHS.has(to.path) && (!token || isTokenExpired())) {
     if (isTokenExpired()) {
       for (const key of [
         'access_token',
@@ -226,7 +233,7 @@ router.beforeEach(async (to, from, next) => {
     next('/login')
     return
   }
-  if (to.path !== '/login' && Date.now() - lastContextRefresh > CONTEXT_REFRESH_TTL) {
+  if (!PUBLIC_PATHS.has(to.path) && Date.now() - lastContextRefresh > CONTEXT_REFRESH_TTL) {
     try {
       await useUserStore().refreshContext()
       lastContextRefresh = Date.now()
@@ -250,7 +257,7 @@ router.beforeEach(async (to, from, next) => {
   // 列表页的每页条数来自系统设置，先进页面再拉会导致首屏按旧值请求一次。
   // 失败不影响导航，store 内部会退回兜底值。
   // 登录页没有 token，发 /system-setting/ 必然 401，交给页面自己走公开的标题接口。
-  if (to.path !== '/login') {
+  if (!PUBLIC_PATHS.has(to.path)) {
     try {
       await useSystemSettingStore().load()
     } catch { /* 忽略：设置拿不到时用兜底条数 */ }

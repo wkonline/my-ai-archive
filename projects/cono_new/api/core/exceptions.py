@@ -7,6 +7,8 @@ from django.db.models import ProtectedError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
+from api.core.maintenance import MaintenanceMode
+
 logger = logging.getLogger(__name__)
 
 # 唯一约束 -> 中文提示。命中不到时用通用提示，绝不把 SQL 原文返回给前端。
@@ -33,6 +35,10 @@ def _unique_message(text):
 
 
 def cono_exception_handler(exc, context):
+    if isinstance(exc, MaintenanceMode):
+        return Response(
+            {'detail': str(exc.detail), 'maintenance': True},
+            status=exc.status_code)
     response = drf_exception_handler(exc, context)
     if response is not None:
         return response

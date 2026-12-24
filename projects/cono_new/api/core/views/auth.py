@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.utils import timezone
 from django.db import transaction
 from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
-from api.core.models import User, Department
+from api.core.models import User, Department, SystemSetting
 from api.core.views.captcha import verify_captcha
 from api.core.permissions import get_effective_permissions, get_effective_menus
 
@@ -93,11 +93,16 @@ class LoginView(APIView):
         perms = get_effective_permissions(user)
         menus = get_effective_menus(user)
         expires_at = int(refresh.payload['exp'] * 1000)
+        try:
+            maintenance_mode = bool(SystemSetting.load().maintenance_mode)
+        except Exception:
+            maintenance_mode = False
         return Response({
             'access': str(refresh.access_token),
             'refresh': str(refresh),
             'remember_duration': remember_duration,
             'expires_at': expires_at,
+            'maintenance_mode': maintenance_mode,
             'user': {
                 'id': user.id,
                 'username': user.username,
