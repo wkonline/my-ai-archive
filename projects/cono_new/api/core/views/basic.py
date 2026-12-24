@@ -29,7 +29,7 @@ from api.core.serializers.common import (
     ProductImageSerializer,
 )
 from api.core.views.base import BaseModelViewSet
-from api.core.permissions import permission_catalog
+from api.core.permissions import effective_role, permission_catalog
 from cono.tools.auth_profile import canonical_menus, role_name_map
 from cono.tools.password import generate_password, hash_password
 
@@ -225,7 +225,7 @@ class UserViewSet(BaseModelViewSet):
         role_key = (data.get('role') or '').strip()
         if role_key:
             # 改角色等于提权，与 UserSerializer 保持一致只允许管理员操作
-            if getattr(request.user, 'role', '') != 'admin':
+            if effective_role(request.user) != 'admin':
                 return Response({'detail': '只有管理员可以修改用户角色'}, status=403)
             if not models.AuthRole.objects.filter(key=role_key).exists():
                 return Response({'role': '角色不存在'}, status=400)

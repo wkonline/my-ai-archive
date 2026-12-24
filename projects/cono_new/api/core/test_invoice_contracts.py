@@ -89,3 +89,53 @@ class InvoicePendingContractsTests(APITestCase):
         response = self.client.get('/api/invoice/contracts/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
+
+
+class ContractQueryTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        department = models.Department.objects.create(title='合同查询测试部')
+        cls.user = models.User.objects.create(
+            username='contract_query_tester', password='x', role='admin',
+            id_number='110101199001018889', phone='13800008889',
+            address='测试地址', department=department, create_date='2026-01-01')
+        cls.customer = models.Customer.objects.create(
+            company_name='合同查询客户', saler=cls.user)
+        cls.contracts = []
+        for index in range(6):
+            contract = models.Contract.objects.create(
+                order_number=index + 1, date='2026-12-0{}'.format(index + 1),
+                customer=cls.customer,
+                contract_number='QUERY-{}'.format(index + 1),
+                quantity=1, total_price=Decimal('1000.00'))
+            models.Invoice.objects.create(
+                date='2026-12-10', customer=cls.customer, contract=contract,
+                invoice_number='QUERY-INV-{}'.format(index + 1),
+                amount=Decimal('100.00'), invoice_man=cls.user)
+            models.Collection.objects.create(
+                customer=cls.customer, contract=contract,
+                date='2026-12-11', amount=Decimal('200.00'),
+                collection_method=1)
+            cls.contracts.append(contract)
+
+    def setUp(self):
+        self.client.force_authenticate(user=self.user)
+
+    def test_contract_list_does_not_n_plus_one(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/contract/', {'page_size': 50})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertLessEqual(len(queries), 20)
+
+    def test_contract_ar_does_not_query_last_invoice_per_row(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/contract/ar/')
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['invoiced_unpaid']
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(row['last_invoice_date'] == '2026-12-10' for row in rows))
+        self.assertLessEqual(len(queries), 15)

@@ -32,11 +32,28 @@ class ApiManagementTests(APITestCase):
         self.assertGreaterEqual(len(data['app_secret']), 20)
         self.assertIn('secret_masked', data)
         self.assertNotIn(data['app_secret'], data['secret_masked'])
+        self.assertEqual(data['role'], 'upkeeper')
+        self.assertTrue(data['role_name'])
 
         listed = self.client.get('/api/api-credential/').json()['results'][0]
         self.assertEqual(listed['app_key'], data['app_key'])
         self.assertNotIn('app_secret', listed)
         self.assertIn('****', listed['secret_masked'])
+
+    def test_role_is_saved_and_validated(self):
+        response = self.client.post('/api/api-credential/', {
+            'name': '只读集成',
+            'role': 'api_reader',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['role'], 'api_reader')
+        self.assertEqual(response.json()['role_name'], 'API只读')
+
+        response = self.client.post('/api/api-credential/', {
+            'name': '无效角色',
+            'role': 'missing_role',
+        }, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
 
     def test_secret_and_reset_actions(self):
         created = self.client.post('/api/api-credential/', {
@@ -172,3 +189,104 @@ class ApiManagementTests(APITestCase):
         self.assertTrue(
             models.ApiCredential.objects.filter(
                 pk=created['id'], is_delete=True).exists())
+
+
+class ApiKeyAuthenticationTests(APITestCase):
+    def setUp(self):
+        department = cono_models.Department.objects.create(title='API Key测试部')
+        self.admin = cono_models.User.objects.create(
+            username='api_key_admin', password='x', role='admin',
+            id_number='110101199001018888', phone='13800008888',
+            address='测试地址', department=department, create_date='2026-01-01')
+        cono_models.AuthRole.objects.create(
+            key='api_contract_reader', name='合同只读',
+            permissions=['contract_list'], menus=[])
+        self.credential = models.ApiCredential.objects.create(
+            name='合同集成', app_key='ak_test_contract', app_secret='secret_contract',
+            role='api_contract_reader', created_by=self.admin)
+
+    def _use_key(self, secret='secret_contract'):
+        self.client.credentials(
+            HTTP_X_API_KEY=self.credential.app_key,
+            HTTP_X_API_SECRET=secret)
+
+    def test_valid_key_authenticates_with_credential_role(self):
+        self._use_key()
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.credential.refresh_from_db()
+        self.assertIsNotNone(self.credential.last_used_at)
+
+        # 创建人是 admin，但凭证角色只有 contract_list，不能访问客户列表。
+        response = self.client.get('/api/customer/')
+        self.assertEqual(response.status_code, 403, response.content)
+
+    def test_wrong_secret_is_rejected(self):
+        self._use_key(secret='wrong')
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 401, response.content)
+
+    def test_missing_secret_is_rejected(self):
+        self.client.credentials(HTTP_X_API_KEY=self.credential.app_key)
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 401, response.content)
+
+    def test_inactive_credential_is_rejected(self):
+        self.credential.is_active = False
+        self.credential.save(update_fields=['is_active'])
+        self._use_key()
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 401, response.content)
+
+    def test_expired_credential_is_rejected(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.credential.expires_at = timezone.now() - timedelta(minutes=1)
+        self.credential.save(update_fields=['expires_at'])
+        self._use_key()
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 401, response.content)
+
+    def test_deleted_credential_is_rejected(self):
+        self.credential.is_delete = True
+        self.credential.save(update_fields=['is_delete'])
+        self._use_key()
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 401, response.content)
+
+    def test_api_key_works_on_function_view(self):
+        cono_models.AuthRole.objects.create(
+            key='api_backup', name='备份只读',
+            permissions=['backup_database'], menus=[])
+        credential = models.ApiCredential.objects.create(
+            name='备份集成', app_key='ak_test_backup', app_secret='secret_backup',
+            role='api_backup', created_by=self.admin)
+        self.client.credentials(
+            HTTP_X_API_KEY=credential.app_key,
+            HTTP_X_API_SECRET='secret_backup')
+        response = self.client.get('/api/database/info/')
+        self.assertEqual(response.status_code, 200, response.content)
+
+
+class ApiCredentialRoleEscalationTests(APITestCase):
+    def setUp(self):
+        department = cono_models.Department.objects.create(title='凭证提权测试部')
+        cono_models.AuthRole.objects.create(
+            key='api_manager', name='API管理员',
+            permissions=['api_management_list', 'api_management_edit'], menus=[])
+        self.user = cono_models.User.objects.create(
+            username='api_manager_user', password='x', role='api_manager',
+            id_number='110101199001018887', phone='13800008887',
+            address='测试地址', department=department, create_date='2026-01-01')
+        self.credential = models.ApiCredential.objects.create(
+            name='普通凭证', app_key='ak_manager_test', app_secret='secret_manager',
+            role='upkeeper', created_by=self.user)
+        self.client.force_authenticate(self.user)
+
+    def test_non_admin_cannot_escalate_credential_role(self):
+        response = self.client.put(
+            f'/api/api-credential/{self.credential.id}/',
+            {'name': '普通凭证', 'role': 'admin'}, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.credential.refresh_from_db()
+        self.assertEqual(self.credential.role, 'upkeeper')

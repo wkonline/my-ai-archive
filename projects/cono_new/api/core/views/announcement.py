@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from urllib.parse import quote
 
 from api.core import models
-from api.core.permissions import get_effective_permissions
+from api.core.permissions import effective_role, get_effective_permissions
 from api.core.serializers.common import AnnouncementAttachmentSerializer, AnnouncementSerializer
 from api.core.views.base import BaseModelViewSet
 
@@ -40,7 +40,7 @@ class AnnouncementViewSet(BaseModelViewSet):
 
     def _can_manage(self):
         user = self.request.user
-        if getattr(user, 'role', '') == 'admin':
+        if effective_role(user) == 'admin':
             return True
         return bool(MANAGE_PERMS & (get_effective_permissions(user) or set()))
 

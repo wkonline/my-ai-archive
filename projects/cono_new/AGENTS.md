@@ -565,11 +565,18 @@ def warehouse_delete(request):
 ## API 管理
 
 - 页面 `/api-management`（系统设置 → API管理），接口 `/api/api-credential/`；
-  数据表 `api_credential`（`api/core/models.py` 的 `ApiCredential`，迁移 `0011_apicredential`）。
+  数据表 `api_credential`（`api/core/models.py` 的 `ApiCredential`，迁移 `0011_apicredential` +
+  `0012_apicredential_role`）。
 - 管理外部系统调用接口使用的 API Key / Secret。Key、Secret 由后端生成，Secret 只在创建、
   查看、重置时单独返回；列表只返回 `secret_masked`，不会把完整 Secret 放进分页数据。
 - 权限码：`api_management_list/add/edit/delete/secret`。`secret` 同时控制查看和重置 Secret，
   编辑页不能修改已生成的 Key/Secret；删除为软删除。
+- 外部系统调用使用请求头 `X-API-Key` + `X-API-Secret`；认证类
+  `api/core/authentication.py:ApiKeyAuthentication` 会校验启用状态、过期时间和 Secret，
+  并刷新 `last_used_at`（每分钟最多写一次）。
+- 凭证按自己的 `role` 授权，**不继承创建人的角色或个人权限**；创建人即使是 admin，
+  凭证角色没有的权限也不能用。角色被删除时按空权限处理（fail-closed）。
+- 修改密码接口只接受 JWT，不接受 API Key。
 - 菜单默认项、`CONO_MENU`、`MENU_PERMISSIONS`、`MENU_GROUPS`、前端 `SIDEBAR_ITEMS` /
   `MENU_PERM` / `ROUTE_PERM` 已同步，新增角色可在权限管理页勾选。
 - 「接口目录」页签调用 `GET /api/api-credential/catalog/`，由 `api/core/api_catalog.py`
@@ -577,6 +584,9 @@ def warehouse_delete(request):
   （备份/数据库管理）自动生成，不维护数据库清单；新增接口后刷新页面即可看到。
 - 目录按 `http_method_names` 和 `catalog_disabled_actions` 过滤，只展示实际可调用的方法；
   覆盖成 405/400 的 action 要把名字放进 `catalog_disabled_actions`，否则目录会显示假接口。
+- 新版合同列表预取 `contract_product_set`、`collection_set`、`invoice_set` 和
+  `customer__saler`；`contract/ar` 用 Subquery 一次取出 `last_invoice_date`，禁止在行循环里
+  逐条查发票或回款。
 
 ## 列表分页
 

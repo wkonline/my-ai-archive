@@ -4,6 +4,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import serializers
 from api.core import models
+from api.core.permissions import effective_role
 from api.core.plan_parameters import get_project_parameter, save_project_parameters
 from cono.tools.plan_categories import is_production_plan_category
 from cono.tools.power_model import power_model_info
@@ -104,7 +105,7 @@ class UserSerializer(serializers.ModelSerializer):
     def _is_admin(self):
         request = self.context.get('request')
         user = getattr(request, 'user', None)
-        return bool(user and getattr(user, 'role', '') == 'admin')
+        return bool(user and effective_role(user) == 'admin')
 
     def validate(self, attrs):
         # 非管理员提交的角色一律丢弃：老版 UserModelForm 也没有 role 字段，
@@ -1281,19 +1282,32 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
     """API 凭证。Secret 不在列表返回，只在创建/查看/重置时单独返回。"""
     secret_masked = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
+    role_name = serializers.SerializerMethodField()
     expired = serializers.SerializerMethodField()
 
     class Meta:
         model = models.ApiCredential
         fields = (
-            'id', 'name', 'app_key', 'secret_masked', 'remark', 'is_active',
-            'expires_at', 'last_used_at', 'created_by_name', 'expired',
-            'create_time', 'update_time',
+            'id', 'name', 'app_key', 'secret_masked', 'role', 'role_name',
+            'remark', 'is_active', 'expires_at', 'last_used_at',
+            'created_by_name', 'expired', 'create_time', 'update_time',
         )
         read_only_fields = (
-            'app_key', 'secret_masked', 'last_used_at', 'created_by_name',
-            'expired', 'create_time', 'update_time',
+            'app_key', 'secret_masked', 'role_name', 'last_used_at',
+            'created_by_name', 'expired', 'create_time', 'update_time',
         )
+
+    def validate_role(self, value):
+        from cono.tools.auth_profile import BUILTIN_ROLE_KEYS
+        if value not in BUILTIN_ROLE_KEYS and not models.AuthRole.objects.filter(
+                key=value).exists():
+            raise serializers.ValidationError('角色不存在')
+        request = self.context.get('request')
+        if request is not None and effective_role(request.user) != 'admin':
+            current = self.instance.role if self.instance is not None else 'upkeeper'
+            if value != current:
+                raise serializers.ValidationError('只有管理员可以修改凭证角色')
+        return value
 
     def get_secret_masked(self, obj):
         secret = obj.app_secret or ''
@@ -1303,6 +1317,10 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
 
     def get_created_by_name(self, obj):
         return obj.created_by.username if obj.created_by_id else ''
+
+    def get_role_name(self, obj):
+        from cono.tools.auth_profile import role_display_name
+        return role_display_name(obj.role)
 
     def get_expired(self, obj):
         return bool(obj.expires_at and obj.expires_at <= timezone.now())

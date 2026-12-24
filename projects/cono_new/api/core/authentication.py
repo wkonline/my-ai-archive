@@ -1,8 +1,13 @@
 """自定义 JWT 认证：查询 core.User 表（老版 user 表），而非 Django 默认 auth.User。"""
+from hmac import compare_digest
+
+from django.utils import timezone
+from rest_framework.authentication import BaseAuthentication
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework.exceptions import AuthenticationFailed
-from api.core.models import User
+
+from api.core.models import ApiCredential, User
 
 
 class CoreUserJWTAuthentication(JWTAuthentication):
@@ -20,3 +25,40 @@ class CoreUserJWTAuthentication(JWTAuthentication):
         # cono.User 无 is_active 字段，跳过检查
 
         return user
+
+
+class ApiKeyAuthentication(BaseAuthentication):
+    """用 X-API-Key / X-API-Secret 认证外部系统。
+
+    凭证权限按 ApiCredential.role 计算，不继承创建人的角色；这样管理员
+    创建的集成凭证不会自动获得管理员权限。last_used_at 每分钟最多写一次，
+    避免每个请求都更新同一行。
+    """
+    def authenticate(self, request):
+        app_key = request.META.get('HTTP_X_API_KEY')
+        if not app_key:
+            return None
+        app_secret = request.META.get('HTTP_X_API_SECRET') or ''
+        if not app_secret:
+            raise AuthenticationFailed('缺少 X-API-Secret')
+
+        credential = ApiCredential.objects.select_related('created_by').filter(
+            app_key=app_key, is_delete=False).first()
+        if credential is None:
+            raise AuthenticationFailed('API Key 无效')
+        if not credential.is_active:
+            raise AuthenticationFailed('API 凭证已停用')
+        now = timezone.now()
+        if credential.expires_at and credential.expires_at <= now:
+            raise AuthenticationFailed('API 凭证已过期')
+        if not compare_digest(credential.app_secret or '', app_secret):
+            raise AuthenticationFailed('API Secret 无效')
+        user = credential.created_by
+        if user is None:
+            raise AuthenticationFailed('API 凭证的创建人不存在')
+
+        user.api_role = credential.role or 'upkeeper'
+        if (credential.last_used_at is None or
+                (now - credential.last_used_at).total_seconds() >= 60):
+            ApiCredential.objects.filter(pk=credential.pk).update(last_used_at=now)
+        return user, credential

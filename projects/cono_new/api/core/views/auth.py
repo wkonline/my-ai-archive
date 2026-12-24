@@ -5,7 +5,7 @@ from rest_framework_simplejwt.tokens import RefreshToken as BaseRefreshToken
 from datetime import timedelta
 from django.utils import timezone
 from django.db import transaction
-from api.core.authentication import CoreUserJWTAuthentication
+from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
 from api.core.models import User, Department
 from api.core.views.captcha import verify_captcha
 from api.core.permissions import get_effective_permissions, get_effective_menus
@@ -243,7 +243,7 @@ class UserContextView(APIView):
     前端登录时会把权限/菜单缓存在 storage 里；管理员新增栏目或调整权限后，
     已登录用户需要刷新页面即可生效，不必退出再登录。
     """
-    authentication_classes = [CoreUserJWTAuthentication]
+    authentication_classes = [CoreUserJWTAuthentication, ApiKeyAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -268,6 +268,7 @@ class UserContextView(APIView):
 
 class ChangePasswordView(APIView):
     """修改密码：校验旧密码后更新，成功后需重新登录。"""
+    # 改密码必须由真人登录操作，API Key 只能调用业务接口。
     authentication_classes = [CoreUserJWTAuthentication]
     permission_classes = [IsAuthenticated]
 

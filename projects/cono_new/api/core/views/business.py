@@ -8,7 +8,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Max, OuterRef, Subquery, Value, F
-from django.db.models import DecimalField
+from django.db.models import DateField, DecimalField
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.utils.dateparse import parse_date
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 class ContractViewSet(BaseModelViewSet):
-    queryset = models.Contract.objects.select_related('customer').all()
+    queryset = models.Contract.objects.select_related('customer', 'customer__saler').all()
     serializer_class = ContractSerializer
     permission_codes = 'contract_list'
     action_permission_codes = {
@@ -48,10 +48,12 @@ class ContractViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if getattr(self, 'action', None) in ('list', 'retrieve'):
+        if getattr(self, 'action', None) in ('list', 'retrieve', 'export'):
             qs = qs.prefetch_related(
                 'contract_product_set__category',
-                'contract_product_set__product')
+                'contract_product_set__product',
+                'collection_set',
+                'invoice_set')
         customer = self.request.query_params.get('customer')
         if customer:
             qs = qs.filter(customer_id=customer)
@@ -158,12 +160,16 @@ class ContractViewSet(BaseModelViewSet):
             total=Sum('amount')).values('total')
         col_sub = models.Collection.objects.filter(contract=OuterRef('pk'), is_delete=False).values('contract').annotate(
             total=Sum('amount')).values('total')
+        last_inv_sub = models.Invoice.objects.filter(
+            contract=OuterRef('pk'), is_delete=False,
+        ).order_by('-date').values('date')[:1]
         base = (
             models.Contract.objects.filter(is_delete=False)
             .select_related('customer', 'customer__saler')
             .annotate(
                 invoiced_amount=Coalesce(Subquery(inv_sub, output_field=money), Value(Decimal('0'), output_field=money), output_field=money),
                 collected_amount=Coalesce(Subquery(col_sub, output_field=money), Value(Decimal('0'), output_field=money), output_field=money),
+                last_invoice_date=Subquery(last_inv_sub, output_field=DateField()),
             )
         )
         customer_name = (request.query_params.get('customer_name') or '').strip()
@@ -190,7 +196,7 @@ class ContractViewSet(BaseModelViewSet):
         def _rows(qs):
             out = []
             for c in qs:
-                inv_date = models.Invoice.objects.filter(contract=c, is_delete=False).order_by('-date').values_list('date', flat=True).first()
+                inv_date = c.last_invoice_date
                 total = float(c.total_price or 0)
                 inv_amt = float(c.invoiced_amount or 0)
                 col_amt = float(c.collected_amount or 0)

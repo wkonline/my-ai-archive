@@ -134,6 +134,15 @@ def _builtin_permissions(role_key):
         return set()
 
 
+def effective_role(user):
+    """当前请求使用的角色。
+
+    API Key 认证会给创建人对象挂一个临时的 api_role，权限按凭证角色算，
+    不继承创建人的角色；JWT 请求没有这个属性，仍用 user.role。
+    """
+    return getattr(user, 'api_role', None) or getattr(user, 'role', 'upkeeper')
+
+
 def get_role_permissions(role_key):
     """获取角色权限码集合。
 
@@ -152,10 +161,14 @@ def get_role_permissions(role_key):
 
 def get_effective_permissions(user):
     """用户有效权限 = 角色权限 + 个人 extra - 个人 denied。"""
-    role_key = getattr(user, 'role', 'upkeeper')
+    api_role = getattr(user, 'api_role', None)
+    role_key = api_role or getattr(user, 'role', 'upkeeper')
     perms = get_role_permissions(role_key)
     if perms is None:
         return None  # admin
+    if api_role is not None:
+        # API Key 只按凭证角色授权，不叠加创建人的个人权限覆盖。
+        return perms
     profile = AuthUserProfile.objects.filter(user=user).first()
     if profile is not None:
         perms = set(perms)
@@ -184,12 +197,13 @@ def get_effective_menus(user):
     结果再按权限过滤一次：CONO_MENU 里登记了权限码的入口，用户没有对应权限就不下发，
     避免侧边栏出现点击后报「无权限」的栏目（老版 /views/index.py 也是这么过滤的）。
     """
-    role_key = getattr(user, 'role', 'upkeeper')
+    api_role = getattr(user, 'api_role', None)
+    role_key = api_role or getattr(user, 'role', 'upkeeper')
     if role_key == 'admin':
         # 管理员始终看全部栏目，避免库里 admin 记录未同步时看不到新栏目
         from django.conf import settings
         return _normalize_menus(settings.CONO_MENU.get('admin', []))
-    profile = AuthUserProfile.objects.filter(user=user).first()
+    profile = None if api_role is not None else AuthUserProfile.objects.filter(user=user).first()
     if profile is not None and getattr(profile, 'menu_customize', False):
         menus = _normalize_menus(profile.menus)
     else:
@@ -290,7 +304,7 @@ class HasPermission(BasePermission):
         user = getattr(request, 'user', None)
         if not user or not getattr(user, 'is_authenticated', False):
             return False
-        if getattr(user, 'role', '') == 'admin':
+        if effective_role(user) == 'admin':
             return True
 
         action = getattr(view, 'action', None)

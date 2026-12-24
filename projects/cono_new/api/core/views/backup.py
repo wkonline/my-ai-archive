@@ -24,7 +24,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from django.conf import settings
 
-from api.core.permissions import get_effective_permissions
+from api.core.permissions import effective_role, get_effective_permissions
 from cono.tools.runtime_db import apply_runtime_db, read_db_env, update_db_env
 
 # 备份文件名只允许这些字符，杜绝 ../ 与绝对路径穿越
@@ -33,17 +33,22 @@ _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_.-]+\.sql$')
 
 def _auth_error(request, permission_code):
     """校验登录状态与权限码，通过返回 None，否则返回 JsonResponse。"""
-    from api.core.authentication import CoreUserJWTAuthentication
+    from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
     from rest_framework.exceptions import AuthenticationFailed
 
     try:
         auth = CoreUserJWTAuthentication().authenticate(request)
     except AuthenticationFailed:
         auth = None
+    if auth is None:
+        try:
+            auth = ApiKeyAuthentication().authenticate(request)
+        except AuthenticationFailed:
+            auth = None
     if not auth:
         return JsonResponse({'detail': '身份认证信息未提供。'}, status=401)
     request.user, _ = auth
-    if getattr(request.user, 'role', '') == 'admin':
+    if effective_role(request.user) == 'admin':
         return None
     perms = get_effective_permissions(request.user)
     if perms is None or permission_code in perms:
@@ -85,7 +90,7 @@ def _db_config():
 
 
 def _can_switch(user):
-    if getattr(user, 'role', '') == 'admin':
+    if effective_role(user) == 'admin':
         return True
     perms = get_effective_permissions(user)
     return perms is None or 'systemsetting_edit' in perms

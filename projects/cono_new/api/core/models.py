@@ -237,6 +237,9 @@ class ApiCredential(ModelBase):
     app_key = models.CharField(
         max_length=64, unique=True, verbose_name='API Key')
     app_secret = models.CharField(max_length=128, verbose_name='API Secret')
+    role = models.CharField(
+        max_length=32, default='upkeeper', verbose_name='权限角色',
+        help_text='调用时按该角色的权限校验，不继承创建人权限')
     remark = models.TextField(blank=True, default='', verbose_name='备注')
     is_active = models.BooleanField(default=True, verbose_name='启用')
     expires_at = models.DateTimeField(

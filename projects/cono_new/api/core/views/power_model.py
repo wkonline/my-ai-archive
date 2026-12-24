@@ -8,7 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.core.authentication import CoreUserJWTAuthentication
+from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
 from api.core.http_utils import client_ip
 from api.core.permissions import HasPermission
 from api.core.serializers.power_model import (
@@ -182,7 +182,7 @@ class PowerModelAuditLogViewSet(BaseModelViewSet):
 
 
 class PowerModelBootstrapView(APIView):
-    authentication_classes = [CoreUserJWTAuthentication]
+    authentication_classes = [CoreUserJWTAuthentication, ApiKeyAuthentication]
     permission_classes = [HasPermission]
     permission_codes = 'power_model_generate'
 
@@ -194,7 +194,7 @@ class PowerModelBootstrapView(APIView):
 
 
 class PowerModelPreviewView(APIView):
-    authentication_classes = [CoreUserJWTAuthentication]
+    authentication_classes = [CoreUserJWTAuthentication, ApiKeyAuthentication]
     permission_classes = [HasPermission]
     permission_codes = 'power_model_generate'
 

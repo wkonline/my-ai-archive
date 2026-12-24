@@ -158,6 +158,7 @@ except Exception as _e:
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'api.core.authentication.CoreUserJWTAuthentication',
+        'api.core.authentication.ApiKeyAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',

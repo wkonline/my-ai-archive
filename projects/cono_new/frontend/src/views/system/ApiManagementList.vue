@@ -31,6 +31,7 @@
 
           <el-table :data="list" stripe border v-loading="loading">
             <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="role_name" label="权限角色" width="120" />
             <el-table-column label="API Key" min-width="250">
               <template #default="{ row }">
                 <div class="key-cell">
@@ -108,6 +109,12 @@
         <el-form-item label="名称" required>
           <el-input v-model="form.name" maxlength="100" show-word-limit placeholder="例如：ERP 对接、数据看板" />
         </el-form-item>
+        <el-form-item label="权限角色">
+          <el-select v-model="form.role" placeholder="选择调用时使用的角色" style="width:100%">
+            <el-option v-for="item in roleOptions" :key="item.key" :label="item.name" :value="item.key" />
+          </el-select>
+          <div class="form-tip">调用时按该角色授权，不继承创建人的权限。</div>
+        </el-form-item>
         <el-form-item label="过期时间">
           <el-date-picker
             v-model="form.expires_at"
@@ -173,12 +180,27 @@ const search = ref('')
 const formVisible = ref(false)
 const secretVisible = ref(false)
 const visibleSecret = ref('')
-const form = reactive({ id: null, name: '', expires_at: '', is_active: true, remark: '' })
+const roleOptions = ref([])
+const form = reactive({ id: null, name: '', role: 'upkeeper', expires_at: '', is_active: true, remark: '' })
 
 const canAdd = computed(() => hasPerm('api_management_add'))
 const canEdit = computed(() => hasPerm('api_management_edit'))
 const canDelete = computed(() => hasPerm('api_management_delete'))
 const canSecret = computed(() => hasPerm('api_management_secret'))
+
+const fetchRoles = async () => {
+  try {
+    const data = await request.get('/auth-role/', {
+      params: { page_size: 200 }, silent: true,
+    })
+    roleOptions.value = data.results || data || []
+  } catch {
+    roleOptions.value = []
+  }
+  if (!roleOptions.value.length) {
+    roleOptions.value = [{ key: 'upkeeper', name: '售后服务' }]
+  }
+}
 
 const fetchList = async () => {
   loading.value = true
@@ -197,7 +219,7 @@ const onSearch = () => { page.value = 1; fetchList() }
 
 const openAdd = () => {
   if (!requirePerm('api_management_add', '新增 API 凭证')) return
-  Object.assign(form, { id: null, name: '', expires_at: '', is_active: true, remark: '' })
+  Object.assign(form, { id: null, name: '', role: 'upkeeper', expires_at: '', is_active: true, remark: '' })
   formVisible.value = true
 }
 
@@ -206,6 +228,7 @@ const openEdit = (row) => {
   Object.assign(form, {
     id: row.id,
     name: row.name || '',
+    role: row.role || 'upkeeper',
     expires_at: row.expires_at ? row.expires_at.slice(0, 19) : '',
     is_active: !!row.is_active,
     remark: row.remark || '',
@@ -222,6 +245,7 @@ const handleSave = async () => {
   try {
     const payload = {
       name: form.name.trim(),
+      role: form.role || 'upkeeper',
       expires_at: form.expires_at || null,
       is_active: form.is_active,
       remark: form.remark || '',
@@ -312,7 +336,10 @@ const formatDateTime = (value) => {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  fetchRoles()
+  fetchList()
+})
 </script>
 
 <style scoped>
@@ -326,4 +353,5 @@ onMounted(fetchList)
 .danger-text { color: var(--el-color-danger); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .secret-input { margin-top: 16px; }
+.form-tip { width: 100%; margin-top: 4px; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
 </style>
