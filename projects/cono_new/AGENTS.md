@@ -387,7 +387,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   LibreOffice `soffice` 转 PDF；同一合同多个产品会合并成一个多页
   `<合同目录>/装箱资料/铭牌-<合同号>.pdf`。生成失败只返回 `pdf.error`，记录仍保存；
   编辑页「重新生成 PDF」调用 `POST /api/project-nameplate/<id>/generate-pdf/`。
-  API 镜像已安装 `libreoffice-calc` 与 `fonts-noto-cjk`，本地测试需同样安装。
+  API 镜像安装 `libreoffice-calc`、`libreoffice-writer`，并加载仓库上传的
+  `fonts/SIMSUN.TTC`（容器内路径 `/app/fonts`）；所有模板 PDF 统一使用 SimSun。
 - 铭牌电源频率以型号中的 `PD/SD/MD` 两位数字为准（`PD20`=20kHz、`PD50`=50kHz）；
   `cono/tools/product_label.py` 负责识别，迁移 `0074` 会修正历史铭牌库。
 - 发货资料「项目铭牌」列表每行有「生成单据」下拉，可生成附件装箱清单和电源装箱清单；

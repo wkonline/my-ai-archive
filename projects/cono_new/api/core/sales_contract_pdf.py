@@ -9,6 +9,7 @@ from django.utils import timezone
 from docx import Document
 
 from api.core.excel_pdf import convert_to_pdf as _convert_to_pdf
+from api.core.pdf_fonts import apply_simsun_font_to_document
 from api.core.project_files import safe_component
 from api.core.template_files import template_path
 
@@ -228,6 +229,7 @@ def generate_sales_contract_pdf(quotation, now=None):
         docx_path = os.path.join(tmp, 'sales-contract.docx')
         document = Document(TEMPLATE_PATH)
         _fill_document(document, quotation, items, now)
+        apply_simsun_font_to_document(document)
         document.save(docx_path)
         pdf_path = _convert_to_pdf(docx_path, tmp, profile_dir)
         content = Path(pdf_path).read_bytes()

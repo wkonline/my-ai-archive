@@ -15,6 +15,7 @@ RUN find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) 
       libreoffice-calc libreoffice-writer fonts-noto-cjk fonts-arphic-uming \
     && rm -rf /var/lib/apt/lists/*
 COPY fonts/99-simsun.conf /etc/fonts/conf.d/99-simsun.conf
+COPY fonts/ /usr/share/fonts/truetype/simsun/
 RUN fc-cache -f
 WORKDIR /app
 COPY requirements.txt .
