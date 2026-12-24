@@ -385,11 +385,13 @@ class ProductViewSet(BaseModelViewSet):
     @action(detail=False, methods=['get'])
     def stats(self, request):
         qs = self.get_queryset()
-        by_cat = {}
-        for p in qs:
-            name = p.productcategory.name if p.productcategory else 'unknown'
-            by_cat[name] = by_cat.get(name, 0) + 1
+        rows = qs.order_by().values(
+            'productcategory__name').annotate(total=Count('id'))
+        by_cat = {
+            row['productcategory__name'] or 'unknown': row['total']
+            for row in rows
+        }
         return Response({
-            'total': qs.count(),
+            'total': sum(by_cat.values()),
             'by_category': by_cat,
         })

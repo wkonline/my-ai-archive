@@ -603,6 +603,7 @@ def warehouse_delete(request):
   `invoiced_total` 注解；不要为了合计 prefetch 整张回款/发票子表。
 - 客户统计按业务员用 `values('saler__username').annotate(Count('id'))`
   聚合，不要遍历全部客户；聚合前先 `order_by()` 清掉列表排序。
+- 产品统计按分类同样用分组 Count，避免加载产品图片预取和整行数据。
 
 ## 列表分页
 
