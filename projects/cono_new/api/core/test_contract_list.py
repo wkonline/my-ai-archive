@@ -59,6 +59,18 @@ class ContractListTests(APITestCase):
             len(queries), 10,
             [query['sql'] for query in queries])
 
+    def test_contract_stats_aggregate_once(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/contract/stats/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['count'], 10)
+        self.assertEqual(response.json()['total_amount'], 10000.0)
+        self.assertEqual(response.json()['pending_count'], 10)
+        self.assertEqual(response.json()['done_count'], 0)
+        self.assertLessEqual(
+            len(queries), 4,
+            [query['sql'] for query in queries])
+
     def test_contract_status_filter_uses_annotations(self):
         response = self.client.get(
             '/api/contract/', {'status': 'invoiced_debt'})

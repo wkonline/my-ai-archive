@@ -62,11 +62,12 @@ class ServiceViewSet(BaseModelViewSet):
 
         year_start = datetime.date(today.year, 1, 1)
         next_year_start = datetime.date(today.year + 1, 1, 1)
-        customer_counts = models.Service.objects.filter(
-            is_delete=False, date__gte=year_start, date__lt=next_year_start,
-        ).values('customer__company_name').annotate(cnt=Count('id')).order_by('-cnt')
+        year_qs = models.Service.objects.filter(
+            is_delete=False, date__gte=year_start, date__lt=next_year_start)
+        customer_counts = year_qs.values(
+            'customer__company_name').annotate(cnt=Count('id')).order_by('-cnt')
         top_customers = list(customer_counts[:5])
-        total_count = sum(item['cnt'] for item in customer_counts)
+        total_count = year_qs.count()
         top_count = sum(item['cnt'] for item in top_customers)
         labels = [item['customer__company_name'] for item in top_customers]
         values = [item['cnt'] for item in top_customers]

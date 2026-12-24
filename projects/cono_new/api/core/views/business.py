@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, Sum, Max, OuterRef, Subquery, Value, F
+from django.db.models import Q, Sum, Max, Count, OuterRef, Subquery, Value, F
 from django.db.models import DateField, DecimalField
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
@@ -165,14 +165,17 @@ class ContractViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
-        qs = self.get_queryset()
-        done = qs.filter(payment_completed=True).count()
-        pending = qs.filter(payment_completed=False).count()
+        data = self.get_queryset().aggregate(
+            count=Count('id'),
+            total_amount=Sum('total_price'),
+            pending_count=Count('id', filter=Q(payment_completed=False)),
+            done_count=Count('id', filter=Q(payment_completed=True)),
+        )
         return Response({
-            'count': qs.count(),
-            'total_amount': qs.aggregate(total=Sum('total_price'))['total'] or 0,
-            'pending_count': pending,
-            'done_count': done,
+            'count': data['count'],
+            'total_amount': data['total_amount'] or 0,
+            'pending_count': data['pending_count'],
+            'done_count': data['done_count'],
         })
 
     @action(detail=False, methods=['get'], url_path='ar')
