@@ -247,6 +247,10 @@ class ProjectNameplateTests(APITestCase):
             self.assertEqual(sheet['D19'].value, '0.2')
             self.assertEqual(sheet['H7'].value, '第一行\n第二行')
             self.assertTrue(sheet['H7'].alignment.wrap_text)
+            self.assertEqual(sheet['H6'].border.right.style, 'medium')
+            self.assertEqual(sheet['H19'].border.right.style, 'medium')
+            self.assertEqual(sheet['A6'].border.left.style, 'medium')
+            self.assertEqual(sheet['A16'].border.bottom.style, 'medium')
             self.assertTrue(all(
                 cell.font.name == SIMSUN_FONT_NAME
                 for row in sheet.iter_rows()

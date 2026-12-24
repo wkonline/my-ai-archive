@@ -186,6 +186,16 @@ def _fill_customer_table(table, customer):
             _set_text(cell.paragraphs[index], value)
 
 
+def _remove_blank_body_paragraphs(document):
+    paragraphs = document.paragraphs
+    for index in range(len(paragraphs) - 2, 0, -1):
+        paragraph = paragraphs[index]
+        if paragraph.text.strip():
+            continue
+        if paragraphs[index - 1].text.strip() and paragraphs[index + 1].text.strip():
+            paragraph._element.getparent().remove(paragraph._element)
+
+
 def _fill_document(document, quotation, items, now):
     customer = quotation.customer
     customer_name = customer.company_name or ''
@@ -197,16 +207,14 @@ def _fill_document(document, quotation, items, now):
         document.paragraphs[1],
         '供方：洛阳科诺工业设备有限公司                                          合同编号：' +
         contract_number)
-    _set_text(
-        document.paragraphs[2],
-        '需方：{}                                          签定地点：传真/电子'.format(
-            customer_name))
+    _set_text(document.paragraphs[2], '需方：{}'.format(customer_name))
     _set_text(
         document.paragraphs[4],
         '一．服务名称型号单位数量及金额                                     签定时间：{}'.format(
             sign_date))
     _fill_items(document.tables[0], items)
     _fill_customer_table(document.tables[1], customer)
+    _remove_blank_body_paragraphs(document)
     return contract_number
 
 

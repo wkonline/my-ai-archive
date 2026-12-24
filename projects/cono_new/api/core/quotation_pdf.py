@@ -107,6 +107,11 @@ def _fill_workbook(worksheet, quotation, items):
         worksheet.cell(row=row, column=5).value = item.unit_price
         worksheet.cell(row=row, column=6).value = item.amount
         worksheet.cell(row=row, column=7).value = _service_remark(item)
+        for column in range(1, COLUMN_COUNT + 1):
+            cell = worksheet.cell(row=row, column=column)
+            font = copy(cell.font)
+            font.bold = False
+            cell.font = font
 
     for row in range(total_row, total_row + 6):
         for column in range(2, COLUMN_COUNT + 1):

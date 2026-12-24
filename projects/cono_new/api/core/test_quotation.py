@@ -159,6 +159,8 @@ class QuotationTests(APITestCase):
             self.assertIn('A15:B15', merged)
             self.assertIn('C15:G15', merged)
             self.assertIn('A19:G19', merged)
+            for row in range(8, 14):
+                self.assertFalse(sheet.cell(row=row, column=7).font.bold)
         finally:
             workbook.close()
 

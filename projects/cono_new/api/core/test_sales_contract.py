@@ -143,6 +143,16 @@ class SalesContractTests(APITestCase):
             seen['paragraphs'][1], r'合同编号：CN\d{4}W\d{4}$')
         self.assertIn('签定时间：', seen['paragraphs'][4])
         self.assertIn('合盛泰宇创新科技(大连)有限公司衡水分公司', seen['paragraphs'][2])
+        self.assertNotIn('签定地点', seen['paragraphs'][2])
+        clause_4 = next(
+            index for index, text in enumerate(seen['paragraphs'])
+            if text.startswith('四、'))
+        clause_5 = next(
+            index for index, text in enumerate(seen['paragraphs'])
+            if text.startswith('五、'))
+        self.assertTrue(all(
+            not text.strip()
+            for text in seen['paragraphs'][clause_4 + 1:clause_5]))
         self.assertEqual(seen['table'][1][1], '感应加热电源')
         self.assertEqual(seen['table'][1][2], 'CN-TEST-500')
         self.assertEqual(seen['table'][2][7], '维修服务；加急')

@@ -8,6 +8,8 @@ from copy import copy
 from dataclasses import dataclass
 
 from openpyxl import load_workbook
+from openpyxl.cell.cell import MergedCell
+from openpyxl.styles import Border, Side
 
 from api.core import models
 from api.core.project_files import (
@@ -40,6 +42,10 @@ LABEL_FIELDS = (
     ('min_pressure', 'D19'),
 )
 CONTENT_CELL = 'H7'
+TABLE_FIRST_ROW = 6
+TABLE_LAST_ROW = 19
+TABLE_FIRST_COL = 1
+TABLE_LAST_COL = 9
 
 
 @dataclass
@@ -60,6 +66,33 @@ class PdfResult:
             'error': self.error,
             'removed': self.removed,
         }
+
+
+def _apply_table_outer_border(worksheet):
+    """表格外框统一加粗，合并单元格按整个区域的外边缘判断。"""
+    medium = Side(style='medium')
+    merged = list(worksheet.merged_cells.ranges)
+    for row in range(TABLE_FIRST_ROW, TABLE_LAST_ROW + 1):
+        for column in range(TABLE_FIRST_COL, TABLE_LAST_COL + 1):
+            cell = worksheet.cell(row=row, column=column)
+            if isinstance(cell, MergedCell):
+                continue
+            cell_range = next((
+                item for item in merged
+                if item.min_row <= row <= item.max_row
+                and item.min_col <= column <= item.max_col
+            ), None)
+            min_row = cell_range.min_row if cell_range else row
+            max_row = cell_range.max_row if cell_range else row
+            min_col = cell_range.min_col if cell_range else column
+            max_col = cell_range.max_col if cell_range else column
+            border = copy(cell.border)
+            cell.border = Border(
+                left=medium if min_col == TABLE_FIRST_COL else border.left,
+                right=medium if max_col == TABLE_LAST_COL else border.right,
+                top=medium if min_row == TABLE_FIRST_ROW else border.top,
+                bottom=medium if max_row == TABLE_LAST_ROW else border.bottom,
+            )
 
 
 def _label_for(plan):
@@ -122,6 +155,7 @@ def _fill_workbook(nameplate, label, destination):
     sheet.page_setup.fitToHeight = 1
     if sheet.sheet_properties.pageSetUpPr is not None:
         sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    _apply_table_outer_border(sheet)
     apply_simsun_font_to_workbook(workbook)
     workbook.save(destination)
     workbook.close()
