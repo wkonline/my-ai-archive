@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
+from api.core.chart_utils import monthly_counts
 from api.core.flow_bridge import complete_archive_repair, reopen_archive_repair
 from cono.tools.numbering import NUMBER_RETRIES as SERVICE_NUMBER_RETRIES
 from cono.tools.numbering import build_service_number
@@ -51,27 +52,13 @@ class ServiceViewSet(BaseModelViewSet):
     def charts(self, request):
         """售后列表三张图表数据（本年度每月/近三年对比/客户前五占比）"""
         today = datetime.date.today()
-        chart_months = []
-        chart_month_values = []
-        for month in range(1, 13):
-            month_start = datetime.date(today.year, month, 1)
-            month_end = (datetime.date(today.year + 1, 1, 1)
-                         if month == 12 else datetime.date(today.year, month + 1, 1))
-            count = models.Service.objects.filter(
-                is_delete=False, date__gte=month_start, date__lt=month_end).count()
-            chart_months.append('{}月'.format(month))
-            chart_month_values.append(count)
-
-        chart_three_years = []
-        for year in (today.year - 2, today.year - 1, today.year):
-            values = []
-            for month in range(1, 13):
-                month_start = datetime.date(year, month, 1)
-                month_end = (datetime.date(year + 1, 1, 1)
-                             if month == 12 else datetime.date(year, month + 1, 1))
-                values.append(models.Service.objects.filter(
-                    is_delete=False, date__gte=month_start, date__lt=month_end).count())
-            chart_three_years.append({'year': year, 'values': values})
+        chart_months = ['{}月'.format(month) for month in range(1, 13)]
+        service_qs = models.Service.objects.filter(is_delete=False)
+        chart_month_values = monthly_counts(service_qs, 'date', today.year)
+        chart_three_years = [
+            {'year': year, 'values': monthly_counts(service_qs, 'date', year)}
+            for year in (today.year - 2, today.year - 1, today.year)
+        ]
 
         year_start = datetime.date(today.year, 1, 1)
         next_year_start = datetime.date(today.year + 1, 1, 1)
@@ -194,27 +181,13 @@ class ServiceDetailViewSet(BaseModelViewSet):
     def charts(self, request):
         """维修记录三张图表（本年度每月/近三年对比/本月维修人员占比）"""
         today = datetime.date.today()
-        chart_months = []
-        chart_month_values = []
-        for month in range(1, 13):
-            month_start = datetime.date(today.year, month, 1)
-            month_end = (datetime.date(today.year + 1, 1, 1)
-                         if month == 12 else datetime.date(today.year, month + 1, 1))
-            count = models.ServiceDetail.objects.filter(
-                is_delete=False, repair_date__gte=month_start, repair_date__lt=month_end).count()
-            chart_months.append('{}月'.format(month))
-            chart_month_values.append(count)
-
-        chart_three_years = []
-        for year in (today.year - 2, today.year - 1, today.year):
-            values = []
-            for month in range(1, 13):
-                month_start = datetime.date(year, month, 1)
-                month_end = (datetime.date(year + 1, 1, 1)
-                             if month == 12 else datetime.date(year, month + 1, 1))
-                values.append(models.ServiceDetail.objects.filter(
-                    is_delete=False, repair_date__gte=month_start, repair_date__lt=month_end).count())
-            chart_three_years.append({'year': year, 'values': values})
+        chart_months = ['{}月'.format(month) for month in range(1, 13)]
+        detail_qs = models.ServiceDetail.objects.filter(is_delete=False)
+        chart_month_values = monthly_counts(detail_qs, 'repair_date', today.year)
+        chart_three_years = [
+            {'year': year, 'values': monthly_counts(detail_qs, 'repair_date', year)}
+            for year in (today.year - 2, today.year - 1, today.year)
+        ]
 
         month_start = datetime.date(today.year, today.month, 1)
         next_month_start = (datetime.date(today.year + 1, 1, 1)

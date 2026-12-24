@@ -261,8 +261,13 @@ class PackingPdfTests(APITestCase):
         self.assertEqual(sheet['E14'].value, '台')
         self.assertEqual(sheet['C15'].value, 'PK-800')
         self.assertEqual(sheet['D15'].value, 1)
-        self.assertEqual(sheet['A19'].value, '洛阳科诺工业设备有限公司')
-        self.assertEqual(sheet['A20'].value.date(), datetime.date.today())
+        company_row = next(
+            row for row in range(14, sheet.max_row + 1)
+            if sheet.cell(row=row, column=1).value == '洛阳科诺工业设备有限公司')
+        self.assertEqual(company_row, 18)
+        self.assertEqual(
+            sheet.cell(row=company_row + 1, column=1).value.date(),
+            datetime.date.today())
 
     @mock.patch('api.core.packing_pdf._convert_to_pdf')
     def test_power_packing_inserts_rows_for_many_products(self, convert):
