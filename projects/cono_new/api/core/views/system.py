@@ -346,6 +346,7 @@ class ApiCredentialViewSet(BaseModelViewSet):
         'destroy': ['api_management_delete'],
         'secret': ['api_management_secret'],
         'reset_secret': ['api_management_secret'],
+        'catalog': ['api_management_list'],
     }
 
     @staticmethod
@@ -375,6 +376,12 @@ class ApiCredentialViewSet(BaseModelViewSet):
         response = Response({'app_secret': secret})
         response['Cache-Control'] = 'no-store'
         return response
+
+    @action(detail=False, methods=['get'], url_path='catalog')
+    def catalog(self, request):
+        from api.core.api_catalog import build_api_catalog
+        items = build_api_catalog()
+        return Response({'items': items, 'count': len(items)})
 
     @action(detail=True, methods=['get'], url_path='secret')
     def secret(self, request, pk=None):

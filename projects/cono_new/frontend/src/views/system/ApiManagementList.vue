@@ -1,99 +1,107 @@
 <template>
   <div>
-    <el-card shadow="never" class="toolbar-card">
-      <div class="toolbar-row">
-        <el-button v-if="canAdd" class="btn-add" @click="openAdd">
-          <el-icon><Plus /></el-icon>&nbsp;新增 API 凭证
-        </el-button>
-        <span class="spacer"></span>
-        <el-input
-          v-model="search"
-          placeholder="搜索名称、Key 或备注..."
-          clearable
-          style="width:260px"
-          @keyup.enter="onSearch"
-        >
-          <template #append>
-            <el-button type="primary" @click="onSearch">
-              <el-icon><Search /></el-icon>
+    <el-tabs v-model="activeTab" class="api-tabs">
+      <el-tab-pane label="凭证管理" name="credentials">
+        <el-card shadow="never" class="toolbar-card">
+          <div class="toolbar-row">
+            <el-button v-if="canAdd" class="btn-add" @click="openAdd">
+              <el-icon><Plus /></el-icon>&nbsp;新增 API 凭证
             </el-button>
-          </template>
-        </el-input>
-      </div>
-    </el-card>
+            <span class="spacer"></span>
+            <el-input
+              v-model="search"
+              placeholder="搜索名称、Key 或备注..."
+              clearable
+              style="width:260px"
+              @keyup.enter="onSearch"
+            >
+              <template #append>
+                <el-button type="primary" @click="onSearch">
+                  <el-icon><Search /></el-icon>
+                </el-button>
+              </template>
+            </el-input>
+          </div>
+        </el-card>
 
-    <el-card shadow="never">
-      <template #header>
-        <span class="card-title"><el-icon><Connection /></el-icon> API管理</span>
-      </template>
+        <el-card shadow="never">
+          <template #header>
+            <span class="card-title"><el-icon><Connection /></el-icon> API管理</span>
+          </template>
 
-      <el-table :data="list" stripe border v-loading="loading">
-        <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
-        <el-table-column label="API Key" min-width="250">
-          <template #default="{ row }">
-            <div class="key-cell">
-              <span class="mono">{{ row.app_key }}</span>
-              <el-button link type="primary" @click="copyText(row.app_key)">
-                <el-icon><CopyDocument /></el-icon>
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="API Secret" min-width="160">
-          <template #default="{ row }">
-            <div class="key-cell">
-              <span class="mono">{{ row.secret_masked }}</span>
-              <el-button
-                v-if="canSecret"
-                link
-                type="primary"
-                @click="viewSecret(row)"
-              >
-                <el-icon><View /></el-icon>
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="statusType(row)" effect="light">{{ statusText(row) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="过期时间" min-width="170">
-          <template #default="{ row }">
-            <span :class="{ 'danger-text': row.expired }">{{ formatDateTime(row.expires_at) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="最后使用" min-width="170">
-          <template #default="{ row }">{{ formatDateTime(row.last_used_at) }}</template>
-        </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="created_by_name" label="创建人" width="110" />
-        <el-table-column label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
-          <template #default="{ row }">
-            <el-button v-if="canEdit" class="op-btn op-edit" size="small" @click="openEdit(row)">
-              <el-icon><Edit /></el-icon>&nbsp;编辑
-            </el-button>
-            <el-button v-if="canSecret" class="op-btn op-reset" size="small" @click="resetSecret(row)">
-              <el-icon><Refresh /></el-icon>&nbsp;重置
-            </el-button>
-            <el-button v-if="canDelete" class="op-btn op-delete" size="small" @click="handleDelete(row)">
-              <el-icon><Delete /></el-icon>&nbsp;删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table :data="list" stripe border v-loading="loading">
+            <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
+            <el-table-column label="API Key" min-width="250">
+              <template #default="{ row }">
+                <div class="key-cell">
+                  <span class="mono">{{ row.app_key }}</span>
+                  <el-button link type="primary" @click="copyText(row.app_key)">
+                    <el-icon><CopyDocument /></el-icon>
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="API Secret" min-width="160">
+              <template #default="{ row }">
+                <div class="key-cell">
+                  <span class="mono">{{ row.secret_masked }}</span>
+                  <el-button
+                    v-if="canSecret"
+                    link
+                    type="primary"
+                    @click="viewSecret(row)"
+                  >
+                    <el-icon><View /></el-icon>
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag :type="statusType(row)" effect="light">{{ statusText(row) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="过期时间" min-width="170">
+              <template #default="{ row }">
+                <span :class="{ 'danger-text': row.expired }">{{ formatDateTime(row.expires_at) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="最后使用" min-width="170">
+              <template #default="{ row }">{{ formatDateTime(row.last_used_at) }}</template>
+            </el-table-column>
+            <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="created_by_name" label="创建人" width="110" />
+            <el-table-column label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
+              <template #default="{ row }">
+                <el-button v-if="canEdit" class="op-btn op-edit" size="small" @click="openEdit(row)">
+                  <el-icon><Edit /></el-icon>&nbsp;编辑
+                </el-button>
+                <el-button v-if="canSecret" class="op-btn op-reset" size="small" @click="resetSecret(row)">
+                  <el-icon><Refresh /></el-icon>&nbsp;重置
+                </el-button>
+                <el-button v-if="canDelete" class="op-btn op-delete" size="small" @click="handleDelete(row)">
+                  <el-icon><Delete /></el-icon>&nbsp;删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
 
-      <div class="pagination-row">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="page_size"
-          :total="total"
-          layout="total, prev, pager, next"
-          @current-change="fetchList"
-        />
-      </div>
-    </el-card>
+          <div class="pagination-row">
+            <el-pagination
+              v-model:current-page="page"
+              :page-size="page_size"
+              :total="total"
+              layout="total, prev, pager, next"
+              @current-change="fetchList"
+            />
+          </div>
+        </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane label="接口目录" name="catalog">
+        <ApiCatalogPanel />
+      </el-tab-pane>
+    </el-tabs>
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑 API 凭证' : '新增 API 凭证'" width="560px">
       <el-form :model="form" label-width="96px">
@@ -149,10 +157,12 @@ import {
   Connection, Plus, Search, Edit, Delete, CopyDocument, View, Refresh,
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import ApiCatalogPanel from './ApiCatalogPanel.vue'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { hasPerm, requirePerm } from '../../utils/perm'
 
 const settingStore = useSystemSettingStore()
+const activeTab = ref('credentials')
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -306,6 +316,7 @@ onMounted(fetchList)
 </script>
 
 <style scoped>
+.api-tabs { margin-bottom: 4px; }
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }

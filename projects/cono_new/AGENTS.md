@@ -570,6 +570,9 @@ def warehouse_delete(request):
   编辑页不能修改已生成的 Key/Secret；删除为软删除。
 - 菜单默认项、`CONO_MENU`、`MENU_PERMISSIONS`、`MENU_GROUPS`、前端 `SIDEBAR_ITEMS` /
   `MENU_PERM` / `ROUTE_PERM` 已同步，新增角色可在权限管理页勾选。
+- 「接口目录」页签调用 `GET /api/api-credential/catalog/`，由 `api/core/api_catalog.py`
+  在请求时从 DRF Router、自定义 action 和 APIView 自动生成，不维护数据库清单；新增接口后
+  刷新页面即可看到。
 
 ## 列表分页
 

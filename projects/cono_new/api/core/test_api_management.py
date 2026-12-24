@@ -83,6 +83,27 @@ class ApiManagementTests(APITestCase):
         self.assertTrue(created['expired'])
         self.assertEqual(created['name'], '过期凭证')
 
+    def test_catalog_lists_drf_endpoints(self):
+        response = self.client.get('/api/api-credential/catalog/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertGreater(data['count'], 0)
+        items = data['items']
+        contract = next(
+            item for item in items
+            if item['path'] == '/api/contract/' and item['method'] == 'GET')
+        self.assertIn('contract_list', contract['permissions'])
+        self.assertTrue(contract['auth_required'])
+
+        detail = next(
+            item for item in items
+            if item['path'] == '/api/contract/{id}/' and item['method'] == 'DELETE')
+        self.assertIn('contract_delete', detail['permissions'])
+
+        public = next(
+            item for item in items if item['path'] == '/api/site-title/')
+        self.assertFalse(public['auth_required'])
+
     def test_permissions_are_separate(self):
         self.client.force_authenticate(self.user)
         response = self.client.get('/api/api-credential/')
