@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Max, OuterRef, Subquery, Value, F
 from django.db.models import DateField, DecimalField
-from django.db.models.functions import Coalesce, TruncMonth
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.utils.dateparse import parse_date
 from rest_framework import filters
@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
+from api.core.chart_utils import monthly_sums
 from api.core.quotation_pdf import generate_quotation_pdf
 from api.core.sales_contract_pdf import (
     build_contract_number, generate_sales_contract_pdf,
@@ -33,24 +34,11 @@ logger = logging.getLogger(__name__)
 
 
 def _monthly_totals(queryset, amount_field, year):
-    """按月份汇总金额，返回 1-12 月的 float 列表。
-
-    一次 GROUP BY 完成，避免统计接口按月循环查 12 次。
-    """
-    start = datetime.date(year, 1, 1)
-    end = datetime.date(year + 1, 1, 1)
-    rows = (
-        queryset.filter(date__gte=start, date__lt=end)
-        .annotate(month_bucket=TruncMonth('date'))
-        .values('month_bucket')
-        .annotate(total=Sum(amount_field))
-        .order_by('month_bucket')
-    )
-    totals = {
-        row['month_bucket'].month: row['total']
-        for row in rows if row['month_bucket']
-    }
-    return [float(totals.get(month, 0) or 0) for month in range(1, 13)]
+    """按月份汇总金额，返回 1-12 月的 float 列表。"""
+    return [
+        float(total or 0)
+        for total in monthly_sums(queryset, 'date', amount_field, year)
+    ]
 
 
 def _collection_ratio(obj):

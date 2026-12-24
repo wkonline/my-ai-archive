@@ -16,6 +16,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from api.core import models
+from api.core.chart_utils import monthly_sums
 from api.core.serializers.common import (
     PlanSerializer, PlanProjectParameterSerializer, ProductionTaskSerializer,
     ContractFileSerializer, ProductLabelSerializer, ProductDeliverySerializer,
@@ -1893,17 +1894,12 @@ class ProductDeliveryViewSet(BaseModelViewSet):
     def stats(self, request):
         """本年度分月发货数量 + 本年发货汇总"""
         today = datetime.date.today()
-        months = []
-        values = []
-        for month in range(1, 13):
-            month_start = datetime.date(today.year, month, 1)
-            month_end = (datetime.date(today.year + 1, 1, 1)
-                         if month == 12 else datetime.date(today.year, month + 1, 1))
-            total = models.ProductDelivery.objects.filter(
-                is_delete=False, date__gte=month_start, date__lt=month_end,
-            ).aggregate(total=Sum('quantity'))['total'] or 0
-            months.append('{}月'.format(month))
-            values.append(int(total))
+        months = ['{}月'.format(month) for month in range(1, 13)]
+        values = [
+            int(total or 0) for total in monthly_sums(
+                models.ProductDelivery.objects.filter(is_delete=False),
+                'date', 'quantity', today.year)
+        ]
         qs = self.get_queryset()
         data = qs.aggregate(total_qty=Sum('quantity'), delivery_count=Count('id'))
         return Response({
