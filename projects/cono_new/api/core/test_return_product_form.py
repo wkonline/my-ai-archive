@@ -54,11 +54,12 @@ class ReturnProductFormTests(APITestCase):
             date=datetime.date(2026, 1, 2), user=self.user)
         self.client.force_authenticate(self.user)
 
-    def test_group_repair_items_merges_same_product(self):
+    def test_group_repair_items_uses_service_received_date(self):
         items = group_repair_items([self.return_product, self.return_product_2])
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0].quantity, 2)
-        self.assertEqual(items[0].received_date, datetime.date(2026, 1, 3))
+        # 返件登记时间分别是 1/2、1/3，但返件单收件时间必须取售后服务的接收日期 1/1
+        self.assertEqual(items[0].received_date, datetime.date(2026, 1, 1))
 
     def test_fill_workbook_merges_quantity_and_moves_total_row(self):
         workbook = load_workbook(TEMPLATE_PATH)

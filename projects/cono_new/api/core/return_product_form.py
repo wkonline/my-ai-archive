@@ -140,8 +140,10 @@ def group_repair_items(rows):
             item = RepairItem(name=name, model=model, quantity=0)
             grouped[key] = item
         item.quantity += 1
-        if row.date and (item.received_date is None or row.date > item.received_date):
-            item.received_date = row.date
+        # 返件单的「收件时间」取售后服务的接收日期，而不是返件登记的发货日期
+        if service.date and (
+                item.received_date is None or service.date > item.received_date):
+            item.received_date = service.date
     if not grouped:
         raise ValueError('请选择返件记录')
     return sorted(grouped.values(), key=lambda item: (item.name, item.model))

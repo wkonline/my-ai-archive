@@ -621,6 +621,8 @@ def warehouse_delete(request):
 - 派任务单统计按生产人员用分组 Sum，不要遍历全部任务单。
 - 合同卡片统计用一次 `aggregate(Count(filter=...))`，不要拆成多次 count。
 - 售后图表客户占比只取前五组，总数另用 `count()`，不要遍历全部分组。
+- 售后维修返件单的「收件时间」取售后服务 `Service.date`（接收日期），
+  不能取 `ReturnProduct.date`（返件登记/发货日期）；同型号合并时取较晚的接收日期。
 
 ## 列表分页
 
