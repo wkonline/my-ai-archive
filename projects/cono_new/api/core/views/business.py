@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum, Max, OuterRef, Subquery, Value, F
 from django.db.models import DateField, DecimalField
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, TruncMonth
 from django.http import HttpResponse
 from django.utils.dateparse import parse_date
 from rest_framework import filters
@@ -30,6 +30,35 @@ from api.core.serializers.common import (
 from api.core.views.base import BaseModelViewSet, DROPDOWN_SEARCH_LIMIT
 
 logger = logging.getLogger(__name__)
+
+
+def _monthly_totals(queryset, amount_field, year):
+    """按月份汇总金额，返回 1-12 月的 float 列表。
+
+    一次 GROUP BY 完成，避免统计接口按月循环查 12 次。
+    """
+    start = datetime.date(year, 1, 1)
+    end = datetime.date(year + 1, 1, 1)
+    rows = (
+        queryset.filter(date__gte=start, date__lt=end)
+        .annotate(month_bucket=TruncMonth('date'))
+        .values('month_bucket')
+        .annotate(total=Sum(amount_field))
+        .order_by('month_bucket')
+    )
+    totals = {
+        row['month_bucket'].month: row['total']
+        for row in rows if row['month_bucket']
+    }
+    return [float(totals.get(month, 0) or 0) for month in range(1, 13)]
+
+
+def _collection_ratio(obj):
+    total = obj.contract.total_price or 0
+    collected = getattr(obj, 'contract_collected_total', None)
+    if collected is None:
+        collected = obj.contract.total_collection()
+    return float(collected or 0) / float(total) * 100 if total else 0
 
 
 class ContractViewSet(BaseModelViewSet):
@@ -244,18 +273,12 @@ class ContractViewSet(BaseModelViewSet):
         year_start = datetime.date(today.year, 1, 1)
         next_year_start = datetime.date(today.year + 1, 1, 1)
 
-        monthly = []
-        for month_num in range(1, 13):
-            month_start = datetime.date(today.year, month_num, 1)
-            next_month_num = month_num + 1 if month_num < 12 else 1
-            next_year_num = today.year if month_num < 12 else today.year + 1
-            month_end = datetime.date(next_year_num, next_month_num, 1)
-            month_total = models.Contract.objects.filter(
-                is_delete=False,
-                date__gte=month_start,
-                date__lt=month_end,
-            ).aggregate(total=Sum('total_price'))['total'] or 0
-            monthly.append({'month': '{}月'.format(month_num), 'amount': float(month_total)})
+        monthly_amounts = _monthly_totals(
+            models.Contract.objects.filter(is_delete=False), 'total_price', today.year)
+        monthly = [
+            {'month': '{}月'.format(month_num), 'amount': amount}
+            for month_num, amount in enumerate(monthly_amounts, start=1)
+        ]
 
         top_customers = models.Contract.objects.filter(
             is_delete=False,
@@ -898,7 +921,7 @@ class QuotationViewSet(BaseModelViewSet):
 
 class CollectionViewSet(BaseModelViewSet):
     queryset = models.Collection.objects.select_related(
-        'customer', 'contract', 'contract__customer').all()
+        'customer', 'customer__saler', 'contract', 'contract__customer').all()
     serializer_class = CollectionSerializer
     permission_codes = 'collection_list'
     filter_backends = [filters.SearchFilter]
@@ -923,6 +946,18 @@ class CollectionViewSet(BaseModelViewSet):
         contract_id = self.request.query_params.get('contract')
         if contract_id:
             qs = qs.filter(contract_id=contract_id)
+
+        money = DecimalField(max_digits=12, decimal_places=2)
+        collected_sum = models.Collection.objects.filter(
+            contract=OuterRef('contract_id'), is_delete=False,
+        ).values('contract').annotate(total=Sum('amount')).values('total')
+        qs = qs.annotate(
+            contract_collected_total=Coalesce(
+                Subquery(collected_sum, output_field=money),
+                Value(Decimal('0'), output_field=money),
+                output_field=money,
+            ),
+        )
         return qs.order_by('-date')
 
     @action(detail=False, methods=['get'])
@@ -934,19 +969,9 @@ class CollectionViewSet(BaseModelViewSet):
         count = qs.count()
 
         today = datetime.date.today()
-        months = []
-        amounts = []
-        for month in range(1, 13):
-            month_start = datetime.date(today.year, month, 1)
-            month_end = (datetime.date(today.year + 1, 1, 1) if month == 12
-                         else datetime.date(today.year, month + 1, 1))
-            month_total = models.Collection.objects.filter(
-                is_delete=False,
-                date__gte=month_start,
-                date__lt=month_end,
-            ).aggregate(total=Sum('amount'))['total'] or 0
-            months.append('{}月'.format(month))
-            amounts.append(float(month_total))
+        months = ['{}月'.format(month) for month in range(1, 13)]
+        amounts = _monthly_totals(
+            models.Collection.objects.filter(is_delete=False), 'amount', today.year)
 
         quarter_month = ((today.month - 1) // 3) * 3 + 1
         quarter_start = datetime.date(today.year, quarter_month, 1)
@@ -1034,8 +1059,8 @@ class CollectionViewSet(BaseModelViewSet):
             '合同金额': c.contract.total_price,
             '回款金额': c.amount,
             '回款方式': c.get_collection_method_display(),
-            '回款比例': '{:.2f}%'.format(c.contract.collection_ratio()),
-            '业务经理': c.customer.saler.username,
+            '回款比例': '{:.2f}%'.format(_collection_ratio(c)),
+            '业务经理': c.customer.saler.username if c.customer and c.customer.saler else '',
         } for c in qs]
         df = pd.DataFrame(data)
         output = BytesIO()
@@ -1082,9 +1107,17 @@ class InvoiceViewSet(BaseModelViewSet):
         invoiced_sum = models.Invoice.objects.filter(
             contract=OuterRef('contract_id'), is_delete=False,
         ).values('contract').annotate(total=Sum('amount')).values('total')
+        collected_sum = models.Collection.objects.filter(
+            contract=OuterRef('contract_id'), is_delete=False,
+        ).values('contract').annotate(total=Sum('amount')).values('total')
         qs = qs.annotate(
             contract_invoiced_total=Coalesce(
                 Subquery(invoiced_sum, output_field=money),
+                Value(Decimal('0'), output_field=money),
+                output_field=money,
+            ),
+            contract_collected_total=Coalesce(
+                Subquery(collected_sum, output_field=money),
                 Value(Decimal('0'), output_field=money),
                 output_field=money,
             ),
@@ -1107,17 +1140,9 @@ class InvoiceViewSet(BaseModelViewSet):
                             if today.month == 12
                             else datetime.date(today.year, today.month + 1, 1))
 
-        months = []
-        amounts = []
-        for month in range(1, 13):
-            current_start = datetime.date(today.year, month, 1)
-            current_end = (datetime.date(today.year + 1, 1, 1) if month == 12
-                           else datetime.date(today.year, month + 1, 1))
-            month_total = models.Invoice.objects.filter(
-                is_delete=False, date__gte=current_start, date__lt=current_end,
-            ).aggregate(total=Sum('amount'))['total'] or 0
-            months.append('{}月'.format(month))
-            amounts.append(float(month_total))
+        months = ['{}月'.format(month) for month in range(1, 13)]
+        amounts = _monthly_totals(
+            models.Invoice.objects.filter(is_delete=False), 'amount', today.year)
 
         top_customers = models.Invoice.objects.filter(
             is_delete=False, date__gte=year_start, date__lt=next_year_start,

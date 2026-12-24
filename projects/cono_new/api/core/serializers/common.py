@@ -408,10 +408,18 @@ class CollectionSerializer(serializers.ModelSerializer):
         return float(obj.contract.total_price or 0)
 
     def get_contract_balance(self, obj):
-        return float(obj.contract.outstanding_balance() or 0)
+        collected = getattr(obj, 'contract_collected_total', None)
+        if collected is None:
+            collected = obj.contract.total_collection()
+        return float((obj.contract.total_price or 0) - (collected or 0))
 
     def get_collection_ratio(self, obj):
-        return int(obj.contract.collection_ratio() or 0)
+        if not obj.contract.total_price:
+            return 0
+        collected = getattr(obj, 'contract_collected_total', None)
+        if collected is None:
+            collected = obj.contract.total_collection()
+        return int((float(collected or 0) / float(obj.contract.total_price)) * 100)
 
 
 class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
@@ -467,10 +475,18 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         return float(obj.contract.total_price or 0)
 
     def get_contract_invoice_ratio(self, obj):
-        return int(obj.contract.invoice_ratio() or 0)
+        if not obj.contract.total_price:
+            return 0
+        invoiced = getattr(obj, 'contract_invoiced_total', None)
+        if invoiced is None:
+            invoiced = obj.contract.total_invoice()
+        return int((float(invoiced or 0) / float(obj.contract.total_price)) * 100)
 
     def get_contract_balance(self, obj):
-        return float(obj.contract.outstanding_balance() or 0)
+        collected = getattr(obj, 'contract_collected_total', None)
+        if collected is None:
+            collected = obj.contract.total_collection()
+        return float((obj.contract.total_price or 0) - (collected or 0))
 
     def get_contract_uninvoiced_amount(self, obj):
         invoiced = getattr(obj, 'contract_invoiced_total', None)

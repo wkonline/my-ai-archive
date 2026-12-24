@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 
 from rest_framework.test import APITestCase
@@ -101,20 +102,24 @@ class ContractQueryTests(APITestCase):
             address='测试地址', department=department, create_date='2026-01-01')
         cls.customer = models.Customer.objects.create(
             company_name='合同查询客户', saler=cls.user)
+        cls.year = datetime.date.today().year
+        cls.invoice_date = datetime.date(cls.year, 12, 10)
+        cls.collection_date = datetime.date(cls.year, 12, 11)
         cls.contracts = []
         for index in range(6):
             contract = models.Contract.objects.create(
-                order_number=index + 1, date='2026-12-0{}'.format(index + 1),
+                order_number=index + 1,
+                date=datetime.date(cls.year, 12, index + 1),
                 customer=cls.customer,
                 contract_number='QUERY-{}'.format(index + 1),
                 quantity=1, total_price=Decimal('1000.00'))
             models.Invoice.objects.create(
-                date='2026-12-10', customer=cls.customer, contract=contract,
+                date=cls.invoice_date, customer=cls.customer, contract=contract,
                 invoice_number='QUERY-INV-{}'.format(index + 1),
                 amount=Decimal('100.00'), invoice_man=cls.user)
             models.Collection.objects.create(
                 customer=cls.customer, contract=contract,
-                date='2026-12-11', amount=Decimal('200.00'),
+                date=cls.collection_date, amount=Decimal('200.00'),
                 collection_method=1)
             cls.contracts.append(contract)
 
@@ -137,5 +142,53 @@ class ContractQueryTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         rows = response.json()['invoiced_unpaid']
         self.assertEqual(len(rows), 6)
-        self.assertTrue(all(row['last_invoice_date'] == '2026-12-10' for row in rows))
+        self.assertTrue(all(
+            row['last_invoice_date'] == self.invoice_date.isoformat()
+            for row in rows))
         self.assertLessEqual(len(queries), 15)
+
+    def test_collection_list_does_not_n_plus_one(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/collection/', {'page_size': 50})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(row['contract_balance'] == 800.0 for row in rows))
+        self.assertLessEqual(len(queries), 20)
+
+    def test_invoice_list_does_not_n_plus_one(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/invoice/', {'page_size': 50})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(row['contract_balance'] == 800.0 for row in rows))
+        self.assertTrue(all(row['contract_invoice_ratio'] == 10 for row in rows))
+        self.assertLessEqual(len(queries), 20)
+
+    def test_contract_charts_aggregate_monthly_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get('/api/contract/charts/')
+        self.assertEqual(response.status_code, 200, response.content)
+        monthly = response.json()['monthly']
+        self.assertEqual(len(monthly), 12)
+        self.assertEqual(monthly[11]['amount'], 6000.0)
+        self.assertLessEqual(len(queries), 12)
+
+    def test_collection_and_invoice_stats_aggregate_monthly_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            collection = self.client.get('/api/collection/stats/')
+            invoice = self.client.get('/api/invoice/stats/')
+        self.assertEqual(collection.status_code, 200, collection.content)
+        self.assertEqual(invoice.status_code, 200, invoice.content)
+        self.assertEqual(collection.json()['monthly_amounts'][11], 1200.0)
+        self.assertEqual(invoice.json()['monthly_amounts'][11], 600.0)
+        self.assertLessEqual(len(queries), 20)

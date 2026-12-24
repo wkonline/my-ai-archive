@@ -587,6 +587,9 @@ def warehouse_delete(request):
 - 新版合同列表预取 `contract_product_set`、`collection_set`、`invoice_set` 和
   `customer__saler`；`contract/ar` 用 Subquery 一次取出 `last_invoice_date`，禁止在行循环里
   逐条查发票或回款。
+- 回款/发票列表用 Subquery 注解 `contract_collected_total` / `contract_invoiced_total`，
+  序列化和回款导出优先读注解；月度统计统一走 `business._monthly_totals()` 的
+  `TruncMonth` 分组，不要再按 12 个月循环查询。
 
 ## 列表分页
 
