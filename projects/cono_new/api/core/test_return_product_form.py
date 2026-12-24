@@ -135,3 +135,37 @@ class ReturnProductFormTests(APITestCase):
             format='json')
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(response.json()['detail'], '请选择同一客户的返件记录')
+
+    def test_create_and_list_return_product_with_remark(self):
+        response = self.client.post(
+            '/api/return-product/',
+            {
+                'customer': self.customer.id,
+                'service': self.service.id,
+                'date': '2026-01-04',
+                'remark': '客户要求加急寄回',
+            },
+            format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        created_id = response.json()['id']
+        self.assertEqual(response.json()['remark'], '客户要求加急寄回')
+
+        response = self.client.get('/api/return-product/', {'page': 1, 'page_size': 50})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        row = next(item for item in rows if item['id'] == created_id)
+        self.assertEqual(row['remark'], '客户要求加急寄回')
+
+    def test_batch_create_return_products_with_remark(self):
+        response = self.client.post(
+            '/api/return-product/batch/',
+            {
+                'customer': self.customer.id,
+                'date': '2026-01-04',
+                'remark': '批量返件备注',
+                'service_ids': [self.service.id],
+            },
+            format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(models.ReturnProduct.objects.filter(
+            service=self.service, remark='批量返件备注').exists())

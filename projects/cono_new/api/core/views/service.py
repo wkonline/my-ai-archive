@@ -489,6 +489,7 @@ class ReturnProductViewSet(BaseModelViewSet):
             '产品型号': r.service.product.model if r.service and r.service.product else '',
             '发货人': r.user.username if r.user else '',
             '发货时间': r.date,
+            '备注': r.remark or '',
         } for r in qs]
         df = pd.DataFrame(data)
         output = BytesIO()
@@ -559,6 +560,7 @@ class ReturnProductViewSet(BaseModelViewSet):
         data = request.data
         customer_id = data.get('customer')
         return_date = data.get('date')
+        remark = (data.get('remark') or '').strip()
         service_ids = data.get('service_ids') or []
         if not customer_id:
             return Response({'detail': '请选择客户名称'}, status=400)
@@ -582,6 +584,7 @@ class ReturnProductViewSet(BaseModelViewSet):
                 customer_id=customer_id,
                 service=service,
                 date=return_date,
+                remark=remark or None,
                 user_id=user_id,
             )
             service.return_status = 2

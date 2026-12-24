@@ -590,6 +590,8 @@ class ReturnProduct(ModelBase):
     date = models.DateField(verbose_name="日期")
     #发货人
     user = models.ForeignKey(verbose_name="发货人", to="User", on_delete=models.PROTECT,default=17)
+    #备注
+    remark = models.TextField(verbose_name="备注", blank=True, null=True)
     class Meta:
         db_table = 'return_product'
 

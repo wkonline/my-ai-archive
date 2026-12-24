@@ -22,6 +22,11 @@
               <el-date-picker v-model="batchDate" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
           </el-col>
+          <el-col :span="24">
+            <el-form-item label="备注">
+              <el-input v-model="batchRemark" type="textarea" :rows="2" placeholder="选填" />
+            </el-form-item>
+          </el-col>
         </el-row>
       </el-form>
       <el-table :data="batchServices" stripe border size="small" v-loading="batchLoading">
@@ -73,6 +78,11 @@
               <el-date-picker v-model="form.date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
           </el-col>
+          <el-col :span="24">
+            <el-form-item label="备注">
+              <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="选填" />
+            </el-form-item>
+          </el-col>
         </el-row>
       </el-form>
 
@@ -107,7 +117,7 @@ const todayStr = () => {
 
 const form = reactive({
   id: null, customer: null, service: null, productcategory_name: '', product_model: '',
-  date: todayStr(),
+  date: todayStr(), remark: '',
 })
 const customers = ref([])
 const services = ref([])
@@ -119,6 +129,7 @@ const serviceLabel = (s) => {
 
 const batchCustomer = ref(null)
 const batchDate = ref(todayStr())
+const batchRemark = ref('')
 const batchServices = ref([])
 const batchLoading = ref(false)
 
@@ -159,7 +170,7 @@ const loadData = async () => {
     Object.assign(form, {
       id: data.id, customer: data.customer || null, service: data.service || null,
       productcategory_name: data.productcategory_name || '', product_model: data.product_model || '',
-      date: data.date || '',
+      date: data.date || '', remark: data.remark || '',
     })
     customers.value = mergeSelectedOption(customers.value, data.customer, data.customer_name)
     services.value = [{
@@ -201,6 +212,7 @@ const handleBatchSave = async () => {
     await request.post('/return-product/batch/', {
       customer: batchCustomer.value,
       date: batchDate.value,
+      remark: batchRemark.value,
       service_ids: serviceIds,
     })
     ElMessage.success('批量返件成功')
