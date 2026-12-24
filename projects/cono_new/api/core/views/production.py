@@ -42,7 +42,7 @@ from cono.tools.plan_categories import production_plan_category_q
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
     attachment_from_snapshot as _attachment_from_snapshot,
-    attachment_display as _attachment_display,
+    attachment_display_from_info as _attachment_display_from_info,
     attachment_info as _power_model_attachment_info,
     attachment_info_from_record as _attachment_info_from_record,
 )
@@ -125,12 +125,6 @@ def _format_decimal(value):
     return ('{:f}'.format(value)).rstrip('0').rstrip('.')
 
 
-def _plan_attachment_display(plan):
-    return _attachment_display(
-        plan.product.model if plan.product_id else '',
-        plan.industry_attachment_code, plan.industry_attachment_name)
-
-
 def _cable_summary(parameter):
     if parameter is None:
         return ''
@@ -146,11 +140,28 @@ def _cable_summary(parameter):
 
 
 def _power_model_attachment_map(model_codes):
-    records = models.PowerModelRecord.objects.filter(
+    records = list(models.PowerModelRecord.objects.filter(
         model_code__in=set(model_codes)).only(
-            'model_code', 'parameter_snapshot', 'industry_code')
+            'model_code', 'parameter_snapshot', 'industry_code'))
+    if not records:
+        return {}
+    keys = set()
+    for record in records:
+        info = _attachment_from_snapshot(record.parameter_snapshot)
+        industry_code = record.industry_code or info['industry_code']
+        if industry_code and info['industry_attachment_code']:
+            keys.add((industry_code, info['industry_attachment_code']))
+    names = {}
+    if keys:
+        names = {
+            (attachment.industry.code, attachment.code): attachment.name
+            for attachment in models.PowerIndustryAttachment.objects.filter(
+                industry__code__in={key[0] for key in keys},
+                code__in={key[1] for key in keys},
+            ).select_related('industry')
+        }
     return {
-        record.model_code: _attachment_info_from_record(record)
+        record.model_code: _attachment_info_from_record(record, names)
         for record in records
     }
 
@@ -839,9 +850,13 @@ class PlanViewSet(BaseModelViewSet):
         import pandas as pd
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
+        items = list(qs)
+        attachment_map = _power_model_attachment_map(
+            item.product.model for item in items if item.product_id)
         data = []
-        for item in qs:
+        for item in items:
             parameter = get_project_parameter(item)
+            model_code = item.product.model if item.product_id else ''
             data.append({
                 '合同编号': item.plan_number,
                 '产品名称': item.productcategory.name if item.productcategory else '',
@@ -859,7 +874,10 @@ class PlanViewSet(BaseModelViewSet):
                 '显示设备': (
                     parameter.get_display_device_display() if parameter else ''),
                 '线缆配置': _cable_summary(parameter),
-                '行业附件': _plan_attachment_display(item),
+                '行业附件': _attachment_display_from_info(
+                    attachment_map.get(model_code),
+                    item.industry_attachment_code,
+                    item.industry_attachment_name),
                 '生效日期': item.effective_date,
                 '交货日期': item.delivery_date,
             })

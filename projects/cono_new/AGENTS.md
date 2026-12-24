@@ -595,6 +595,8 @@ def warehouse_delete(request):
   不要再按 12 个月循环查询。
 - 售后/维修图表的月度数量走 `api/core/chart_utils.py:monthly_counts()`，用
   `ExtractMonth` 一次分组；近三年对比也不要按 36 个月循环 `count()`。
+- 计划导出用 `_power_model_attachment_map()` 批量取型号记录和附件名称；
+  不要在逐行导出里调用 `attachment_display()` / `power_model_info()`。
 
 ## 列表分页
 

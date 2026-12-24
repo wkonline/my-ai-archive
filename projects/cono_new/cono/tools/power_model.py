@@ -659,13 +659,21 @@ def _current_attachment_name(industry_code, attachment_code):
     return attachment.name if attachment else ''
 
 
-def attachment_info_from_record(record):
-    """从已取出的型号记录生成行业附件信息。"""
+def attachment_info_from_record(record, attachment_names=None):
+    """从已取出的型号记录生成行业附件信息。
+
+    attachment_names 可传入预先批量查好的 {(行业编码, 附件编码): 名称}，
+    避免列表/导出逐条查询行业附件表。
+    """
     info = attachment_from_snapshot(record.parameter_snapshot if record else None)
     if record and record.industry_code:
         info['industry_code'] = record.industry_code
-    current_name = _current_attachment_name(
-        info['industry_code'], info['industry_attachment_code'])
+    if attachment_names is None:
+        current_name = _current_attachment_name(
+            info['industry_code'], info['industry_attachment_code'])
+    else:
+        current_name = attachment_names.get(
+            (info['industry_code'], info['industry_attachment_code']), '')
     if current_name:
         info['industry_attachment_name'] = current_name
     return info
@@ -744,18 +752,19 @@ def power_model_info(model_code):
     }
 
 
-def attachment_display(model_code, code='', name=''):
-    """生成列表/导出用的行业附件文本，型号记录优先，名称再以附件表为准。"""
-    info = attachment_info(model_code)
-    resolved_code = info['industry_attachment_code'] or code
-    resolved_name = info['industry_attachment_name'] or name
-    current_name = _current_attachment_name(
-        info['industry_code'], resolved_code)
-    if current_name:
-        resolved_name = current_name
+def attachment_display_from_info(info, code='', name=''):
+    """用已取出的附件信息生成列表/导出文本。"""
+    info = info or {}
+    resolved_code = info.get('industry_attachment_code') or code
+    resolved_name = info.get('industry_attachment_name') or name
     if not resolved_name and not resolved_code:
         return ''
     return '{} · {}'.format(resolved_code, resolved_name) if resolved_code else resolved_name
+
+
+def attachment_display(model_code, code='', name=''):
+    """生成列表/导出用的行业附件文本，型号记录优先，名称再以附件表为准。"""
+    return attachment_display_from_info(attachment_info(model_code), code, name)
 
 
 def backfill_records_from_plans(user=None, dry_run=False):
