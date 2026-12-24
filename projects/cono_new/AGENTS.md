@@ -601,6 +601,8 @@ def warehouse_delete(request):
   `power_model_info_map` 放进序列化上下文；序列化器优先读预加载结果。
 - 合同列表/详情/导出的回款、开票合计用 `collected_total` /
   `invoiced_total` 注解；不要为了合计 prefetch 整张回款/发票子表。
+- 客户统计按业务员用 `values('saler__username').annotate(Count('id'))`
+  聚合，不要遍历全部客户；聚合前先 `order_by()` 清掉列表排序。
 
 ## 列表分页
 

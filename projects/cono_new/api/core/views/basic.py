@@ -293,11 +293,12 @@ class CustomerViewSet(BaseModelViewSet):
     @action(detail=False, methods=['get'])
     def stats(self, request):
         qs = self.get_queryset()
-        by_saler = {}
-        for c in qs:
-            name = c.saler.username if c.saler else 'unknown'
-            by_saler[name] = by_saler.get(name, 0) + 1
-        return Response({'total': qs.count(), 'by_saler': by_saler})
+        rows = qs.order_by().values('saler__username').annotate(total=Count('id'))
+        by_saler = {
+            row['saler__username'] or 'unknown': row['total']
+            for row in rows
+        }
+        return Response({'total': sum(by_saler.values()), 'by_saler': by_saler})
 
 
 
