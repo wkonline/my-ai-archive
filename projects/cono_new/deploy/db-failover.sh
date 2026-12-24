@@ -170,7 +170,7 @@ switch_apps() {
       -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_backups:/app/backups \
-      cono_api:latest sh -c 'while true; do python api/manage.py backup_database --if-due --retention-days 60; sleep 300; done'"
+      cono_api:latest sh -c 'while true; do python api/manage.py backup_database --if-due --retention-days 60 --verbose; sleep 300; done'"
 }
 
 verify_apps() {

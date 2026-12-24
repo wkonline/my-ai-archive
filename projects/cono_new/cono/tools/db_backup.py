@@ -115,16 +115,33 @@ def restore_backup(sql_file):
         raise RuntimeError(str(exc))
 
 
+def _auto_backup_glob_patterns():
+    """兼容历史命名：cono_auto2026....sql、conoauto2026....sql、cono_auto_2026....sql。"""
+    base = db_config()['name']
+    return [
+        os.path.join(backup_dir(), '{}_auto*.sql'.format(base)),
+        os.path.join(backup_dir(), '{}auto*.sql'.format(base)),
+    ]
+
+
 def auto_backup_files():
     """自动备份产生的文件，按时间从早到晚排列。"""
-    pattern = os.path.join(backup_dir(), '{}_auto*.sql'.format(db_config()['name']))
-    return sorted(glob.glob(pattern))
+    files = set()
+    for pattern in _auto_backup_glob_patterns():
+        files.update(glob.glob(pattern))
+    return sorted(files)
 
 
 def auto_backup_exists(day=None):
     day = day or timezone.localdate()
-    pattern = os.path.join(backup_dir(), '{}_auto{}*.sql'.format(db_config()['name'], day.strftime('%Y%m%d')))
-    return bool(glob.glob(pattern))
+    base = db_config()['name']
+    stamp = day.strftime('%Y%m%d')
+    patterns = (
+        '{}_auto{}*.sql'.format(base, stamp),
+        '{}_auto_{}*.sql'.format(base, stamp),
+        '{}auto{}*.sql'.format(base, stamp),
+    )
+    return any(glob.glob(os.path.join(backup_dir(), pattern)) for pattern in patterns)
 
 
 def auto_backup_hour():

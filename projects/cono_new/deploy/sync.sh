@@ -542,23 +542,34 @@ verify_new() {
 # 必须走 api/manage.py（cono_api.settings 用 PyMySQL 充当 MySQLdb）；cono_api 镜像里
 # 没有 mysqlclient，跑根目录 manage.py（cono_new.settings）会直接 ImproperlyConfigured。
 ensure_new_backup_container() {
-  local backup_cmd host port
+  local backup_cmd backup_state running image_id latest_image host port reason
   backup_cmd=$(dkr "inspect -f '{{join .Config.Cmd \" \"}}' cono_backup 2>/dev/null" || true)
+  backup_state=$(dkr "inspect -f '{{.State.Running}}|{{.Image}}' cono_backup 2>/dev/null" || true)
+  latest_image=$(dkr "inspect -f '{{.Id}}' cono_api:latest 2>/dev/null" || true)
+  running="${backup_state%%|*}"
+  image_id="${backup_state#*|}"
 
-  # 早期部署创建的 cono_backup 用的是旧命令，会静默失败，检测到不一致就重建
-  if [ -n "$backup_cmd" ] && [[ "$backup_cmd" != *"api/manage.py"* ]]; then
-    echo "==> [new] cono_backup 命令已过期，重建 ..."
-    dkr "rm -f cono_backup >/dev/null 2>&1 || true"
-    backup_cmd=""
-  fi
   if [ -n "$backup_cmd" ]; then
-    host=$(container_env cono_backup DJANGO_DB_HOST)
-    port=$(container_env cono_backup DJANGO_DB_PORT)
-    if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
-      echo "==> [new] cono_backup 已存在"
+    reason=""
+    # 早期部署创建的 cono_backup 用的是旧命令，会静默失败，检测到不一致就重建
+    if [[ "$backup_cmd" != *"api/manage.py"* ]] || [[ "$backup_cmd" != *"--verbose"* ]]; then
+      reason="命令已过期"
+    elif [ "$running" != "true" ]; then
+      reason="容器未运行"
+    elif [ -n "$latest_image" ] && [ "$image_id" != "$latest_image" ]; then
+      reason="API 镜像已更新"
+    else
+      host=$(container_env cono_backup DJANGO_DB_HOST)
+      port=$(container_env cono_backup DJANGO_DB_PORT)
+      if [ "$host" != "$DB_HOST" ] || [ "$port" != "$DB_PORT" ]; then
+        reason="数据库地址变化"
+      fi
+    fi
+    if [ -z "$reason" ]; then
+      echo "==> [new] cono_backup 已存在且运行中"
       return
     fi
-    echo "==> [new] cono_backup 数据库地址变化，重建 ..."
+    echo "==> [new] cono_backup ${reason}，重建 ..."
     dkr "rm -f cono_backup >/dev/null 2>&1 || true"
   fi
 
@@ -568,7 +579,10 @@ ensure_new_backup_container() {
       -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -v /volume1/docker/cono_app:/app \
       -v /volume1/docker/cono_backups:/app/backups \
-      cono_api:latest sh -c 'while true; do python api/manage.py backup_database --if-due --retention-days 60; sleep 300; done'"
+      cono_api:latest sh -c 'while true; do python api/manage.py backup_database --if-due --retention-days 60 --verbose; sleep 300; done'"
+  sleep 2
+  dkr "ps --filter name=cono_backup --format '    {{.Names}}  {{.Status}}'" || true
+  dkr "logs --tail 5 cono_backup" || true
 }
 
 # ── 只同步前端产物 ────────────────────────────────────────────

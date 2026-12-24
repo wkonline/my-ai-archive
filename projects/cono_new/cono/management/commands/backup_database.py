@@ -1,31 +1,9 @@
 import glob
 import os
-import time
 
 from django.core.management.base import BaseCommand
 
 from cono.tools import db_backup
-
-
-# 备份文件名兼容两种命名：老版 cono_{timestamp}.sql，新版 cono{timestamp}.sql
-BACKUP_GLOB_OLD = os.path.join(db_backup.backup_dir(), 'cono_*.sql')
-BACKUP_GLOB_NEW = os.path.join(db_backup.backup_dir(), 'cono*.sql')
-
-
-def _today_backups():
-    """返回今天所有 cono*.sql 文件名（不区分是否有下划线）。"""
-    today = time.strftime('%Y%m%d')
-    results = []
-    for pattern in (BACKUP_GLOB_OLD, BACKUP_GLOB_NEW):
-        for f in glob.glob(pattern):
-            name = os.path.basename(f)
-            # 提取时间戳部分：去掉 cono_/ 前缀和 .sql 后缀
-            without_prefix = name[len('cono'):]  # 去掉 "cono"
-            ts_start = 1 if without_prefix.startswith('_') else 0
-            ts = without_prefix[ts_start:ts_start + 8]
-            if ts == today:
-                results.append(name)
-    return sorted(set(results))
 
 
 def _cleanup_by_days(days):
@@ -34,8 +12,9 @@ def _cleanup_by_days(days):
     cutoff = (_dt.datetime.now() - _dt.timedelta(days=days)).timestamp()
     removed = 0
     seen = set()
-    for pattern in (BACKUP_GLOB_OLD, BACKUP_GLOB_NEW):
-        for f in glob.glob(pattern):
+    base = db_backup.db_config()['name']
+    for pattern in ('{}_*.sql'.format(base), '{}*.sql'.format(base)):
+        for f in glob.glob(os.path.join(db_backup.backup_dir(), pattern)):
             if f in seen:
                 continue
             seen.add(f)
@@ -61,11 +40,14 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options['if_due'] and not options['force']:
             now = db_backup.timezone.localtime()
-            backup_hour = int(os.environ.get('DJANGO_DB_BACKUP_HOUR', '23'))
-            today_files = _today_backups()
-            if today_files:
+            backup_hour = db_backup.auto_backup_hour()
+            if db_backup.auto_backup_exists(now.date()):
                 if options['verbose']:
-                    self.stdout.write(f'跳过：今天已有备份 {today_files[-1]}')
+                    latest = db_backup.latest_auto_backup()
+                    self.stdout.write(
+                        '跳过：今天已有自动备份 {}'.format(
+                            os.path.basename(latest) if latest else '')
+                    )
                 return
             if now.hour < backup_hour:
                 if options['verbose']:
@@ -75,7 +57,7 @@ class Command(BaseCommand):
                 return
 
         try:
-            backup_file = db_backup.create_backup(prefix='')
+            backup_file = db_backup.create_backup(prefix=db_backup.AUTO_PREFIX)
         except RuntimeError as exc:
             self.stderr.write(f'备份失败：{exc}')
             raise SystemExit(1)
