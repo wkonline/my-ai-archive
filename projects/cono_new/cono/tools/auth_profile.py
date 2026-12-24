@@ -124,6 +124,7 @@ PERMISSION_GROUPS = {
         'restore_database',
         'auth_role_',
         'auth_user_permission',
+        'api_management_',
     ],
     '接口权限': [
         'search_companys',
@@ -326,6 +327,11 @@ PERMISSION_LABELS = {
     'account_vault_edit': '账号密码 - 编辑记录',
     'account_vault_delete': '账号密码 - 删除记录',
     'account_vault_password': '账号密码 - 查看/复制密码',
+    'api_management_list': 'API管理 - 列表查看',
+    'api_management_add': 'API管理 - 新增凭证',
+    'api_management_edit': 'API管理 - 编辑凭证',
+    'api_management_delete': 'API管理 - 删除凭证',
+    'api_management_secret': 'API管理 - 查看/重置 Secret',
     'announcement_list': '公告管理 - 列表查看',
     'announcement_add': '公告管理 - 发布公告',
     'announcement_edit': '公告管理 - 编辑公告',
@@ -377,6 +383,7 @@ MENU_PERMISSIONS = {
     '系统设置': ('systemsetting_show',),
     '栏目管理': ('systemsetting_edit',),
     '账号密码': ('account_vault_list',),
+    'API管理': ('api_management_list',),
     '权限管理': ('auth_role_list', 'auth_user_permission'),
     '公告管理': ('announcement_list', 'announcement_add', 'announcement_edit'),
 }
@@ -449,7 +456,7 @@ MENU_GROUPS = {
     '生产交付': ['生产计划', '项目进度', '派任务单', '项目资料', '发货信息', '发货资料'],
     '售后服务': ['售后服务', '维修服务', '售后返件', '售后流转'],
     '基础资料': ['客户管理', '产品管理', '产品铭牌', '电源型号选型', '产品分类', '仓库管理', '部门管理', '公司信息'],
-    '系统设置': ['系统设置', '栏目管理', '用户管理', '权限管理', '公告管理', '操作日志', '数据备份', '账号密码'],
+    '系统设置': ['系统设置', '栏目管理', '用户管理', '权限管理', '公告管理', '操作日志', '数据备份', '账号密码', 'API管理'],
 }
 
 

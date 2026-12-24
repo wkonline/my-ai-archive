@@ -29,7 +29,7 @@ from api.core.views.shipping import ProjectNameplateViewSet
 from api.core.views import backup as views
 from api.core.views.system import (
     CompanyViewSet, UserLogViewSet, AuthRoleViewSet, AccountVaultViewSet,
-    MenuColumnViewSet, SystemSettingViewSet, SiteTitleView,
+    ApiCredentialViewSet, MenuColumnViewSet, SystemSettingViewSet, SiteTitleView,
 )
 from api.core.views.announcement import AnnouncementViewSet
 from api.core.views.project_files import (
@@ -76,6 +76,7 @@ router.register('menu-columns', MenuColumnViewSet, basename='menu-columns')
 router.register('log', UserLogViewSet)
 router.register('auth-role', AuthRoleViewSet)
 router.register('account-vault', AccountVaultViewSet)
+router.register('api-credential', ApiCredentialViewSet, basename='api-credential')
 router.register('announcement', AnnouncementViewSet)
 router.register('project-folder', ProjectFolderViewSet)
 router.register('project-document', ProjectDocumentViewSet)

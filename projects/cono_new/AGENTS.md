@@ -560,6 +560,17 @@ def warehouse_delete(request):
 - 老系统（8000）没有该页面，`cono/templatetags/menu.py` 的 `LEGACY_HIDDEN_MENUS` 已把
   「栏目管理」隐藏，避免老侧边栏出现 404 链接。
 
+## API 管理
+
+- 页面 `/api-management`（系统设置 → API管理），接口 `/api/api-credential/`；
+  数据表 `api_credential`（`api/core/models.py` 的 `ApiCredential`，迁移 `0011_apicredential`）。
+- 管理外部系统调用接口使用的 API Key / Secret。Key、Secret 由后端生成，Secret 只在创建、
+  查看、重置时单独返回；列表只返回 `secret_masked`，不会把完整 Secret 放进分页数据。
+- 权限码：`api_management_list/add/edit/delete/secret`。`secret` 同时控制查看和重置 Secret，
+  编辑页不能修改已生成的 Key/Secret；删除为软删除。
+- 菜单默认项、`CONO_MENU`、`MENU_PERMISSIONS`、`MENU_GROUPS`、前端 `SIDEBAR_ITEMS` /
+  `MENU_PERM` / `ROUTE_PERM` 已同步，新增角色可在权限管理页勾选。
+
 ## 列表分页
 
 - `system_setting.page_size` 控制新版列表默认每页条数；列表页必须把 `page_size` 传给 API，

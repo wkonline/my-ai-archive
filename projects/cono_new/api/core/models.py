@@ -228,6 +228,35 @@ class MenuColumn(ModelBase):
         return '{} ({})'.format(self.title, self.path)
 
 
+class ApiCredential(ModelBase):
+    """API 凭证：供外部系统调用接口时使用。
+
+    Secret 只用于凭证管理，不在列表中返回；需要查看时走单独的 secret 动作。
+    """
+    name = models.CharField(max_length=100, verbose_name='名称')
+    app_key = models.CharField(
+        max_length=64, unique=True, verbose_name='API Key')
+    app_secret = models.CharField(max_length=128, verbose_name='API Secret')
+    remark = models.TextField(blank=True, default='', verbose_name='备注')
+    is_active = models.BooleanField(default=True, verbose_name='启用')
+    expires_at = models.DateTimeField(
+        null=True, blank=True, verbose_name='过期时间')
+    last_used_at = models.DateTimeField(
+        null=True, blank=True, verbose_name='最后使用时间')
+    created_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', verbose_name='创建人')
+
+    class Meta:
+        db_table = 'api_credential'
+        ordering = ['-id']
+        verbose_name = 'API 凭证'
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return '{} ({})'.format(self.name, self.app_key)
+
+
 class ProjectNameplate(ModelBase):
     """项目铭牌：记录某个项目产品的铭牌内容。
 

@@ -204,6 +204,7 @@ CONO_MENU = {
         {"title":"操作日志","url":"/log/" },
         {"title":"数据备份","url":"/database/backup/" },
         {"title":"账号密码","url":"/account_vault/" },
+        {"title":"API管理","url":"/api-management/" },
     ],
     "saler":[
         {"title":"生产计划","url":"/plan/" },
@@ -332,6 +333,8 @@ CONO_PERMISSION = {
         'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts','invoice_create','invoice_multi',#发票登记
         #平台账号密码
         'account_vault_list','account_vault_add','account_vault_edit','account_vault_delete','account_vault_password',
+        #API管理
+        'api_management_list','api_management_add','api_management_edit','api_management_delete','api_management_secret',
         #图表展示
         'chart_line','chart_bar','chart_bar2','chart_pie','chart_list','highcharts',
         #售后维修返件

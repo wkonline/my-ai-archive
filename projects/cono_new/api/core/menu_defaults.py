@@ -46,6 +46,7 @@ MENU_COLUMN_DEFAULTS = (
     {'path': '/log', 'parent_path': 'group:system', 'title': '操作日志', 'sort': 60},
     {'path': '/database', 'parent_path': 'group:system', 'title': '数据库管理', 'sort': 70},
     {'path': '/account-vault', 'parent_path': 'group:system', 'title': '账号密码', 'sort': 80},
+    {'path': '/api-management', 'parent_path': 'group:system', 'title': 'API管理', 'sort': 90},
 )
 
 

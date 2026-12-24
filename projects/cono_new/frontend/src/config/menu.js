@@ -3,7 +3,7 @@ import {
   Document, Money, List, Calendar, TrendCharts, Upload, Postcard, Van,
   Tools, Setting, RefreshLeft, Switch, Files, Goods, OfficeBuilding, Box,
   User, InfoFilled, Key, Tickets, Memo, Reading, Coin, Clock, Bell, Lock,
-  UserFilled, Monitor, Menu as MenuIcon,
+  UserFilled, Monitor, Menu as MenuIcon, Connection,
 } from '@element-plus/icons-vue'
 
 // 菜单入口所需权限码（与老版 MENU_PERMISSIONS 一致）
@@ -38,6 +38,7 @@ export const MENU_PERM = {
   '/log': ['get_log'],
   '/company': ['company_show'],
   '/account-vault': ['account_vault_list'],
+  '/api-management': ['api_management_list'],
   '/auth/role': ['auth_role_list', 'auth_user_permission'],
   '/announcement': ['announcement_list', 'announcement_add', 'announcement_edit'],
 }
@@ -113,6 +114,7 @@ export const SIDEBAR_ITEMS = [
       { path: '/log', title: '操作日志', icon: Clock },
       { path: '/database', title: '数据库管理', menuTitle: '数据备份', icon: Coin },
       { path: '/account-vault', title: '账号密码', icon: Key },
+      { path: '/api-management', title: 'API管理', icon: Connection },
     ],
   },
 ]

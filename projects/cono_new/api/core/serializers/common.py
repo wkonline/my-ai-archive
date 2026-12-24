@@ -1277,6 +1277,37 @@ class AccountVaultSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class ApiCredentialSerializer(serializers.ModelSerializer):
+    """API 凭证。Secret 不在列表返回，只在创建/查看/重置时单独返回。"""
+    secret_masked = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    expired = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.ApiCredential
+        fields = (
+            'id', 'name', 'app_key', 'secret_masked', 'remark', 'is_active',
+            'expires_at', 'last_used_at', 'created_by_name', 'expired',
+            'create_time', 'update_time',
+        )
+        read_only_fields = (
+            'app_key', 'secret_masked', 'last_used_at', 'created_by_name',
+            'expired', 'create_time', 'update_time',
+        )
+
+    def get_secret_masked(self, obj):
+        secret = obj.app_secret or ''
+        if len(secret) <= 8:
+            return '********'
+        return '{}****{}'.format(secret[:4], secret[-4:])
+
+    def get_created_by_name(self, obj):
+        return obj.created_by.username if obj.created_by_id else ''
+
+    def get_expired(self, obj):
+        return bool(obj.expires_at and obj.expires_at <= timezone.now())
+
+
 class AnnouncementAttachmentSerializer(serializers.ModelSerializer):
     """公告附件。下载走 token，地址不随公告 id 变化。"""
     download_url = serializers.SerializerMethodField()

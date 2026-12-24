@@ -1,6 +1,7 @@
 """系统模块：公司信息/操作日志/账号密码/权限管理"""
 import logging
 import re
+import secrets
 from pathlib import Path
 from django.conf import settings
 from rest_framework import filters, status
@@ -12,7 +13,7 @@ from api.core import models
 from api.core.serializers.common import (
     CompanySerializer, UserLogSerializer,
     AuthRoleSerializer, AccountVaultSerializer,
-    MenuColumnSerializer, SystemSettingSerializer,
+    ApiCredentialSerializer, MenuColumnSerializer, SystemSettingSerializer,
 )
 from api.core.http_utils import client_ip
 from api.core.views.base import BaseModelViewSet
@@ -326,6 +327,66 @@ class AuthRoleViewSet(BaseModelViewSet):
                 {'detail': f'还有 {in_use} 个用户属于该角色，请先在用户管理里改角色'}, status=400)
         role.delete()
         return Response(status=204)
+
+
+class ApiCredentialViewSet(BaseModelViewSet):
+    """API 凭证管理。
+
+    Key/Secret 由后端生成；列表只返回脱敏后的 Secret，查看和重置需要单独权限。
+    """
+    queryset = models.ApiCredential.objects.all()
+    serializer_class = ApiCredentialSerializer
+    permission_codes = 'api_management_list'
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['name', 'app_key', 'remark']
+    action_permission_codes = {
+        'create': ['api_management_add'],
+        'update': ['api_management_edit'],
+        'partial_update': ['api_management_edit'],
+        'destroy': ['api_management_delete'],
+        'secret': ['api_management_secret'],
+        'reset_secret': ['api_management_secret'],
+    }
+
+    @staticmethod
+    def _generate_credentials():
+        return (
+            'ak_' + secrets.token_hex(16),
+            secrets.token_urlsafe(32),
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        app_key, app_secret = self._generate_credentials()
+        obj = serializer.save(
+            app_key=app_key,
+            app_secret=app_secret,
+            created_by=request.user,
+        )
+        data = serializer.data
+        data['app_secret'] = app_secret
+        response = Response(data, status=status.HTTP_201_CREATED)
+        response['Cache-Control'] = 'no-store'
+        return response
+
+    @staticmethod
+    def _secret_response(secret):
+        response = Response({'app_secret': secret})
+        response['Cache-Control'] = 'no-store'
+        return response
+
+    @action(detail=True, methods=['get'], url_path='secret')
+    def secret(self, request, pk=None):
+        obj = self.get_object()
+        return self._secret_response(obj.app_secret)
+
+    @action(detail=True, methods=['post'], url_path='reset-secret')
+    def reset_secret(self, request, pk=None):
+        obj = self.get_object()
+        obj.app_secret = self._generate_credentials()[1]
+        obj.save(update_fields=['app_secret', 'update_time'])
+        return self._secret_response(obj.app_secret)
 
 
 class AccountVaultViewSet(BaseModelViewSet):

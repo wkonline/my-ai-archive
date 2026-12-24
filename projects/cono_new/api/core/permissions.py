@@ -8,6 +8,7 @@ from api.core.models import AuthRole, AuthUserProfile, MenuColumn
 CANONICAL_MENU_TITLE_BY_PATH = {
     '/database': '数据备份',
     '/system-setting': '系统设置',
+    '/api-management': 'API管理',
 }
 
 
