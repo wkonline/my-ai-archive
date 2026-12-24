@@ -566,7 +566,7 @@ def warehouse_delete(request):
 
 - 页面 `/api-management`（系统设置 → API管理），接口 `/api/api-credential/`；
   数据表 `api_credential`（`api/core/models.py` 的 `ApiCredential`，迁移 `0011_apicredential` +
-  `0012_apicredential_role`）。
+  `0012_apicredential_role` + `0013_apicredential_allowed_ips_and_more`）。
 - 管理外部系统调用接口使用的 API Key / Secret。Key、Secret 由后端生成，Secret 只在创建、
   查看、重置时单独返回；列表只返回 `secret_masked`，不会把完整 Secret 放进分页数据。
 - 权限码：`api_management_list/add/edit/delete/secret`。`secret` 同时控制查看和重置 Secret，
@@ -576,6 +576,9 @@ def warehouse_delete(request):
   并刷新 `last_used_at`（每分钟最多写一次）。
 - 凭证按自己的 `role` 授权，**不继承创建人的角色或个人权限**；创建人即使是 admin，
   凭证角色没有的权限也不能用。角色被删除时按空权限处理（fail-closed）。
+- 每个凭证可配置 `rate_limit_per_minute`（0 表示不限）和 `allowed_ips`
+  （IP/CIDR，逗号或换行分隔）。超限返回 429，来源 IP 不在白名单返回 403；
+  限流按凭证计数，缓存键为 `api-credential-rate:<id>`。
 - 修改密码接口只接受 JWT，不接受 API Key。
 - 菜单默认项、`CONO_MENU`、`MENU_PERMISSIONS`、`MENU_GROUPS`、前端 `SIDEBAR_ITEMS` /
   `MENU_PERM` / `ROUTE_PERM` 已同步，新增角色可在权限管理页勾选。

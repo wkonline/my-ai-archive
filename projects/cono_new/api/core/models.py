@@ -240,6 +240,12 @@ class ApiCredential(ModelBase):
     role = models.CharField(
         max_length=32, default='upkeeper', verbose_name='权限角色',
         help_text='调用时按该角色的权限校验，不继承创建人权限')
+    rate_limit_per_minute = models.PositiveIntegerField(
+        default=120, verbose_name='每分钟限流',
+        help_text='0 表示不限制；按单个凭证计数')
+    allowed_ips = models.TextField(
+        blank=True, default='', verbose_name='IP 白名单',
+        help_text='留空不限制；支持每行或逗号分隔的 IP/CIDR')
     remark = models.TextField(blank=True, default='', verbose_name='备注')
     is_active = models.BooleanField(default=True, verbose_name='启用')
     expires_at = models.DateTimeField(

@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from api.core import models
@@ -52,6 +53,13 @@ class ApiManagementTests(APITestCase):
         response = self.client.post('/api/api-credential/', {
             'name': '无效角色',
             'role': 'missing_role',
+        }, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_allowed_ips_validation(self):
+        response = self.client.post('/api/api-credential/', {
+            'name': '错误白名单',
+            'allowed_ips': 'not-an-ip',
         }, format='json')
         self.assertEqual(response.status_code, 400, response.content)
 
@@ -193,6 +201,7 @@ class ApiManagementTests(APITestCase):
 
 class ApiKeyAuthenticationTests(APITestCase):
     def setUp(self):
+        cache.clear()
         department = cono_models.Department.objects.create(title='API Key测试部')
         self.admin = cono_models.User.objects.create(
             username='api_key_admin', password='x', role='admin',
@@ -253,6 +262,24 @@ class ApiKeyAuthenticationTests(APITestCase):
         self._use_key()
         response = self.client.get('/api/contract/')
         self.assertEqual(response.status_code, 401, response.content)
+
+    def test_rate_limit_is_enforced_per_credential(self):
+        self.credential.rate_limit_per_minute = 2
+        self.credential.save(update_fields=['rate_limit_per_minute'])
+        self._use_key()
+        self.assertEqual(self.client.get('/api/contract/').status_code, 200)
+        self.assertEqual(self.client.get('/api/contract/').status_code, 200)
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 429, response.content)
+
+    def test_ip_whitelist_supports_cidr(self):
+        self.credential.allowed_ips = '10.0.0.0/8'
+        self.credential.save(update_fields=['allowed_ips'])
+        self._use_key()
+        response = self.client.get('/api/contract/', REMOTE_ADDR='10.1.2.3')
+        self.assertEqual(response.status_code, 200, response.content)
+        response = self.client.get('/api/contract/', REMOTE_ADDR='192.168.1.5')
+        self.assertEqual(response.status_code, 403, response.content)
 
     def test_api_key_works_on_function_view(self):
         cono_models.AuthRole.objects.create(

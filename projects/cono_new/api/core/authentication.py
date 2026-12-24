@@ -1,13 +1,55 @@
 """自定义 JWT 认证：查询 core.User 表（老版 user 表），而非 Django 默认 auth.User。"""
+import ipaddress
+import re
 from hmac import compare_digest
 
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.settings import api_settings
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, Throttled
 
+from api.core.http_utils import client_ip
 from api.core.models import ApiCredential, User
+
+
+def _ip_allowed(credential, request):
+    raw = (credential.allowed_ips or '').strip()
+    if not raw:
+        return True
+    try:
+        address = ipaddress.ip_address(client_ip(request))
+    except ValueError:
+        return False
+    for token in re.split(r'[\s,]+', raw):
+        if not token:
+            continue
+        try:
+            if address in ipaddress.ip_network(token, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _check_rate_limit(credential):
+    limit = credential.rate_limit_per_minute or 0
+    if limit <= 0:
+        return
+    key = 'api-credential-rate:{}'.format(credential.pk)
+    current = cache.get(key)
+    if current is None:
+        cache.set(key, 1, 60)
+        current = 1
+    else:
+        try:
+            current = cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, 60)
+            current = 1
+    if current > limit:
+        raise Throttled(wait=60, detail='API 调用过于频繁，请稍后再试')
 
 
 class CoreUserJWTAuthentication(JWTAuthentication):
@@ -53,6 +95,9 @@ class ApiKeyAuthentication(BaseAuthentication):
             raise AuthenticationFailed('API 凭证已过期')
         if not compare_digest(credential.app_secret or '', app_secret):
             raise AuthenticationFailed('API Secret 无效')
+        if not _ip_allowed(credential, request):
+            raise PermissionDenied('IP 不在 API 凭证白名单内')
+        _check_rate_limit(credential)
         user = credential.created_by
         if user is None:
             raise AuthenticationFailed('API 凭证的创建人不存在')

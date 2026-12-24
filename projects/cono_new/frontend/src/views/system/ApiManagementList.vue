@@ -32,6 +32,14 @@
           <el-table :data="list" stripe border v-loading="loading">
             <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
             <el-table-column prop="role_name" label="权限角色" width="120" />
+            <el-table-column label="限流" width="100" align="center">
+              <template #default="{ row }">
+                {{ row.rate_limit_per_minute ? `${row.rate_limit_per_minute}/分` : '不限' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="IP 白名单" min-width="160" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.allowed_ips || '不限' }}</template>
+            </el-table-column>
             <el-table-column label="API Key" min-width="250">
               <template #default="{ row }">
                 <div class="key-cell">
@@ -115,6 +123,25 @@
           </el-select>
           <div class="form-tip">调用时按该角色授权，不继承创建人的权限。</div>
         </el-form-item>
+        <el-form-item label="每分钟限流">
+          <el-input-number
+            v-model="form.rate_limit_per_minute"
+            :min="0"
+            :max="10000"
+            :step="10"
+            style="width:100%"
+          />
+          <div class="form-tip">0 表示不限制；按单个凭证计数。</div>
+        </el-form-item>
+        <el-form-item label="IP 白名单">
+          <el-input
+            v-model="form.allowed_ips"
+            type="textarea"
+            :rows="2"
+            placeholder="留空不限制；支持每行或逗号分隔的 IP/CIDR"
+          />
+          <div class="form-tip">只允许这些来源地址调用；支持 CIDR，例如 192.168.1.0/24。</div>
+        </el-form-item>
         <el-form-item label="过期时间">
           <el-date-picker
             v-model="form.expires_at"
@@ -181,7 +208,16 @@ const formVisible = ref(false)
 const secretVisible = ref(false)
 const visibleSecret = ref('')
 const roleOptions = ref([])
-const form = reactive({ id: null, name: '', role: 'upkeeper', expires_at: '', is_active: true, remark: '' })
+const form = reactive({
+  id: null,
+  name: '',
+  role: 'upkeeper',
+  rate_limit_per_minute: 120,
+  allowed_ips: '',
+  expires_at: '',
+  is_active: true,
+  remark: '',
+})
 
 const canAdd = computed(() => hasPerm('api_management_add'))
 const canEdit = computed(() => hasPerm('api_management_edit'))
@@ -219,7 +255,16 @@ const onSearch = () => { page.value = 1; fetchList() }
 
 const openAdd = () => {
   if (!requirePerm('api_management_add', '新增 API 凭证')) return
-  Object.assign(form, { id: null, name: '', role: 'upkeeper', expires_at: '', is_active: true, remark: '' })
+  Object.assign(form, {
+    id: null,
+    name: '',
+    role: 'upkeeper',
+    rate_limit_per_minute: 120,
+    allowed_ips: '',
+    expires_at: '',
+    is_active: true,
+    remark: '',
+  })
   formVisible.value = true
 }
 
@@ -229,6 +274,8 @@ const openEdit = (row) => {
     id: row.id,
     name: row.name || '',
     role: row.role || 'upkeeper',
+    rate_limit_per_minute: row.rate_limit_per_minute ?? 120,
+    allowed_ips: row.allowed_ips || '',
     expires_at: row.expires_at ? row.expires_at.slice(0, 19) : '',
     is_active: !!row.is_active,
     remark: row.remark || '',
@@ -246,6 +293,8 @@ const handleSave = async () => {
     const payload = {
       name: form.name.trim(),
       role: form.role || 'upkeeper',
+      rate_limit_per_minute: form.rate_limit_per_minute ?? 120,
+      allowed_ips: form.allowed_ips || '',
       expires_at: form.expires_at || null,
       is_active: form.is_active,
       remark: form.remark || '',

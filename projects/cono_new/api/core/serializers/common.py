@@ -1305,6 +1305,7 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
         model = models.ApiCredential
         fields = (
             'id', 'name', 'app_key', 'secret_masked', 'role', 'role_name',
+            'rate_limit_per_minute', 'allowed_ips',
             'remark', 'is_active', 'expires_at', 'last_used_at',
             'created_by_name', 'expired', 'create_time', 'update_time',
         )
@@ -1323,6 +1324,19 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
             current = self.instance.role if self.instance is not None else 'upkeeper'
             if value != current:
                 raise serializers.ValidationError('只有管理员可以修改凭证角色')
+        return value
+
+    def validate_allowed_ips(self, value):
+        import ipaddress
+        import re
+        for token in re.split(r'[\s,]+', (value or '').strip()):
+            if not token:
+                continue
+            try:
+                ipaddress.ip_network(token, strict=False)
+            except ValueError:
+                raise serializers.ValidationError(
+                    'IP 或 CIDR 格式不正确：{}'.format(token))
         return value
 
     def get_secret_masked(self, obj):
