@@ -371,7 +371,7 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `validate_plan` 会检查产品铭牌库是否存在，避免绕过前端写入无铭牌参数的项目铭牌；
   `power/frequency` 为空时后端回填铭牌库默认值。
 - 前端 `content` 显示为「备注（选填）」，允许留空；后端字段本来就是
-  `blank=True, default=''`，PDF 的 `H8` 留空即可。
+  `blank=True, default=''`，PDF 的 `H7` 留空即可。
 - 编辑页采用左表单、右「单据生成」两栏：电源功率/频率是可编辑输入，供电条件/冷却水
   只读；右侧可直接生成附件/电源装箱清单和重新生成铭牌 PDF。列表操作列也保留
   「编辑铭牌 / 生成单据 / 更多（重新生成、删除）」，单据生成逻辑抽到
@@ -382,8 +382,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 业务模板统一放在 `api/templates/`，按栏目建子目录，通过
   `api/core/template_files.py` 的 `template_path('栏目', '文件名')` 读取；
   不要把模板散落到视图或 core 包内。新增栏目时直接加子目录。
-- 保存项目铭牌后自动生成 PDF：模板在 `api/templates/nameplate/nameplate_template.xlsx`，
-  由 `api/core/nameplate_pdf.py` 用 openpyxl 填 `A6/E6/D8-D10/D11-D20/H8`，再用
+- 保存项目铭牌后自动生成 PDF：模板在 `api/templates/nameplate/产品铭牌.xlsx`，
+  由 `api/core/nameplate_pdf.py` 用 openpyxl 填 `A5/E5/D7-D9/D10-D19/H7`，再用
   LibreOffice `soffice` 转 PDF；同一合同多个产品会合并成一个多页
   `<合同目录>/装箱资料/铭牌-<合同号>.pdf`。生成失败只返回 `pdf.error`，记录仍保存；
   编辑页「重新生成 PDF」调用 `POST /api/project-nameplate/<id>/generate-pdf/`。

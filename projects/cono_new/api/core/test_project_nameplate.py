@@ -215,7 +215,7 @@ class ProjectNameplateTests(APITestCase):
 
     def test_nameplate_template_uses_shared_template_directory(self):
         self.assertEqual(
-            TEMPLATE_PATH, template_path('nameplate', 'nameplate_template.xlsx'))
+            TEMPLATE_PATH, template_path('nameplate', '产品铭牌.xlsx'))
         self.assertTrue(TEMPLATE_PATH.is_file())
 
     def test_fix_project_file_permissions_command(self):
@@ -237,16 +237,16 @@ class ProjectNameplateTests(APITestCase):
             _fill_workbook(nameplate, self.label, destination)
             sheet = load_workbook(destination).active
             self.assertEqual(
-                sheet['A6'].value, '客户名称：项目铭牌客户')
-            self.assertEqual(sheet['E6'].value, '编号：CN2026P9001')
-            self.assertEqual(sheet['D8'].value, '2026123456')
-            self.assertEqual(sheet['D9'].value, 'PN-500')
-            self.assertEqual(sheet['D10'].value, '2026.03')
-            self.assertEqual(sheet['D11'].value, '500')
-            self.assertEqual(sheet['D12'].value, '20')
-            self.assertEqual(sheet['D20'].value, '0.2')
-            self.assertEqual(sheet['H8'].value, '第一行\n第二行')
-            self.assertTrue(sheet['H8'].alignment.wrap_text)
+                sheet['A5'].value, '客户名称：项目铭牌客户')
+            self.assertEqual(sheet['E5'].value, '编号：CN2026P9001')
+            self.assertEqual(sheet['D7'].value, '2026123456')
+            self.assertEqual(sheet['D8'].value, 'PN-500')
+            self.assertEqual(sheet['D9'].value, '2026.03')
+            self.assertEqual(sheet['D10'].value, '500')
+            self.assertEqual(sheet['D11'].value, '20')
+            self.assertEqual(sheet['D19'].value, '0.2')
+            self.assertEqual(sheet['H7'].value, '第一行\n第二行')
+            self.assertTrue(sheet['H7'].alignment.wrap_text)
             self.assertTrue(all(
                 cell.font.name == SIMSUN_FONT_NAME
                 for row in sheet.iter_rows()
@@ -263,8 +263,8 @@ class ProjectNameplateTests(APITestCase):
             destination = os.path.join(tmp, 'nameplate.xlsx')
             _fill_workbook(nameplate, self.label, destination)
             sheet = load_workbook(destination).active
-            self.assertEqual(sheet['D11'].value, '550')
-            self.assertEqual(sheet['D12'].value, '25')
+            self.assertEqual(sheet['D10'].value, '550')
+            self.assertEqual(sheet['D11'].value, '25')
 
     @mock.patch(
         'api.core.nameplate_pdf._convert_to_pdf',

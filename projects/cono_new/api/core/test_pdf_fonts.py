@@ -16,7 +16,7 @@ TEMPLATES = (
     template_path('packing', '电源装箱清单.xlsx'),
     template_path('task', '附件生产任务单.xlsx'),
     template_path('task', '生产任务单技术说明.xlsx'),
-    template_path('nameplate', 'nameplate_template.xlsx'),
+    template_path('nameplate', '产品铭牌.xlsx'),
 )
 
 

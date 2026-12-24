@@ -26,20 +26,20 @@ from api.core.template_files import template_path
 
 logger = logging.getLogger(__name__)
 
-TEMPLATE_PATH = template_path('nameplate', 'nameplate_template.xlsx')
+TEMPLATE_PATH = template_path('nameplate', '产品铭牌.xlsx')
 LABEL_FIELDS = (
-    ('power', 'D11'),
-    ('frequency', 'D12'),
-    ('sup_capacity', 'D13'),
-    ('sup_voltage', 'D14'),
-    ('sup_frequency', 'D15'),
-    ('sup_current', 'D16'),
-    ('max_in_temp', 'D17'),
-    ('max_pressure', 'D18'),
-    ('min_flow', 'D19'),
-    ('min_pressure', 'D20'),
+    ('power', 'D10'),
+    ('frequency', 'D11'),
+    ('sup_capacity', 'D12'),
+    ('sup_voltage', 'D13'),
+    ('sup_frequency', 'D14'),
+    ('sup_current', 'D15'),
+    ('max_in_temp', 'D16'),
+    ('max_pressure', 'D17'),
+    ('min_flow', 'D18'),
+    ('min_pressure', 'D19'),
 )
-CONTENT_CELL = 'H8'
+CONTENT_CELL = 'H7'
 
 
 @dataclass
@@ -84,15 +84,15 @@ def _fill_workbook(nameplate, label, destination):
     plan = nameplate.plan
     customer_name = _customer_name(nameplate)
 
-    sheet['A6'] = f'客户名称：{customer_name}' if customer_name else '客户名称：'
-    sheet['E6'] = f'编号：{plan.plan_number or ""}'
-    sheet['D8'] = nameplate.order_number or ''
-    sheet['D8'].number_format = '@'
-    sheet['D9'] = plan.product.model if plan.product_id else ''
-    sheet['D10'] = (
+    sheet['A5'] = f'客户名称：{customer_name}' if customer_name else '客户名称：'
+    sheet['E5'] = f'编号：{plan.plan_number or ""}'
+    sheet['D7'] = nameplate.order_number or ''
+    sheet['D7'].number_format = '@'
+    sheet['D8'] = plan.product.model if plan.product_id else ''
+    sheet['D9'] = (
         nameplate.factory_date.strftime('%Y.%m')
         if nameplate.factory_date else '')
-    sheet['D10'].number_format = '@'
+    sheet['D9'].number_format = '@'
 
     for field_name, cell in LABEL_FIELDS:
         value = ''
@@ -113,9 +113,9 @@ def _fill_workbook(nameplate, label, destination):
         lines = sum(
             max(1, math.ceil(len(line) / 14))
             for line in content.splitlines() or [''])
-        sheet.row_dimensions[8].height = max(20, min(90, 15 * lines))
+        sheet.row_dimensions[7].height = max(20, min(90, 15 * lines))
 
-    sheet.print_area = 'A1:I20'
+    sheet.print_area = 'A1:I19'
     sheet.page_setup.orientation = 'portrait'
     sheet.page_setup.paperSize = 9
     sheet.page_setup.fitToWidth = 1
