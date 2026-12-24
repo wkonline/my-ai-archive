@@ -1191,47 +1191,7 @@ class InvoiceViewSet(BaseModelViewSet):
             {'id': c.id, 'company_name': c.company_name} for c in customers
         ])
 
-    @action(detail=False, methods=['get'], url_path='export')
-    def export(self, request):
-        """发票数据导出 Excel"""
-        import pandas as pd
-        from io import BytesIO
-        from django.http import HttpResponse
-        qs = self.get_queryset()
-        qs = self.filter_queryset(qs)
-        data = [{
-            '开票日期': i.date,
-            '客户名称': i.customer.company_name,
-            '合同号码': i.contract.contract_number,
-            '发票号': i.invoice_number,
-            '开票金额': i.amount,
-            '开票人': i.invoice_man.username,
-        } for i in qs]
-        df = pd.DataFrame(data)
-        output = BytesIO()
-        df.to_excel(output, index=False, engine='openpyxl')
-        output.seek(0)
-        response = HttpResponse(
-            output.getvalue(),
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        filename = 'invoice_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
-        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
-        return response
 
-    @action(detail=False, methods=['get'], url_path='template')
-    def template(self, request):
-        """下载批量导入模板 fapiao.xlsx"""
-        from django.http import FileResponse
-        import pathlib
-        root_media = pathlib.Path(__file__).resolve().parent.parent.parent.parent / 'media'
-        template_path = root_media / 'uploadtemplates' / 'fapiao.xlsx'
-        if not template_path.exists():
-            return Response({'detail': '模板文件不存在'}, status=status.HTTP_404_NOT_FOUND)
-        response = FileResponse(
-            open(template_path, 'rb'),
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = 'attachment; filename="fapiao.xlsx"'
-        return response
 
     def _parse_invoice_records(self, frame):
         """解析发票 Excel，返回 (records, error)。

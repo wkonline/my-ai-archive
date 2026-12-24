@@ -73,6 +73,8 @@ class BaseModelViewSet(ModelViewSet):
     permission_classes = [HasPermission]
     permission_codes = None
     action_permission_codes = None
+    # 路由仍保留（兼容旧客户端），但接口目录不再展示这些动作。
+    catalog_disabled_actions = frozenset()
 
     def get_queryset(self):
         qs = super().get_queryset()

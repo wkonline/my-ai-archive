@@ -1,10 +1,8 @@
 """基础资料模块：部门/用户/客户/仓库/产品分类/产品"""
-import datetime
 import uuid
 from io import BytesIO
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.db.models import Q, Sum, Count, Max
 from rest_framework import filters, status
@@ -301,36 +299,6 @@ class CustomerViewSet(BaseModelViewSet):
             by_saler[name] = by_saler.get(name, 0) + 1
         return Response({'total': qs.count(), 'by_saler': by_saler})
 
-    @action(detail=False, methods=['get'], url_path='export')
-    def export(self, request):
-        """客户数据导出"""
-        import pandas as pd
-        qs = self.get_queryset()
-        qs = self.filter_queryset(qs)
-
-        def all_contacts(customer):
-            return '；'.join(
-                '{}{}'.format(ct.name, ' ' + ct.phone if ct.phone else '')
-                for ct in customer.contacts.all())
-
-        data = [{
-            '客户名称': c.company_name,
-            '联系人': c.primary_contact_name,
-            '电话': c.primary_contact_phone,
-            '全部联系人': all_contacts(c),
-            '地址': c.address or '',
-            '业务员': c.saler.username if c.saler else '',
-        } for c in qs]
-        df = pd.DataFrame(data)
-        output = BytesIO()
-        df.to_excel(output, index=False, engine='openpyxl')
-        output.seek(0)
-        response = HttpResponse(
-            output.getvalue(),
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        filename = 'customer_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
-        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
-        return response
 
 
 class WarehouseViewSet(BaseModelViewSet):
@@ -357,51 +325,6 @@ class ProductCategoryViewSet(BaseModelViewSet):
                 Q(description__icontains=keyword))
         return qs.order_by('name')
 
-    @action(detail=False, methods=['post'], url_path='batch')
-    def batch_upload(self, request):
-        """批量上传产品分类（Excel）"""
-        import pandas as pd
-        uploaded_file = request.FILES.get('file')
-        if not uploaded_file:
-            return Response({'detail': '请选择文件'}, status=400)
-        try:
-            df = pd.read_excel(uploaded_file)
-        except Exception as e:
-            return Response({'detail': '文件解析失败: {}'.format(e)}, status=400)
-        created = 0
-        skipped = 0
-        for _, row in df.iterrows():
-            name = str(row.get('产品名称', '')).strip() if '产品名称' in row else str(row.get('name', '')).strip()
-            if not name:
-                continue
-            if models.ProductCategory.objects.filter(name=name).exists():
-                skipped += 1
-                continue
-            description = ''
-            if '产品描述' in row:
-                description = str(row.get('产品描述', ''))
-            elif 'description' in row:
-                description = str(row.get('description', ''))
-            models.ProductCategory.objects.create(name=name, description=description or None)
-            created += 1
-        return Response({'created': created, 'skipped': skipped})
-
-    @action(detail=False, methods=['get'], url_path='export')
-    def export(self, request):
-        import pandas as pd
-        qs = self.get_queryset()
-        qs = self.filter_queryset(qs)
-        data = [{'产品名称': c.name, '产品描述': c.description or ''} for c in qs]
-        df = pd.DataFrame(data)
-        output = BytesIO()
-        df.to_excel(output, index=False, engine='openpyxl')
-        output.seek(0)
-        response = HttpResponse(
-            output.getvalue(),
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        filename = 'productcategory_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
-        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
-        return response
 
 
 class ProductViewSet(BaseModelViewSet):
@@ -469,26 +392,3 @@ class ProductViewSet(BaseModelViewSet):
             'total': qs.count(),
             'by_category': by_cat,
         })
-
-    @action(detail=False, methods=['get'], url_path='export')
-    def export(self, request):
-        """产品数据导出"""
-        import pandas as pd
-        qs = self.get_queryset()
-        qs = self.filter_queryset(qs)
-        data = [{
-            '产品名称': p.productcategory.name if p.productcategory else '',
-            '产品型号': p.model,
-            '仓库': p.warehouse.name if p.warehouse else '',
-            '产品描述': p.description or '',
-        } for p in qs]
-        df = pd.DataFrame(data)
-        output = BytesIO()
-        df.to_excel(output, index=False, engine='openpyxl')
-        output.seek(0)
-        response = HttpResponse(
-            output.getvalue(),
-            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        filename = 'product_data_{}.xlsx'.format(datetime.datetime.now().strftime('%Y%m%d'))
-        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
-        return response

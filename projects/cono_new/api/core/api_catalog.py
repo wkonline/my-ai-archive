@@ -5,6 +5,28 @@ from rest_framework.permissions import AllowAny
 from api.core.permissions import _perm_code_for
 
 METHOD_ORDER = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
+FUNCTION_METHODS = {
+    'backup_list': ('GET',),
+    'backup_create': ('POST',),
+    'backup_restore': ('POST',),
+    'backup_restore_latest': ('POST',),
+    'backup_restore_status': ('GET',),
+    'backup_delete': ('POST',),
+    'database_info': ('GET',),
+    'database_test': ('POST',),
+    'database_switch': ('POST',),
+}
+FUNCTION_PERMISSIONS = {
+    'backup_list': ['backup_database'],
+    'backup_create': ['backup_database'],
+    'backup_delete': ['backup_database'],
+    'backup_restore': ['restore_database'],
+    'backup_restore_latest': ['restore_database'],
+    'backup_restore_status': ['restore_database'],
+    'database_info': ['backup_database'],
+    'database_test': ['backup_database'],
+    'database_switch': ['systemsetting_edit'],
+}
 CRUD_LABELS = {
     'list': '列表',
     'create': '新增',
@@ -64,6 +86,11 @@ def _router_rows(rows):
         base = '/api/{}/'.format(prefix.strip('/'))
         module = viewset.__module__.replace('api.core.views.', '')
         view_name = _view_name(viewset)
+        allowed = {
+            str(method).upper()
+            for method in getattr(viewset, 'http_method_names', METHOD_ORDER)
+        }
+        disabled = set(getattr(viewset, 'catalog_disabled_actions', ()) or ())
         list_methods = router.get_method_map(viewset, {
             'get': 'list',
             'post': 'create',
@@ -75,6 +102,8 @@ def _router_rows(rows):
             'delete': 'destroy',
         })
         for method, action in list_methods.items():
+            if method.upper() not in allowed or action in disabled:
+                continue
             _add(
                 rows, method.upper(), base,
                 '{}{}'.format(view_name, CRUD_LABELS.get(action, action)),
@@ -82,6 +111,8 @@ def _router_rows(rows):
                 _doc_first_line(viewset), source='DRF Router',
             )
         for method, action in detail_methods.items():
+            if method.upper() not in allowed or action in disabled:
+                continue
             _add(
                 rows, method.upper(), base + '{id}/',
                 '{}{}'.format(view_name, CRUD_LABELS.get(action, action)),
@@ -91,12 +122,15 @@ def _router_rows(rows):
 
         for action_func in viewset.get_extra_actions():
             action_name = action_func.__name__
+            if action_name in disabled:
+                continue
             url_path = (getattr(action_func, 'url_path', '') or action_name).strip('/')
             path = base + ('{id}/' if getattr(action_func, 'detail', False) else '') + url_path + '/'
             description = _doc_first_line(action_func) or _doc_first_line(viewset)
             name = description or action_name.replace('_', ' ')
             methods = [
                 method.upper() for method, _ in action_func.mapping.items()
+                if method.upper() in allowed
             ]
             for method in sorted(
                     methods,
@@ -109,6 +143,40 @@ def _router_rows(rows):
                 )
 
 
+def _api_view_rows(rows, pattern, path, view_cls):
+    allowed = {
+        str(method).upper()
+        for method in getattr(view_cls, 'http_method_names', METHOD_ORDER)
+    }
+    methods = [
+        method.upper() for method in ('get', 'post', 'put', 'patch', 'delete')
+        if hasattr(view_cls, method) and method.upper() in allowed
+    ]
+    if not methods:
+        methods = ['GET']
+    permission_classes = getattr(view_cls, 'permission_classes', None) or []
+    public = any(
+        isinstance(permission, type) and issubclass(permission, AllowAny)
+        for permission in permission_classes
+    )
+    auth_classes = getattr(view_cls, 'authentication_classes', None)
+    if auth_classes is not None and not auth_classes:
+        public = True
+    permissions = getattr(view_cls, 'permission_codes', None) or []
+    if isinstance(permissions, str):
+        permissions = [permissions]
+    description = _doc_first_line(view_cls)
+    name = description or pattern.name or view_cls.__name__
+    module = view_cls.__module__.replace('api.core.views.', '')
+    if path.startswith('/api/auth/'):
+        module = 'auth'
+    for method in methods:
+        _add(
+            rows, method, path, name, module, permissions, description,
+            auth_required=not public, source='APIView',
+        )
+
+
 def _explicit_rows(rows):
     from api.core import urls as api_urls
 
@@ -119,31 +187,45 @@ def _explicit_rows(rows):
         if view_cls is None:
             continue
         route = str(pattern.pattern).lstrip('/')
-        path = '/api/' + route
-        methods = [
-            method.upper() for method in ('get', 'post', 'put', 'patch', 'delete')
-            if hasattr(view_cls, method)
-        ]
+        _api_view_rows(rows, pattern, '/api/' + route, view_cls)
+
+
+def _root_rows(rows):
+    from api.cono_api import urls as root_urls
+
+    for pattern in root_urls.urlpatterns:
+        if not isinstance(pattern, URLPattern):
+            continue
+        view_cls = getattr(pattern.callback, 'cls', None)
+        if view_cls is None:
+            continue
+        path = '/' + str(pattern.pattern).lstrip('/')
+        if not path.startswith('/api/'):
+            continue
+        _api_view_rows(rows, pattern, path, view_cls)
+
+
+def _function_rows(rows):
+    from api.core import urls as api_urls
+
+    for pattern in api_urls.urlpatterns:
+        if not isinstance(pattern, URLPattern):
+            continue
+        callback = pattern.callback
+        if getattr(callback, 'cls', None) is not None:
+            continue
+        name = getattr(callback, '__name__', '')
+        methods = FUNCTION_METHODS.get(name)
         if not methods:
-            methods = ['GET']
-        permission_classes = getattr(view_cls, 'permission_classes', None) or []
-        public = any(
-            isinstance(permission, type) and issubclass(permission, AllowAny)
-            for permission in permission_classes
-        )
-        if getattr(view_cls, 'authentication_classes', None) == []:
-            public = True
-        auth_required = not public
-        permissions = getattr(view_cls, 'permission_codes', None) or []
-        if isinstance(permissions, str):
-            permissions = [permissions]
-        description = _doc_first_line(view_cls)
-        name = description or pattern.name or view_cls.__name__
-        module = view_cls.__module__.replace('api.core.views.', '')
+            continue
+        path = '/api/' + str(pattern.pattern).lstrip('/')
+        description = _doc_first_line(callback)
+        module = callback.__module__.replace('api.core.views.', '')
         for method in methods:
             _add(
-                rows, method, path, name, module, permissions, description,
-                auth_required=auth_required, source='APIView',
+                rows, method, path, description or name, module,
+                FUNCTION_PERMISSIONS.get(name, []), description,
+                auth_required=True, source='Function View',
             )
 
 
@@ -151,5 +233,7 @@ def build_api_catalog():
     rows = []
     _router_rows(rows)
     _explicit_rows(rows)
+    _root_rows(rows)
+    _function_rows(rows)
     rows.sort(key=lambda item: (item['path'], METHOD_ORDER.index(item['method'])))
     return rows

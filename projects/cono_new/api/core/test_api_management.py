@@ -104,6 +104,52 @@ class ApiManagementTests(APITestCase):
             item for item in items if item['path'] == '/api/site-title/')
         self.assertFalse(public['auth_required'])
 
+        refresh = next(
+            item for item in items
+            if item['path'] == '/api/auth/refresh/' and item['method'] == 'POST')
+        self.assertFalse(refresh['auth_required'])
+        backup = next(
+            item for item in items
+            if item['path'] == '/api/backup/list/' and item['method'] == 'GET')
+        self.assertIn('backup_database', backup['permissions'])
+
+    def test_catalog_reflects_actual_methods(self):
+        response = self.client.get('/api/api-credential/catalog/')
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['items']
+        indexed = {(row['method'], row['path']) for row in rows}
+
+        self.assertIn(('GET', '/api/project-progress/'), indexed)
+        self.assertNotIn(('POST', '/api/project-progress/'), indexed)
+        self.assertNotIn(('DELETE', '/api/project-progress/{id}/'), indexed)
+        self.assertNotIn(
+            ('DELETE', '/api/power-model/config/versions/{id}/'), indexed)
+        self.assertNotIn(('POST', '/api/menu-columns/'), indexed)
+        self.assertNotIn(('DELETE', '/api/menu-columns/{id}/'), indexed)
+        self.assertNotIn(('DELETE', '/api/system-setting/{id}/'), indexed)
+        self.assertNotIn(('DELETE', '/api/flow-archive/{id}/'), indexed)
+        self.assertNotIn(('POST', '/api/log/'), indexed)
+        self.assertNotIn(('DELETE', '/api/log/{id}/'), indexed)
+        self.assertNotIn(('DELETE', '/api/company/{id}/'), indexed)
+
+    def test_removed_unused_actions_are_not_exposed(self):
+        for method, path in (
+            ('GET', '/api/auth-role/stats/'),
+            ('GET', '/api/customer/export/'),
+            ('GET', '/api/product/export/'),
+            ('GET', '/api/productcategory/export/'),
+            ('POST', '/api/productcategory/batch/'),
+            ('GET', '/api/invoice/export/'),
+            ('GET', '/api/invoice/template/'),
+        ):
+            response = getattr(self.client, method.lower())(path)
+            self.assertIn(response.status_code, (404, 405), (method, path))
+
+    def test_company_delete_is_disabled(self):
+        company = cono_models.MyCompany.objects.create(company_name='测试公司')
+        response = self.client.delete(f'/api/company/{company.id}/')
+        self.assertEqual(response.status_code, 405, response.content)
+
     def test_permissions_are_separate(self):
         self.client.force_authenticate(self.user)
         response = self.client.get('/api/api-credential/')

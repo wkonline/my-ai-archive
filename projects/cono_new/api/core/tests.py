@@ -128,6 +128,23 @@ class PageViewLogTests(TestCase):
         return self.client.post('/api/log/page-view/', data=payload,
                                 content_type='application/json', **self.auth)
 
+    def test_log_crud_write_methods_are_rejected(self):
+        log = models.UserLog.objects.create(
+            user=self.user, action='原始日志', ip='127.0.0.1')
+        cases = (
+            ('post', '/api/log/', {'action': '手工新增'}),
+            ('put', f'/api/log/{log.id}/', {'action': '修改'}),
+            ('patch', f'/api/log/{log.id}/', {'action': '修改'}),
+        )
+        for method, path, payload in cases:
+            response = getattr(self.client, method)(
+                path, data=payload, content_type='application/json', **self.auth)
+            self.assertEqual(response.status_code, 405, (method, path))
+        response = self.client.delete(f'/api/log/{log.id}/', **self.auth)
+        self.assertEqual(response.status_code, 405)
+        log.refresh_from_db()
+        self.assertEqual(log.action, '原始日志')
+
     def test_page_view_is_logged_once(self):
         """上报一次只留一条，且不能被中间件再记一条 POST /api/log/page-view/。"""
         before = models.UserLog.objects.count()

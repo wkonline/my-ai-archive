@@ -92,6 +92,7 @@ class ProductArchiveViewSet(BaseModelViewSet):
         'stock': 'flow_archive_stock',
         'toggle_active': 'flow_archive_edit',
     }
+    catalog_disabled_actions = {'destroy'}
     filter_backends = [filters.SearchFilter]
     search_fields = ['serial_number']
 

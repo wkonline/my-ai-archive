@@ -184,6 +184,8 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   `POST /api/log/page-view/`，记成「查看 XX（/path）」；该端点本身在
   `SKIP_PATHS` 里，避免再记一条 `POST /api/log/page-view/`。只按路径变化上报，
   同页筛选/翻页不记，`/login`、`/log` 也不记。
+- API 日志是审计数据，只允许读取和 `POST /api/log/page-view/`；`POST /api/log/`、
+  `PUT/PATCH/DELETE /api/log/{id}/` 一律返回 405，禁止手工新增、修改或删除日志。
 
 新系统曾完全不写日志（表里 91 种 action 全是老系统路径，`/api/` 前缀 0 条），
 结果是各管理员在 8001 上的操作一条都不留痕，日志页里只剩老系统那份，看起来像
@@ -571,8 +573,10 @@ def warehouse_delete(request):
 - 菜单默认项、`CONO_MENU`、`MENU_PERMISSIONS`、`MENU_GROUPS`、前端 `SIDEBAR_ITEMS` /
   `MENU_PERM` / `ROUTE_PERM` 已同步，新增角色可在权限管理页勾选。
 - 「接口目录」页签调用 `GET /api/api-credential/catalog/`，由 `api/core/api_catalog.py`
-  在请求时从 DRF Router、自定义 action 和 APIView 自动生成，不维护数据库清单；新增接口后
-  刷新页面即可看到。
+  在请求时从 DRF Router、自定义 action、APIView、根路由（如 `auth/refresh`）和函数视图
+  （备份/数据库管理）自动生成，不维护数据库清单；新增接口后刷新页面即可看到。
+- 目录按 `http_method_names` 和 `catalog_disabled_actions` 过滤，只展示实际可调用的方法；
+  覆盖成 405/400 的 action 要把名字放进 `catalog_disabled_actions`，否则目录会显示假接口。
 
 ## 列表分页
 
@@ -764,6 +768,7 @@ def warehouse_delete(request):
   生产交付=项目资料；业务单据=应收应付；系统设置=基本设置/用户/权限/公告/日志/备份/账号密码。
 - 公司信息用 `CompanyInfoView` 直接展示并编辑 10 个字段（公司名称/税号/银行账号/开户行/银行行号/
   电话/地址/传真/邮箱/网址），走 `company/` 的 GET/POST/PUT；客户详情补税号/开户行/账号/开户行号。
+  公司信息是单例，`DELETE /api/company/{id}/` 已禁用；新增/编辑需要 `company_edit`。
 - 用户管理显示身份证号/入职时间，权限管理显示权限数/菜单数。
 - 公司信息详情里的公司名标签用「公司名称」，不能复用客户模块的「客户名称」（`AdminListView.detailLabel`）。
 - AppIcon 使用 `Assets.xcassets/AppIcon.appiconset/app.png`，必须是 **1024×1024**；`Contents.json` 只声明了 1024×1024，传 1254×1254 之类的尺寸会让 `actool` 报 `did not have any applicable content` 并直接构建失败。

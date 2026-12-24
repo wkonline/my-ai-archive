@@ -25,7 +25,9 @@ class CompanyViewSet(BaseModelViewSet):
     queryset = models.MyCompany.objects.all()
     serializer_class = CompanySerializer
     permission_codes = 'company_show'
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
     action_permission_codes = {
+        'create': ['company_edit'],
         'update': ['company_edit'],
         'partial_update': ['company_edit'],
     }
@@ -50,6 +52,7 @@ class SystemSettingViewSet(BaseModelViewSet):
         'partial_update': ['systemsetting_edit'],
         'create': ['systemsetting_edit'],
     }
+    catalog_disabled_actions = {'destroy'}
 
     def get_queryset(self):
         # 读取时确保默认行存在，前端第一次打开设置页就能拿到对象而不是空列表
@@ -108,6 +111,7 @@ class MenuColumnViewSet(BaseModelViewSet):
         'partial_update': ['systemsetting_edit'],
         'reorder': ['systemsetting_edit'],
     }
+    catalog_disabled_actions = {'create', 'destroy'}
 
     def get_queryset(self):
         from api.core.menu_defaults import ensure_default_menu_columns
@@ -178,8 +182,29 @@ class UserLogViewSet(BaseModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ['user__username', 'action']
     ordering = ['-timestamp']
+    # page-view 需要 POST；其余写方法在下面显式拒绝，日志不能被修改或删除。
+    http_method_names = ['get', 'post', 'head', 'options']
+    catalog_disabled_actions = {'create', 'update', 'partial_update', 'destroy'}
     # 只有“我的日志”对普通用户开放，不能看别人的日志
     action_permission_codes = {'mine': [], 'page_view': []}
+
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {'detail': '操作日志不支持手工新增。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def update(self, request, *args, **kwargs):
+        return Response(
+            {'detail': '操作日志不支持修改。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {'detail': '操作日志不支持删除。'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -306,11 +331,6 @@ class AuthRoleViewSet(BaseModelViewSet):
             'all_codes': all_permission_codes(),
             'permission_labels': _permission_labels(),
         })
-
-    @action(detail=False, methods=['get'])
-    def stats(self, request):
-        qs = self.get_queryset()
-        return Response({'total': qs.count(), 'keys': list(qs.values_list('key', flat=True))})
 
     def destroy(self, request, *args, **kwargs):
         """删除角色：内置角色（admin/upkeeper）不可删，仍有用户使用的角色也不可删。
