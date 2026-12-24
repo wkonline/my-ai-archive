@@ -587,6 +587,9 @@ def warehouse_delete(request):
   （备份/数据库管理）自动生成，不维护数据库清单；新增接口后刷新页面即可看到。
 - 目录按 `http_method_names` 和 `catalog_disabled_actions` 过滤，只展示实际可调用的方法；
   覆盖成 405/400 的 action 要把名字放进 `catalog_disabled_actions`，否则目录会显示假接口。
+- 目录说明优先取 action 的 docstring；没有 docstring 时由 `CRUD_DESCRIPTIONS` /
+  `ACTION_DESCRIPTIONS` 生成中文简介，函数视图和 APIView 也有独立说明映射，
+  保证接口目录不出现空白说明。
 - 新版合同列表预取 `contract_product_set`、`collection_set`、`invoice_set` 和
   `customer__saler`；`contract/ar` 用 Subquery 一次取出 `last_invoice_date`，禁止在行循环里
   逐条查发票或回款。

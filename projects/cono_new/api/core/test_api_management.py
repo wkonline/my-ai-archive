@@ -138,6 +138,28 @@ class ApiManagementTests(APITestCase):
             if item['path'] == '/api/backup/list/' and item['method'] == 'GET')
         self.assertIn('backup_database', backup['permissions'])
 
+    def test_catalog_entries_have_descriptions(self):
+        response = self.client.get('/api/api-credential/catalog/')
+        self.assertEqual(response.status_code, 200, response.content)
+        items = response.json()['items']
+        missing = [
+            (item['method'], item['path'])
+            for item in items if not item['description']]
+        self.assertEqual(missing, [])
+
+        stats = next(
+            item for item in items
+            if item['path'] == '/api/contract/stats/' and item['method'] == 'GET')
+        self.assertIn('统计', stats['description'])
+        import_row = next(
+            item for item in items
+            if item['path'] == '/api/invoice/import/' and item['method'] == 'POST')
+        self.assertIn('导入', import_row['description'])
+        contract_list = next(
+            item for item in items
+            if item['path'] == '/api/contract/' and item['method'] == 'GET')
+        self.assertIn('列表', contract_list['description'])
+
     def test_catalog_reflects_actual_methods(self):
         response = self.client.get('/api/api-credential/catalog/')
         self.assertEqual(response.status_code, 200, response.content)
