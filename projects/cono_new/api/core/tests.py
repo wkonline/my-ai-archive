@@ -329,6 +329,46 @@ class InvoiceBatchImportTests(TestCase):
         self.assertEqual(invoice.invoice_man_id, self.user.id)
         self.assertNotEqual(invoice.invoice_man_id, self.default_user.id)
 
+    def test_import_only_selected_preview_rows(self):
+        import json
+        import pandas as pd
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        frame = pd.DataFrame([
+            {
+                '发票号码': 'INV-SELECT-1',
+                '订单单号': 'INVOICE-IMPORT-1',
+                '购货单位': '发票导入客户',
+                '日期': '2024-01-02',
+                '开票金额': 30,
+            },
+            {
+                '发票号码': 'INV-SELECT-2',
+                '订单单号': 'INVOICE-IMPORT-1',
+                '购货单位': '发票导入客户',
+                '日期': '2024-01-03',
+                '开票金额': 70,
+            },
+        ])
+        buffer = BytesIO()
+        frame.to_excel(buffer, index=False, engine='openpyxl')
+        upload = SimpleUploadedFile(
+            'invoice.xlsx', buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        response = self.client.post(
+            '/api/invoice/import/',
+            data={'file': upload, 'row_nos': json.dumps([2])},
+            **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['success'], 1)
+        self.assertTrue(models.Invoice.objects.filter(
+            invoice_number='INV-SELECT-1').exists())
+        self.assertFalse(models.Invoice.objects.filter(
+            invoice_number='INV-SELECT-2').exists())
+
 
 class ContractProductSearchTests(TestCase):
     """历史导入的产品明细 customer 可能是默认用户 id=1 的客户，

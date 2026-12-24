@@ -36,7 +36,6 @@
             <span>{{ row.title }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
         <el-table-column label="附件" width="90" align="center">
           <template #default="{ row }">
             <span v-if="row.attachments?.length" class="attach-badge">

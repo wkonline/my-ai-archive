@@ -8,15 +8,17 @@
       <div class="upload-area" @dragover.prevent="dragOver=true" @dragleave="dragOver=false" @drop.prevent="onDrop" @click="fileInputRef.click()">
         <input ref="fileInputRef" type="file" accept=".xlsx,.xls" style="display:none" @change="onFileChange" />
         <div class="upload-content" :class="{ 'is-dragover': dragOver }">
-          <el-icon class="upload-icon" :size="48"><Upload /></el-icon>
-          <p class="upload-text">将文件拖拽到此处，或<span class="upload-link">点击选择</span></p>
-          <p class="upload-hint">支持 .xlsx / .xls 格式（金蝶销售发票序时簿导出文件）</p>
-          <p v-if="previewFileName" class="upload-filename">✅ {{ previewFileName }}</p>
+          <el-icon class="upload-icon" :size="26"><UploadFilled /></el-icon>
+          <div class="upload-copy">
+            <p class="upload-text">将文件拖拽到此处，或<span class="upload-link">点击选择</span></p>
+            <p class="upload-hint">支持 .xlsx / .xls 格式（金蝶销售发票序时簿导出文件）</p>
+            <p v-if="previewFileName" class="upload-filename">已选择：{{ previewFileName }}</p>
+          </div>
         </div>
       </div>
       <div class="upload-actions" v-if="previewRows.length > 0">
         <el-button type="primary" :loading="importLoading" @click="confirmImport" size="large">
-          <el-icon><Upload /></el-icon>&nbsp;上 传（共 {{ previewRows.length }} 条）
+          <el-icon><Upload /></el-icon>&nbsp;提交上传（共 {{ previewRows.length }} 条）
         </el-button>
         <el-button @click="clearPreview" :disabled="importLoading">取消</el-button>
 
@@ -38,14 +40,20 @@
       <template v-else>
         <el-alert
           v-if="previewHasError"
-          :title="'⚠️ 检测到 ' + previewErrorCount + ' 条数据存在错误，请先修正后再上传'"
+          :title="'⚠️ 检测到 ' + previewErrorCount + ' 条数据存在错误，请删除错误行或修正后再上传'"
           type="warning"
           :closable="false"
           style="margin-bottom:12px"
-        />
+        >
+          <template #default>
+            <el-button link type="primary" size="small" @click="removeErrorRows">
+              删除全部错误行
+            </el-button>
+          </template>
+        </el-alert>
         <el-alert
           v-else
-          :title="'✅ 数据校验通过，共 ' + previewRows.length + ' 条，可点击下方「上传」按钮完成导入'"
+          :title="'✅ 数据校验通过，共 ' + previewRows.length + ' 条，可点击下方「提交上传」按钮完成导入'"
           type="success"
           :closable="false"
           style="margin-bottom:12px"
@@ -71,7 +79,26 @@
               <span v-else style="color:#f56c6c;font-size:11px">{{ row.errors.join('；') }}</span>
             </template>
           </el-table-column>
+          <el-table-column label="操作" width="70" align="center" fixed="right">
+            <template #default="{ $index }">
+              <el-button link type="danger" size="small" @click="removePreviewRow($index)">
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
         </el-table>
+      </template>
+      <template #footer>
+        <el-button @click="clearPreview" :disabled="importLoading">取消</el-button>
+        <el-button
+          v-if="!previewLoading && !previewError && previewRows.length"
+          type="primary"
+          :loading="importLoading"
+          :disabled="previewHasError"
+          @click="confirmImport"
+        >
+          <el-icon><Upload /></el-icon>&nbsp;提交上传（共 {{ previewRows.length }} 条）
+        </el-button>
       </template>
     </el-dialog>
 
@@ -181,7 +208,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Upload, Check, Loading } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import BaseChart from '../../components/BaseChart.vue'
@@ -209,7 +236,6 @@ const dragOver = ref(false)
 const previewRows = ref([])
 const previewLoading = ref(false)
 const previewError = ref('')
-const previewHasError = ref(false)
 const previewSkipped = ref(0)
 const previewFileName = ref('')
 const previewDialogVisible = ref(false)
@@ -217,6 +243,18 @@ const importLoading = ref(false)
 const currentFile = ref(null)
 
 const previewErrorCount = computed(() => previewRows.value.filter(r => r.errors.length > 0).length)
+const previewHasError = computed(() => previewErrorCount.value > 0)
+
+const removePreviewRow = (index) => {
+  previewRows.value.splice(index, 1)
+}
+
+const removeErrorRows = () => {
+  const before = previewRows.value.length
+  previewRows.value = previewRows.value.filter(row => row.errors.length === 0)
+  const removed = before - previewRows.value.length
+  if (removed) ElMessage.success(`已删除 ${removed} 条错误数据`)
+}
 
 const readFilePreview = async (file) => {
   currentFile.value = file
@@ -231,7 +269,6 @@ const readFilePreview = async (file) => {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     previewRows.value = res.rows || []
-    previewHasError.value = res.has_error || false
     previewSkipped.value = res.skipped || 0
     previewDialogVisible.value = true
   } catch (e) {
@@ -262,6 +299,7 @@ const confirmImport = async () => {
     if (!currentFile.value) { ElMessage.warning('请先选择文件'); importLoading.value = false; return }
     const formData = new FormData()
     formData.append('file', currentFile.value)
+    formData.append('row_nos', JSON.stringify(previewRows.value.map(row => row.row_no)))
     const res = await request.post('/invoice/import/', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
@@ -402,21 +440,22 @@ onMounted(() => {
 <style scoped>
 .upload-card { margin-bottom: 12px; }
 .upload-area {
-  border: 2px dashed #dcdfe6;
-  border-radius: 8px;
-  padding: 24px;
-  text-align: center;
+  border: 1px dashed #cfd8e3;
+  border-radius: 10px;
+  padding: 14px 18px;
+  background: #fbfdff;
   cursor: pointer;
-  transition: all .2s;
+  transition: border-color .2s, background .2s;
 }
-.upload-area:hover { border-color: #0078e0; background: #f5f7fa; }
+.upload-area:hover { border-color: #0078e0; background: #f5faff; }
 .is-dragover { border-color: #0078e0; background: #eaf5ff; }
-.upload-content { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.upload-icon { color: #c0c4cc; }
-.upload-text { color: #606266; font-size: 14px; margin: 0; }
+.upload-content { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.upload-copy { text-align: left; }
+.upload-icon { color: #8aa4bf; flex-shrink: 0; }
+.upload-text { color: #4a5a6a; font-size: 13px; line-height: 1.6; margin: 0; }
 .upload-link { color: #0078e0; cursor: pointer; font-weight: 600; }
-.upload-hint { color: #909399; font-size: 12px; margin: 0; }
-.upload-filename { color: #67c23a; font-size: 13px; font-weight: 600; margin: 0; }
+.upload-hint { color: #909399; font-size: 11px; line-height: 1.5; margin: 1px 0 0; }
+.upload-filename { color: #67c23a; font-size: 12px; font-weight: 600; margin: 2px 0 0; }
 .upload-actions { margin-top: 12px; display: flex; gap: 8px; justify-content: center; }
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; }

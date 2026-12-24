@@ -1403,6 +1403,24 @@ class InvoiceViewSet(BaseModelViewSet):
         if error:
             return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
 
+        row_nos = request.data.get('row_nos')
+        if row_nos:
+            try:
+                if isinstance(row_nos, str):
+                    row_nos = json.loads(row_nos)
+                allowed_row_nos = {int(value) for value in row_nos}
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return Response(
+                    {'detail': '导入行号格式不正确'},
+                    status=status.HTTP_400_BAD_REQUEST)
+            records = [
+                record for record in records
+                if record['row_no'] in allowed_row_nos]
+            if not records:
+                return Response(
+                    {'detail': '没有选择可导入的数据'},
+                    status=status.HTTP_400_BAD_REQUEST)
+
         contract_dict = {s.contract_number: s for s in models.Contract.objects.all()}
         customer_dict = {s.company_name.strip(): s for s in models.Customer.objects.all()}
         existing_invoice_numbers = set(models.Invoice.objects.values_list('invoice_number', flat=True))
