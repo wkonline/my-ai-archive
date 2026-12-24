@@ -597,6 +597,8 @@ def warehouse_delete(request):
   `ExtractMonth` 一次分组；近三年对比也不要按 36 个月循环 `count()`。
 - 计划导出用 `_power_model_attachment_map()` 批量取型号记录和附件名称；
   不要在逐行导出里调用 `attachment_display()` / `power_model_info()`。
+- 计划/派任务单列表走 `PowerModelInfoListMixin`，把
+  `power_model_info_map` 放进序列化上下文；序列化器优先读预加载结果。
 
 ## 列表分页
 

@@ -648,6 +648,9 @@ class PlanSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
 
     def get_power_model_info(self, obj):
         model_code = obj.product.model if obj.product_id else ''
+        preloaded = self.context.get('power_model_info_map')
+        if preloaded is not None and model_code in preloaded:
+            return preloaded[model_code]
         cache = getattr(self, '_power_model_info_cache', None)
         if cache is None:
             cache = {}
@@ -1032,6 +1035,9 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
     def get_power_model_info(self, obj):
         plan = obj.contract
         model_code = plan.product.model if plan and plan.product_id else ''
+        preloaded = self.context.get('power_model_info_map')
+        if preloaded is not None and model_code in preloaded:
+            return preloaded[model_code]
         cache = getattr(self, '_power_model_info_cache', None)
         if cache is None:
             cache = {}

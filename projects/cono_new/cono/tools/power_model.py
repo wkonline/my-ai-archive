@@ -692,9 +692,8 @@ def attachment_info(model_code):
     return attachment_info_from_record(record)
 
 
-def power_model_info(model_code):
-    """读取型号记录里的完整电源配置，供生产计划列表展示。"""
-    empty = {
+def _empty_power_model_info(model_code=''):
+    return {
         'model_code': model_code or '',
         'rated_power': '',
         'topology': '',
@@ -706,13 +705,31 @@ def power_model_info(model_code):
         'attachment_code': '',
         'attachment_name': '',
     }
-    if not model_code:
-        return empty
-    record = models.PowerModelRecord.objects.filter(
-        model_code=model_code).only(
-            'parameter_snapshot', 'industry_code').first()
+
+
+def attachment_names_for_records(records):
+    """批量读取型号记录对应的行业附件名称，返回 {(行业编码, 附件编码): 名称}。"""
+    keys = set()
+    for record in records:
+        info = attachment_from_snapshot(record.parameter_snapshot)
+        industry_code = record.industry_code or info['industry_code']
+        attachment_code = info['industry_attachment_code']
+        if industry_code and attachment_code:
+            keys.add((industry_code, attachment_code))
+    if not keys:
+        return {}
+    return {
+        (attachment.industry.code, attachment.code): attachment.name
+        for attachment in models.PowerIndustryAttachment.objects.filter(
+            industry__code__in={key[0] for key in keys},
+            code__in={key[1] for key in keys},
+        ).select_related('industry')
+    }
+
+
+def power_model_info_from_record(record, attachment_names=None):
     if record is None:
-        return empty
+        return _empty_power_model_info()
 
     segments = (record.parameter_snapshot or {}).get('segments') or []
     values = {item.get('field_key'): item for item in segments}
@@ -734,12 +751,16 @@ def power_model_info(model_code):
     industry_code = record.industry_code or industry.get('code') or ''
     attachment_code = attachment.get('code') or ''
     attachment_name = attachment.get('display') or ''
-    current_name = _current_attachment_name(industry_code, attachment_code)
+    if attachment_names is None:
+        current_name = _current_attachment_name(industry_code, attachment_code)
+    else:
+        current_name = attachment_names.get(
+            (industry_code, attachment_code), '')
     if current_name:
         attachment_name = current_name
 
     return {
-        'model_code': model_code,
+        'model_code': record.model_code,
         'rated_power': text_with_unit('rating', 'kW'),
         'topology': text('topology'),
         'control_mode': text('control_mode'),
@@ -750,6 +771,32 @@ def power_model_info(model_code):
         'attachment_code': attachment_code,
         'attachment_name': attachment_name,
     }
+
+
+def power_model_info(model_code):
+    """读取型号记录里的完整电源配置，供生产计划列表展示。"""
+    if not model_code:
+        return _empty_power_model_info()
+    record = models.PowerModelRecord.objects.filter(
+        model_code=model_code).only(
+            'parameter_snapshot', 'industry_code', 'model_code').first()
+    return power_model_info_from_record(record)
+
+
+def power_model_info_map(model_codes):
+    """批量读取多个型号的电源配置，返回 {型号: 配置}；缺失型号也返回空结构。"""
+    codes = {code for code in model_codes if code}
+    if not codes:
+        return {}
+    records = list(models.PowerModelRecord.objects.filter(
+        model_code__in=codes).only(
+            'model_code', 'parameter_snapshot', 'industry_code'))
+    attachment_names = attachment_names_for_records(records)
+    result = {code: _empty_power_model_info(code) for code in codes}
+    for record in records:
+        result[record.model_code] = power_model_info_from_record(
+            record, attachment_names)
+    return result
 
 
 def attachment_display_from_info(info, code='', name=''):

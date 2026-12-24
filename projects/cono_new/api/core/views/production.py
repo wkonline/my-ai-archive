@@ -45,6 +45,8 @@ from cono.tools.power_model import (
     attachment_display_from_info as _attachment_display_from_info,
     attachment_info as _power_model_attachment_info,
     attachment_info_from_record as _attachment_info_from_record,
+    attachment_names_for_records as _attachment_names_for_records,
+    power_model_info_map,
 )
 
 logger = logging.getLogger(__name__)
@@ -143,30 +145,33 @@ def _power_model_attachment_map(model_codes):
     records = list(models.PowerModelRecord.objects.filter(
         model_code__in=set(model_codes)).only(
             'model_code', 'parameter_snapshot', 'industry_code'))
-    if not records:
-        return {}
-    keys = set()
-    for record in records:
-        info = _attachment_from_snapshot(record.parameter_snapshot)
-        industry_code = record.industry_code or info['industry_code']
-        if industry_code and info['industry_attachment_code']:
-            keys.add((industry_code, info['industry_attachment_code']))
-    names = {}
-    if keys:
-        names = {
-            (attachment.industry.code, attachment.code): attachment.name
-            for attachment in models.PowerIndustryAttachment.objects.filter(
-                industry__code__in={key[0] for key in keys},
-                code__in={key[1] for key in keys},
-            ).select_related('industry')
-        }
+    names = _attachment_names_for_records(records)
     return {
         record.model_code: _attachment_info_from_record(record, names)
         for record in records
     }
 
 
-class PlanViewSet(BaseModelViewSet):
+class PowerModelInfoListMixin:
+    """列表序列化前批量加载电源型号配置，避免每个型号查一次。"""
+
+    def _power_model_code(self, obj):
+        raise NotImplementedError
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        objects = page if page is not None else list(queryset)
+        context = self.get_serializer_context()
+        context['power_model_info_map'] = power_model_info_map(
+            self._power_model_code(obj) for obj in objects)
+        serializer = self.get_serializer(objects, many=True, context=context)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+
+class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
     queryset = models.Plan.objects.select_related(
         'contract', 'contract__customer', 'reserve_batch',
         'productcategory', 'product', 'production_man').prefetch_related(
@@ -219,6 +224,9 @@ class PlanViewSet(BaseModelViewSet):
                 reason=reason, operator=self.request.user)
         # 计划量变化会让计划在「部分完成 / 已完成」之间迁移，必须重算
         _apply_plan_status(plan, *_derive_plan_status(plan))
+
+    def _power_model_code(self, obj):
+        return obj.product.model if obj.product_id else ''
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -1172,7 +1180,7 @@ class ProjectProgressViewSet(BaseModelViewSet):
         })
 
 
-class ProductionTaskViewSet(BaseModelViewSet):
+class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
     queryset = models.ProductionTask.objects.select_related(
         'contract', 'contract__contract', 'contract__contract__customer',
         'contract__contract__plan_parameter',
@@ -1188,6 +1196,10 @@ class ProductionTaskViewSet(BaseModelViewSet):
         'generate_instruction': ['task_add', 'task_edit'],
         'generate_accessory_task': ['task_add', 'task_edit'],
     }
+
+    def _power_model_code(self, obj):
+        plan = obj.contract
+        return plan.product.model if plan and plan.product_id else ''
 
     def perform_create(self, serializer):
         # 负责人由 ProductionTaskSerializer 统一取当前登录用户
