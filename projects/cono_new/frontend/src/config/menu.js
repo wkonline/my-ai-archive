@@ -17,8 +17,7 @@ export const MENU_PERM = {
   '/project-progress': ['plan_list'],
   '/delivery': ['delivery_list'],
   '/customer': ['customer_list'],
-  '/product-category': ['productcategory_list'],
-  '/product': ['product_list'],
+  '/product': ['product_list', 'productcategory_list'],
   '/power-model': ['power_model_list', 'power_model_generate', 'power_config_view'],
   '/servicedetail': ['servicedetail_list'],
   '/return-product': ['return_product_list'],
@@ -41,6 +40,11 @@ export const MENU_PERM = {
   '/api-management': ['api_management_list'],
   '/auth/role': ['auth_role_list', 'auth_user_permission'],
   '/announcement': ['announcement_list', 'announcement_add', 'announcement_edit'],
+}
+
+// 旧角色菜单可能仍保存着被合并前的栏目名，访问合并后的入口时按别名放行。
+export const MENU_TITLE_ALIASES = {
+  '/product': ['产品管理', '产品分类'],
 }
 
 // 侧边栏菜单定义（标题与路由权限一一对应）
@@ -95,7 +99,6 @@ export const SIDEBAR_ITEMS = [
       { path: '/product', title: '产品管理', icon: Goods },
       { path: '/product-label', title: '产品铭牌', icon: Reading },
       { path: '/power-model', title: '电源型号选型', icon: Monitor },
-      { path: '/product-category', title: '产品分类', icon: Files },
       { path: '/warehouse', title: '仓库管理', icon: Box },
       { path: '/department', title: '部门管理', icon: OfficeBuilding },
       { path: '/company', title: '公司信息', icon: InfoFilled },

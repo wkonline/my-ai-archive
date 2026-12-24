@@ -32,7 +32,6 @@ MENU_COLUMN_DEFAULTS = (
     {'path': '/product', 'parent_path': 'group:master', 'title': '产品管理', 'sort': 20},
     {'path': '/product-label', 'parent_path': 'group:master', 'title': '产品铭牌', 'sort': 25},
     {'path': '/power-model', 'parent_path': 'group:master', 'title': '电源型号选型', 'sort': 30},
-    {'path': '/product-category', 'parent_path': 'group:master', 'title': '产品分类', 'sort': 40},
     {'path': '/warehouse', 'parent_path': 'group:master', 'title': '仓库管理', 'sort': 60},
     {'path': '/department', 'parent_path': 'group:master', 'title': '部门管理', 'sort': 70},
     {'path': '/company', 'parent_path': 'group:master', 'title': '公司信息', 'sort': 80},

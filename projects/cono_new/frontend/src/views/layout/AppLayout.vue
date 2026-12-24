@@ -88,7 +88,9 @@ import {
   HomeFilled, ArrowDown, Switch, Menu, Search,
 } from '@element-plus/icons-vue'
 import AnnouncementBell from '../../components/AnnouncementBell.vue'
-import { SIDEBAR_ITEMS, MENU_PERM as menuPerm, applyMenuColumns } from '../../config/menu'
+import {
+  SIDEBAR_ITEMS, MENU_PERM as menuPerm, MENU_TITLE_ALIASES, applyMenuColumns,
+} from '../../config/menu'
 import { useMenuColumnsStore } from '../../stores/menuColumns'
 
 const router = useRouter()
@@ -142,7 +144,8 @@ const menuAllowed = (m) => {
   // 2) 菜单栏目校验：角色勾选集合非空时，必须包含该菜单标题
   const titles = allowedTitles.value
   if (titles.size > 0) {
-    return titles.has(m.title)
+    const aliases = MENU_TITLE_ALIASES[m.path]
+    return aliases ? aliases.some(title => titles.has(title)) : titles.has(m.title)
   }
   return true
 }
