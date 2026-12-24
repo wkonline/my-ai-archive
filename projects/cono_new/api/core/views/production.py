@@ -1282,10 +1282,12 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
     def stats(self, request):
         qs = self.get_queryset()
         data = qs.aggregate(total_qty=Sum('quantity'), task_count=Count('id'))
-        by_man = {}
-        for t in qs.select_related('production_man'):
-            name = t.production_man.username if t.production_man else 'unknown'
-            by_man[name] = by_man.get(name, 0) + (t.quantity or 0)
+        rows = qs.order_by().values(
+            'production_man__username').annotate(total=Sum('quantity'))
+        by_man = {
+            row['production_man__username'] or 'unknown': row['total'] or 0
+            for row in rows
+        }
         return Response({
             'task_count': data['task_count'],
             'total_qty': data['total_qty'] or 0,

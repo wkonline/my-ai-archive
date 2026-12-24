@@ -604,6 +604,7 @@ def warehouse_delete(request):
 - 客户统计按业务员用 `values('saler__username').annotate(Count('id'))`
   聚合，不要遍历全部客户；聚合前先 `order_by()` 清掉列表排序。
 - 产品统计按分类同样用分组 Count，避免加载产品图片预取和整行数据。
+- 派任务单统计按生产人员用分组 Sum，不要遍历全部任务单。
 
 ## 列表分页
 
