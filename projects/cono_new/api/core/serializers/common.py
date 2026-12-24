@@ -288,28 +288,36 @@ class ContractSerializer(serializers.ModelSerializer):
         return ContractProductRowSerializer(
             obj.contract_product_set.all(), many=True).data
 
+    @staticmethod
+    def _collected_total(obj):
+        value = getattr(obj, 'collected_total', None)
+        return value if value is not None else obj.total_collection()
+
+    @staticmethod
+    def _invoiced_total(obj):
+        value = getattr(obj, 'invoiced_total', None)
+        return value if value is not None else obj.total_invoice()
+
     def get_total_collection(self, obj):
-        from decimal import Decimal
-        return float(obj.total_collection() or 0)
+        return float(self._collected_total(obj) or 0)
 
     def get_total_invoice(self, obj):
-        from decimal import Decimal
-        return float(obj.total_invoice() or 0)
+        return float(self._invoiced_total(obj) or 0)
 
     def get_payment_ratio(self, obj):
-        total = obj.total_collection()
-        if not obj.total_price or obj.total_price == 0:
+        total = self._collected_total(obj)
+        if not obj.total_price:
             return 0
         return int((float(total or 0) / float(obj.total_price)) * 100)
 
     def get_invoice_ratio(self, obj):
-        total = obj.total_invoice()
-        if not obj.total_price or obj.total_price == 0:
+        total = self._invoiced_total(obj)
+        if not obj.total_price:
             return 0
         return int((float(total or 0) / float(obj.total_price)) * 100)
 
     def get_outstanding_balance(self, obj):
-        return float(obj.outstanding_balance() or 0)
+        return float((obj.total_price or 0) - (self._collected_total(obj) or 0))
 
 
 class ContractProductSerializer(serializers.ModelSerializer):

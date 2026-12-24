@@ -599,6 +599,8 @@ def warehouse_delete(request):
   不要在逐行导出里调用 `attachment_display()` / `power_model_info()`。
 - 计划/派任务单列表走 `PowerModelInfoListMixin`，把
   `power_model_info_map` 放进序列化上下文；序列化器优先读预加载结果。
+- 合同列表/详情/导出的回款、开票合计用 `collected_total` /
+  `invoiced_total` 注解；不要为了合计 prefetch 整张回款/发票子表。
 
 ## 列表分页
 

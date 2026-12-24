@@ -65,12 +65,28 @@ class ContractViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if getattr(self, 'action', None) in ('list', 'retrieve', 'export'):
-            qs = qs.prefetch_related(
+        status_filter = self.request.query_params.get('status')
+        if (getattr(self, 'action', None) in ('list', 'retrieve', 'export')
+                or status_filter in ('invoiced_debt', 'uninvoiced')):
+            money = DecimalField(max_digits=12, decimal_places=2)
+            collected = models.Collection.objects.filter(
+                contract=OuterRef('pk'), is_delete=False,
+            ).values('contract').annotate(total=Sum('amount')).values('total')
+            invoiced = models.Invoice.objects.filter(
+                contract=OuterRef('pk'), is_delete=False,
+            ).values('contract').annotate(total=Sum('amount')).values('total')
+            qs = qs.annotate(
+                collected_total=Coalesce(
+                    Subquery(collected, output_field=money),
+                    Value(Decimal('0'), output_field=money),
+                    output_field=money),
+                invoiced_total=Coalesce(
+                    Subquery(invoiced, output_field=money),
+                    Value(Decimal('0'), output_field=money),
+                    output_field=money),
+            ).prefetch_related(
                 'contract_product_set__category',
-                'contract_product_set__product',
-                'collection_set',
-                'invoice_set')
+                'contract_product_set__product')
         customer = self.request.query_params.get('customer')
         if customer:
             qs = qs.filter(customer_id=customer)
@@ -84,28 +100,14 @@ class ContractViewSet(BaseModelViewSet):
                 Q(contract_number__icontains=keyword) |
                 Q(customer__company_name__icontains=keyword))
         # 状态筛选：已开票欠款 / 未开票合同
-        status_filter = self.request.query_params.get('status')
-        if status_filter in ('invoiced_debt', 'uninvoiced'):
-            money_field = DecimalField(max_digits=10, decimal_places=2)
-            inv_sum = models.Invoice.objects.filter(contract=OuterRef('pk'), is_delete=False).values('contract').annotate(
-                total=Sum('amount')).values('total')
-            qs = qs.annotate(
-                _inv_total=Coalesce(Subquery(inv_sum, output_field=money_field), Value(Decimal('0')), output_field=money_field),
-            )
-            if status_filter == 'invoiced_debt':
-                # 已开票（开票金额>0）但款未付清（回款金额<合同金额）
-                col_sum = models.Collection.objects.filter(contract=OuterRef('pk'), is_delete=False).values('contract').annotate(
-                    total=Sum('amount')).values('total')
-                qs = qs.annotate(
-                    _col_total=Coalesce(Subquery(col_sum, output_field=money_field), Value(Decimal('0')), output_field=money_field),
-                ).filter(_inv_total__gt=0, _col_total__lt=F('total_price'))
-            else:
-                # 未开票且未付清：开票金额为0且回款金额<合同金额
-                col_sum = models.Collection.objects.filter(contract=OuterRef('pk'), is_delete=False).values('contract').annotate(
-                    total=Sum('amount')).values('total')
-                qs = qs.annotate(
-                    _col_total=Coalesce(Subquery(col_sum, output_field=money_field), Value(Decimal('0'), output_field=money_field), output_field=money_field),
-                ).filter(_inv_total=0, _col_total__lt=F('total_price'))
+        if status_filter == 'invoiced_debt':
+            # 已开票（开票金额>0）但款未付清（回款金额<合同金额）
+            qs = qs.filter(
+                invoiced_total__gt=0, collected_total__lt=F('total_price'))
+        elif status_filter == 'uninvoiced':
+            # 未开票且未付清：开票金额为0且回款金额<合同金额
+            qs = qs.filter(
+                invoiced_total=0, collected_total__lt=F('total_price'))
         return qs.order_by('-order_number', '-id')
 
     @action(detail=False, methods=['get'], url_path='export')
@@ -128,8 +130,12 @@ class ContractViewSet(BaseModelViewSet):
         data = []
         for c in qs:
             total_price = c.total_price or 0
-            collected = c.total_collection()
-            invoiced = c.total_invoice()
+            collected = getattr(c, 'collected_total', None)
+            if collected is None:
+                collected = c.total_collection()
+            invoiced = getattr(c, 'invoiced_total', None)
+            if invoiced is None:
+                invoiced = c.total_invoice()
             data.append({
                 '序号': c.order_number,
                 '客户名称': c.customer.company_name if c.customer else '',
