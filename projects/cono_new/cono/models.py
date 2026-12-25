@@ -297,6 +297,8 @@ class Contract(ModelBase):
     payment_completed = models.BooleanField(default=False, verbose_name="货款完结状态")
     # 发票完结状态
     invoice_completed = models.BooleanField(default=False, verbose_name="发票完结状态")
+    # 历史合同没有逐条发货记录时，用该标记表示发货已完结
+    shipping_completed = models.BooleanField(default=False, verbose_name="发货完结状态")
     # 合同附件
     attachment = models.FileField(upload_to=contract_attachment_path, verbose_name="合同附件", blank=True, null=True)
     # 合同备注，可记录改合同等信息，非必填

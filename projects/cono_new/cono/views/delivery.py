@@ -39,10 +39,12 @@ def delivery_list(request):
 def delivery_add(request):
     customers = models.Customer.objects.filter(
         Exists(models.Contract.objects.filter(
-            customer=OuterRef("pk"), payment_completed=False))).order_by('company_name')
+            customer=OuterRef("pk"), payment_completed=False,
+            shipping_completed=False))).order_by('company_name')
     if request.method == "GET":
         contracts = models.Plan.objects.filter(completed_status__in=(
-            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL))
+            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL),
+        ).exclude(contract__shipping_completed=True)
         form= DeliveryForm()
         title = "新增发货单"
         context = {

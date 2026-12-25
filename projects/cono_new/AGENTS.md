@@ -646,6 +646,16 @@ def warehouse_delete(request):
 - 用户管理 `UserList.vue` 固定 `PAGE_SIZE = 50`，不跟系统设置；这是管理员高频页面，
   避免系统设置成 15 时只显示 15 条。其他列表页使用 `settingStore.pageSize`。
 
+## 合同发货完结标记
+
+- `Contract.shipping_completed` 用于历史合同：没有逐条发货记录，但业务上已发完。
+  新增发货单的 `pending-customers` / `pending-contracts` 会排除该标记为 True 的合同；
+  编辑历史发货单时仍可通过 `include_contract` 取回。
+- 合同详情页的发货状态优先看该标记；有发货记录时显示条数，没有记录时只显示「已发货」。
+- 回填命令只写该标记，**不补生产计划，也不补 `ProductDelivery` 记录**：
+  `api/core/management/commands/backfill_shipping_completed.py`。必须用 `--exclude`
+  指定仍需发货的合同号，默认只预演，确认后加 `--apply`。
+
 ## 生产计划：备用编号与状态推导
 
 - **状态不接受手改**。`cono/tools/plan_status.py` 是唯一推导入口（老系统 8000 与新 API 8001

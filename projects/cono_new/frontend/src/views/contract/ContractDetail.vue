@@ -28,7 +28,7 @@
           <el-tag :type="contract.invoice_completed ? 'success' : 'warning'">{{ contract.invoice_completed ? '已结清' : '未结清' }}</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="发货状态">
-          <el-tag :type="deliveryCount > 0 ? 'success' : 'info'">{{ deliveryCount > 0 ? `已发货 (${deliveryCount}条)` : '未发货' }}</el-tag>
+          <el-tag :type="shippingCompleted ? 'success' : 'info'">{{ shippingLabel }}</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="回款比例"><strong>{{ paymentRatio }}%</strong></el-descriptions-item>
         <el-descriptions-item label="附件">
@@ -186,6 +186,13 @@ const deliveries = ref([])
 const loading = ref(false)
 
 const deliveryCount = computed(() => deliveries.value.length)
+const shippingCompleted = computed(() => (
+  !!contract.value.shipping_completed || deliveryCount.value > 0
+))
+const shippingLabel = computed(() => {
+  if (!shippingCompleted.value) return '未发货'
+  return deliveryCount.value ? `已发货 (${deliveryCount.value}条)` : '已发货'
+})
 const paymentRatio = computed(() => {
   const total = Number(contract.value.total_price || 0)
   if (!total) return 0

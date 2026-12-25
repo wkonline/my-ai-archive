@@ -49,7 +49,7 @@
                 <th>发货状态</th>
                 <td>
                     {% if has_delivery %}
-                        <span class="label label-success">已发货 ({{ delivery_count }}条)</span>
+                        <span class="label label-success">已发货{% if delivery_count %} ({{ delivery_count }}条){% endif %}</span>
                     {% else %}
                         <span class="label label-default">未发货</span>
                     {% endif %}

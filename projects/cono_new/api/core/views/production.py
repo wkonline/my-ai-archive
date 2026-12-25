@@ -1653,6 +1653,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         ).values('contract').annotate(total=Sum('quantity')).values('total')
         plan_customer_ids = set(models.Plan.objects.filter(
             contract__is_delete=False,
+            contract__shipping_completed=False,
             contract__customer_id__isnull=False,
             is_delete=False,
         ).annotate(
@@ -1669,6 +1670,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         ).values('contract').annotate(total=Sum('quantity')).values('total')
         product_customer_ids = set(models.Contract_Product.objects.filter(
             contract__is_delete=False,
+            contract__shipping_completed=False,
         ).annotate(
             planned=Coalesce(
                 Subquery(planned, output_field=IntegerField()), 0),
@@ -1695,18 +1697,24 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         contract_ids = set(models.Contract_Product.objects.filter(
             contract__customer_id=customer_id,
             contract__is_delete=False,
+            contract__shipping_completed=False,
         ).values_list('contract_id', flat=True))
         contract_ids.update(models.Plan.objects.filter(
             contract__customer_id=customer_id,
             contract__is_delete=False,
+            contract__shipping_completed=False,
             is_delete=False,
         ).values_list('contract_id', flat=True))
+        if include_contract.isdigit():
+            contract_ids.add(int(include_contract))
         contracts = models.Contract.objects.filter(
             id__in=contract_ids, customer_id=customer_id, is_delete=False,
         ).select_related('customer').order_by('-order_number', '-id')
 
         rows = []
         for contract in contracts:
+            if contract.shipping_completed and str(contract.id) != include_contract:
+                continue
             items = _delivery_product_rows(contract)
             has_remaining = any(item['remaining'] > 0 for item in items)
             if has_remaining or str(contract.id) == include_contract:

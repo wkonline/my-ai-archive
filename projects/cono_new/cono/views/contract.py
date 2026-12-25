@@ -265,9 +265,9 @@ def contract_product(request, nid):
         contract__contract_id=nid
     ).select_related('contract', 'contract__contract', 'delivery_man').order_by('-date')
 
-    # 计算发货状态
+    # 计算发货状态：历史合同可能只标记完结，没有逐条发货记录
     delivery_count = delivery_queryset.count()
-    has_delivery = delivery_count > 0
+    has_delivery = delivery_count > 0 or contract.shipping_completed
     total_invoice = sum(i.amount for i in invoice_queryset)
     total_collection = sum(c.amount for c in collection_queryset)
     title = f"合同详情 - {contract.contract_number}"
