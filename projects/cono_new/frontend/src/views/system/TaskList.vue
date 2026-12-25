@@ -20,7 +20,7 @@
           badge="型号排名"
           :icon="Box"
         >
-          <BaseChart :option="productChartOption" height="160px" />
+          <BaseChart :option="productChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -32,7 +32,7 @@
           badge="月度趋势"
           :icon="TrendCharts"
         >
-          <BaseChart :option="monthlyTaskOption" height="160px" />
+          <BaseChart :option="monthlyTaskOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">

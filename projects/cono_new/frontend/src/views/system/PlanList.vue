@@ -20,7 +20,7 @@
           :badge="`${stats.year || new Date().getFullYear()} 年度`"
           :icon="PieChart"
         >
-          <BaseChart :option="statusChartOption" height="160px" />
+          <BaseChart :option="statusChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -32,7 +32,7 @@
           badge="月度趋势"
           :icon="TrendCharts"
         >
-          <BaseChart :option="monthlyPlanOption" height="160px" />
+          <BaseChart :option="monthlyPlanOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -44,7 +44,7 @@
           badge="型号占比"
           :icon="Histogram"
         >
-          <BaseChart :option="topModelChartOption" height="160px" />
+          <BaseChart :option="topModelChartOption" height="220px" />
         </InsightCard>
       </el-col>
     </el-row>

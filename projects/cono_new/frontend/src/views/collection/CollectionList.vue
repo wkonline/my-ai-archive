@@ -19,7 +19,7 @@
           :badge="`${new Date().getFullYear()} 年度`"
           :icon="TrendCharts"
         >
-          <BaseChart :option="monthChartOption" height="160px" />
+          <BaseChart :option="monthChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -31,7 +31,7 @@
           badge="季度占比"
           :icon="PieChart"
         >
-          <BaseChart :option="salesmanChartOption" height="160px" />
+          <BaseChart :option="salesmanChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">

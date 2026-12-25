@@ -19,7 +19,7 @@
           :badge="`${new Date().getFullYear()} 年度`"
           :icon="TrendCharts"
         >
-          <BaseChart :option="monthChartOption" height="160px" />
+          <BaseChart :option="monthChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -31,7 +31,7 @@
           badge="客户排名"
           :icon="User"
         >
-          <BaseChart :option="topCustomerChartOption" height="160px" />
+          <BaseChart :option="topCustomerChartOption" height="220px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -43,7 +43,7 @@
           badge="分类占比"
           :icon="PieChart"
         >
-          <BaseChart :option="categoryChartOption" height="160px" />
+          <BaseChart :option="categoryChartOption" height="220px" />
         </InsightCard>
       </el-col>
     </el-row>
