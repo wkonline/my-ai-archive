@@ -50,8 +50,8 @@
       </template>
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
-          <el-form-item label="日期">
-            <el-date-picker v-model="searchRange" type="daterange" value-format="YYYY-MM-DD" placeholder="选择日期范围" style="width:260px" />
+          <el-form-item label="日期范围">
+            <el-date-picker v-model="searchRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" />
           </el-form-item>
           <el-form-item label="客户">
             <el-input v-model="searchCustomer" placeholder="客户名称" clearable style="width:180px" @keyup.enter="onSearch" />

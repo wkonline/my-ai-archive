@@ -44,11 +44,8 @@
       </template>
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
-          <el-form-item label="开始时间">
-            <el-date-picker v-model="startDate" type="date" value-format="YYYY-MM-DD" placeholder="开始时间" style="width:160px" />
-          </el-form-item>
-          <el-form-item label="结束时间">
-            <el-date-picker v-model="endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束时间" style="width:160px" />
+          <el-form-item label="日期范围">
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" />
           </el-form-item>
           <el-form-item label="产品搜索">
             <el-input v-model="keyword" placeholder="产品名称或型号" clearable style="width:200px" @keyup.enter="onSearch" />
@@ -123,8 +120,7 @@ const page = ref(1)
 const settingStore = useSystemSettingStore()
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
-const startDate = ref(null)
-const endDate = ref(null)
+const dateRange = ref([])
 const keyword = ref('')
 const searchCustomer = ref('')
 
@@ -200,8 +196,10 @@ const fetchList = async () => {
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
-    if (startDate.value) params.start_date = startDate.value
-    if (endDate.value) params.end_date = endDate.value
+    if (dateRange.value?.length === 2) {
+      params.start_date = dateRange.value[0]
+      params.end_date = dateRange.value[1]
+    }
     if (keyword.value) params.keyword = keyword.value
     if (searchCustomer.value) params.customer_name = searchCustomer.value
     const data = await request.get('/servicedetail/', { params })
@@ -220,8 +218,7 @@ const fetchCharts = async () => {
 
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
-  startDate.value = null
-  endDate.value = null
+  dateRange.value = []
   keyword.value = ''
   searchCustomer.value = ''
   page.value = 1
@@ -229,8 +226,10 @@ const resetFilter = () => {
 }
 const exportData = () => {
   const params = {}
-  if (startDate.value) params.start_date = startDate.value
-  if (endDate.value) params.end_date = endDate.value
+  if (dateRange.value?.length === 2) {
+    params.start_date = dateRange.value[0]
+    params.end_date = dateRange.value[1]
+  }
   if (keyword.value) params.keyword = keyword.value
   if (searchCustomer.value) params.customer_name = searchCustomer.value
   return download('/servicedetail/export/', params, 'servicedetail_data.xlsx')

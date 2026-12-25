@@ -68,7 +68,7 @@
       <el-collapse-transition>
         <el-form v-show="filterVisible" inline class="search-form">
           <el-form-item label="日期范围">
-            <el-date-picker v-model="searchRange" type="daterange" value-format="YYYY-MM-DD" placeholder="开始~结束" style="width:220px" @change="fetchList" />
+            <el-date-picker v-model="searchRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" @change="fetchList" />
           </el-form-item>
           <el-form-item label="状态">
             <el-radio-group v-model="searchStatus" @change="fetchList">

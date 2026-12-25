@@ -1,11 +1,12 @@
 <template>
   <!-- 全局表格配置：所有列默认不换行、超长省略并悬浮显示完整内容 -->
-  <el-config-provider :table="{ showOverflowTooltip: true }">
+  <el-config-provider :locale="zhCn" :table="{ showOverflowTooltip: true }">
     <router-view />
   </el-config-provider>
 </template>
 
 <script setup>
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { useMobileTableTrim } from './composables/useMobileTableTrim'
 
 useMobileTableTrim()

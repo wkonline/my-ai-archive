@@ -19,11 +19,8 @@
       </template>
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
-          <el-form-item label="开始日期">
-            <el-date-picker v-model="startDate" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" style="width:160px" />
-          </el-form-item>
-          <el-form-item label="结束日期">
-            <el-date-picker v-model="endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width:160px" />
+          <el-form-item label="日期范围">
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" />
           </el-form-item>
           <el-form-item label="项目号/合同号">
             <el-input v-model="contractNumber" placeholder="项目号或合同号" clearable style="width:180px" @keyup.enter="onSearch" />
@@ -157,8 +154,7 @@ const page = ref(1)
 const settingStore = useSystemSettingStore()
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
-const startDate = ref('')
-const endDate = ref('')
+const dateRange = ref([])
 const contractNumber = ref('')
 const keyword = ref('')
 const stats = ref({})
@@ -205,8 +201,10 @@ const fetchList = async () => {
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
-    if (startDate.value) params.start_date = startDate.value
-    if (endDate.value) params.end_date = endDate.value
+    if (dateRange.value?.length === 2) {
+      params.start_date = dateRange.value[0]
+      params.end_date = dateRange.value[1]
+    }
     if (contractNumber.value) params.contract_number = contractNumber.value
     if (keyword.value) params.keyword = keyword.value
     const d = await request.get('/task/', { params })
@@ -225,8 +223,7 @@ const fetchStats = async () => {
 
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
-  startDate.value = ''
-  endDate.value = ''
+  dateRange.value = []
   contractNumber.value = ''
   keyword.value = ''
   page.value = 1
@@ -234,8 +231,10 @@ const resetFilter = () => {
 }
 const exportData = () => {
   const params = {}
-  if (startDate.value) params.start_date = startDate.value
-  if (endDate.value) params.end_date = endDate.value
+  if (dateRange.value?.length === 2) {
+    params.start_date = dateRange.value[0]
+    params.end_date = dateRange.value[1]
+  }
   if (contractNumber.value) params.contract_number = contractNumber.value
   if (keyword.value) params.keyword = keyword.value
   return download('/task/export/', params, 'task_data.xlsx')

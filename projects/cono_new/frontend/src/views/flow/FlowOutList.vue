@@ -20,9 +20,7 @@
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
           <el-form-item label="寄出日期">
-            <el-date-picker v-model="filters.start_date" type="date" value-format="YYYY-MM-DD" placeholder="开始" style="width:150px" />
-            <span class="date-sep">至</span>
-            <el-date-picker v-model="filters.end_date" type="date" value-format="YYYY-MM-DD" placeholder="结束" style="width:150px" />
+            <el-date-picker v-model="filters.date_range" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" />
           </el-form-item>
           <el-form-item label="流转编号">
             <el-input v-model="filters.flow_number" placeholder="流转编号" clearable style="width:190px" @keyup.enter="onSearch" />
@@ -128,14 +126,14 @@ const syncHeader = () => {
   }
 }
 const filters = reactive({
-  start_date: null, end_date: null, flow_number: '', customer_name: '', status: null,
+  date_range: [], flow_number: '', customer_name: '', status: null,
 })
 
 const buildParams = () => {
   const params = { page: page.value, page_size: page_size.value }
-  if (filters.start_date && filters.end_date) {
-    params.start_date = filters.start_date
-    params.end_date = filters.end_date
+  if (filters.date_range && filters.date_range.length === 2) {
+    params.start_date = filters.date_range[0]
+    params.end_date = filters.date_range[1]
   }
   if (filters.flow_number) params.flow_number = filters.flow_number
   if (filters.customer_name) params.customer_name = filters.customer_name
@@ -157,7 +155,7 @@ const fetchList = async () => {
 
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
-  Object.assign(filters, { start_date: null, end_date: null, flow_number: '', customer_name: '', status: null })
+  Object.assign(filters, { date_range: [], flow_number: '', customer_name: '', status: null })
   onSearch()
 }
 

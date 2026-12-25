@@ -143,11 +143,8 @@
       </template>
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
-          <el-form-item label="开始日期">
-            <el-date-picker v-model="dateFrom" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" style="width:160px" />
-          </el-form-item>
-          <el-form-item label="结束日期">
-            <el-date-picker v-model="dateTo" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width:160px" />
+          <el-form-item label="日期范围">
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:260px" />
           </el-form-item>
           <el-form-item label="快速检索">
             <el-input v-model="keyword" placeholder="请输入客户名称或发票号" clearable style="width:280px" @keyup.enter="onSearch" />
@@ -227,8 +224,7 @@ const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const stats = ref({ total_amount: 0, count: 0 })
 
-const dateFrom = ref('')
-const dateTo = ref('')
+const dateRange = ref([])
 const keyword = ref('')
 
 // 上传相关
@@ -384,8 +380,10 @@ const fetchList = async () => {
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
-    if (dateFrom.value) params.date_from = dateFrom.value
-    if (dateTo.value) params.date_to = dateTo.value
+    if (dateRange.value?.length === 2) {
+      params.date_from = dateRange.value[0]
+      params.date_to = dateRange.value[1]
+    }
     if (keyword.value) params.keyword = keyword.value
     const data = await request.get('/invoice/', { params })
     list.value = (data.results || data).map((item, idx) => ({
@@ -406,8 +404,7 @@ const fetchStats = async () => {
 
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
-  dateFrom.value = ''
-  dateTo.value = ''
+  dateRange.value = []
   keyword.value = ''
   page.value = 1
   fetchList()

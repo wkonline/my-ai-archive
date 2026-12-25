@@ -18,8 +18,10 @@
               v-model="searchRange"
               type="daterange"
               value-format="YYYY-MM-DD"
-              placeholder="开始~结束"
-              style="width:220px"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              style="width:260px"
               @change="fetchList"
             />
           </el-form-item>
