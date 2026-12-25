@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>项目进度</h2>
-        <p class="page-sub">按项目跟踪筹备、采购、生产、包装入库和客户发货 · 默认只看未发完项目</p>
+        <p class="page-sub">按项目跟踪筹备、采购、生产、入库待发和客户发货 · 默认只看未发完项目</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="fetchData">
@@ -154,8 +154,7 @@ const statusOptions = [
   { value: 'preparation', label: '项目筹备' },
   { value: 'purchase', label: '待采购' },
   { value: 'production', label: '生产中' },
-  { value: 'packaging', label: '包装入库' },
-  { value: 'shipping', label: '待发货' },
+  { value: 'shipping', label: '入库待发' },
   { value: 'completed', label: '已完成' },
 ]
 
@@ -167,8 +166,7 @@ const statCards = computed(() => {
     { key: 'preparation', label: '筹备中', value: byStatus.preparation || 0, color: '#409eff', status: 'preparation' },
     { key: 'purchase', label: '待采购', value: byStatus.purchase || 0, color: '#b88230', status: 'purchase' },
     { key: 'production', label: '生产中', value: byStatus.production || 0, color: '#e6a23c', status: 'production' },
-    { key: 'packaging', label: '包装入库', value: byStatus.packaging || 0, color: '#36cfc9', status: 'packaging' },
-    { key: 'shipping', label: '待发货', value: byStatus.shipping || 0, color: '#67c23a', status: 'shipping' },
+    { key: 'shipping', label: '入库待发', value: byStatus.shipping || 0, color: '#67c23a', status: 'shipping' },
     { key: 'overdue', label: '逾期', value: summary.value.overdue || 0, color: '#f56c6c', overdue: true },
     { key: 'missing', label: '缺资料', value: summary.value.missing ?? summary.value.missing_drawings ?? 0, color: '#ff9f43', missing: true },
   ]

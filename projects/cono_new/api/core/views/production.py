@@ -1040,13 +1040,14 @@ class ProjectProgressViewSet(BaseModelViewSet):
 
     STATUS_KEYS = (
         'plan', 'preparation', 'purchase', 'production',
-        'packaging', 'shipping', 'completed',
+        'shipping', 'completed',
     )
     STATUS_ALIASES = {
         'pending': 'plan',
         'electrical': 'preparation',
         'mechanical': 'preparation',
         'producing': 'production',
+        'packaging': 'shipping',
     }
 
     def get_queryset(self):

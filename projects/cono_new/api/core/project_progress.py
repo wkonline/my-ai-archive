@@ -31,7 +31,7 @@ PHASE_STATUS_DISPLAY = {
     'purchase': '待采购',
     'production': '生产中',
     'packaging': '包装入库',
-    'shipping': '待发货',
+    'shipping': '入库待发',
     'completed': '已完成',
     'blocked': '阻塞',
 }
@@ -349,10 +349,8 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
 
     prep_done = all(project_done(code) for code in (
         'bom', 'electrical', 'mechanical'))
-    packaging_started = product_done('nameplate')
-    shipping_started = bool(power_packing_doc or accessory_packing_doc)
     production_done = project_done('accessory_task') and product_done('main_task')
-    packaging_done = packaging_started
+    packaging_done = product_done('nameplate')
     delivery_done = product_done('shipment')
     shipping_done = delivery_done
     phase_done = {
@@ -425,11 +423,9 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
                 current_phase = key
                 break
         else:
-            # 先有包装入库（铭牌）记录才进入待发货；只有装箱清单不算入库。
-            if packaging_started and shipping_started:
+            # 包装入库与待发货合并为“入库待发”：有铭牌记录即进入该阶段。
+            if packaging_done:
                 current_phase = 'shipping'
-            elif packaging_started:
-                current_phase = 'packaging'
             else:
                 current_phase = 'production'
 
@@ -501,7 +497,6 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         'preparation': list(missing_drawings),
         'purchase': [],
         'production': [],
-        'packaging': [],
         'shipping': [],
     }
     # 采购确认随主生产任务自动完成，所以派任务单是待采购阶段的缺失项。
@@ -510,9 +505,6 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         missing_by_phase['purchase'].append('派生产任务单')
     if accessory_required and not accessory_task_doc:
         missing_by_phase['production'].append('派附件生产任务单')
-    if not all(any(stage['code'] == 'nameplate' and stage['done']
-                   for stage in product['stages']) for product in products):
-        missing_by_phase['packaging'].append('包装入库完成')
     if not power_packing_doc:
         missing_by_phase['shipping'].append('电源装箱清单')
     if accessory_required and not accessory_packing_doc:

@@ -161,7 +161,7 @@ const phaseProductLabel = (phase) => ({
 }[phase.key] || '产品完成')
 
 const phasePendingLabel = (phase) => (
-  phase.key === 'shipping' ? '待发货' : '待完成'
+  phase.key === 'shipping' ? '入库待发' : '待完成'
 )
 </script>
 

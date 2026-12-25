@@ -73,15 +73,15 @@ const columns = [
   { key: 'preparation', label: '项目筹备', color: '#409eff' },
   { key: 'purchase', label: '待采购', color: '#b88230' },
   { key: 'production', label: '生产中', color: '#e6a23c' },
-  { key: 'packaging', label: '包装入库', color: '#36cfc9' },
-  { key: 'shipping', label: '待发货', color: '#67c23a' },
+  { key: 'shipping', label: '入库待发', color: '#67c23a' },
   { key: 'completed', label: '已完成', color: '#67c23a' },
 ]
 
 const grouped = computed(() => {
   const result = Object.fromEntries(columns.map(column => [column.key, []]))
   for (const row of props.rows) {
-    const target = result[row.progress_status] || result.plan
+    const status = row.progress_status === 'packaging' ? 'shipping' : row.progress_status
+    const target = result[status] || result.plan
     target.push(row)
   }
   return result
@@ -129,7 +129,7 @@ const deliveryHint = (row) => {
 <style scoped>
 .board {
   display: grid;
-  grid-template-columns: repeat(7, minmax(210px, 1fr));
+  grid-template-columns: repeat(6, minmax(210px, 1fr));
   gap: 12px;
   align-items: start;
   overflow-x: auto;
@@ -271,6 +271,6 @@ const deliveryHint = (row) => {
   white-space: normal;
 }
 @media (max-width: 1200px) {
-  .board { grid-template-columns: repeat(7, 210px); }
+  .board { grid-template-columns: repeat(6, 210px); }
 }
 </style>

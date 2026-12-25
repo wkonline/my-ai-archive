@@ -162,11 +162,17 @@ class ProjectProgressTests(APITestCase):
 
         ProjectNameplate.objects.create(plan=self.plan)
         row = self._row()
-        self.assertEqual(row['progress_status'], 'packaging')
+        self.assertEqual(row['progress_status'], 'shipping')
+        self.assertEqual(row['progress_status_display'], '入库待发')
         self.assertEqual(row['progress_percent'], 83)
+        response = self.client.get(
+            '/api/project-progress/', {'status': 'packaging'})
+        self.assertEqual(response.json()['count'], 1)
         product = self._product(row)
         self.assertTrue(self._stage(product['stages'], 'nameplate')['done'])
         self.assertNotIn('包装入库完成', row['missing_items'])
+        self.assertIn('电源装箱清单', row['missing_items'])
+        self.assertIn('客户发货', row['missing_items'])
         self.assertIsNotNone(row['milestones']['packaged'])
 
         self._document('电源装箱清单-CN2026P0001.pdf')
