@@ -1,12 +1,15 @@
 import datetime
+import json
 import os
 import shutil
 import tempfile
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.core import models
@@ -496,3 +499,96 @@ class ProjectFileTests(TestCase):
         denied = self.client.get(
             '/api/project-document/{}/download/'.format(doc_id), **auth)
         self.assertEqual(denied.status_code, 403, denied.content)
+
+
+class ProjectFileScanCommandTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='cono-project-scan-')
+        self.state_path = os.path.join(self.tmp, 'project_scan_state.json')
+        self.override = override_settings(
+            PROJECT_FILE_SCAN_STATE=self.state_path,
+            PROJECT_FILE_SCAN_HOUR=2,
+            PROJECT_FILE_SCAN_WINDOW_HOURS=4,
+        )
+        self.override.enable()
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _stats(self):
+        return {'root_exists': True, 'folders': 1, 'documents': 2,
+                'updated': 1, 'missing': 0}
+
+    @patch('api.core.management.commands.scan_project_files.scan_files')
+    @patch('api.core.management.commands.scan_project_files.timezone.localtime')
+    def test_due_runs_once_per_day_in_window(self, localtime, scan_files):
+        localtime.return_value = timezone.make_aware(
+            datetime.datetime(2026, 12, 10, 2, 30))
+        scan_files.return_value = (self._stats(), [])
+
+        call_command('scan_project_files', if_due=True, stdout=StringIO())
+        scan_files.assert_called_once()
+        with open(self.state_path, encoding='utf-8') as fh:
+            state = json.load(fh)
+        self.assertEqual(state['last_run_date'], '2026-12-10')
+
+        scan_files.reset_mock()
+        out = StringIO()
+        call_command('scan_project_files', if_due=True, verbose=True,
+                     stdout=out)
+        scan_files.assert_not_called()
+        self.assertIn('今天已扫描过', out.getvalue())
+
+    @patch('api.core.management.commands.scan_project_files.scan_files')
+    @patch('api.core.management.commands.scan_project_files.timezone.localtime')
+    def test_due_skips_outside_idle_window(self, localtime, scan_files):
+        localtime.return_value = timezone.make_aware(
+            datetime.datetime(2026, 12, 10, 10, 0))
+        out = StringIO()
+
+        call_command('scan_project_files', if_due=True, verbose=True,
+                     stdout=out)
+
+        scan_files.assert_not_called()
+        self.assertIn('不在空闲窗口', out.getvalue())
+        self.assertFalse(os.path.exists(self.state_path))
+
+    @patch('api.core.management.commands.scan_project_files.scan_files')
+    @patch('api.core.management.commands.scan_project_files.timezone.localtime')
+    def test_force_runs_even_if_already_done(self, localtime, scan_files):
+        localtime.return_value = timezone.make_aware(
+            datetime.datetime(2026, 12, 10, 10, 0))
+        scan_files.return_value = (self._stats(), [])
+        with open(self.state_path, 'w', encoding='utf-8') as fh:
+            json.dump({'last_run_date': '2026-12-10'}, fh)
+
+        call_command('scan_project_files', if_due=True, force=True,
+                     stdout=StringIO())
+
+        scan_files.assert_called_once()
+
+    @patch('api.core.management.commands.scan_project_files.scan_files')
+    def test_root_missing_does_not_mark_done(self, scan_files):
+        scan_files.return_value = ({'root_exists': False}, [])
+
+        with self.assertRaises(SystemExit):
+            call_command('scan_project_files', force=True,
+                         stdout=StringIO(), stderr=StringIO())
+
+        self.assertFalse(os.path.exists(self.state_path))
+
+    @patch('api.core.management.commands.scan_project_files._root_looks_empty')
+    @patch('api.core.management.commands.scan_project_files._indexed_document_count')
+    @patch('api.core.management.commands.scan_project_files.scan_files')
+    def test_empty_share_is_not_treated_as_all_missing(
+            self, scan_files, indexed_count, root_empty):
+        indexed_count.return_value = 5
+        root_empty.return_value = True
+
+        with self.assertRaises(SystemExit):
+            call_command('scan_project_files', force=True,
+                         stdout=StringIO(), stderr=StringIO())
+
+        scan_files.assert_not_called()
+        self.assertFalse(os.path.exists(self.state_path))

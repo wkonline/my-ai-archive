@@ -136,6 +136,13 @@ MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT') or os.path.join(PROJECT_ROOT, '
 PROJECT_FILES_ROOT = os.environ.get('CONO_PROJECT_FILES_ROOT') or '/volume1/CompanyFiles/项目跟踪表'
 # 备份目录同样以仓库根为基准，与老版 cono/tools/db_backup.py 落在同一处。
 BACKUP_DIR = os.environ.get('DJANGO_BACKUP_DIR') or os.path.join(PROJECT_ROOT, 'backups')
+# 项目资料每天在空闲时段全量扫描一次；默认 02:00 开始，窗口 4 小时。
+PROJECT_FILE_SCAN_HOUR = int(os.environ.get('CONO_PROJECT_SCAN_HOUR', '2'))
+PROJECT_FILE_SCAN_WINDOW_HOURS = int(
+    os.environ.get('CONO_PROJECT_SCAN_WINDOW_HOURS', '4'))
+PROJECT_FILE_SCAN_STATE = (
+    os.environ.get('CONO_PROJECT_SCAN_STATE')
+    or os.path.join(BACKUP_DIR, 'project_scan_state.json'))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

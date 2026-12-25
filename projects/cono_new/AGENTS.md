@@ -287,6 +287,10 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
 - 扫描：`scan_project_files`；页面“检测”扫描当前合同整个目录（递归所有子目录），
   不按文件夹逐个检测。按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
+- 自动扫描：`python api/manage.py scan_project_files --if-due --verbose` 每天在空闲窗口
+  （默认 02:00-06:00）全量扫描一次，成功后写 `project_scan_state.json`；`--force` 可立即执行。
+  部署后由 `cono_project_scan` 容器每 10 分钟检查一次，`CONO_PROJECT_SCAN_HOUR` /
+  `CONO_PROJECT_SCAN_WINDOW_HOURS` 可调整窗口，避免每天手动点“检测”才能更新项目进度。
 - 上传：`POST /api/project-document/upload/`，同名默认加 `_YYYYmmdd_HHMMSS`，`overwrite=1` 才覆盖。
 - 下载：`GET /api/project-document/<id>/download/`，必须登录 + `project_file_download` 权限，
   用 `FileResponse` 处理中文文件名。
@@ -299,6 +303,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   NFS 写入可正常同步）。DSM 需启用 NFS 并给 `CompanyFiles` 共享文件夹授权
   `127.0.0.1` 读写；`CONO_PROJECT_TRACKING_MODE=bind` 可回退（不同步）。
   `CONO_PROJECT_FILES_ROOT=/app/media/project_tracking`。
+- 定时扫描容器：`deploy/sync.sh new` 自动创建/更新 `cono_project_scan`，与 API 共用
+  `cono_api:latest` 和项目跟踪 NFS 卷；状态文件放在 `/app/backups/project_scan_state.json`。
 - 备份：`/volume1/CompanyFiles/项目跟踪表` 不在 `cono_media` 卷里，要单独纳入备份。
 - 缓存清理：`deploy/clean_tilde_cache.sh [--yes] [目录]` 删除项目跟踪表下 `~` 开头的
   普通文件（Office 临时文件），默认只预演。

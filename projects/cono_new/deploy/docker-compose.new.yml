@@ -34,6 +34,35 @@ services:
       - /volume1/docker/cono_backups:/app/backups
       - cono_project_tracking:/app/media/project_tracking
 
+  # 项目资料每天空闲时段全量扫描；与 cono_api 共用镜像和项目跟踪 NFS 卷。
+  cono_project_scan:
+    image: cono_api:latest
+    container_name: cono_project_scan
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - sh
+      - -c
+      - while true; do python api/manage.py scan_project_files --if-due --verbose; sleep 600; done
+    environment:
+      DJANGO_SECRET_KEY: nas-cono-new-api-key-2026
+      DJANGO_DEBUG: "false"
+      USE_MYSQL: "1"
+      DJANGO_DB_NAME: ${DB_NAME:-cono}
+      DJANGO_DB_USER: ${DB_USER:-cono}
+      DJANGO_DB_PASSWORD: ${DB_PASSWORD:-cono2024}
+      DJANGO_DB_HOST: ${DB_HOST:-192.168.1.201}
+      DJANGO_DB_PORT: ${DB_PORT:-3306}
+      CONO_PROJECT_FILES_ROOT: /app/media/project_tracking
+      CONO_PROJECT_SCAN_HOUR: ${PROJECT_SCAN_HOUR:-2}
+      CONO_PROJECT_SCAN_WINDOW_HOURS: ${PROJECT_SCAN_WINDOW_HOURS:-4}
+      CONO_PROJECT_SCAN_STATE: /app/backups/project_scan_state.json
+    volumes:
+      - /volume1/docker/cono_app:/app
+      - /volume1/docker/cono_media:/app/media
+      - /volume1/docker/cono_backups:/app/backups
+      - cono_project_tracking:/app/media/project_tracking
+
   cono_web_new:
     image: nginx:alpine
     container_name: cono_web_new

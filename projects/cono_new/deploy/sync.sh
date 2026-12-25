@@ -499,6 +499,7 @@ sync_new() {
   fi
 
   ensure_new_backup_container
+  ensure_new_project_scan_container "$tracking_mount"
 
   echo "==> [new] 7/8 更新 App 下载公告 ..."
   # 命令是原地更新：安装包没变只刷新正文，不会重复创建；有变化才替换附件并清空已读。
@@ -583,6 +584,56 @@ ensure_new_backup_container() {
   sleep 2
   dkr "ps --filter name=cono_backup --format '    {{.Names}}  {{.Status}}'" || true
   dkr "logs --tail 5 cono_backup" || true
+}
+
+# 新版项目资料扫描容器：默认每天 02:00-06:00 空闲窗口全量扫描一次。
+# 扫描结果写入 /app/backups/project_scan_state.json，容器每 10 分钟检查一次是否到点。
+ensure_new_project_scan_container() {
+  local tracking_mount="$1"
+  local scan_cmd scan_state running image_id latest_image reason scan_hour scan_window
+  scan_cmd=$(dkr "inspect -f '{{join .Config.Cmd \" \"}}' cono_project_scan 2>/dev/null" || true)
+  scan_state=$(dkr "inspect -f '{{.State.Running}}|{{.Image}}' cono_project_scan 2>/dev/null" || true)
+  latest_image=$(dkr "inspect -f '{{.Id}}' cono_api:latest 2>/dev/null" || true)
+  running="${scan_state%%|*}"
+  image_id="${scan_state#*|}"
+
+  if [ -n "$scan_cmd" ]; then
+    reason=""
+    if [[ "$scan_cmd" != *"api/manage.py"* ]] || [[ "$scan_cmd" != *"scan_project_files"* ]]; then
+      reason="命令已过期"
+    elif [ "$running" != "true" ]; then
+      reason="容器未运行"
+    elif [ -n "$latest_image" ] && [ "$image_id" != "$latest_image" ]; then
+      reason="API 镜像已更新"
+    fi
+    if [ -z "$reason" ]; then
+      echo "==> [new] cono_project_scan 已存在且运行中"
+      return
+    fi
+    echo "==> [new] cono_project_scan ${reason}，重建 ..."
+    dkr "rm -f cono_project_scan >/dev/null 2>&1 || true"
+  fi
+
+  scan_hour="${PROJECT_SCAN_HOUR:-2}"
+  scan_window="${PROJECT_SCAN_WINDOW_HOURS:-4}"
+  echo "==> [new] 创建项目资料定时扫描容器 cono_project_scan ..."
+  dkr "run -d --name cono_project_scan --restart unless-stopped --network host \
+      -e DJANGO_SECRET_KEY=nas-cono-new-api-key-2026 \
+      -e DJANGO_DEBUG=false -e USE_MYSQL=1 \
+      -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
+      -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
+      -e CONO_PROJECT_FILES_ROOT=/app/media/project_tracking \
+      -e CONO_PROJECT_SCAN_HOUR='$scan_hour' \
+      -e CONO_PROJECT_SCAN_WINDOW_HOURS='$scan_window' \
+      -e CONO_PROJECT_SCAN_STATE=/app/backups/project_scan_state.json \
+      -v /volume1/docker/cono_app:/app \
+      -v /volume1/docker/cono_media:/app/media \
+      -v /volume1/docker/cono_backups:/app/backups \
+      -v $tracking_mount \
+      cono_api:latest sh -c 'while true; do python api/manage.py scan_project_files --if-due --verbose; sleep 600; done'"
+  sleep 2
+  dkr "ps --filter name=cono_project_scan --format '    {{.Names}}  {{.Status}}'" || true
+  dkr "logs --tail 5 cono_project_scan" || true
 }
 
 # ── 只同步前端产物 ────────────────────────────────────────────
@@ -687,11 +738,14 @@ usage() {
   DB_HOST=...  临时覆盖数据库地址（默认读取 NAS 上的 deploy/db.env）
   DB_PORT=...
   DB_ENV_PUSH=1  用本地 deploy/db.env 覆盖 NAS 配置（默认保留 NAS 上的主备切换结果）
+  PROJECT_SCAN_HOUR=2          项目资料自动扫描开始小时（默认 2 点）
+  PROJECT_SCAN_WINDOW_HOURS=4  空闲窗口长度（默认 4 小时，即 02:00-06:00）
 
 线上架构：
-  8000  cono_web      老版 Django（容器，代码 bind mount）
-  8001  cono_web_new  Nginx：静态前端 + /api/ 反代到 127.0.0.1:8002
-  8002  cono_api      新版 DRF 后端（Gunicorn，工作目录 /app/api）
+  8000  cono_web          老版 Django（容器，代码 bind mount）
+  8001  cono_web_new      Nginx：静态前端 + /api/ 反代到 127.0.0.1:8002
+  8002  cono_api          新版 DRF 后端（Gunicorn，工作目录 /app/api）
+        cono_project_scan 项目资料定时全量扫描（每 10 分钟检查是否到空闲窗口）
 数据库默认 192.168.1.201:3306；NAS 从库 192.168.1.202:3307。
 EOF
 }
