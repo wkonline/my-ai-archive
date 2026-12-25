@@ -652,9 +652,12 @@ def warehouse_delete(request):
   新增发货单的 `pending-customers` / `pending-contracts` 会排除该标记为 True 的合同；
   编辑历史发货单时仍可通过 `include_contract` 取回。
 - 合同详情页的发货状态优先看该标记；有发货记录时显示条数，没有记录时只显示「已发货」。
-- 回填命令只写该标记，**不补生产计划，也不补 `ProductDelivery` 记录**：
-  `api/core/management/commands/backfill_shipping_completed.py`。必须用 `--exclude`
-  指定仍需发货的合同号，默认只预演，确认后加 `--apply`。
+- 只写标记、不补发货记录：`api/core/management/commands/backfill_shipping_completed.py`。
+- 补发货记录并标记完结：`api/core/management/commands/backfill_shipping_deliveries.py`。
+  发货日期优先取发票日期（多张默认取最新，可用 `--invoice-date-mode earliest`），
+  无发票取合同日期；数量按合同产品扣减已有发货记录。生产计划不参与：不创建/修改
+  可见计划、不刷新计划状态，只用 `is_delete=True` 的占位计划承载发货单外键。
+- 两个命令都必须用 `--exclude` 指定仍需发货的合同号，默认只预演，确认后加 `--apply`。
 
 ## 发货信息统计
 
