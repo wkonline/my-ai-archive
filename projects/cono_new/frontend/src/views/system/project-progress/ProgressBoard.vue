@@ -33,6 +33,7 @@
             <span>{{ row.product_count }} 个产品</span>
             <span>交期 {{ row.delivery_date || '未定' }}</span>
           </div>
+          <div v-if="phaseHint(row)" class="phase-hint">{{ phaseHint(row) }}</div>
           <div class="progress-line">
             <el-progress
               :percentage="row.progress_percent"
@@ -102,6 +103,18 @@ const progressColor = (row) => ({
   shipping: '#67c23a',
   completed: '#67c23a',
 }[row.progress_status] || '#409eff')
+
+const phaseHint = (row) => {
+  if (row.progress_status === 'packaging') {
+    return row.milestones?.packaged ? `入库 ${row.milestones.packaged}` : '已包装入库'
+  }
+  if (row.progress_status === 'shipping') {
+    const missing = row.missing_items || []
+    const packingMissing = missing.some(item => item.includes('装箱清单'))
+    if (!packingMissing && missing.includes('客户发货')) return '装箱清单已齐，待登记发货'
+  }
+  return ''
+}
 
 const deliveryHint = (row) => {
   if (row.progress_status === 'completed') return ''
@@ -220,6 +233,11 @@ const deliveryHint = (row) => {
   gap: 6px;
   margin-top: 7px;
   color: #909399;
+  font-size: 11px;
+}
+.phase-hint {
+  margin-top: 6px;
+  color: #409eff;
   font-size: 11px;
 }
 .progress-line {
