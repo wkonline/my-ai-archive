@@ -48,6 +48,9 @@
           <el-form-item label="客户名称">
             <el-input v-model="customerName" placeholder="客户名称" clearable style="width:200px" @keyup.enter="onSearch" />
           </el-form-item>
+          <el-form-item label="快捷筛选">
+            <el-checkbox v-model="powerOnly" border @change="onSearch">只看感应加热/斩波电源</el-checkbox>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon>&nbsp;查询</el-button>
           </el-form-item>
@@ -134,6 +137,7 @@ const loading = ref(false)
 const startDate = ref('')
 const endDate = ref('')
 const customerName = ref('')
+const powerOnly = ref(false)
 const stats = ref({})
 
 const monthChartOption = computed(() => {
@@ -161,6 +165,7 @@ const fetchList = async () => {
     if (startDate.value) params.start_date = startDate.value
     if (endDate.value) params.end_date = endDate.value
     if (customerName.value) params.customer_name = customerName.value
+    if (powerOnly.value) params.power_only = 1
     const d = await request.get('/delivery/grouped/', { params })
     list.value = (d.results || d).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = d.count || list.value.length
@@ -180,6 +185,7 @@ const resetFilter = () => {
   startDate.value = ''
   endDate.value = ''
   customerName.value = ''
+  powerOnly.value = false
   page.value = 1
   fetchList()
 }
@@ -188,6 +194,7 @@ const exportData = () => {
   if (startDate.value) params.start_date = startDate.value
   if (endDate.value) params.end_date = endDate.value
   if (customerName.value) params.customer_name = customerName.value
+  if (powerOnly.value) params.power_only = 1
   return download('/delivery/export/', params, 'delivery_data.xlsx')
 }
 

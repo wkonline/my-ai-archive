@@ -38,7 +38,9 @@ from api.core.task_instruction_pdf import (
     generate_contract_task_instruction_pdf,
 )
 from cono.tools import plan_status
-from cono.tools.plan_categories import production_plan_category_q
+from cono.tools.plan_categories import (
+    PRODUCTION_PLAN_CATEGORY_NAMES, production_plan_category_q,
+)
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
     attachment_from_snapshot as _attachment_from_snapshot,
@@ -1608,6 +1610,15 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         customer_name = self.request.query_params.get('customer_name')
         if customer_name:
             qs = qs.filter(customer__company_name__icontains=customer_name.strip())
+        if _truthy(self.request.query_params.get('power_only')):
+            # 发货单里的产品名称是快照，分类后来改名也不影响历史单据，
+            # 因此快照名称和计划分类都要匹配。
+            category_q = production_plan_category_q('contract__productcategory')
+            for term in PRODUCTION_PLAN_CATEGORY_NAMES:
+                category_q |= Q(productcategory__icontains=term)
+                category_q |= Q(
+                    contract__product__productcategory__name__icontains=term)
+            qs = qs.filter(category_q)
         return qs.order_by('-date')
 
     @action(detail=False, methods=['get'], url_path='pending-customers')

@@ -162,3 +162,68 @@ class DeliveryGroupedApiTests(APITestCase):
         response = self.client.get('/api/delivery/pending-customers/')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertIn(customer.id, [row['id'] for row in response.json()])
+
+
+class DeliveryPowerCategoryFilterTests(APITestCase):
+    def setUp(self):
+        department = models.Department.objects.create(title='发货快捷筛选测试部')
+        self.user = models.User.objects.create(
+            username='delivery_power_filter', password='x', role='admin',
+            id_number='110101199001019999', phone='13800009999',
+            address='测试地址', department=department,
+            create_date=datetime.date(2026, 1, 1))
+        self.customer = models.Customer.objects.create(
+            company_name='发货快捷筛选客户', address='客户地址')
+        warehouse = models.Warehouse.objects.create(
+            name='发货快捷筛选仓库', address='仓库地址')
+        heating = models.ProductCategory.objects.create(name='感应加热电源')
+        chopper = models.ProductCategory.objects.create(name='感应斩波电源')
+        other = models.ProductCategory.objects.create(name='普通产品')
+        self.contract = models.Contract.objects.create(
+            date=datetime.date(2026, 1, 1), customer=self.customer,
+            contract_number='POWER-FILTER-1', total_price=300)
+
+        for index, category in enumerate((heating, chopper, other), start=1):
+            product = models.Product.objects.create(
+                productcategory=category, model='POWER-FILTER-{}'.format(index),
+                warehouse=warehouse)
+            plan = models.Plan.objects.create(
+                contract=self.contract, productcategory=category, product=product,
+                quantity=10, production_man=self.user,
+                effective_date=datetime.date(2026, 1, 1),
+                delivery_date=datetime.date(2026, 1, 2))
+            models.ProductDelivery.objects.create(
+                customer=self.customer, date=datetime.date(2026, 1, 3),
+                contract=plan, productcategory=category.name,
+                product=product.model, quantity=index,
+                delivery_man=self.user, receiver='张三',
+                receiver_phone='13900000000', receiver_address='收货地址')
+        self.client.force_authenticate(self.user)
+
+    def test_power_only_filters_both_power_categories(self):
+        response = self.client.get('/api/delivery/', {'power_only': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(
+            sorted(row['productcategory'] for row in rows),
+            ['感应加热电源', '感应斩波电源'])
+
+    def test_grouped_power_only_filters_items(self):
+        response = self.client.get('/api/delivery/grouped/', {'power_only': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            sorted(item['productcategory'] for item in rows[0]['items']),
+            ['感应加热电源', '感应斩波电源'])
+
+    def test_power_only_also_matches_plan_category_when_snapshot_is_empty(self):
+        models.ProductDelivery.objects.filter(
+            productcategory='普通产品').update(productcategory='')
+        plan = models.Plan.objects.get(productcategory__name='普通产品')
+        plan.productcategory = models.ProductCategory.objects.get(name='感应加热电源')
+        plan.save(update_fields=['productcategory'])
+
+        response = self.client.get('/api/delivery/', {'power_only': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(response.json()['results']), 3)
