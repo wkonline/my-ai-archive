@@ -226,7 +226,11 @@ const categoryChartOption = computed(() => {
   }
 })
 
+let listRequestId = 0
+let statsRequestId = 0
+
 const fetchList = async () => {
+  const requestId = ++listRequestId
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
@@ -237,18 +241,21 @@ const fetchList = async () => {
     if (customerName.value) params.customer_name = customerName.value
     if (powerOnly.value) params.power_only = 1
     const d = await request.get('/delivery/grouped/', { params })
+    if (requestId !== listRequestId) return
     list.value = (d.results || d).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
     total.value = d.count || list.value.length
   } finally {
-    loading.value = false
+    if (requestId === listRequestId) loading.value = false
   }
 }
 
 const fetchStats = async () => {
+  const requestId = ++statsRequestId
   try {
     const params = {}
     if (powerOnly.value) params.power_only = 1
-    stats.value = await request.get('/delivery/stats/', { params })
+    const data = await request.get('/delivery/stats/', { params })
+    if (requestId === statsRequestId) stats.value = data
   } catch {}
 }
 
