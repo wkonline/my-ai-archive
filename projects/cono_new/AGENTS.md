@@ -656,6 +656,11 @@ def warehouse_delete(request):
   `api/core/management/commands/backfill_shipping_completed.py`。必须用 `--exclude`
   指定仍需发货的合同号，默认只预演，确认后加 `--apply`。
 
+## 发货信息统计
+
+- 发货流水和顶部统计默认都按全部产品分类；只有勾选「只看感应加热/斩波电源」时，
+  前端才传 `power_only=1`，列表、年度趋势、客户 Top5、分类占比一起切换。
+
 ## 生产计划：备用编号与状态推导
 
 - **状态不接受手改**。`cono/tools/plan_status.py` 是唯一推导入口（老系统 8000 与新 API 8001

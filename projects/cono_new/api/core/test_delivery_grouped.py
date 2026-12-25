@@ -193,12 +193,32 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
                 effective_date=datetime.date(2026, 1, 1),
                 delivery_date=datetime.date(2026, 1, 2))
             models.ProductDelivery.objects.create(
-                customer=self.customer, date=datetime.date(2026, 1, 3),
+                customer=self.customer, date=datetime.date.today(),
                 contract=plan, productcategory=category.name,
                 product=product.model, quantity=index,
                 delivery_man=self.user, receiver='张三',
                 receiver_phone='13900000000', receiver_address='收货地址')
         self.client.force_authenticate(self.user)
+
+    def test_stats_defaults_to_all_categories(self):
+        response = self.client.get('/api/delivery/stats/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['total_qty'], 6)
+        self.assertEqual(data['delivery_count'], 3)
+        self.assertEqual(sum(data['values']), 6)
+        self.assertIn(
+            '普通产品', [row['name'] for row in data['product_categories']])
+
+    def test_stats_power_only_filters_categories(self):
+        response = self.client.get('/api/delivery/stats/', {'power_only': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['total_qty'], 3)
+        self.assertEqual(data['delivery_count'], 2)
+        self.assertEqual(sum(data['values']), 3)
+        self.assertNotIn(
+            '普通产品', [row['name'] for row in data['product_categories']])
 
     def test_power_only_filters_both_power_categories(self):
         response = self.client.get('/api/delivery/', {'power_only': 1})

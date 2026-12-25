@@ -1970,14 +1970,15 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         """本年度分月发货数量 + 本年发货汇总"""
         today = datetime.date.today()
         months = ['{}月'.format(month) for month in range(1, 13)]
-        power_q = production_power_record_category_q()
-        delivery_qs = models.ProductDelivery.objects.filter(
-            is_delete=False).filter(power_q)
+        delivery_qs = models.ProductDelivery.objects.filter(is_delete=False)
+        if _truthy(self.request.query_params.get('power_only')):
+            delivery_qs = delivery_qs.filter(
+                production_power_record_category_q())
         values = [
             int(total or 0) for total in monthly_sums(
                 delivery_qs, 'date', 'quantity', today.year)
         ]
-        qs = self.get_queryset().filter(power_q)
+        qs = self.get_queryset()
         data = qs.aggregate(total_qty=Sum('quantity'), delivery_count=Count('id'))
         year_qs = delivery_qs.filter(
             date__gte=datetime.date(today.year, 1, 1),

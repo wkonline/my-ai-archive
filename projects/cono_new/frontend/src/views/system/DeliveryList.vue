@@ -246,17 +246,18 @@ const fetchList = async () => {
 
 const fetchStats = async () => {
   try {
-    stats.value = await request.get('/delivery/stats/')
+    const params = {}
+    if (powerOnly.value) params.power_only = 1
+    stats.value = await request.get('/delivery/stats/', { params })
   } catch {}
 }
 
-const onSearch = () => { page.value = 1; fetchList() }
+const onSearch = () => { page.value = 1; fetchList(); fetchStats() }
 const resetFilter = () => {
   dateRange.value = []
   customerName.value = ''
   powerOnly.value = false
-  page.value = 1
-  fetchList()
+  onSearch()
 }
 const exportData = () => {
   const params = {}
