@@ -38,9 +38,13 @@ class HomeView(APIView):
             return perms is None or any(c in perms for c in codes)
 
         can_contract = can('contract_list')
+        can_quotation = can('quotation_list')
         can_collection = can('collection_list')
         can_invoice = can('invoice_list')
         can_plan = can('plan_list')
+        can_task = can('task_list')
+        can_project_file = can('project_file_list')
+        can_shipping_docs = can('projectnameplate_list')
         can_customer = can('customer_list')
         can_service = can('service_list')
         can_servicedetail = can('servicedetail_list')
@@ -114,6 +118,29 @@ class HomeView(APIView):
         recent_contracts = models.Contract.objects.filter(
             is_delete=False,
         ).select_related('customer', 'customer__saler').order_by('-date', '-id')[:6] if can_contract else []
+        recent_quotations = models.Quotation.objects.filter(
+            is_delete=False,
+        ).select_related('customer').annotate(
+            item_count=Count('items'),
+        ).order_by('-date', '-id')[:6] if can_quotation else []
+        recent_tasks = models.ProductionTask.objects.filter(
+            is_delete=False,
+        ).select_related(
+            'contract', 'contract__contract', 'contract__contract__customer',
+            'contract__reserve_batch', 'contract__productcategory',
+            'contract__product', 'production_man',
+        ).order_by('-date', '-id')[:6] if can_task else []
+        recent_shipping_docs = models.ProjectNameplate.objects.filter(
+            is_delete=False,
+        ).select_related(
+            'plan', 'plan__contract', 'plan__contract__customer',
+            'plan__productcategory', 'plan__product',
+        ).order_by('-create_time', '-id')[:6] if can_shipping_docs else []
+        recent_project_documents = models.ProjectDocument.objects.filter(
+            is_delete=False, missing=False,
+        ).select_related(
+            'contract', 'contract__customer',
+        ).order_by('-mtime', '-id')[:6] if can_project_file else []
         recent_collections = models.Collection.objects.filter(
             is_delete=False,
         ).select_related('customer', 'contract').order_by('-date', '-id')[:6] if can_collection else []
@@ -220,9 +247,13 @@ class HomeView(APIView):
             # 前端据此隐藏无权限的卡片/图表/表格，避免出现空区块或点了报无权限
             'visible': {
                 'contract': can_contract,
+                'quotation': can_quotation,
                 'collection': can_collection,
                 'invoice': can_invoice,
                 'plan': can_plan,
+                'task': can_task,
+                'project_file': can_project_file,
+                'shipping_docs': can_shipping_docs,
                 'customer': can_customer,
                 'service': can_service,
                 'servicedetail': can_servicedetail,
@@ -255,6 +286,62 @@ class HomeView(APIView):
                 'date': _fmt(c.date),
                 'total_price': float(c.total_price or 0),
             } for c in recent_contracts],
+            'recent_quotations': [{
+                'id': q.id,
+                'date': _fmt(q.date),
+                'customer_name': q.customer.company_name if q.customer else '',
+                'total_amount': float(q.total_amount or 0),
+                'item_count': q.item_count,
+            } for q in recent_quotations],
+            'recent_tasks': [{
+                'id': t.id,
+                'date': _fmt(t.date),
+                'plan_number': t.contract.plan_number if t.contract else '',
+                'contract_id': t.contract.contract_id if t.contract else None,
+                'customer_name': (
+                    t.contract.contract.customer.company_name
+                    if t.contract and t.contract.contract_id
+                    and t.contract.contract.customer else ''),
+                'productcategory_name': t.productcategory or (
+                    t.contract.productcategory.name
+                    if t.contract and t.contract.productcategory else ''),
+                'product_model': t.product or (
+                    t.contract.product.model
+                    if t.contract and t.contract.product else ''),
+                'quantity': t.quantity or 0,
+                'production_man_name': (
+                    t.production_man.username if t.production_man else ''),
+            } for t in recent_tasks],
+            'recent_shipping_docs': [{
+                'id': n.id,
+                'plan_number': n.plan.plan_number if n.plan else '',
+                'customer_name': (
+                    n.plan.contract.customer.company_name
+                    if n.plan and n.plan.contract_id
+                    and n.plan.contract.customer else ''),
+                'productcategory_name': (
+                    n.plan.productcategory.name
+                    if n.plan and n.plan.productcategory else ''),
+                'product_model': (
+                    n.plan.product.model if n.plan and n.plan.product else ''),
+                'order_number': n.order_number,
+                'power': n.power,
+                'frequency': n.frequency,
+                'factory_date': _fmt(n.factory_date),
+            } for n in recent_shipping_docs],
+            'recent_project_documents': [{
+                'id': d.id,
+                'filename': d.filename,
+                'contract_id': d.contract_id,
+                'contract_number': (
+                    d.contract.contract_number if d.contract else ''),
+                'customer_name': (
+                    d.contract.customer.company_name
+                    if d.contract and d.contract.customer else ''),
+                'mtime': _fmt(d.mtime),
+                'source_display': d.get_source_display(),
+                'size': d.size,
+            } for d in recent_project_documents],
             'upcoming_plans': [{
                 'id': p.id,
                 'contract_id': p.contract_id,

@@ -23,7 +23,7 @@ import {
   Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   MagicStick,
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,
-  PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
+  PieChart, Plus, Postcard, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
   UploadFilled, User, UserFilled, Van, VideoCamera, View,
 } from '@element-plus/icons-vue'
@@ -50,7 +50,7 @@ const icons = {
   Histogram, HomeFilled, Headset, InfoFilled, Key, Link, List, Loading, Location, Lock,
   MagicStick,
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,
-  PieChart, Plus, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
+  PieChart, Plus, Postcard, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
   UploadFilled, User, UserFilled, Van, VideoCamera, View,
 }

@@ -70,7 +70,7 @@
       </a>
     </div>
 
-    <!-- 数据列表：最新合同 / 最新回款 / 最新发票 / 最新生产计划 / 最新售后 / 最新维修 / 最新返件 -->
+    <!-- 数据列表：合同 / 报价单 / 回款 / 发票 / 生产计划 / 派任务单 / 发货资料 / 项目资料 / 售后 -->
     <div class="home-lists">
       <div class="panel home-table" v-if="canSee('contract')">
         <div class="panel-heading"><el-icon><Document /></el-icon><span>最新合同</span><router-link to="/contract" class="see-all">查看全部</router-link></div>
@@ -86,6 +86,23 @@
               <td class="amount-cell">{{ fmt(row.total_price) }}</td>
             </tr>
             <tr v-if="!recentContracts.length"><td colspan="6" class="empty">暂无合同数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('quotation')">
+        <div class="panel-heading"><el-icon><Document /></el-icon><span>最新产品报价单</span><router-link to="/quotation" class="see-all">查看全部</router-link></div>
+        <table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-date">报价日期</th><th class="col-amount">报价金额</th><th class="col-status">明细</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentQuotations" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td>{{ row.date }}</td>
+              <td class="amount-cell">{{ fmt(row.total_amount) }}</td>
+              <td><span class="status-pill">{{ row.item_count }} 项</span></td>
+            </tr>
+            <tr v-if="!recentQuotations.length"><td colspan="5" class="empty">暂无产品报价单</td></tr>
           </tbody>
         </table>
       </div>
@@ -138,6 +155,65 @@
               <td><span class="status-pill" :class="statusClass(row.completed_status)">{{ row.completed_status_display }}</span></td>
             </tr>
             <tr v-if="!upcomingPlans.length"><td colspan="6" class="empty">暂无生产计划</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('task')">
+        <div class="panel-heading"><el-icon><Postcard /></el-icon><span>最新派任务单</span><router-link to="/task" class="see-all">查看全部</router-link></div>
+        <table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">合同</th><th>产品 / 型号</th><th class="col-status">数量</th><th>负责人</th><th class="col-date">日期</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentTasks" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td>
+                <router-link v-if="row.contract_id" :to="`/contract/${row.contract_id}`">{{ row.plan_number }}</router-link>
+                <span v-else>{{ row.plan_number }}</span>
+              </td>
+              <td :title="`${row.productcategory_name} / ${row.product_model}`">{{ row.productcategory_name || '—' }} / {{ row.product_model || '—' }}</td>
+              <td>{{ row.quantity }}</td>
+              <td>{{ row.production_man_name }}</td>
+              <td>{{ row.date }}</td>
+            </tr>
+            <tr v-if="!recentTasks.length"><td colspan="6" class="empty">暂无派任务单</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('shipping_docs')">
+        <div class="panel-heading"><el-icon><Van /></el-icon><span>最新发货资料</span><router-link to="/shipping-docs" class="see-all">查看全部</router-link></div>
+        <table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">项目</th><th class="col-customer">客户</th><th>型号</th><th class="col-code">订单号</th><th class="col-date">出厂日期</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentShippingDocs" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td>{{ row.plan_number }}</td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td :title="row.product_model">{{ row.product_model }}</td>
+              <td :title="row.order_number">{{ row.order_number || '—' }}</td>
+              <td>{{ row.factory_date || '—' }}</td>
+            </tr>
+            <tr v-if="!recentShippingDocs.length"><td colspan="6" class="empty">暂无发货资料</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('project_file')">
+        <div class="panel-heading"><el-icon><Upload /></el-icon><span>最新项目资料</span><router-link to="/contract-file" class="see-all">查看全部</router-link></div>
+        <table class="table">
+          <thead><tr><th class="col-index">#</th><th>文件名</th><th class="col-contract">合同</th><th class="col-customer">客户</th><th class="col-date">更新时间</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentProjectDocuments" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.filename">
+                <router-link v-if="row.contract_id" :to="`/contract-file?contract=${row.contract_id}`">{{ row.filename }}</router-link>
+                <span v-else>{{ row.filename }}</span>
+              </td>
+              <td>{{ row.contract_number || '—' }}</td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td>{{ row.mtime || '—' }}</td>
+            </tr>
+            <tr v-if="!recentProjectDocuments.length"><td colspan="5" class="empty">暂无项目资料</td></tr>
           </tbody>
         </table>
       </div>
@@ -242,7 +318,7 @@ import BaseChart from '../components/BaseChart.vue'
 import { pickColors } from '../components/chartColors'
 import {
   Monitor, Document, Money, Calendar, Briefcase, TrendCharts, List, User,
-  PieChart, Grid, PhoneFilled, Tools, RefreshLeft, Setting, Van,
+  PieChart, Grid, PhoneFilled, Tools, RefreshLeft, Setting, Van, Postcard, Upload,
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -252,6 +328,10 @@ const user = computed(() => userStore.user)
 const todayText = ref('')
 const metrics = ref({})
 const recentContracts = ref([])
+const recentQuotations = ref([])
+const recentTasks = ref([])
+const recentShippingDocs = ref([])
+const recentProjectDocuments = ref([])
 const upcomingPlans = ref([])
 const recentCollections = ref([])
 const recentInvoices = ref([])
@@ -268,9 +348,14 @@ const canSee = (key) => visible.value[key] !== false
 
 const quickMenus = [
   { title: '合同管理', url: '/contract', icon: Document, perm: 'contract' },
+  { title: '产品报价单', url: '/quotation', icon: Document, perm: 'quotation' },
   { title: '回款登记', url: '/collection', icon: Money, perm: 'collection' },
   { title: '发票登记', url: '/invoice', icon: List, perm: 'invoice' },
   { title: '生产计划', url: '/plan', icon: Calendar, perm: 'plan' },
+  { title: '项目进度', url: '/project-progress', icon: TrendCharts, perm: 'plan' },
+  { title: '派任务单', url: '/task', icon: Postcard, perm: 'task' },
+  { title: '项目资料', url: '/contract-file', icon: Upload, perm: 'project_file' },
+  { title: '发货资料', url: '/shipping-docs', icon: Van, perm: 'shipping_docs' },
   { title: '客户管理', url: '/customer', icon: User, perm: 'customer' },
   { title: '应收应付', url: '/accounts', icon: TrendCharts, perm: 'chart' },
   { title: '售后服务', url: '/service', icon: Tools, perm: 'service' },
@@ -281,8 +366,10 @@ const visibleQuickMenus = computed(() => quickMenus.filter(m => canSee(m.perm)))
 
 const heroSub = computed(() => {
   const names = [
-    ['contract', '合同'], ['collection', '回款'], ['invoice', '发票'],
-    ['plan', '生产计划'], ['delivery', '发货'],
+    ['contract', '合同'], ['quotation', '报价'], ['collection', '回款'],
+    ['invoice', '发票'], ['plan', '生产计划'], ['task', '派任务单'],
+    ['project_file', '项目资料'], ['shipping_docs', '发货资料'],
+    ['delivery', '发货'],
   ].filter(([k]) => canSee(k)).map(([, n]) => n)
   return names.length ? `${names.join('、')}数据已实时汇总` : '暂无业务数据权限，请联系管理员'
 })
@@ -414,6 +501,10 @@ const load = async () => {
     visible.value = data.visible || {}
     metrics.value = data.metrics || {}
     recentContracts.value = data.recent_contracts || []
+    recentQuotations.value = data.recent_quotations || []
+    recentTasks.value = data.recent_tasks || []
+    recentShippingDocs.value = data.recent_shipping_docs || []
+    recentProjectDocuments.value = data.recent_project_documents || []
     upcomingPlans.value = data.upcoming_plans || []
     recentCollections.value = data.recent_collections || []
     recentInvoices.value = data.recent_invoices || []
