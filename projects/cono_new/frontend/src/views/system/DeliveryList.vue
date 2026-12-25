@@ -65,7 +65,10 @@
             <el-input v-model="customerName" placeholder="客户名称" clearable style="width:200px" @keyup.enter="onSearch" />
           </el-form-item>
           <el-form-item label="快捷筛选">
-            <el-checkbox v-model="powerOnly" border @change="onSearch">只看感应加热/斩波电源</el-checkbox>
+            <el-radio-group v-model="powerOnly" @change="onSearch">
+              <el-radio-button :value="false">全部</el-radio-button>
+              <el-radio-button :value="true">只看感应加热/斩波电源</el-radio-button>
+            </el-radio-group>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon>&nbsp;查询</el-button>
@@ -293,6 +296,7 @@ const handleDelete = async (row) => {
 }
 
 onMounted(() => {
+  powerOnly.value = false
   fetchList()
   fetchStats()
 })
