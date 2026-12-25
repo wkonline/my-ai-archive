@@ -37,16 +37,19 @@
       <el-col :xs="24" :sm="24" :md="8">
         <InsightCard
           title="回款摘要"
-          :value="averageWan"
+          :value="quarterTotalWan"
           unit="万"
-          :subtitle="`平均单笔回款 · 累计 ${stats.count || 0} 笔`"
-          badge="累计概览"
+          :subtitle="`本季度 ${stats.quarter_count || 0} 笔 · 历史累计 ${stats.count || 0} 笔`"
+          badge="本季度"
           :icon="Histogram"
         >
           <div class="summary-list">
-            <div class="summary-row"><span>回款总额</span><b>¥{{ Number(stats.total_amount || 0).toLocaleString() }}</b></div>
-            <div class="summary-row"><span>回款笔数</span><b>{{ stats.count || 0 }} 笔</b></div>
-            <div class="summary-row"><span>本季度业务员</span><b>{{ (stats.quarter_salesman || []).length }} 人</b></div>
+            <div class="summary-row"><span>季度回款总额</span><b>¥{{ money(stats.quarter_total_amount) }}</b></div>
+            <div class="summary-row"><span>本季度累计笔数</span><b>{{ stats.quarter_count || 0 }} 笔</b></div>
+            <div v-for="item in quarterMethods" :key="item.method" class="summary-row">
+              <span>{{ item.name }}</span>
+              <b>¥{{ money(item.amount) }}<em>{{ item.count }} 笔</em></b>
+            </div>
           </div>
         </InsightCard>
       </el-col>
@@ -164,10 +167,9 @@ const keyword = ref('')
 
 const yearTotal = computed(() => (stats.value.monthly_amounts || []).reduce((sum, value) => sum + Number(value || 0), 0))
 const totalWan = computed(() => (yearTotal.value / 10000).toFixed(1))
-const averageWan = computed(() => {
-  const count = Number(stats.value.count || 0)
-  return count ? (Number(stats.value.total_amount || 0) / count / 10000).toFixed(1) : '0.0'
-})
+const quarterTotalWan = computed(() => (Number(stats.value.quarter_total_amount || 0) / 10000).toFixed(1))
+const quarterMethods = computed(() => stats.value.quarter_methods || [])
+const money = (value) => Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 const quarterTop = computed(() => (stats.value.quarter_salesman || [])[0] || null)
 const quarterTopShare = computed(() => {
   const total = (stats.value.quarter_salesman || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
@@ -288,6 +290,7 @@ onMounted(() => {
 .summary-list { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 .summary-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 12px; color: var(--text-dim); }
 .summary-row b { color: var(--text-main); font-size: 13px; }
+.summary-row em { font-style: normal; color: var(--text-dim); font-weight: 400; margin-left: 5px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

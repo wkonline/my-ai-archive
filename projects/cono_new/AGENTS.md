@@ -616,6 +616,8 @@ def warehouse_delete(request):
 - 回款/发票列表用 Subquery 注解 `contract_collected_total` / `contract_invoiced_total`，
   序列化和回款导出优先读注解；月度统计统一走 `chart_utils.monthly_sums()`，
   不要再按 12 个月循环查询。
+- 回款摘要按当前季度聚合总额/笔数和回款方式（1 电汇、2 银承、4 万纳信、5 迪链），
+  `collection/stats/` 用一次 `values('collection_method')` 分组完成，不要逐方式查询。
 - 售后/维修图表的月度数量走 `api/core/chart_utils.py:monthly_counts()`，用
   `ExtractMonth` 一次分组；近三年对比也不要按 36 个月循环 `count()`。
 - 计划导出用 `_power_model_attachment_map()` 批量取型号记录和附件名称；

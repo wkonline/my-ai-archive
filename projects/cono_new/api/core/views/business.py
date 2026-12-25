@@ -974,16 +974,37 @@ class CollectionViewSet(BaseModelViewSet):
         quarter_start = datetime.date(today.year, quarter_month, 1)
         quarter_end = (datetime.date(today.year + 1, 1, 1) if quarter_month == 10
                        else datetime.date(today.year, quarter_month + 3, 1))
-        salesman_sales = models.Collection.objects.filter(
+        quarter_collections = models.Collection.objects.filter(
             is_delete=False,
             date__gte=quarter_start,
             date__lt=quarter_end,
-        ).values('customer__saler__username').annotate(
+        )
+        salesman_sales = quarter_collections.values(
+            'customer__saler__username').annotate(
             total=Sum('amount')).order_by('-total')
         salesman = [
             {'name': item['customer__saler__username'] or '未分配',
              'value': float(item['total'] or 0)}
             for item in salesman_sales
+        ]
+
+        quarter_total = quarter_collections.aggregate(
+            total=Sum('amount'))['total'] or 0
+        quarter_count = quarter_collections.count()
+        method_rows = {
+            item['collection_method']: item
+            for item in quarter_collections.values('collection_method').annotate(
+                total=Sum('amount'), count=Count('id'))
+        }
+        quarter_methods = [
+            {
+                'method': code,
+                'name': name,
+                'amount': float(method_rows.get(code, {}).get('total') or 0),
+                'count': int(method_rows.get(code, {}).get('count') or 0),
+            }
+            for code, name in (
+                (1, '电汇'), (2, '银承'), (4, '万纳信'), (5, '迪链'))
         ]
 
         return Response({
@@ -992,6 +1013,9 @@ class CollectionViewSet(BaseModelViewSet):
             'monthly': months,
             'monthly_amounts': amounts,
             'quarter_salesman': salesman,
+            'quarter_total_amount': float(quarter_total),
+            'quarter_count': quarter_count,
+            'quarter_methods': quarter_methods,
         })
 
     @action(detail=False, methods=['get'], url_path='contracts')
