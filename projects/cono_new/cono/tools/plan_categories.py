@@ -21,3 +21,15 @@ def production_plan_category_q(field='category'):
     for term in PRODUCTION_PLAN_CATEGORY_NAMES:
         query |= Q(**{'{}name__icontains'.format(prefix): term})
     return query
+
+
+def production_power_record_category_q(
+        plan_path='contract', snapshot_field='productcategory'):
+    """匹配任务单/发货单：计划分类或单据上的产品名称快照属于两类电源。"""
+    query = production_plan_category_q('{}__productcategory'.format(plan_path))
+    for term in PRODUCTION_PLAN_CATEGORY_NAMES:
+        query |= Q(**{'{}__icontains'.format(snapshot_field): term})
+        query |= Q(**{
+            '{}__product__productcategory__name__icontains'.format(plan_path): term,
+        })
+    return query

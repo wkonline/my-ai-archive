@@ -18,7 +18,7 @@ class DeliveryStatsTests(APITestCase):
             name='发货统计仓库', address='测试地址')
         customer = models.Customer.objects.create(
             company_name='发货统计客户', phone='13800008888', address='测试地址')
-        category = models.ProductCategory.objects.create(name='发货统计产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         product = models.Product.objects.create(
             productcategory=category, model='DLV-500', warehouse=warehouse)
         contract = models.Contract.objects.create(
@@ -33,6 +33,22 @@ class DeliveryStatsTests(APITestCase):
             customer=customer, date=datetime.date.today(), contract=plan,
             productcategory=category.name, product=product.model,
             quantity=3, delivery_man=self.user)
+        other_category = models.ProductCategory.objects.create(name='非电源配件')
+        other_product = models.Product.objects.create(
+            productcategory=other_category, model='DLV-OTHER',
+            warehouse=warehouse)
+        other_contract = models.Contract.objects.create(
+            order_number=2, date=datetime.date.today(), customer=customer,
+            contract_number='DLV-STATS-2', quantity=7, total_price=1000)
+        other_plan = models.Plan.objects.create(
+            contract=other_contract, productcategory=other_category,
+            product=other_product, quantity=7, production_man=self.user,
+            effective_date=datetime.date.today(),
+            delivery_date=datetime.date.today())
+        models.ProductDelivery.objects.create(
+            customer=customer, date=datetime.date.today(), contract=other_plan,
+            productcategory=other_category.name, product=other_product.model,
+            quantity=7, delivery_man=self.user)
         self.client.force_authenticate(self.user)
         self.month_index = datetime.date.today().month - 1
 
@@ -48,6 +64,7 @@ class DeliveryStatsTests(APITestCase):
         self.assertEqual(data['delivery_count'], 1)
         self.assertEqual(data['top_customers'][0]['name'], '发货统计客户')
         self.assertEqual(data['top_customers'][0]['value'], 3)
-        self.assertEqual(data['product_categories'][0]['name'], '发货统计产品')
+        self.assertEqual(data['product_categories'][0]['name'], '感应加热电源')
         self.assertEqual(data['product_categories'][0]['value'], 3)
+        self.assertEqual(len(data['product_categories']), 1)
         self.assertLessEqual(len(queries), 10)

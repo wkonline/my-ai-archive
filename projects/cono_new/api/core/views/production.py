@@ -39,7 +39,7 @@ from api.core.task_instruction_pdf import (
 )
 from cono.tools import plan_status
 from cono.tools.plan_categories import (
-    PRODUCTION_PLAN_CATEGORY_NAMES, production_plan_category_q,
+    production_plan_category_q, production_power_record_category_q,
 )
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
@@ -807,7 +807,10 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         year = _parse_year(request.query_params.get('year'))
         year_start = datetime.date(year, 1, 1)
         next_year = datetime.date(year + 1, 1, 1)
-        year_qs = qs.filter(effective_date__gte=year_start, effective_date__lt=next_year)
+        year_qs = qs.filter(
+            production_plan_category_q('productcategory'),
+            effective_date__gte=year_start, effective_date__lt=next_year,
+        )
         # 卡片按"电源台数"统计，且四个数互不重叠、合计等于总量。
         # 不能按状态把整条计划量塞进一张卡：计划 3 台派了 2 台后状态就是
         # 「生产中」，3 台会全部算进生产中，没派的 1 台在任何卡片上都看不到。
@@ -1299,7 +1302,7 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
-        qs = self.get_queryset()
+        qs = self.get_queryset().filter(production_power_record_category_q())
         data = qs.aggregate(total_qty=Sum('quantity'), task_count=Count('id'))
         rows = qs.order_by().values(
             'production_man__username').annotate(total=Sum('quantity'))
@@ -1636,12 +1639,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         if _truthy(self.request.query_params.get('power_only')):
             # 发货单里的产品名称是快照，分类后来改名也不影响历史单据，
             # 因此快照名称和计划分类都要匹配。
-            category_q = production_plan_category_q('contract__productcategory')
-            for term in PRODUCTION_PLAN_CATEGORY_NAMES:
-                category_q |= Q(productcategory__icontains=term)
-                category_q |= Q(
-                    contract__product__productcategory__name__icontains=term)
-            qs = qs.filter(category_q)
+            qs = qs.filter(production_power_record_category_q())
         return qs.order_by('-date')
 
     @action(detail=False, methods=['get'], url_path='pending-customers')
@@ -1961,15 +1959,16 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         """本年度分月发货数量 + 本年发货汇总"""
         today = datetime.date.today()
         months = ['{}月'.format(month) for month in range(1, 13)]
+        power_q = production_power_record_category_q()
+        delivery_qs = models.ProductDelivery.objects.filter(
+            is_delete=False).filter(power_q)
         values = [
             int(total or 0) for total in monthly_sums(
-                models.ProductDelivery.objects.filter(is_delete=False),
-                'date', 'quantity', today.year)
+                delivery_qs, 'date', 'quantity', today.year)
         ]
-        qs = self.get_queryset()
+        qs = self.get_queryset().filter(power_q)
         data = qs.aggregate(total_qty=Sum('quantity'), delivery_count=Count('id'))
-        year_qs = models.ProductDelivery.objects.filter(
-            is_delete=False,
+        year_qs = delivery_qs.filter(
             date__gte=datetime.date(today.year, 1, 1),
             date__lt=datetime.date(today.year + 1, 1, 1),
         )
