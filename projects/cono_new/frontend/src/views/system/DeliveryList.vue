@@ -66,8 +66,8 @@
           </el-form-item>
           <el-form-item label="快捷筛选">
             <el-radio-group v-model="powerOnly" @change="onSearch">
-              <el-radio-button :value="false">全部</el-radio-button>
-              <el-radio-button :value="true">只看感应加热/斩波电源</el-radio-button>
+              <el-radio-button :value="0">全部</el-radio-button>
+              <el-radio-button :value="1">只看感应加热/斩波电源</el-radio-button>
             </el-radio-group>
           </el-form-item>
           <el-form-item>
@@ -156,7 +156,7 @@ const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
 const dateRange = ref([])
 const customerName = ref('')
-const powerOnly = ref(false)
+const powerOnly = ref(0)
 const stats = ref({})
 
 const monthChartOption = computed(() => {
@@ -242,7 +242,7 @@ const fetchList = async () => {
       params.end_date = dateRange.value[1]
     }
     if (customerName.value) params.customer_name = customerName.value
-    if (powerOnly.value) params.power_only = 1
+    params.power_only = powerOnly.value ? 1 : 0
     const d = await request.get('/delivery/grouped/', { params })
     if (requestId !== listRequestId) return
     list.value = (d.results || d).map((item, idx) => ({ ...item, order_number: (page.value - 1) * page_size.value + idx + 1 }))
@@ -255,8 +255,7 @@ const fetchList = async () => {
 const fetchStats = async () => {
   const requestId = ++statsRequestId
   try {
-    const params = {}
-    if (powerOnly.value) params.power_only = 1
+    const params = { power_only: powerOnly.value ? 1 : 0 }
     const data = await request.get('/delivery/stats/', { params })
     if (requestId === statsRequestId) stats.value = data
   } catch {}
@@ -266,7 +265,7 @@ const onSearch = () => { page.value = 1; fetchList(); fetchStats() }
 const resetFilter = () => {
   dateRange.value = []
   customerName.value = ''
-  powerOnly.value = false
+  powerOnly.value = 0
   onSearch()
 }
 const exportData = () => {
@@ -276,7 +275,7 @@ const exportData = () => {
     params.end_date = dateRange.value[1]
   }
   if (customerName.value) params.customer_name = customerName.value
-  if (powerOnly.value) params.power_only = 1
+  params.power_only = powerOnly.value ? 1 : 0
   return download('/delivery/export/', params, 'delivery_data.xlsx')
 }
 
@@ -296,7 +295,7 @@ const handleDelete = async (row) => {
 }
 
 onMounted(() => {
-  powerOnly.value = false
+  powerOnly.value = 0
   fetchList()
   fetchStats()
 })

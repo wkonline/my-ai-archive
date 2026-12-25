@@ -210,6 +210,15 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
         self.assertIn(
             '普通产品', [row['name'] for row in data['product_categories']])
 
+    def test_grouped_power_only_zero_returns_all(self):
+        response = self.client.get('/api/delivery/grouped/', {'power_only': 0})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            sorted(item['productcategory'] for item in rows[0]['items']),
+            ['感应加热电源', '感应斩波电源', '普通产品'])
+
     def test_stats_power_only_filters_categories(self):
         response = self.client.get('/api/delivery/stats/', {'power_only': 1})
         self.assertEqual(response.status_code, 200, response.content)
