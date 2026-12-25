@@ -425,7 +425,8 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
                 current_phase = key
                 break
         else:
-            if shipping_started:
+            # 先有包装入库（铭牌）记录才进入待发货；只有装箱清单不算入库。
+            if packaging_started and shipping_started:
                 current_phase = 'shipping'
             elif packaging_started:
                 current_phase = 'packaging'

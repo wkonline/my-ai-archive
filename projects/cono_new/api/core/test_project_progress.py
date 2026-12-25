@@ -424,3 +424,20 @@ class ProjectProgressTests(APITestCase):
         row = self._row()
         self.assertFalse(row['has_electrical'])
         self.assertEqual(row['progress_status'], 'preparation')
+
+    def test_packing_document_without_nameplate_stays_in_production(self):
+        self._write(ELECTRICAL_FOLDER)
+        self._write(MECHANICAL_FOLDER)
+        models.ProductionTask.objects.create(
+            contract=self.plan, date=datetime.date(self.year, 1, 2),
+            productcategory='项目进度产品', product='PP-TEST-001',
+            quantity=1, production_man=self.user)
+        self._document('电源装箱清单-CN2026P0001.pdf')
+
+        row = self._row()
+
+        self.assertEqual(row['progress_status'], 'production')
+        self.assertIn('包装入库完成', row['missing_items'])
+        packaging = next(
+            phase for phase in row['phases'] if phase['key'] == 'packaging')
+        self.assertFalse(packaging['done'])
