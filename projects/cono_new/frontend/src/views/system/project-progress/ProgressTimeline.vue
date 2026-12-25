@@ -35,8 +35,8 @@
               class="step"
               :class="{
                 done: phase.done,
-                current: !phase.done && index === activeIndex(row),
-                future: !phase.done && index !== activeIndex(row),
+                current: index === activeIndex(row),
+                future: index > activeIndex(row),
               }"
             >
               <span class="step-label">{{ phase.label }}</span>
@@ -177,8 +177,9 @@ const phaseDate = (phase) => {
 }
 
 const activeIndex = (row) => {
-  const index = row.phases.findIndex(phase => !phase.done)
-  return index === -1 ? row.phases.length - 1 : index
+  if (row.progress_status === 'completed') return row.phases.length - 1
+  const index = row.phases.findIndex(phase => phase.key === row.progress_status)
+  return index === -1 ? 0 : index
 }
 
 const accent = (row) => STATUS_COLORS[row.progress_status] || '#409eff'

@@ -58,10 +58,10 @@
             </el-tag>
           </div>
           <div v-if="!phase.stages.length" class="stage-row">
-            <span class="stage-name">产品发货</span>
+            <span class="stage-name">{{ phaseProductLabel(phase) }}</span>
             <span class="stage-date">{{ phase.products.filter(item => item.done).length }}/{{ phase.products.length }}</span>
             <el-tag :type="phase.done ? 'success' : 'info'" size="small" effect="plain">
-              {{ phase.done ? '已完成' : '待发货' }}
+              {{ phase.done ? '已完成' : phasePendingLabel(phase) }}
             </el-tag>
           </div>
           <div v-if="phase.products?.length" class="phase-products">
@@ -153,6 +153,16 @@ const statusType = (status) => ({
 }[status] || 'info')
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
+
+const phaseProductLabel = (phase) => ({
+  production: '产品生产',
+  packaging: '产品包装入库',
+  shipping: '产品发货',
+}[phase.key] || '产品完成')
+
+const phasePendingLabel = (phase) => (
+  phase.key === 'shipping' ? '待发货' : '待完成'
+)
 </script>
 
 <style scoped>

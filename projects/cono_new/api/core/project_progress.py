@@ -43,13 +43,13 @@ PROJECT_STAGES = (
     ('mechanical', 'preparation', '机械图纸'),
     ('purchase', 'purchase', '采购确认'),
     ('accessory_task', 'production', '派附件生产任务单'),
-    ('power_packing', 'packaging', '电源装箱清单'),
-    ('accessory_packing', 'packaging', '附件装箱清单'),
+    ('power_packing', 'shipping', '电源装箱清单'),
+    ('accessory_packing', 'shipping', '附件装箱清单'),
 )
 
 PRODUCT_STAGES = (
     ('main_task', 'production', '派生产任务单'),
-    ('nameplate', 'packaging', '生产铭牌 / 入库'),
+    ('nameplate', 'packaging', '包装入库完成'),
     ('shipment', 'shipping', '客户发货'),
 )
 
@@ -185,9 +185,9 @@ def _product_payload(plan, tasks, deliveries, nameplates):
             note='已派 %s 台/套' % sum((t.quantity or 0) for t in tasks) if tasks else '',
         ),
         _stage(
-            'nameplate', '生产铭牌 / 入库', 'packaging',
+            'nameplate', '包装入库完成', 'packaging',
             done=bool(nameplate), date=nameplate_date,
-            note='铭牌记录生成即视为入库' if nameplate else '',
+            note='铭牌记录生成即视为包装入库完成' if nameplate else '',
             evidence={'nameplate_id': nameplate.id} if nameplate else {},
         ),
         _stage(
@@ -313,17 +313,17 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         ) if accessory_required else _skipped_stage(
             'accessory_task', '派附件生产任务单', 'production',
             '无附件线缆，不适用', sort=60)),
-        _stage('power_packing', '电源装箱清单', 'packaging',
+        _stage('power_packing', '电源装箱清单', 'shipping',
                bool(power_packing_doc), _doc_date(power_packing_doc),
                note=power_packing_doc.filename if power_packing_doc else '',
                sort=70),
         (_stage(
-            'accessory_packing', '附件装箱清单', 'packaging',
+            'accessory_packing', '附件装箱清单', 'shipping',
             bool(accessory_packing_doc), _doc_date(accessory_packing_doc),
             note=accessory_packing_doc.filename if accessory_packing_doc else '',
             sort=80,
         ) if accessory_required else _skipped_stage(
-            'accessory_packing', '附件装箱清单', 'packaging',
+            'accessory_packing', '附件装箱清单', 'shipping',
             '无附件线缆，不适用', sort=80)),
     ]
 
@@ -349,11 +349,12 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
 
     prep_done = all(project_done(code) for code in (
         'bom', 'electrical', 'mechanical'))
+    packaging_started = product_done('nameplate')
+    shipping_started = bool(power_packing_doc or accessory_packing_doc)
     production_done = project_done('accessory_task') and product_done('main_task')
-    packaging_done = (
-        project_done('power_packing') and project_done('accessory_packing')
-        and product_done('nameplate'))
-    shipping_done = product_done('shipment')
+    packaging_done = packaging_started
+    delivery_done = product_done('shipment')
+    shipping_done = delivery_done
     phase_done = {
         'plan': project_done('plan'),
         'preparation': prep_done,
@@ -412,15 +413,24 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         ),
         _phase_payload(
             'shipping', PHASE_LABELS['shipping'],
-            [], phase_done['shipping'], phase_products['shipping'],
+            [stage for stage in project_stages if stage['phase'] == 'shipping'],
+            phase_done['shipping'], phase_products['shipping'],
         ),
     ]
 
     current_phase = 'completed'
-    for key, _label in PHASES:
-        if not phase_done[key]:
-            current_phase = key
-            break
+    if not delivery_done:
+        for key in ('plan', 'preparation', 'purchase'):
+            if not phase_done[key]:
+                current_phase = key
+                break
+        else:
+            if shipping_started:
+                current_phase = 'shipping'
+            elif packaging_started:
+                current_phase = 'packaging'
+            else:
+                current_phase = 'production'
 
     def average_product_stage(code):
         if not products:
@@ -458,6 +468,8 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
     for code in ('main_task', 'nameplate', 'shipment'):
         add_product_stage(code)
     progress = (weighted / total_weight * 100) if total_weight else 0
+    if delivery_done:
+        progress = 100
 
     delivery_dates = [
         _delivery_date(deliveries_by_plan.get(plan.id, []))
@@ -465,7 +477,7 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         if deliveries_by_plan.get(plan.id)
     ]
     delivery_dates = [value for value in delivery_dates if value]
-    actual_delivery = max(delivery_dates) if shipping_done and delivery_dates else None
+    actual_delivery = max(delivery_dates) if delivery_done and delivery_dates else None
     undelivered_dates = [
         plan.delivery_date for plan in plans
         if plan.delivery_date and not any(
@@ -488,14 +500,14 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         missing.append('派生产任务单')
     if not all(any(stage['code'] == 'nameplate' and stage['done']
                    for stage in product['stages']) for product in products):
-        missing.append('生产铭牌 / 入库')
+        missing.append('包装入库完成')
     if accessory_required and not accessory_task_doc:
         missing.append('派附件生产任务单')
     if not power_packing_doc:
         missing.append('电源装箱清单')
     if accessory_required and not accessory_packing_doc:
         missing.append('附件装箱清单')
-    if not shipping_done:
+    if not delivery_done:
         missing.append('客户发货')
 
     nameplate_dates = [
@@ -525,7 +537,7 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         'has_mechanical': bool(mechanical),
         'accessory_required': accessory_required,
         'has_task': bool(all_tasks),
-        'has_delivery': shipping_done,
+        'has_delivery': delivery_done,
         'progress_status': current_phase,
         'progress_status_display': PHASE_STATUS_DISPLAY.get(
             current_phase, current_phase),

@@ -148,7 +148,7 @@ class ProjectProgressTests(APITestCase):
             productcategory='项目进度产品', product='PP-TEST-001',
             quantity=1, production_man=self.user)
         row = self._row()
-        self.assertEqual(row['progress_status'], 'packaging')
+        self.assertEqual(row['progress_status'], 'production')
         self.assertEqual(row['progress_percent'], 67)
         self.assertTrue(row['has_task'])
         self.assertEqual(
@@ -156,7 +156,7 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(
             row['milestones']['purchase_confirmed'],
             row['milestones']['task_created'])
-        self.assertIn('生产铭牌 / 入库', row['missing_items'])
+        self.assertIn('包装入库完成', row['missing_items'])
         self.assertIn('电源装箱清单', row['missing_items'])
         product = self._product(row)
         self.assertTrue(self._stage(product['stages'], 'main_task')['done'])
@@ -167,7 +167,7 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_percent'], 83)
         product = self._product(row)
         self.assertTrue(self._stage(product['stages'], 'nameplate')['done'])
-        self.assertNotIn('生产铭牌 / 入库', row['missing_items'])
+        self.assertNotIn('包装入库完成', row['missing_items'])
         self.assertIsNotNone(row['milestones']['packaged'])
 
         self._document('电源装箱清单-CN2026P0001.pdf')
@@ -223,15 +223,25 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(
             {item['id'] for item in row['products']}, {self.plan.id, second.id})
 
-    def test_nameplate_record_means_inbound(self):
+    def test_nameplate_record_means_packaging_done(self):
         ProjectNameplate.objects.create(plan=self.plan)
         row = self._row()
         product = self._product(row)
         nameplate = self._stage(product['stages'], 'nameplate')
         self.assertTrue(nameplate['done'])
-        self.assertEqual(nameplate['label'], '生产铭牌 / 入库')
-        self.assertNotIn('生产铭牌 / 入库', row['missing_items'])
+        self.assertEqual(nameplate['label'], '包装入库完成')
+        self.assertNotIn('包装入库完成', row['missing_items'])
         self.assertIsNotNone(row['milestones']['packaged'])
+        packaging = next(
+            phase for phase in row['phases'] if phase['key'] == 'packaging')
+        self.assertTrue(packaging['done'])
+
+    def test_delivery_record_means_completed(self):
+        self._deliver()
+        row = self._row(include_delivered=1)
+        self.assertEqual(row['progress_status'], 'completed')
+        self.assertEqual(row['progress_percent'], 100)
+        self.assertTrue(row['has_delivery'])
 
     def test_accessory_stages_are_skipped_without_cables(self):
         row = self._row()
