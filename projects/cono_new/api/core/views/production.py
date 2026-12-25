@@ -1304,17 +1304,19 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
     def stats(self, request):
         qs = self.get_queryset().filter(production_power_record_category_q())
         data = qs.aggregate(total_qty=Sum('quantity'), task_count=Count('id'))
-        rows = qs.order_by().values(
-            'production_man__username').annotate(total=Sum('quantity'))
-        by_man = {
-            row['production_man__username'] or 'unknown': row['total'] or 0
-            for row in rows
-        }
+        model_rows = (
+            qs.order_by().values('product')
+            .annotate(total=Sum('quantity'))
+            .order_by('-total')[:5]
+        )
         today = datetime.date.today()
         return Response({
             'task_count': data['task_count'],
             'total_qty': data['total_qty'] or 0,
-            'by_manufacturer': by_man,
+            'top_models': [
+                {'name': row['product'] or '未指定型号', 'value': row['total'] or 0}
+                for row in model_rows
+            ],
             'months': ['{}月'.format(month) for month in range(1, 13)],
             'monthly_values': [
                 int(total or 0) for total in monthly_sums(

@@ -61,19 +61,20 @@ class TaskStatsTests(APITestCase):
             quantity=5, production_man=self.second)
         self.client.force_authenticate(self.admin)
 
-    def test_task_stats_aggregates_by_manufacturer(self):
+    def test_task_stats_aggregates_by_model(self):
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get('/api/task/stats/')
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()['task_count'], 20)
-        self.assertEqual(response.json()['total_qty'], 20)
+        data = response.json()
+        self.assertEqual(data['task_count'], 20)
+        self.assertEqual(data['total_qty'], 20)
+        self.assertEqual(data['top_models'][0]['name'], 'TASK-STATS')
+        self.assertEqual(data['top_models'][0]['value'], 20)
+        self.assertNotIn(
+            'TASK-OTHER', [item['name'] for item in data['top_models']])
+        self.assertEqual(len(data['monthly_values']), 12)
         self.assertEqual(
-            response.json()['by_manufacturer']['task_stats_first'], 12)
-        self.assertEqual(
-            response.json()['by_manufacturer']['task_stats_second'], 8)
-        self.assertEqual(len(response.json()['monthly_values']), 12)
-        self.assertEqual(
-            response.json()['monthly_values'][datetime.date.today().month - 1], 20)
+            data['monthly_values'][datetime.date.today().month - 1], 20)
         self.assertLessEqual(
             len(queries), 3,
             [query['sql'] for query in queries])

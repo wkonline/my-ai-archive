@@ -13,14 +13,14 @@
     <el-row :gutter="12" class="insight-row">
       <el-col :xs="24" :sm="24" :md="8">
         <InsightCard
-          title="负责人任务量 Top5"
-          :value="topManufacturerQty"
+          title="产品型号任务量 Top5"
+          :value="topProductQty"
           unit="台/件"
-          :subtitle="topManufacturerSubtitle"
-          badge="负责人排名"
-          :icon="User"
+          :subtitle="topProductSubtitle"
+          badge="型号排名"
+          :icon="Box"
         >
-          <BaseChart :option="manufacturerChartOption" height="160px" />
+          <BaseChart :option="productChartOption" height="160px" />
         </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
@@ -40,14 +40,14 @@
           title="任务摘要"
           :value="stats.task_count || 0"
           unit="单"
-          :subtitle="`下单总数量 ${stats.total_qty || 0} · 负责人 ${Object.keys(stats.by_manufacturer || {}).length} 人`"
+          :subtitle="`下单总数量 ${stats.total_qty || 0} · 月均 ${avgMonthlyQty} 台/件`"
           badge="累计概览"
           :icon="Histogram"
         >
           <div class="summary-list">
             <div class="summary-row"><span>任务单数</span><b>{{ stats.task_count || 0 }} 单</b></div>
             <div class="summary-row"><span>下单总数量</span><b>{{ stats.total_qty || 0 }} 台/件</b></div>
-            <div class="summary-row"><span>负责人数</span><b>{{ Object.keys(stats.by_manufacturer || {}).length }} 人</b></div>
+            <div class="summary-row"><span>月均任务量</span><b>{{ avgMonthlyQty }} 台/件</b></div>
           </div>
         </InsightCard>
       </el-col>
@@ -174,7 +174,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Download, Search, Refresh, Promotion, TrendCharts, Histogram, User, List, Edit, Delete, Document, ArrowDown } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, Promotion, TrendCharts, Histogram, Box, List, Edit, Delete, Document, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
 import BaseChart from '../../components/BaseChart.vue'
@@ -199,20 +199,25 @@ const keyword = ref('')
 const stats = ref({})
 const generatingId = ref(null)
 
-const manufacturerRows = computed(() => Object.entries(stats.value.by_manufacturer || {})
-  .map(([name, value]) => ({ name, value: Number(value || 0) }))
+const productRows = computed(() => (stats.value.top_models || [])
+  .map(item => ({ name: item.name, value: Number(item.value || 0) }))
   .sort((a, b) => b.value - a.value)
   .slice(0, 5))
-const topManufacturer = computed(() => manufacturerRows.value[0] || null)
-const topManufacturerQty = computed(() => Number(topManufacturer.value?.value || 0))
-const topManufacturerSubtitle = computed(() => {
-  if (!topManufacturer.value) return '暂无负责人任务数据'
-  const total = Object.values(stats.value.by_manufacturer || {}).reduce((sum, value) => sum + Number(value || 0), 0)
-  const share = total ? Math.round((Number(topManufacturer.value.value || 0) / total) * 100) : 0
-  return `${topManufacturer.value.name} · 占负责人任务量 ${share}%`
+const topProduct = computed(() => productRows.value[0] || null)
+const topProductQty = computed(() => Number(topProduct.value?.value || 0))
+const topProductSubtitle = computed(() => {
+  if (!topProduct.value) return '暂无型号任务数据'
+  const total = Number(stats.value.total_qty || 0)
+  const share = total ? Math.round((Number(topProduct.value.value || 0) / total) * 100) : 0
+  return `${topProduct.value.name} · 占任务总量 ${share}%`
 })
-const manufacturerChartOption = computed(() => {
-  const data = manufacturerRows.value
+const avgMonthlyQty = computed(() => {
+  const values = stats.value.monthly_values || []
+  const total = values.reduce((sum, value) => sum + Number(value || 0), 0)
+  return Math.round(total / 12)
+})
+const productChartOption = computed(() => {
+  const data = productRows.value
   const colors = pickColors(data.length)
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
