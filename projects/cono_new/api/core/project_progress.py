@@ -495,21 +495,31 @@ def build_project_payload(plans, docs=None, tasks=None, deliveries=None,
         missing_drawings.append('电气图纸')
     if not mechanical:
         missing_drawings.append('机械图纸')
-    missing = list(missing_drawings)
+
+    # 只展示当前阶段缺的内容，避免在“生产中”看到包装、发货等后续阶段事项。
+    missing_by_phase = {
+        'preparation': list(missing_drawings),
+        'purchase': [],
+        'production': [],
+        'packaging': [],
+        'shipping': [],
+    }
+    # 采购确认随主生产任务自动完成，所以派任务单是待采购阶段的缺失项。
     if not all(any(stage['code'] == 'main_task' and stage['done']
                    for stage in product['stages']) for product in products):
-        missing.append('派生产任务单')
+        missing_by_phase['purchase'].append('派生产任务单')
+    if accessory_required and not accessory_task_doc:
+        missing_by_phase['production'].append('派附件生产任务单')
     if not all(any(stage['code'] == 'nameplate' and stage['done']
                    for stage in product['stages']) for product in products):
-        missing.append('包装入库完成')
-    if accessory_required and not accessory_task_doc:
-        missing.append('派附件生产任务单')
+        missing_by_phase['packaging'].append('包装入库完成')
     if not power_packing_doc:
-        missing.append('电源装箱清单')
+        missing_by_phase['shipping'].append('电源装箱清单')
     if accessory_required and not accessory_packing_doc:
-        missing.append('附件装箱清单')
+        missing_by_phase['shipping'].append('附件装箱清单')
     if not delivery_done:
-        missing.append('客户发货')
+        missing_by_phase['shipping'].append('客户发货')
+    missing = missing_by_phase.get(current_phase, [])
 
     nameplate_dates = [
         stage['date']

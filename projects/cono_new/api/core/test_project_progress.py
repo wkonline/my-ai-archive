@@ -156,8 +156,7 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(
             row['milestones']['purchase_confirmed'],
             row['milestones']['task_created'])
-        self.assertIn('包装入库完成', row['missing_items'])
-        self.assertIn('电源装箱清单', row['missing_items'])
+        self.assertEqual(row['missing_items'], [])
         product = self._product(row)
         self.assertTrue(self._stage(product['stages'], 'main_task')['done'])
 
@@ -175,6 +174,7 @@ class ProjectProgressTests(APITestCase):
         self.assertEqual(row['progress_status'], 'shipping')
         self.assertEqual(row['progress_percent'], 89)
         self.assertNotIn('电源装箱清单', row['missing_items'])
+        self.assertIn('客户发货', row['missing_items'])
 
         self._deliver()
         response = self.client.get('/api/project-progress/', {'all': 1})
@@ -265,8 +265,19 @@ class ProjectProgressTests(APITestCase):
         self.assertTrue(row['accessory_required'])
         self.assertEqual(accessory_task['status'], 'pending')
         self.assertEqual(accessory_packing['status'], 'pending')
+        self.assertNotIn('派附件生产任务单', row['missing_items'])
+        self.assertNotIn('附件装箱清单', row['missing_items'])
+
+        self._write(ELECTRICAL_FOLDER)
+        self._write(MECHANICAL_FOLDER)
+        models.ProductionTask.objects.create(
+            contract=self.plan, date=datetime.date(self.year, 1, 2),
+            productcategory='项目进度产品', product='PP-TEST-001',
+            quantity=1, production_man=self.user)
+        row = self._row()
+        self.assertEqual(row['progress_status'], 'production')
         self.assertIn('派附件生产任务单', row['missing_items'])
-        self.assertIn('附件装箱清单', row['missing_items'])
+        self.assertNotIn('附件装箱清单', row['missing_items'])
 
     def test_summary_filters_and_reserve_plan(self):
         reserve = models.ReserveBatch.objects.create(code='B2026001')
@@ -437,7 +448,8 @@ class ProjectProgressTests(APITestCase):
         row = self._row()
 
         self.assertEqual(row['progress_status'], 'production')
-        self.assertIn('包装入库完成', row['missing_items'])
+        self.assertNotIn('包装入库完成', row['missing_items'])
+        self.assertNotIn('客户发货', row['missing_items'])
         packaging = next(
             phase for phase in row['phases'] if phase['key'] == 'packaging')
         self.assertFalse(packaging['done'])
