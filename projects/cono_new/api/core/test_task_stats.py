@@ -55,6 +55,9 @@ class TaskStatsTests(APITestCase):
             response.json()['by_manufacturer']['task_stats_first'], 12)
         self.assertEqual(
             response.json()['by_manufacturer']['task_stats_second'], 8)
+        self.assertEqual(len(response.json()['monthly_values']), 12)
+        self.assertEqual(
+            response.json()['monthly_values'][datetime.date.today().month - 1], 20)
         self.assertLessEqual(
-            len(queries), 2,
+            len(queries), 3,
             [query['sql'] for query in queries])

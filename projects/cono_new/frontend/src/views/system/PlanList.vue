@@ -9,6 +9,46 @@
       </div>
     </div>
 
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="生产状态结构"
+          :value="stats.total_qty || 0"
+          unit="台"
+          :subtitle="`待排产 ${stats.pending || 0} · 生产中 ${stats.in_production || 0} · 部分完成 ${stats.partial || 0} · 已完成 ${stats.completed || 0}`"
+          :badge="`${stats.year || new Date().getFullYear()} 年度`"
+          :icon="PieChart"
+        >
+          <BaseChart :option="statusChartOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="月度计划量趋势"
+          :value="peakMonthValue"
+          unit="台"
+          :subtitle="`${peakMonthLabel}为年度高峰 · 按月计划数量`"
+          badge="月度趋势"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthlyPlanOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="电源型号 Top5"
+          :value="topModelShare"
+          unit="%"
+          :subtitle="topModelSubtitle"
+          badge="型号占比"
+          :icon="Histogram"
+        >
+          <BaseChart :option="topModelChartOption" height="160px" />
+        </InsightCard>
+      </el-col>
+    </el-row>
+
     <el-card shadow="never" class="filter-card">
       <template #header>
         <div class="filter-head">
@@ -40,14 +80,6 @@
         </div>
       </div>
     </el-card>
-
-    <el-row :gutter="12" class="stats-row">
-      <el-col :xs="12" :sm="8" :md="4"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total_qty || 0 }}</div><div class="stat-label">{{ stats.year || new Date().getFullYear() }} 年度电源总数量</div></el-card></el-col>
-      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#f56c6c">{{ stats.pending || 0 }}</div><div class="stat-label">待排产数量（未派单）</div></el-card></el-col>
-      <el-col :xs="12" :sm="8" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#e6a23c">{{ stats.in_production || 0 }}</div><div class="stat-label">生产中数量（已派未发）</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#ff7d00">{{ stats.partial || 0 }}</div><div class="stat-label">部分完成（已发未满）</div></el-card></el-col>
-      <el-col :xs="12" :sm="12" :md="5"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#67c23a">{{ stats.completed || 0 }}</div><div class="stat-label">已完成数量</div></el-card></el-col>
-    </el-row>
 
     <template v-for="(group, gi) in groups" :key="gi">
       <el-card shadow="never" class="group-card">
@@ -177,14 +209,16 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Link, CopyDocument, MagicStick } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, Histogram, List, Edit, Delete, Link, CopyDocument, MagicStick } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
+import { pickColors } from '../../components/chartColors'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 import { useDictStore } from '../../stores/dictCache'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import { projectParameterItems, powerModelConfigItems } from '../../utils/planDisplay'
-import BaseChart from '../../components/BaseChart.vue'
 
 const router = useRouter()
 const settingStore = useSystemSettingStore()
@@ -203,6 +237,79 @@ const filters = reactive({
   status: '',  // 空字符串=全部，1=待生产，2=生产中，3=已完成
 })
 const stats = ref({})
+
+const statusChartOption = computed(() => {
+  const rows = [
+    { name: '待排产', value: Number(stats.value.pending || 0), itemStyle: { color: '#f56c6c' } },
+    { name: '生产中', value: Number(stats.value.in_production || 0), itemStyle: { color: '#e6a23c' } },
+    { name: '部分完成', value: Number(stats.value.partial || 0), itemStyle: { color: '#ff7d00' } },
+    { name: '已完成', value: Number(stats.value.completed || 0), itemStyle: { color: '#67c23a' } },
+  ]
+  const data = rows.some(item => item.value > 0) ? rows : []
+  return {
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    legend: { bottom: 0, textStyle: { fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+    series: [{
+      type: 'pie',
+      radius: ['38%', '64%'],
+      center: ['50%', '43%'],
+      data,
+      itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+    }]
+  }
+})
+
+const monthlyValues = computed(() => stats.value.monthly_values || [])
+const peakMonthIndex = computed(() => {
+  const values = monthlyValues.value
+  return values.length ? values.indexOf(Math.max(...values)) : -1
+})
+const peakMonthValue = computed(() => peakMonthIndex.value >= 0 ? Number(monthlyValues.value[peakMonthIndex.value] || 0) : 0)
+const peakMonthLabel = computed(() => peakMonthIndex.value >= 0 ? (stats.value.months || [])[peakMonthIndex.value] || '' : '暂无数据')
+const monthlyPlanOption = computed(() => {
+  const colors = pickColors(monthlyValues.value.length)
+  return {
+    tooltip: { trigger: 'axis' },
+    grid: { left: 20, right: 15, top: 20, bottom: 12, containLabel: true },
+    xAxis: { type: 'category', data: stats.value.months || [], axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eef3f8' } } },
+    series: [{
+      type: 'bar',
+      data: monthlyValues.value.map((value, idx) => ({
+        value,
+        itemStyle: { color: colors[idx % colors.length], borderRadius: [4, 4, 0, 0] }
+      })),
+      barMaxWidth: 26,
+    }]
+  }
+})
+
+const topModel = computed(() => (stats.value.top_models || [])[0] || null)
+const topModelShare = computed(() => {
+  const total = Number(stats.value.total_qty || 0)
+  return total ? Math.round((Number(topModel.value?.value || 0) / total) * 100) : 0
+})
+const topModelSubtitle = computed(() => topModel.value
+  ? `${topModel.value.name} · 占年度计划 ${topModelShare.value}%`
+  : '本年度暂无型号计划数据')
+const topModelChartOption = computed(() => {
+  const data = stats.value.top_models || []
+  const colors = pickColors(data.length)
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 20, right: 15, top: 20, bottom: 12, containLabel: true },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', data: data.map(item => item.name), axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'bar',
+      data: data.map((item, idx) => ({
+        value: item.value,
+        itemStyle: { color: colors[idx % colors.length], borderRadius: [0, 4, 4, 0] }
+      })),
+      barMaxWidth: 18,
+    }]
+  }
+})
 
 const groups = computed(() => {
   const g = new Map()
@@ -470,10 +577,7 @@ onMounted(() => {
 .filter-body { padding-top: 4px; }
 .quick-filter { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px dashed #d6ecff; }
 .quick-label { color: #4a5a6a; font-size: 13px; }
-.stats-row { margin-bottom: 12px; }
-.stat-card { text-align: center; }
-.stat-value { font-size: 24px; font-weight: 700; color: #0078e0; }
-.stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
+.insight-row { margin-bottom: 12px; }
 .group-card { margin-bottom: 14px; }
 .group-head { display: flex; align-items: center; justify-content: space-between; }
 .group-number { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #1a2533; }

@@ -1,58 +1,42 @@
 80<template>
   <div>
-    <!-- 统计卡片 -->
-    <el-row :gutter="12" class="stats-row">
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card stat-count">
-          <div class="stat-value">{{ stats.count }}</div>
-          <div class="stat-label">合同总数</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card stat-amount">
-          <div class="stat-value">¥{{ (stats.total_amount / 10000).toFixed(1) }}万</div>
-          <div class="stat-label">合同总额</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card stat-pending">
-          <div class="stat-value">{{ stats.pending_count || 0 }}</div>
-          <div class="stat-label">未完结</div>
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card stat-done">
-          <div class="stat-value">{{ stats.done_count || 0 }}</div>
-          <div class="stat-label">已完结</div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 图表展示 -->
-    <el-row :gutter="12" class="chart-row">
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header>
-            <span class="chart-title"><el-icon><TrendCharts /></el-icon> {{ chartYear }}年度分月合同业绩</span>
-          </template>
-          <BaseChart :option="monthlyChartOption" height="240px" />
-        </el-card>
+        <InsightCard
+          title="年度合同业绩"
+          :value="totalWan"
+          unit="万"
+          :subtitle="`累计合同 ${stats.count} 份 · 未完结 ${stats.pending_count || 0} · 已完结 ${stats.done_count || 0}`"
+          :badge="`${chartYear} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthlyChartOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header>
-            <span class="chart-title"><el-icon><User /></el-icon> {{ chartYear }}年度合同额前五</span>
-          </template>
-          <BaseChart :option="topCustomerChartOption" height="240px" />
-        </el-card>
+        <InsightCard
+          title="客户合同额 Top5"
+          :value="topCustomerWan"
+          unit="万"
+          :subtitle="topCustomerSubtitle"
+          badge="客户排名"
+          :icon="User"
+        >
+          <BaseChart :option="topCustomerChartOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header>
-            <span class="chart-title"><el-icon><PieChart /></el-icon> {{ chartYear }}年度业务员销售业绩占比</span>
-          </template>
-          <BaseChart :option="salesmanChartOption" height="240px" />
-        </el-card>
+        <InsightCard
+          title="业务员业绩占比"
+          :value="salesmanTopShare"
+          unit="%"
+          :subtitle="salesmanSubtitle"
+          badge="年度占比"
+          :icon="PieChart"
+        >
+          <BaseChart :option="salesmanChartOption" height="160px" />
+        </InsightCard>
       </el-col>
     </el-row>
 
@@ -196,6 +180,7 @@ import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
@@ -275,6 +260,26 @@ const salesmanChartOption = computed(() => {
       color: colors,
     }]
   }
+})
+
+const yearTotal = computed(() => chartData.value.monthly.reduce((sum, item) => sum + Number(item.amount || 0), 0))
+const totalWan = computed(() => (yearTotal.value / 10000).toFixed(1))
+const topCustomer = computed(() => chartData.value.top_customers[0] || null)
+const topCustomerWan = computed(() => (Number(topCustomer.value?.value || 0) / 10000).toFixed(1))
+const topCustomerSubtitle = computed(() => {
+  if (!topCustomer.value) return '本年度暂无客户合同数据'
+  const top5Total = chartData.value.top_customers.reduce((sum, item) => sum + Number(item.value || 0), 0)
+  const share = yearTotal.value ? Math.round((top5Total / yearTotal.value) * 100) : 0
+  return `${topCustomer.value.name} · 前五占年度 ${share}%`
+})
+const salesmanTop = computed(() => chartData.value.salesman[0] || null)
+const salesmanTopShare = computed(() => {
+  const total = chartData.value.salesman.reduce((sum, item) => sum + Number(item.value || 0), 0)
+  return total ? Math.round((Number(salesmanTop.value?.value || 0) / total) * 100) : 0
+})
+const salesmanSubtitle = computed(() => {
+  if (!salesmanTop.value) return '本年度暂无业务员业绩数据'
+  return `${salesmanTop.value.name} · 共 ${chartData.value.salesman.length} 位业务员`
 })
 
 const searchRange = ref(null)
@@ -383,35 +388,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.stats-row { margin-bottom: 12px; }
-/* 去掉固定列（客户名称）右侧的阴影，日期列前不再出现一条灰影 */
-:deep(.el-table) { --el-table-fixed-left-column: none; }
-:deep(.el-table .el-table-fixed-column--left.is-last-column::before) { box-shadow: none !important; }
-.expand-wrap { padding: 10px 18px 14px; background: #fafcff; }
-.detail-table { width: 100%; }
-.empty-detail { padding: 14px; color: #909399; font-size: 12px; text-align: center; }
-.amount-cell { font-weight: 600; color: #0078e0; }
-.scroll-tip {
-  display: flex; align-items: center; gap: 4px;
-  margin-bottom: 8px; padding: 6px 10px;
-  font-size: 12px; color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-light); border-radius: 4px;
-}
-.chart-row { margin-bottom: 12px; }
-.chart-card :deep(.el-card__header) { padding: 10px 14px; }
-.chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
-.stat-card { text-align: center; cursor: default; border-top: 3px solid transparent; transition: all .2s; }
-.stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,120,224,0.12); }
-.stat-value { font-size: 24px; font-weight: 700; }
-.stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
-.stat-count { border-top-color: #0078e0; }
-.stat-count .stat-value { color: #005cc5; }
-.stat-amount { border-top-color: #10b981; }
-.stat-amount .stat-value { color: #059669; }
-.stat-pending { border-top-color: #f59e0b; }
-.stat-pending .stat-value { color: #d97706; }
-.stat-done { border-top-color: #10b981; }
-.stat-done .stat-value { color: #10b981; }
+.insight-row { margin-bottom: 12px; }
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 10px; }
 .spacer { flex: 1; }

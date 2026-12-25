@@ -12,25 +12,43 @@
       </div>
     </el-card>
 
-    <!-- 图表 -->
-    <el-row :gutter="12" class="chart-row">
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><TrendCharts /></el-icon> 本年度每月维修板子数量</span></template>
-          <BaseChart :option="monthOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="年度维修趋势"
+          :value="yearTotal"
+          unit="条"
+          subtitle="本年度每月维修板子数量"
+          :badge="`${new Date().getFullYear()} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><Histogram /></el-icon> 近三年板子维修数量对比</span></template>
-          <BaseChart :option="threeYearOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="近三年维修对比"
+          :value="threeYearTotal"
+          unit="条"
+          :subtitle="`覆盖 ${threeYearCount} 个年度 · 按月对比`"
+          badge="趋势对比"
+          :icon="Histogram"
+        >
+          <BaseChart :option="threeYearOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><PieChart /></el-icon> 本月维修人员数量占比</span></template>
-          <BaseChart :option="pieOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="维修人员占比"
+          :value="topRepairmanShare"
+          unit="%"
+          :subtitle="topRepairmanSubtitle"
+          badge="本月占比"
+          :icon="PieChart"
+        >
+          <BaseChart :option="pieOption" height="160px" />
+        </InsightCard>
       </el-col>
     </el-row>
 
@@ -105,6 +123,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Download, Search, Refresh, TrendCharts, Histogram, PieChart, List, Reading, Document, Edit, Delete } from '@element-plus/icons-vue'
 import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
@@ -125,6 +144,19 @@ const keyword = ref('')
 const searchCustomer = ref('')
 
 const chartData = ref({})
+
+const yearTotal = computed(() => (chartData.value.chart_month_values || []).reduce((sum, value) => sum + Number(value || 0), 0))
+const threeYearCount = computed(() => (chartData.value.chart_three_years || []).length)
+const threeYearTotal = computed(() => (chartData.value.chart_three_years || []).reduce(
+  (sum, item) => sum + (item.values || []).reduce((s, value) => s + Number(value || 0), 0), 0))
+const topRepairmanName = computed(() => (chartData.value.chart_repairman_labels || [])[0] || '')
+const topRepairmanShare = computed(() => {
+  const total = (chartData.value.chart_repairman_values || []).reduce((sum, value) => sum + Number(value || 0), 0)
+  return total ? Math.round((Number((chartData.value.chart_repairman_values || [])[0] || 0) / total) * 100) : 0
+})
+const topRepairmanSubtitle = computed(() => topRepairmanName.value
+  ? `${topRepairmanName.value} · 本月维修数量占比`
+  : '本月暂无维修人员数据')
 
 const monthOption = computed(() => {
   const colors = pickColors((chartData.value.chart_month_values || []).length)
@@ -264,9 +296,7 @@ onMounted(() => {
 .toolbar-row { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
 .stat-text { color: #4a5a6a; font-size: 13px; }
-.chart-row { margin-bottom: 12px; }
-.chart-card :deep(.el-card__header) { padding: 10px 14px; }
-.chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.insight-row { margin-bottom: 12px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

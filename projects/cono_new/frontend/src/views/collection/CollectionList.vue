@@ -5,28 +5,50 @@
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增回款</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
-        <span class="spacer"></span>
-        <span class="stat-text">总金额：¥{{ Number(stats.total_amount || 0).toLocaleString() }} &nbsp;|&nbsp; 条目数：{{ stats.count || 0 }}</span>
       </div>
     </el-card>
 
-    <!-- 图表 -->
-    <el-row :gutter="12" class="chart-row">
-      <el-col :xs="24" :sm="12" :md="12">
-        <el-card shadow="hover" class="chart-card">
-          <template #header>
-            <span class="chart-title"><el-icon><TrendCharts /></el-icon> 本年度月回款额</span>
-          </template>
-          <BaseChart :option="monthChartOption" height="240px" />
-        </el-card>
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="年度回款趋势"
+          :value="totalWan"
+          unit="万"
+          :subtitle="`本年度按月回款 · 累计 ${stats.count || 0} 笔`"
+          :badge="`${new Date().getFullYear()} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthChartOption" height="160px" />
+        </InsightCard>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="12">
-        <el-card shadow="hover" class="chart-card">
-          <template #header>
-            <span class="chart-title"><el-icon><PieChart /></el-icon> 本季度业务员回款占比</span>
-          </template>
-          <BaseChart :option="salesmanChartOption" height="240px" />
-        </el-card>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="本季度业务员回款占比"
+          :value="quarterTopShare"
+          unit="%"
+          :subtitle="quarterTopSubtitle"
+          badge="季度占比"
+          :icon="PieChart"
+        >
+          <BaseChart :option="salesmanChartOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="回款摘要"
+          :value="averageWan"
+          unit="万"
+          :subtitle="`平均单笔回款 · 累计 ${stats.count || 0} 笔`"
+          badge="累计概览"
+          :icon="Histogram"
+        >
+          <div class="summary-list">
+            <div class="summary-row"><span>回款总额</span><b>¥{{ Number(stats.total_amount || 0).toLocaleString() }}</b></div>
+            <div class="summary-row"><span>回款笔数</span><b>{{ stats.count || 0 }} 笔</b></div>
+            <div class="summary-row"><span>本季度业务员</span><b>{{ (stats.quarter_salesman || []).length }} 人</b></div>
+          </div>
+        </InsightCard>
       </el-col>
     </el-row>
 
@@ -117,11 +139,12 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, Histogram, List, Edit, Delete } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
@@ -138,6 +161,22 @@ const stats = ref({ total_amount: 0, count: 0 })
 
 const dateRange = ref([])
 const keyword = ref('')
+
+const yearTotal = computed(() => (stats.value.monthly_amounts || []).reduce((sum, value) => sum + Number(value || 0), 0))
+const totalWan = computed(() => (yearTotal.value / 10000).toFixed(1))
+const averageWan = computed(() => {
+  const count = Number(stats.value.count || 0)
+  return count ? (Number(stats.value.total_amount || 0) / count / 10000).toFixed(1) : '0.0'
+})
+const quarterTop = computed(() => (stats.value.quarter_salesman || [])[0] || null)
+const quarterTopShare = computed(() => {
+  const total = (stats.value.quarter_salesman || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
+  return total ? Math.round((Number(quarterTop.value?.value || 0) / total) * 100) : 0
+})
+const quarterTopSubtitle = computed(() => {
+  if (!quarterTop.value) return '本季度暂无回款数据'
+  return `${quarterTop.value.name} · 共 ${(stats.value.quarter_salesman || []).length} 位业务员`
+})
 
 const collectionMethods = { 1: '电汇', 2: '银承', 3: '现金', 4: '万纳信', 5: '迪链' }
 
@@ -245,10 +284,10 @@ onMounted(() => {
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
-.stat-text { color: #4a5a6a; font-size: 13px; }
-.chart-row { margin-bottom: 12px; }
-.chart-card :deep(.el-card__header) { padding: 10px 14px; }
-.chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.insight-row { margin-bottom: 12px; }
+.summary-list { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.summary-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 12px; color: var(--text-dim); }
+.summary-row b { color: var(--text-main); font-size: 13px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

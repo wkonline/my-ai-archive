@@ -845,6 +845,20 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
                 in_production += tasked_q
                 pending += quantity - tasked_q
 
+        monthly_values = [
+            int(total or 0) for total in monthly_sums(
+                year_qs, 'effective_date', 'quantity', year)
+        ]
+        model_rows = (
+            year_qs.values('product__model')
+            .annotate(total=Sum('quantity'))
+            .order_by('-total')[:5]
+        )
+        top_models = [
+            {'name': row['product__model'] or '未指定型号', 'value': row['total'] or 0}
+            for row in model_rows
+        ]
+
         return Response({
             'year': year,
             'total_qty': total_qty,
@@ -852,6 +866,9 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
             'partial': partial,
             'completed': completed,
             'pending': pending,
+            'months': ['{}月'.format(month) for month in range(1, 13)],
+            'monthly_values': monthly_values,
+            'top_models': top_models,
         })
 
     @action(detail=False, methods=['get'], url_path='export')
@@ -1290,10 +1307,16 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
             row['production_man__username'] or 'unknown': row['total'] or 0
             for row in rows
         }
+        today = datetime.date.today()
         return Response({
             'task_count': data['task_count'],
             'total_qty': data['total_qty'] or 0,
             'by_manufacturer': by_man,
+            'months': ['{}月'.format(month) for month in range(1, 13)],
+            'monthly_values': [
+                int(total or 0) for total in monthly_sums(
+                    qs, 'date', 'quantity', today.year)
+            ],
         })
 
     @action(detail=False, methods=['get'], url_path='export')
@@ -1945,12 +1968,37 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         ]
         qs = self.get_queryset()
         data = qs.aggregate(total_qty=Sum('quantity'), delivery_count=Count('id'))
+        year_qs = models.ProductDelivery.objects.filter(
+            is_delete=False,
+            date__gte=datetime.date(today.year, 1, 1),
+            date__lt=datetime.date(today.year + 1, 1, 1),
+        )
+        top_customers = (
+            year_qs.values('customer__company_name')
+            .annotate(total=Sum('quantity'))
+            .order_by('-total')[:5]
+        )
+        category_rows = (
+            year_qs.values('productcategory')
+            .annotate(total=Sum('quantity'))
+            .order_by('-total')[:5]
+        )
         return Response({
             'months': months,
             'values': values,
             'chart_total': sum(values),
             'delivery_count': data['delivery_count'] or 0,
             'total_qty': data['total_qty'] or 0,
+            'top_customers': [
+                {'name': row['customer__company_name'] or '未指定客户',
+                 'value': row['total'] or 0}
+                for row in top_customers
+            ],
+            'product_categories': [
+                {'name': row['productcategory'] or '未分类',
+                 'value': row['total'] or 0}
+                for row in category_rows
+            ],
         })
 
     @action(detail=False, methods=['get'], url_path='export')

@@ -106,30 +106,46 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增发票</el-button>
-        <span class="spacer"></span>
-        <span class="stat-text">共 {{ stats.count || 0 }} 条</span>
       </div>
     </el-card>
 
-    <!-- 图表 -->
-    <el-row :gutter="12" class="chart-row">
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><TrendCharts /></el-icon> 本年度每月开票额</span></template>
-          <BaseChart :option="monthChartOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="年度开票趋势"
+          :value="totalWan"
+          unit="万"
+          :subtitle="`累计发票 ${stats.count || 0} 张 · 本年度开票额`"
+          :badge="`${new Date().getFullYear()} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthChartOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><User /></el-icon> 本年度开票金额前五</span></template>
-          <BaseChart :option="topCustomerChartOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="年度客户开票额 Top5"
+          :value="yearTopWan"
+          unit="万"
+          :subtitle="yearTopSubtitle"
+          badge="客户排名"
+          :icon="User"
+        >
+          <BaseChart :option="topCustomerChartOption" height="160px" />
+        </InsightCard>
       </el-col>
       <el-col :xs="24" :sm="24" :md="8">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><PieChart /></el-icon> 本月开票金额前五占比</span></template>
-          <BaseChart :option="monthPieChartOption" height="220px" />
-        </el-card>
+        <InsightCard
+          title="本月客户开票占比"
+          :value="monthTopShare"
+          unit="%"
+          :subtitle="monthTopSubtitle"
+          badge="本月 Top5"
+          :icon="PieChart"
+        >
+          <BaseChart :option="monthPieChartOption" height="160px" />
+        </InsightCard>
       </el-col>
     </el-row>
 
@@ -205,10 +221,11 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh, TrendCharts, PieChart, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, TrendCharts, PieChart, User, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
@@ -319,6 +336,26 @@ const clearPreview = () => {
   previewDialogVisible.value = false
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
+
+const yearTotal = computed(() => (stats.value.monthly_amounts || []).reduce((sum, value) => sum + Number(value || 0), 0))
+const totalWan = computed(() => (yearTotal.value / 10000).toFixed(1))
+const yearTop = computed(() => (stats.value.year_top_customers || [])[0] || null)
+const yearTopWan = computed(() => (Number(yearTop.value?.value || 0) / 10000).toFixed(1))
+const yearTopSubtitle = computed(() => {
+  if (!yearTop.value) return '本年度暂无客户开票数据'
+  const top5Total = (stats.value.year_top_customers || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
+  const share = yearTotal.value ? Math.round((top5Total / yearTotal.value) * 100) : 0
+  return `${yearTop.value.name} · 前五占年度 ${share}%`
+})
+const monthTop = computed(() => (stats.value.month_top_customers || [])[0] || null)
+const monthTopShare = computed(() => {
+  const total = (stats.value.month_top_customers || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
+  return total ? Math.round((Number(monthTop.value?.value || 0) / total) * 100) : 0
+})
+const monthTopSubtitle = computed(() => {
+  if (!monthTop.value) return '本月暂无客户开票数据'
+  return `${monthTop.value.name} · 本月前五客户`
+})
 
 const monthChartOption = computed(() => {
   const colors = pickColors((stats.value.monthly_amounts || []).length)
@@ -457,10 +494,7 @@ onMounted(() => {
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
-.stat-text { color: #4a5a6a; font-size: 13px; }
-.chart-row { margin-bottom: 12px; }
-.chart-card :deep(.el-card__header) { padding: 10px 14px; }
-.chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.insight-row { margin-bottom: 12px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

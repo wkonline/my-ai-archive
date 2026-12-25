@@ -9,7 +9,50 @@
       </div>
     </div>
 
-    <!-- 检索条件 -->
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="负责人任务量 Top5"
+          :value="topManufacturerQty"
+          unit="台/件"
+          :subtitle="topManufacturerSubtitle"
+          badge="负责人排名"
+          :icon="User"
+        >
+          <BaseChart :option="manufacturerChartOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="月度任务量趋势"
+          :value="peakMonthValue"
+          unit="台/件"
+          :subtitle="`${peakMonthLabel}为年度高峰 · 按月下单数量`"
+          badge="月度趋势"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthlyTaskOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="任务摘要"
+          :value="stats.task_count || 0"
+          unit="单"
+          :subtitle="`下单总数量 ${stats.total_qty || 0} · 负责人 ${Object.keys(stats.by_manufacturer || {}).length} 人`"
+          badge="累计概览"
+          :icon="Histogram"
+        >
+          <div class="summary-list">
+            <div class="summary-row"><span>任务单数</span><b>{{ stats.task_count || 0 }} 单</b></div>
+            <div class="summary-row"><span>下单总数量</span><b>{{ stats.total_qty || 0 }} 台/件</b></div>
+            <div class="summary-row"><span>负责人数</span><b>{{ Object.keys(stats.by_manufacturer || {}).length }} 人</b></div>
+          </div>
+        </InsightCard>
+      </el-col>
+    </el-row>
+
     <el-card shadow="never" class="filter-card">
       <template #header>
         <div class="filter-head">
@@ -34,13 +77,6 @@
         </el-form>
       </div>
     </el-card>
-
-    <!-- 统计 -->
-    <el-row :gutter="12" class="stats-row">
-      <el-col :span="8"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.task_count || 0 }}</div><div class="stat-label">任务单数</div></el-card></el-col>
-      <el-col :span="8"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total_qty || 0 }}</div><div class="stat-label">下单总数量</div></el-card></el-col>
-      <el-col :span="8"><el-card shadow="hover" class="stat-card"><div class="stat-value" style="color:#0078e0">{{ Object.keys(stats.by_manufacturer || {}).length }}</div><div class="stat-label">负责人数</div></el-card></el-col>
-    </el-row>
 
     <!-- 分组列表 -->
     <template v-for="(group, gi) in groups" :key="gi">
@@ -138,9 +174,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Download, Search, Refresh, Promotion, List, Edit, Delete, Document, ArrowDown } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, Promotion, TrendCharts, Histogram, User, List, Edit, Delete, Document, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../../api/request'
+import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
+import { pickColors } from '../../components/chartColors'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import { projectParameterItems, powerModelConfigItems, planStatusMeta } from '../../utils/planDisplay'
@@ -159,6 +198,62 @@ const contractNumber = ref('')
 const keyword = ref('')
 const stats = ref({})
 const generatingId = ref(null)
+
+const manufacturerRows = computed(() => Object.entries(stats.value.by_manufacturer || {})
+  .map(([name, value]) => ({ name, value: Number(value || 0) }))
+  .sort((a, b) => b.value - a.value)
+  .slice(0, 5))
+const topManufacturer = computed(() => manufacturerRows.value[0] || null)
+const topManufacturerQty = computed(() => Number(topManufacturer.value?.value || 0))
+const topManufacturerSubtitle = computed(() => {
+  if (!topManufacturer.value) return '暂无负责人任务数据'
+  const total = Object.values(stats.value.by_manufacturer || {}).reduce((sum, value) => sum + Number(value || 0), 0)
+  const share = total ? Math.round((Number(topManufacturer.value.value || 0) / total) * 100) : 0
+  return `${topManufacturer.value.name} · 占负责人任务量 ${share}%`
+})
+const manufacturerChartOption = computed(() => {
+  const data = manufacturerRows.value
+  const colors = pickColors(data.length)
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 20, right: 15, top: 20, bottom: 12, containLabel: true },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', data: data.map(item => item.name), axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'bar',
+      data: data.map((item, idx) => ({
+        value: item.value,
+        itemStyle: { color: colors[idx % colors.length], borderRadius: [0, 4, 4, 0] }
+      })),
+      barMaxWidth: 18,
+    }]
+  }
+})
+
+const monthlyValues = computed(() => stats.value.monthly_values || [])
+const peakMonthIndex = computed(() => {
+  const values = monthlyValues.value
+  return values.length ? values.indexOf(Math.max(...values)) : -1
+})
+const peakMonthValue = computed(() => peakMonthIndex.value >= 0 ? Number(monthlyValues.value[peakMonthIndex.value] || 0) : 0)
+const peakMonthLabel = computed(() => peakMonthIndex.value >= 0 ? (stats.value.months || [])[peakMonthIndex.value] || '' : '暂无数据')
+const monthlyTaskOption = computed(() => {
+  const colors = pickColors(monthlyValues.value.length)
+  return {
+    tooltip: { trigger: 'axis' },
+    grid: { left: 20, right: 15, top: 20, bottom: 12, containLabel: true },
+    xAxis: { type: 'category', data: stats.value.months || [], axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eef3f8' } } },
+    series: [{
+      type: 'bar',
+      data: monthlyValues.value.map((value, idx) => ({
+        value,
+        itemStyle: { color: colors[idx % colors.length], borderRadius: [4, 4, 0, 0] }
+      })),
+      barMaxWidth: 26,
+    }]
+  }
+})
 
 const groups = computed(() => {
   // 用 Map 保留接口返回顺序；普通对象会把数字计划 ID 键按升序重排。
@@ -311,10 +406,10 @@ onMounted(() => {
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
 .filter-body { padding-top: 4px; }
-.stats-row { margin-bottom: 12px; }
-.stat-card { text-align: center; }
-.stat-value { font-size: 24px; font-weight: 700; color: #0078e0; }
-.stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
+.insight-row { margin-bottom: 12px; }
+.summary-list { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.summary-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 12px; color: var(--text-dim); }
+.summary-row b { color: var(--text-main); font-size: 13px; }
 .group-card { margin-bottom: 14px; }
 /* 备注行紧贴表格底边：与生产计划的合并信息行保持一致，不留 8px 空隙 */
 .config-bar { margin-top: 0; padding: 8px 12px; border-radius: 0 0 4px 4px; background: #f5f7fa; border: 1px solid #ebeef5; border-left: 3px solid #0078e0; font-size: 13px; color: var(--text-main); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }

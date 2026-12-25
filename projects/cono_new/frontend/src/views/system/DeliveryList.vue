@@ -5,27 +5,46 @@
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
         <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
-        <span class="spacer"></span>
-        <span class="stat-text">本年发货总数：{{ stats.chart_total || 0 }} 台/件</span>
       </div>
     </el-card>
 
-    <!-- 图表 -->
-    <el-row :gutter="12" class="chart-row">
-      <el-col :xs="24" :sm="12" :md="16">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><TrendCharts /></el-icon> 本年度分月发货数量</span></template>
-          <BaseChart :option="monthChartOption" height="260px" />
-        </el-card>
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="年度发货趋势"
+          :value="stats.chart_total || 0"
+          unit="台/件"
+          :subtitle="`累计发货单 ${stats.delivery_count || 0} 张 · 本年度分月发货量`"
+          :badge="`${new Date().getFullYear()} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthChartOption" height="160px" />
+        </InsightCard>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="8" class="summary-col">
-        <el-card shadow="hover" class="chart-card">
-          <template #header><span class="chart-title"><el-icon><Histogram /></el-icon> 本年发货汇总</span></template>
-          <div class="total-box">
-            <span class="total-num">{{ stats.chart_total || 0 }}</span>
-            <div class="total-label">总发货数量（台/件）</div>
-          </div>
-        </el-card>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="客户发货量 Top5"
+          :value="topCustomerValue"
+          unit="台/件"
+          :subtitle="topCustomerSubtitle"
+          badge="客户排名"
+          :icon="User"
+        >
+          <BaseChart :option="topCustomerChartOption" height="160px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="产品分类发货结构"
+          :value="topCategoryShare"
+          unit="%"
+          :subtitle="topCategorySubtitle"
+          badge="分类占比"
+          :icon="PieChart"
+        >
+          <BaseChart :option="categoryChartOption" height="160px" />
+        </InsightCard>
       </el-col>
     </el-row>
 
@@ -115,8 +134,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, Histogram, List, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, User, PieChart, List, Edit, Delete } from '@element-plus/icons-vue'
 import BaseChart from '../../components/BaseChart.vue'
+import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -150,6 +170,58 @@ const monthChartOption = computed(() => {
         itemStyle: { color: colors[idx % colors.length], borderRadius: [4, 4, 0, 0] }
       })),
       barMaxWidth: 30,
+    }]
+  }
+})
+
+const topCustomer = computed(() => (stats.value.top_customers || [])[0] || null)
+const topCustomerValue = computed(() => Number(topCustomer.value?.value || 0))
+const topCustomerSubtitle = computed(() => {
+  if (!topCustomer.value) return '本年度暂无客户发货数据'
+  const total = (stats.value.top_customers || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
+  const share = total ? Math.round((Number(topCustomer.value.value || 0) / total) * 100) : 0
+  return `${topCustomer.value.name} · 前五占年度 ${share}%`
+})
+const topCategory = computed(() => (stats.value.product_categories || [])[0] || null)
+const topCategoryShare = computed(() => {
+  const total = (stats.value.product_categories || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
+  return total ? Math.round((Number(topCategory.value?.value || 0) / total) * 100) : 0
+})
+const topCategorySubtitle = computed(() => topCategory.value
+  ? `${topCategory.value.name} · 本年度分类发货占比`
+  : '本年度暂无产品分类数据')
+
+const topCustomerChartOption = computed(() => {
+  const data = stats.value.top_customers || []
+  const colors = pickColors(data.length)
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 20, right: 15, top: 20, bottom: 12, containLabel: true },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', data: data.map(item => item.name), axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'bar',
+      data: data.map((item, idx) => ({
+        value: item.value,
+        itemStyle: { color: colors[idx % colors.length], borderRadius: [0, 4, 4, 0] }
+      })),
+      barMaxWidth: 18,
+    }]
+  }
+})
+
+const categoryChartOption = computed(() => {
+  const data = stats.value.product_categories || []
+  return {
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    legend: { bottom: 0, type: 'scroll', textStyle: { fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+    series: [{
+      type: 'pie',
+      radius: ['38%', '64%'],
+      center: ['50%', '43%'],
+      data,
+      itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+      color: pickColors(data.length),
     }]
   }
 })
@@ -222,13 +294,7 @@ onMounted(() => {
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
-.stat-text { color: #4a5a6a; font-size: 13px; }
-.chart-row { margin-bottom: 12px; }
-.chart-card :deep(.el-card__header) { padding: 10px 14px; }
-.chart-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
-.total-box { text-align: center; padding: 30px 0; }
-.total-num { font-size: 42px; font-weight: 700; color: #0078e0; }
-.total-label { font-size: 13px; color: #909399; margin-top: 6px; }
+.insight-row { margin-bottom: 12px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }

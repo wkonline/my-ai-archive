@@ -46,4 +46,8 @@ class DeliveryStatsTests(APITestCase):
         self.assertEqual(data['chart_total'], 3)
         self.assertEqual(data['total_qty'], 3)
         self.assertEqual(data['delivery_count'], 1)
+        self.assertEqual(data['top_customers'][0]['name'], '发货统计客户')
+        self.assertEqual(data['top_customers'][0]['value'], 3)
+        self.assertEqual(data['product_categories'][0]['name'], '发货统计产品')
+        self.assertEqual(data['product_categories'][0]['value'], 3)
         self.assertLessEqual(len(queries), 10)
