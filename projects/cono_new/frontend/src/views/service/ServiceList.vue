@@ -14,6 +14,14 @@
           <el-icon><Document /></el-icon>&nbsp;转到报价单
         </el-button>
         <span class="spacer"></span>
+        <div class="selection-tools">
+          <span class="stat-text selected-count">已选 {{ selectedRows.length }} 条</span>
+          <el-button size="small" :disabled="!list.length" @click="toggleSelectAll">
+            {{ allSelected ? '取消全选' : '全选本页' }}
+          </el-button>
+          <el-button size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
+          <el-button v-if="selectedRows.length" size="small" link type="primary" @click="clearSelection">清空选择</el-button>
+        </div>
         <span class="stat-text">共 {{ total }} 条记录</span>
       </div>
     </el-card>
@@ -89,7 +97,7 @@
       <template #header>
         <span class="card-title"><el-icon><List /></el-icon> 售后列表</span>
       </template>
-      <el-table :data="list" stripe border v-loading="loading" row-key="id" @selection-change="onSelectionChange">
+      <el-table ref="tableRef" :data="list" stripe border v-loading="loading" row-key="id" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="45" fixed />
         <el-table-column prop="order_number" label="序号" width="50" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" width="200" show-overflow-tooltip fixed />
@@ -159,6 +167,8 @@ const searchRange = ref(null)
 const searchCustomer = ref('')
 const searchKeyword = ref('')
 const selectedRows = ref([])
+const tableRef = ref(null)
+const allSelected = computed(() => list.value.length > 0 && selectedRows.value.length === list.value.length)
 
 const chartData = ref({})
 
@@ -237,6 +247,8 @@ const pieOption = computed(() => {
 })
 
 const fetchList = async () => {
+  tableRef.value?.clearSelection()
+  selectedRows.value = []
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
@@ -261,6 +273,16 @@ const fetchCharts = async () => {
 }
 
 const onSelectionChange = (rows) => { selectedRows.value = rows }
+
+const toggleSelectAll = () => { tableRef.value?.toggleAllSelection() }
+const clearSelection = () => { tableRef.value?.clearSelection() }
+const invertSelection = () => {
+  const selectedIds = new Set(selectedRows.value.map(row => row.id))
+  tableRef.value?.clearSelection()
+  list.value.forEach(row => {
+    if (!selectedIds.has(row.id)) tableRef.value?.toggleRowSelection(row, true)
+  })
+}
 
 const onSearch = () => { page.value = 1; fetchList() }
 const resetFilter = () => {
@@ -357,9 +379,12 @@ onMounted(() => {
 
 <style scoped>
 .toolbar-card { margin-bottom: 12px; }
-.toolbar-row { display: flex; align-items: center; gap: 8px; }
+.toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .stat-text { color: #4a5a6a; font-size: 13px; }
+.selection-tools { display: inline-flex; align-items: center; gap: 6px; }
+.selection-tools .el-button + .el-button { margin-left: 0; }
+.selected-count { color: var(--navy-600); font-weight: 600; }
 .insight-row { margin-bottom: 12px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }

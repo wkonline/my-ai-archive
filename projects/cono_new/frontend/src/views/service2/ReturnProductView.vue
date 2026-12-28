@@ -6,6 +6,14 @@
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
         <el-button class="btn-import" @click="openBatchAdd"><el-icon><List /></el-icon>&nbsp;批量登记</el-button>
         <span class="spacer"></span>
+        <div class="selection-tools">
+          <span class="stat-text selected-count">已选 {{ selectedRows.length }} 条</span>
+          <el-button size="small" :disabled="!list.length" @click="toggleSelectAll">
+            {{ allSelected ? '取消全选' : '全选本页' }}
+          </el-button>
+          <el-button size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
+          <el-button v-if="selectedRows.length" size="small" link type="primary" @click="clearSelection">清空选择</el-button>
+        </div>
         <el-button
           class="btn-generate"
           :disabled="!selectedRows.length"
@@ -50,7 +58,7 @@
       <template #header>
         <span class="card-title"><el-icon><List /></el-icon> 售后返件列表</span>
       </template>
-      <el-table :data="list" stripe border v-loading="loading" @selection-change="onSelectionChange">
+      <el-table ref="tableRef" :data="list" stripe border v-loading="loading" row-key="id" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="46" fixed />
         <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
         <el-table-column prop="customer_name" label="客户名称" width="300" show-overflow-tooltip fixed />
@@ -106,8 +114,11 @@ const dateRange = ref([])
 const serviceNumber = ref('')
 const searchCustomer = ref('')
 const selectedRows = ref([])
+const tableRef = ref(null)
+const allSelected = computed(() => list.value.length > 0 && selectedRows.value.length === list.value.length)
 
 const fetchList = async () => {
+  tableRef.value?.clearSelection()
   selectedRows.value = []
   loading.value = true
   try {
@@ -127,6 +138,16 @@ const fetchList = async () => {
 }
 
 const onSelectionChange = (rows) => { selectedRows.value = rows }
+
+const toggleSelectAll = () => { tableRef.value?.toggleAllSelection() }
+const clearSelection = () => { tableRef.value?.clearSelection() }
+const invertSelection = () => {
+  const selectedIds = new Set(selectedRows.value.map(row => row.id))
+  tableRef.value?.clearSelection()
+  list.value.forEach(row => {
+    if (!selectedIds.has(row.id)) tableRef.value?.toggleRowSelection(row, true)
+  })
+}
 
 const nowStamp = () => {
   const d = new Date()
@@ -192,9 +213,12 @@ onMounted(fetchList)
 
 <style scoped>
 .toolbar-card { margin-bottom: 12px; }
-.toolbar-row { display: flex; align-items: center; gap: 8px; }
+.toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .stat-text { color: #4a5a6a; font-size: 13px; }
+.selection-tools { display: inline-flex; align-items: center; gap: 6px; }
+.selection-tools .el-button + .el-button { margin-left: 0; }
+.selected-count { color: var(--navy-600); font-weight: 600; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
