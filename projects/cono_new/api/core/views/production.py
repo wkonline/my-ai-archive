@@ -1978,12 +1978,12 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             int(total or 0) for total in monthly_sums(
                 delivery_qs, 'date', 'quantity', today.year)
         ]
-        qs = self.get_queryset()
-        data = qs.aggregate(total_qty=Sum('quantity'), delivery_count=Count('id'))
         year_qs = delivery_qs.filter(
             date__gte=datetime.date(today.year, 1, 1),
             date__lt=datetime.date(today.year + 1, 1, 1),
         )
+        data = year_qs.aggregate(
+            total_qty=Sum('quantity'), delivery_count=Count('id'))
         top_customers = (
             year_qs.values('customer__company_name')
             .annotate(total=Sum('quantity'))

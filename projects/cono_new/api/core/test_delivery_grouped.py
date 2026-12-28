@@ -210,6 +210,27 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
         self.assertIn(
             '普通产品', [row['name'] for row in data['product_categories']])
 
+    def test_stats_ignores_previous_year(self):
+        other = models.ProductCategory.objects.get(name='普通产品')
+        product = models.Product.objects.get(model='POWER-FILTER-3')
+        plan = models.Plan.objects.create(
+            contract=self.contract, productcategory=other, product=product,
+            quantity=99, production_man=self.user,
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 1, 2))
+        models.ProductDelivery.objects.create(
+            customer=self.customer,
+            date=datetime.date(datetime.date.today().year - 1, 1, 1),
+            contract=plan, productcategory=other.name, product=product.model,
+            quantity=99, delivery_man=self.user)
+
+        response = self.client.get('/api/delivery/stats/')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['total_qty'], 6)
+        self.assertEqual(data['delivery_count'], 3)
+        self.assertEqual(sum(data['values']), 6)
+
     def test_grouped_power_only_zero_returns_all(self):
         response = self.client.get('/api/delivery/grouped/', {'power_only': 0})
         self.assertEqual(response.status_code, 200, response.content)

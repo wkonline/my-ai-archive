@@ -15,7 +15,7 @@
           title="年度发货趋势"
           :value="stats.chart_total || 0"
           unit="台/件"
-          :subtitle="`累计发货单 ${stats.delivery_count || 0} 张 · 本年度分月发货量`"
+          :subtitle="`本年度累计发货单 ${stats.delivery_count || 0} 张 · 本年度分月发货量`"
           :badge="`${new Date().getFullYear()} 年度`"
           :icon="TrendCharts"
         >
