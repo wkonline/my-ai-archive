@@ -13,7 +13,7 @@
       <el-col :xs="24" :sm="24" :md="8">
         <InsightCard
           title="年度发货趋势"
-          :value="stats.chart_total || 0"
+          :value="stats.total_qty || 0"
           unit="台/件"
           :subtitle="`本年度累计发货单 ${stats.delivery_count || 0} 张 · 本年度分月发货量`"
           :badge="`${new Date().getFullYear()} 年度`"

@@ -1997,7 +1997,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         return Response({
             'months': months,
             'values': values,
-            'chart_total': sum(values),
+            'chart_total': data['total_qty'] or 0,
             'delivery_count': data['delivery_count'] or 0,
             'total_qty': data['total_qty'] or 0,
             'top_customers': [
