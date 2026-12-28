@@ -34,11 +34,11 @@ class BackfillInvoicedDeliveriesTests(TestCase):
             contract=self.contract, invoice_number='BACKFILL-INVOICE-1',
             amount=Decimal('100'), invoice_man=self.user)
         models.Contract_Product.objects.create(
-            contract=self.contract, customer=self.customer,
+            contract=self.contract,
             category=self.category, product=self.product_1,
             quantity=2, price=Decimal('50'), total_price=Decimal('100'))
         models.Contract_Product.objects.create(
-            contract=self.contract, customer=self.customer,
+            contract=self.contract,
             category=self.category, product=self.product_2,
             quantity=3, price=Decimal('50'), total_price=Decimal('150'))
 
@@ -86,7 +86,7 @@ class BackfillInvoicedDeliveriesTests(TestCase):
             contract=contract, invoice_number='BACKFILL-INVOICE-2',
             amount=Decimal('50'), invoice_man=self.user)
         models.Contract_Product.objects.create(
-            contract=contract, customer=self.customer,
+            contract=contract,
             category=self.category, product=self.product_1,
             quantity=2, price=Decimal('50'), total_price=Decimal('100'))
 

@@ -3,7 +3,7 @@
 > 本文件由 `python api/manage.py db_schema_doc` 生成，字段以 Django 模型为准。
 > 修改模型后请重新生成，不要手工维护字段清单。
 
-- 统计：61 张业务表，614 个字段。
+- 统计：61 张业务表，611 个字段。
 
 数据库为 MySQL，老系统 8000 与新 API 8002 共用同一套表。
 “类型（MySQL 参考）”是 Django 字段在 MySQL 下的常见落库类型；
@@ -299,13 +299,12 @@
 
 - 模型：`cono.models.Contract_Product`
 - 用途：合同产品明细。customer 是历史冗余字段，应与 contract.customer 一致。
-- 模型说明：Contract_Product(id, contract, customer, category, product, contract_type, quantity, price, total_price, description)
+- 模型说明：Contract_Product(id, contract, category, product, contract_type, quantity, price, total_price, description)
 
 | 字段 | 列名 | 类型（MySQL 参考） | 允许空 | 默认 | 约束/索引 | 中文名 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `id` | int AUTO_INCREMENT | 否 |  | PK；UNIQUE | ID | ID |
 | `contract` | `contract_id` | int（外键） | 否 |  | INDEX；FK→contract；on_delete=PROTECT | 合同编号 | 合同编号 |
-| `customer` | `customer_id` | int（外键） | 否 | 1 | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 历史冗余列。应与 contract.customer_id 一致；新代码查询客户时优先走 contract.customer。 |
 | `category` | `category_id` | int（外键） | 否 |  | INDEX；FK→productcategory；on_delete=PROTECT | 产品名称 | 产品名称 |
 | `product` | `product_id` | int（外键） | 否 |  | INDEX；FK→product；on_delete=PROTECT | 产品型号 | 产品型号 |
 | `contract_type` | `contract_type` | varchar(16) | 否 | sale | 可选值: sale/repair | 合同类型 | 销售服务/维修服务。名称叫 contract_type，值域与 quotation_item.service_type 相同。 |
@@ -592,7 +591,6 @@
 | `create_time` | `create_time` | datetime(6) | 否 | 自动 |  | 创建时间 | 创建时间 |
 | `update_time` | `update_time` | datetime(6) | 否 | 自动 |  | 更新时间 | 更新时间 |
 | `is_delete` | `is_delete` | tinyint(1) | 否 | False |  | 是否删除 | 是否删除 |
-| `customer` | `customer_id` | int（外键） | 否 | 1 | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 历史冗余列。应与 service.customer_id 一致；新代码查询客户时优先走 service.customer。 |
 | `service` | `service_id` | int（外键） | 否 |  | INDEX；FK→service；on_delete=PROTECT | 维修编号 | 维修编号 |
 | `productcategory` | `productcategory_id` | int（外键） | 是 |  | INDEX；FK→productcategory；on_delete=PROTECT | 产品名称 | 产品名称 |
 | `product` | `product_id` | int（外键） | 是 |  | INDEX；FK→product；on_delete=PROTECT | 产品型号 | 产品型号 |
@@ -614,7 +612,6 @@
 | `create_time` | `create_time` | datetime(6) | 否 | 自动 |  | 创建时间 | 创建时间 |
 | `update_time` | `update_time` | datetime(6) | 否 | 自动 |  | 更新时间 | 更新时间 |
 | `is_delete` | `is_delete` | tinyint(1) | 否 | False |  | 是否删除 | 是否删除 |
-| `customer` | `customer_id` | int（外键） | 否 |  | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 历史冗余列。应与 service.customer_id 一致；新代码查询客户时优先走 service.customer。 |
 | `service` | `service_id` | int（外键） | 否 |  | INDEX；FK→service；on_delete=PROTECT | 维修编号 | 维修编号 |
 | `date` | `date` | date | 否 |  |  | 日期 | 日期 |
 | `user` | `user_id` | int（外键） | 否 | 17 | INDEX；FK→user；on_delete=PROTECT | 发货人 | 发货人 |

@@ -27,7 +27,7 @@ class ServiceChartTests(APITestCase):
             product=self.product, service_number='SVC-CHART-1',
             date=today, repairman=self.user)
         self.service_detail = models.ServiceDetail.objects.create(
-            customer=self.customer, service=self.service,
+            service=self.service,
             productcategory=self.category, product=self.product,
             repairman=self.user, fault_text='故障', fault_reason='原因',
             repair_method='方法', repair_date=today)
@@ -46,12 +46,6 @@ class ServiceChartTests(APITestCase):
         self.assertLessEqual(len(queries), 12)
 
     def test_service_detail_list_uses_service_customer(self):
-        other = models.Customer.objects.create(
-            company_name='售后图表其他客户', phone='13800008888',
-            address='测试地址')
-        self.service_detail.customer = other
-        self.service_detail.save(update_fields=['customer'])
-
         response = self.client.get(
             '/api/servicedetail/',
             {'page': 1, 'page_size': 50, 'customer_name': '售后图表客户'})
@@ -60,6 +54,7 @@ class ServiceChartTests(APITestCase):
         rows = payload.get('results', payload)
         row = next(item for item in rows if item['id'] == self.service_detail.id)
         self.assertEqual(row['customer_name'], '售后图表客户')
+        self.assertEqual(row['customer'], self.customer.id)
 
     def test_service_detail_charts_use_monthly_aggregation(self):
         with CaptureQueriesContext(connection) as queries:

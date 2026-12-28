@@ -21,8 +21,6 @@ class DbAuditCommandTests(TestCase):
         warehouse = models.Warehouse.objects.create(name='审计仓', address='测试地址')
         self.customer = models.Customer.objects.create(
             company_name='审计客户A', phone='13800000001', address='测试地址')
-        self.other_customer = models.Customer.objects.create(
-            company_name='审计客户B', phone='13800000002', address='测试地址')
         category = models.ProductCategory.objects.create(name='审计产品')
         product = models.Product.objects.create(
             productcategory=category, model='AUDIT-1', warehouse=warehouse)
@@ -30,7 +28,7 @@ class DbAuditCommandTests(TestCase):
             order_number=1, date=datetime.date.today(), customer=self.customer,
             contract_number='AUDIT-001', quantity=1, total_price=100)
         models.Contract_Product.objects.create(
-            contract=self.contract, customer=self.other_customer, category=category,
+            contract=self.contract, category=category,
             product=product, quantity=2, price=10, total_price=20)
         self.plan = models.Plan.objects.create(
             contract=self.contract, productcategory=category, product=product,
@@ -44,7 +42,6 @@ class DbAuditCommandTests(TestCase):
         call_command('db_redundancy_audit', '--json', stdout=output)
         rows = {row['key']: row for row in json.loads(output.getvalue())}
 
-        self.assertEqual(rows['contract_product_customer']['count'], 1)
         self.assertEqual(rows['contract_quantity']['count'], 1)
         self.assertEqual(rows['contract_total_price']['count'], 1)
         self.assertEqual(rows['contract_product_total_price']['count'], 0)
@@ -56,19 +53,17 @@ class DbAuditCommandTests(TestCase):
         cp.save(update_fields=['total_price'])
 
         call_command(
-            'db_repair_redundant_fields', '--only', 'customers,line_amounts',
+            'db_repair_redundant_fields', '--only', 'line_amounts',
             stdout=StringIO())
         cp.refresh_from_db()
         self.contract.refresh_from_db()
-        self.assertEqual(cp.customer_id, self.other_customer.id)
         self.assertEqual(cp.total_price, Decimal('99.00'))
         self.assertEqual(self.contract.quantity, 1)
 
         call_command(
             'db_repair_redundant_fields', '--apply', '--only',
-            'customers,line_amounts', stdout=StringIO())
+            'line_amounts', stdout=StringIO())
         cp.refresh_from_db()
-        self.assertEqual(cp.customer_id, self.customer.id)
         self.assertEqual(cp.total_price, Decimal('20.00'))
 
         call_command(
@@ -88,7 +83,7 @@ class DbAuditCommandTests(TestCase):
             service_number='AUDIT-S1', warranty_end=2, return_status=2,
             date=datetime.date.today(), repairman=self.user)
         models.ReturnProduct.objects.create(
-            customer=self.customer, service=stale, date=datetime.date.today(),
+            service=stale, date=datetime.date.today(),
             user=self.user, is_delete=True)
         legacy = models.Service.objects.create(
             customer=self.customer, productcategory=category, product=product,
@@ -130,4 +125,4 @@ class DbAuditCommandTests(TestCase):
 
         self.assertIn('### `contract`', content)
         self.assertIn('### `product_delivery`', content)
-        self.assertIn('历史冗余列。应与 contract.customer_id 一致', content)
+        self.assertIn('### `service_detail`', content)

@@ -128,7 +128,6 @@ def servicedetail_add(request):
     form = ServiceDetailModelForm(data=request.POST)
     if form.is_valid():
         instance = form.save(commit=False)
-        instance.customer_id = request.POST.get('customer')
         instance.service_id = request.POST.get('service_number')
         instance.product_id = models.Product.objects.get(model=request.POST.get('product')).id
         instance.productcategory_id = models.ProductCategory.objects.get(name=request.POST.get('productcategory')).id
@@ -182,7 +181,6 @@ def servicedetail_batch_add(request):
                 error = '故障现象、故障原因、维修方法均不能为空'
                 break
             models.ServiceDetail.objects.create(
-                customer=customer,
                 service_id=service_id,
                 productcategory_id=category_id or None,
                 product_id=product_id or None,

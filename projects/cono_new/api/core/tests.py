@@ -399,7 +399,7 @@ class ContractProductSearchTests(TestCase):
             total_price=Decimal('100.00'))
         # 模拟老版导入：明细 customer 落到默认客户，与合同客户不一致
         models.Contract_Product.objects.create(
-            contract=self.contract, customer=self.default_customer,
+            contract=self.contract,
             category=self.category, product=self.product,
             contract_type='sale', quantity=1, price=Decimal('100.00'),
             total_price=Decimal('100.00'))
@@ -425,7 +425,7 @@ class ContractProductSearchTests(TestCase):
             contract_number='CONTRACT-PRODUCT-SEARCH-2', quantity=1,
             total_price=Decimal('200.00'))
         models.Contract_Product.objects.create(
-            contract=contract, customer=self.contract_customer,
+            contract=contract,
             category=self.category, product=self.product,
             contract_type='sale', quantity=1, price=Decimal('200.00'),
             total_price=Decimal('200.00'))

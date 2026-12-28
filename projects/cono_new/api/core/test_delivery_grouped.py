@@ -105,7 +105,7 @@ class DeliveryGroupedApiTests(APITestCase):
             date=datetime.date(2026, 1, 1), customer=self.customer,
             contract_number='GROUP-CONTRACT-2', total_price=40)
         product = models.Contract_Product.objects.create(
-            contract=contract, customer=self.customer,
+            contract=contract,
             category=self.product_1.productcategory, product=self.product_1,
             quantity=4, price=10, total_price=40)
 
@@ -155,7 +155,7 @@ class DeliveryGroupedApiTests(APITestCase):
             date=datetime.date(2026, 1, 1), customer=customer,
             contract_number='GROUP-CONTRACT-3', total_price=20)
         models.Contract_Product.objects.create(
-            contract=contract, customer=customer,
+            contract=contract,
             category=self.product_1.productcategory, product=self.product_1,
             quantity=2, price=10, total_price=20)
 

@@ -35,7 +35,7 @@ class ShippingCompletedTests(APITestCase):
             (self.customer_completed, self.contract_completed),
         ):
             models.Contract_Product.objects.create(
-                contract=contract, customer=customer, category=category,
+                contract=contract, category=category,
                 product=product, quantity=10, price=10, total_price=100)
             models.Plan.objects.create(
                 contract=contract, productcategory=category, product=product,

@@ -29,7 +29,7 @@ class ContractListTests(APITestCase):
                 contract_number='CONTRACT-LIST-{:02d}'.format(index),
                 quantity=1, total_price=Decimal('1000.00'))
             models.Contract_Product.objects.create(
-                contract=contract, customer=self.customer, category=category,
+                contract=contract, category=category,
                 product=product, contract_type='sale', quantity=1,
                 price=Decimal('1000.00'), total_price=Decimal('1000.00'))
             for _ in range(3):
@@ -58,6 +58,16 @@ class ContractListTests(APITestCase):
         self.assertLessEqual(
             len(queries), 10,
             [query['sql'] for query in queries])
+
+    def test_contract_product_filter_uses_contract_customer(self):
+        response = self.client.get(
+            '/api/contract-product/',
+            {'page': 1, 'page_size': 50, 'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(len(rows), 10)
+        self.assertTrue(all(row['customer'] == self.customer.id for row in rows))
+        self.assertTrue(all(row['customer_name'] == '合同列表客户' for row in rows))
 
     def test_contract_stats_aggregate_once(self):
         with CaptureQueriesContext(connection) as queries:
