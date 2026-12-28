@@ -104,15 +104,15 @@
             {% for obj in queryset %}
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
-                    <td>{{ obj.customer }}</td>
+                    <td>{{ obj.contract.contract.customer }}</td>
                     <td>{{ obj.date }}</td>
                     <td>{{ obj.contract }}</td>
                     <td>{{ obj.productcategory }}</td>
                     <td>{{ obj.product }}</td>
                     <td>{{ obj.quantity }}</td>
-                    <td>{{ obj.receiver|default:obj.customer.primary_contact_name }}</td>
-                    <td>{{ obj.receiver_phone|default:obj.customer.primary_contact_phone }}</td>
-                    <td>{{ obj.receiver_address|default:obj.customer.address }}</td>
+                    <td>{{ obj.receiver|default:obj.contract.contract.customer.primary_contact_name }}</td>
+                    <td>{{ obj.receiver_phone|default:obj.contract.contract.customer.primary_contact_phone }}</td>
+                    <td>{{ obj.receiver_address|default:obj.contract.contract.customer.address }}</td>
                     <td>{{ obj.delivery_man }}</td>
                     <td>
                         <a class="btn btn-primary btn-xs" href="/delivery/{{ obj.id }}/edit/"><span

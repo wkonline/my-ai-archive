@@ -1,7 +1,7 @@
 """修复冗余字段/派生缓存的数据漂移。
 
 默认只打印将要修改的行，不写库；确认后加 --apply。
-默认只处理低风险项：客户冗余列、备用编号文本、行金额、项目编号。
+默认只处理低风险项：备用编号文本、行金额、项目编号。
 合同汇总金额必须显式指定 --only contract_totals，因为它会影响财务口径。
 """
 
@@ -17,11 +17,10 @@ from django.db.models.functions import Coalesce
 from cono import models
 
 
-SAFE_TARGETS = ('customers', 'reserve', 'line_amounts', 'workflow_numbers')
+SAFE_TARGETS = ('reserve', 'line_amounts', 'workflow_numbers')
 ALL_TARGETS = SAFE_TARGETS + ('contract_totals', 'return_status')
 
 TARGET_DESCRIPTIONS = {
-    'customers': '把发货单的 customer 回填为计划合同客户',
     'reserve': '把 plan.contract_reserve 回填为 reserve_batch.code',
     'line_amounts': '把 contract_product.total_price 重算为 quantity * price',
     'workflow_numbers': '把 project_workflow.project_number 回填为合同号',
@@ -43,7 +42,7 @@ class Command(BaseCommand):
             help='实际写库；不加时只打印将要修改的行')
         parser.add_argument(
             '--only', default='',
-            help='逗号分隔：customers,reserve,line_amounts,workflow_numbers,contract_totals,return_status；all 表示全部')
+            help='逗号分隔：reserve,line_amounts,workflow_numbers,contract_totals,return_status；all 表示全部')
         parser.add_argument(
             '--json', action='store_true',
             help='输出全部待修复行的 JSON，便于逐条核对')
@@ -92,26 +91,6 @@ class Command(BaseCommand):
 
     def _sample(self, label, obj, old, new):
         return '{}#{}: {}→{}'.format(label, obj.pk, old, new)
-
-    def _run_customers(self, apply):
-        specs = (
-            ('product_delivery', models.ProductDelivery.objects.filter(
-                is_delete=False, contract__contract__isnull=False).exclude(
-                customer_id=F('contract__contract__customer_id')).select_related(
-                'contract__contract'),
-             lambda obj: obj.contract.contract.customer_id),
-        )
-        total = 0
-        samples = []
-        for label, queryset, expected in specs:
-            count = queryset.count()
-            total += count
-            for obj in self._sample_rows(queryset):
-                samples.append(self._sample(label, obj, obj.customer_id, expected(obj)))
-            if apply:
-                for obj in queryset.iterator():
-                    type(obj).objects.filter(pk=obj.pk).update(customer_id=expected(obj))
-        return self._result('customers', total, samples, apply)
 
     def _run_reserve(self, apply):
         queryset = models.Plan.objects.filter(

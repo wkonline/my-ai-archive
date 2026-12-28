@@ -33,7 +33,7 @@ class DeliveryContactSnapshotApiTests(TestCase):
             effective_date=datetime.date.today(),
             delivery_date=datetime.date.today())
         cls.delivery = models.ProductDelivery.objects.create(
-            customer=cls.customer, date=datetime.date.today(), contract=cls.plan,
+            date=datetime.date.today(), contract=cls.plan,
             productcategory='API发货产品', product='API-DELIVERY-1', quantity=1,
             delivery_man=cls.user, receiver='', receiver_phone='')
 
@@ -42,6 +42,11 @@ class DeliveryContactSnapshotApiTests(TestCase):
         self.assertEqual(data['contact_person'], 'API主联系人')
         self.assertEqual(data['phone'], '13900000001')
         self.assertEqual(data['address'], '客户地址')
+
+    def test_serializer_derives_customer_from_plan_contract(self):
+        data = ProductDeliverySerializer(self.delivery).data
+        self.assertEqual(data['customer'], self.customer.id)
+        self.assertEqual(data['customer_name'], 'API联系人客户')
 
     def test_serializer_keeps_existing_snapshot(self):
         self.delivery.receiver = '历史收货人'
@@ -53,7 +58,6 @@ class DeliveryContactSnapshotApiTests(TestCase):
 
     def test_validate_fills_blank_snapshot(self):
         serializer = ProductDeliverySerializer(data={
-            'customer': self.customer.id,
             'contract': self.plan.id,
             'date': datetime.date.today().isoformat(),
             'productcategory': 'API发货产品',

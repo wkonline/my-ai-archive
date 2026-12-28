@@ -23,8 +23,8 @@
             <form method="post" novalidate autocomplete="off">
                 {% csrf_token %}
                 <div class="form-group">
-                    <label for="id_customer">客户名称</label>
-                    <select name="customer" class="form-control" id="id_customer">
+                    <label for="id_customer">客户名称（由项目编号带出）</label>
+                    <select name="customer" class="form-control" id="id_customer" disabled>
                         <option value="" selected>---请选择客户名称---</option>
                         {% for customer in customers %}
                             <option value="{{ customer.pk }}">{{ customer.company_name }}</option>

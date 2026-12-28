@@ -100,7 +100,7 @@ class ProjectProgressTests(APITestCase):
     def _deliver(self, plan=None, quantity=1):
         plan = plan or self.plan
         return models.ProductDelivery.objects.create(
-            customer=self.customer, date=datetime.date(self.year, 2, 2),
+            date=datetime.date(self.year, 2, 2),
             contract=plan, productcategory='项目进度产品',
             product='PP-TEST-001', quantity=quantity,
             delivery_man=self.user)

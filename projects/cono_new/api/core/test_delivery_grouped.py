@@ -39,7 +39,7 @@ class DeliveryGroupedApiTests(APITestCase):
             (self.plan_1, self.product_1, 2), (self.plan_2, self.product_2, 3),
         ):
             models.ProductDelivery.objects.create(
-                customer=self.customer, date=datetime.date(2026, 1, 3),
+                date=datetime.date(2026, 1, 3),
                 contract=plan, productcategory=category.name,
                 product=product.model, quantity=quantity,
                 delivery_man=self.user, receiver='张三',
@@ -193,7 +193,7 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
                 effective_date=datetime.date(2026, 1, 1),
                 delivery_date=datetime.date(2026, 1, 2))
             models.ProductDelivery.objects.create(
-                customer=self.customer, date=datetime.date.today(),
+                date=datetime.date.today(),
                 contract=plan, productcategory=category.name,
                 product=product.model, quantity=index,
                 delivery_man=self.user, receiver='张三',
@@ -219,7 +219,6 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
             effective_date=datetime.date(2026, 1, 1),
             delivery_date=datetime.date(2026, 1, 2))
         models.ProductDelivery.objects.create(
-            customer=self.customer,
             date=datetime.date(datetime.date.today().year - 1, 1, 1),
             contract=plan, productcategory=other.name, product=product.model,
             quantity=99, delivery_man=self.user)

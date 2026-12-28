@@ -882,8 +882,6 @@ class ProductLabel(ModelBase):
 # 产品发货
 class ProductDelivery(ModelBase):
     """ 产品发货 """
-    #客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT,default=1)
     #发货日期
     date = models.DateField(verbose_name="发货日期")
     #合同编号

@@ -148,11 +148,11 @@ class CustomerContactTests(TestCase):
             effective_date=datetime.date.today(),
             delivery_date=datetime.date.today())
         models.ProductDelivery.objects.create(
-            customer=customer, date=datetime.date.today(), contract=plan,
+            date=datetime.date.today(), contract=plan,
             productcategory='发货测试产品', product='DELIVERY-1', quantity=1,
             delivery_man=self.user, receiver='历史收货人', receiver_phone='138')
         models.ProductDelivery.objects.create(
-            customer=customer, date=datetime.date.today(), contract=plan,
+            date=datetime.date.today(), contract=plan,
             productcategory='发货测试产品', product='DELIVERY-1', quantity=1,
             delivery_man=self.user, receiver='', receiver_phone='')
         response = self.client.get('/delivery/list/')
@@ -183,7 +183,7 @@ class CustomerContactTests(TestCase):
             effective_date=datetime.date.today(),
             delivery_date=datetime.date.today())
         delivery = models.ProductDelivery.objects.create(
-            customer=customer, date=datetime.date.today(), contract=plan,
+            date=datetime.date.today(), contract=plan,
             productcategory='编辑发货产品', product='DELIVERY-EDIT-1', quantity=1,
             delivery_man=self.user, receiver='历史收货人', receiver_phone='138')
         edit_response = self.client.get('/delivery/{}/edit/'.format(delivery.id))

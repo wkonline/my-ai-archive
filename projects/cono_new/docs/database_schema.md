@@ -3,7 +3,7 @@
 > 本文件由 `python api/manage.py db_schema_doc` 生成，字段以 Django 模型为准。
 > 修改模型后请重新生成，不要手工维护字段清单。
 
-- 统计：61 张业务表，609 个字段。
+- 统计：61 张业务表，608 个字段。
 
 数据库为 MySQL，老系统 8000 与新 API 8002 共用同一套表。
 “类型（MySQL 参考）”是 Django 字段在 MySQL 下的常见落库类型；
@@ -532,7 +532,7 @@
 ### `product_delivery` — 产品发货流水
 
 - 模型：`cono.models.ProductDelivery`
-- 用途：产品发货流水。contract 字段名沿用旧代码，实际指向 plan.id；收货信息是发货时快照。
+- 用途：产品发货流水。contract 字段名沿用旧代码，实际指向 plan.id；客户经 plan.contract.customer 读取，收货信息是发货时快照。
 
 | 字段 | 列名 | 类型（MySQL 参考） | 允许空 | 默认 | 约束/索引 | 中文名 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -540,7 +540,6 @@
 | `create_time` | `create_time` | datetime(6) | 否 | 自动 |  | 创建时间 | 创建时间 |
 | `update_time` | `update_time` | datetime(6) | 否 | 自动 |  | 更新时间 | 更新时间 |
 | `is_delete` | `is_delete` | tinyint(1) | 否 | False |  | 是否删除 | 是否删除 |
-| `customer` | `customer_id` | int（外键） | 否 | 1 | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 发货客户冗余列，正常应等于 plan.contract.customer_id；用于列表筛选和按批次分组。 |
 | `date` | `date` | date | 否 |  |  | 发货日期 | 发货日期 |
 | `contract` | `contract_id` | int（外键） | 否 |  | INDEX；FK→plan；on_delete=PROTECT | 合同编号 | 字段名叫 contract，实际外键指向 plan.id；一张发货单对应一行生产计划。 |
 | `productcategory` | `productcategory` | varchar(32) | 是 |  |  | 产品名称 | 发货时产品名称快照，分类后来改名不影响历史单据。 |

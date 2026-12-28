@@ -1580,8 +1580,9 @@ def _delivery_product_rows(contract):
 
 class ProductDeliveryViewSet(BaseModelViewSet):
     queryset = models.ProductDelivery.objects.select_related(
-        'customer', 'contract', 'contract__contract', 'contract__productcategory',
-        'contract__product', 'delivery_man').prefetch_related('customer__contacts').all()
+        'contract', 'contract__contract', 'contract__contract__customer',
+        'contract__productcategory', 'contract__product', 'delivery_man',
+    ).prefetch_related('contract__contract__customer__contacts').all()
     serializer_class = ProductDeliverySerializer
     permission_codes = 'delivery_list'
     action_permission_codes = {
@@ -1620,7 +1621,10 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         if old_plan and old_plan.pk != delivery.contract_id:
             _refresh_plan_delivery_status(old_plan)
         if save_as_contact and delivery.receiver:
-            save_receiver_as_contact(delivery.customer, delivery.receiver, delivery.receiver_phone)
+            contract = delivery.contract.contract if delivery.contract else None
+            if contract and contract.customer:
+                save_receiver_as_contact(
+                    contract.customer, delivery.receiver, delivery.receiver_phone)
 
     def perform_destroy(self, instance):
         plan = instance.contract
@@ -1638,7 +1642,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             qs = qs.filter(date__range=(start_date, end_date))
         customer_name = self.request.query_params.get('customer_name')
         if customer_name:
-            qs = qs.filter(customer__company_name__icontains=customer_name.strip())
+            qs = qs.filter(
+                contract__contract__customer__company_name__icontains=customer_name.strip())
         if _truthy(self.request.query_params.get('power_only')):
             # 发货单里的产品名称是快照，分类后来改名也不影响历史单据，
             # 因此快照名称和计划分类都要匹配。
@@ -1733,20 +1738,21 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         groups = {}
         for delivery in qs:
             plan = delivery.contract
+            contract = plan.contract if plan else None
+            customer = contract.customer if contract else None
             contract_key = (
                 plan.contract_id if plan and plan.contract_id
                 else 'plan:{}'.format(plan.pk) if plan else '')
             key = (
-                contract_key, delivery.date, delivery.customer_id,
+                contract_key, delivery.date, customer.id if customer else None,
                 delivery.receiver or '', delivery.receiver_phone or '',
                 delivery.receiver_address or '', delivery.delivery_man_id,
             )
             group = groups.get(key)
             if group is None:
-                customer = delivery.customer
                 group = {
                     'id': delivery.id,
-                    'customer': delivery.customer_id,
+                    'customer': customer.id if customer else None,
                     'customer_name': customer.company_name if customer else '',
                     'date': delivery.date,
                     'contract_id': contract_key if isinstance(contract_key, int) else None,
@@ -1828,7 +1834,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
 
         任一行校验失败则整批不落库，避免出现「发了一半」的单据。
         """
-        customer_id = request.data.get('customer')
         contract_id = request.data.get('contract')
         date = request.data.get('date')
         rows = request.data.get('items') or []
@@ -1843,7 +1848,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         contract = models.Contract.objects.filter(pk=contract_id).select_related('customer').first()
         if contract is None:
             return Response({'detail': '项目号不存在'}, status=400)
-        customer = models.Customer.objects.filter(pk=customer_id).first() or contract.customer
+        customer = contract.customer
 
         errors = []
         prepared = []
@@ -1945,7 +1950,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                         configuration=product.description or '',
                     )
                 models.ProductDelivery.objects.create(
-                    customer=customer,
                     date=date,
                     contract=plan,
                     productcategory=row.get('productcategory') or (
@@ -1985,7 +1989,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         data = year_qs.aggregate(
             total_qty=Sum('quantity'), delivery_count=Count('id'))
         top_customers = (
-            year_qs.values('customer__company_name')
+            year_qs.values('contract__contract__customer__company_name')
             .annotate(total=Sum('quantity'))
             .order_by('-total')[:5]
         )
@@ -2001,7 +2005,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             'delivery_count': data['delivery_count'] or 0,
             'total_qty': data['total_qty'] or 0,
             'top_customers': [
-                {'name': row['customer__company_name'] or '未指定客户',
+                {'name': row['contract__contract__customer__company_name'] or '未指定客户',
                  'value': row['total'] or 0}
                 for row in top_customers
             ],
@@ -2020,16 +2024,21 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         qs = self.filter_queryset(qs)
         data = []
         for d in qs:
+            contract = d.contract.contract if d.contract else None
+            customer = contract.customer if contract else None
             data.append({
-                '客户名称': d.customer.company_name if d.customer else '',
+                '客户名称': customer.company_name if customer else '',
                 '发货日期': d.date,
                 '项目编号': d.contract.plan_number if d.contract else '',
                 '产品名称': d.productcategory or '',
                 '产品型号': d.product or '',
                 '数量': d.quantity,
-                '收货人': d.receiver or (d.customer.primary_contact_name if d.customer else ''),
-                '收货人联系电话': d.receiver_phone or (d.customer.primary_contact_phone if d.customer else ''),
-                '收货地址': d.receiver_address or (d.customer.address if d.customer else ''),
+                '收货人': d.receiver or (
+                    customer.primary_contact_name if customer else ''),
+                '收货人联系电话': d.receiver_phone or (
+                    customer.primary_contact_phone if customer else ''),
+                '收货地址': d.receiver_address or (
+                    customer.address if customer else ''),
                 '发货人': d.delivery_man.username if d.delivery_man else '',
             })
         df = pd.DataFrame(data)
@@ -2044,4 +2053,4 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         return response
 
     filter_backends = [filters.SearchFilter]
-    search_fields = ['customer__company_name']
+    search_fields = ['contract__contract__customer__company_name']

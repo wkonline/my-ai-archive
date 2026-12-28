@@ -74,7 +74,6 @@ class Command(BaseCommand):
                       delivery_man, delivered_map, touched):
         customer = contract.customer
         models.ProductDelivery.objects.create(
-            customer=customer,
             date=contract.date,
             contract=plan,
             productcategory=category,

@@ -56,7 +56,7 @@ class BackfillInvoicedDeliveriesTests(TestCase):
         self._run('--apply', '--delivery-man', self.user.username)
 
         deliveries = models.ProductDelivery.objects.filter(
-            customer=self.customer).order_by('contract__product__model')
+            contract__contract__customer=self.customer).order_by('contract__product__model')
         self.assertEqual(deliveries.count(), 2)
         self.assertEqual(
             [(d.contract.product.model, d.quantity, d.date) for d in deliveries],
@@ -70,12 +70,12 @@ class BackfillInvoicedDeliveriesTests(TestCase):
 
         self._run('--apply', '--delivery-man', self.user.username)
         self.assertEqual(models.ProductDelivery.objects.filter(
-            customer=self.customer).count(), 2)
+            contract__contract__customer=self.customer).count(), 2)
 
     def test_preview_does_not_write(self):
         self._run('--delivery-man', self.user.username)
         self.assertFalse(models.ProductDelivery.objects.filter(
-            customer=self.customer).exists())
+            contract__contract__customer=self.customer).exists())
         self.assertFalse(models.Plan.objects.filter(
             contract=self.contract).exists())
 
@@ -101,7 +101,7 @@ class BackfillInvoicedDeliveriesTests(TestCase):
             effective_date=self.contract.date,
             delivery_date=self.contract.date)
         models.ProductDelivery.objects.create(
-            customer=self.customer, date=datetime.date(2026, 1, 3),
+            date=datetime.date(2026, 1, 3),
             contract=plan, productcategory=self.category.name,
             product=self.product_1.model, quantity=1, delivery_man=self.user,
             receiver='张三', receiver_phone='13900000000',

@@ -101,14 +101,6 @@ class Command(BaseCommand):
 
         return (
             (
-                'product_delivery_customer',
-                '发货 customer 与合同客户不一致',
-                'product_delivery.customer_id 应等于 plan.contract.customer_id。',
-                models.ProductDelivery.objects.filter(
-                    is_delete=False, contract__contract__isnull=False,
-                ).exclude(customer_id=F('contract__contract__customer_id')),
-            ),
-            (
                 'plan_completed',
                 '计划 completed 布尔值与 completed_status 不一致',
                 'completed 只是旧系统兼容缓存，应与 completed_status=3（已完成）一致。',

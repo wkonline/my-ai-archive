@@ -121,7 +121,7 @@ class BackfillShippingDeliveriesTests(TestCase):
             effective_date=contract.date, delivery_date=contract.date,
             completed_status=models.Plan.STATUS_PRODUCING)
         models.ProductDelivery.objects.create(
-            customer=self.customer, date=datetime.date(2026, 1, 3),
+            date=datetime.date(2026, 1, 3),
             contract=plan, productcategory=self.category.name,
             product=self.product.model, quantity=1, delivery_man=self.user)
 

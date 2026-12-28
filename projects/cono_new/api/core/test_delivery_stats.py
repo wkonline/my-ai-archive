@@ -30,7 +30,7 @@ class DeliveryStatsTests(APITestCase):
             effective_date=datetime.date.today(),
             delivery_date=datetime.date.today())
         models.ProductDelivery.objects.create(
-            customer=customer, date=datetime.date.today(), contract=plan,
+            date=datetime.date.today(), contract=plan,
             productcategory=category.name, product=product.model,
             quantity=3, delivery_man=self.user)
         other_category = models.ProductCategory.objects.create(name='非电源配件')
@@ -46,7 +46,7 @@ class DeliveryStatsTests(APITestCase):
             effective_date=datetime.date.today(),
             delivery_date=datetime.date.today())
         models.ProductDelivery.objects.create(
-            customer=customer, date=datetime.date.today(), contract=other_plan,
+            date=datetime.date.today(), contract=other_plan,
             productcategory=other_category.name, product=other_product.model,
             quantity=7, delivery_man=self.user)
         self.client.force_authenticate(self.user)

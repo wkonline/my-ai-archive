@@ -1015,12 +1015,14 @@ def warehouse_delete(request):
   `service_return_status_legacy` 是历史例外，不计入失败。
 - 修复冗余字段漂移：`python api/manage.py db_repair_redundant_fields` 默认 dry-run；
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
-- 老系统 8000 与新 API 8002 共用同一个库。五个客户冗余列已删除（迁移 0081/0082），
-  读取统一走 `contract.customer` / `service.customer`。部署时必须先升级 8000/8002，
-  再执行迁移；旧代码不能和删列后的库混用。安全顺序：
+- 老系统 8000 与新 API 8002 共用同一个库。六个客户冗余列已完成代码切换：
+  0081/0082 已删除，`product_delivery.customer` 的 0083 待部署。
+  读取统一走 `contract.customer` / `service.customer` / `plan.contract.customer`。
+  部署时必须先升级 8000/8002，再执行迁移；旧代码不能和删列后的库混用。安全顺序：
   `SKIP_MIGRATE=1 ./deploy/sync.sh old` → `SKIP_MIGRATE=1 ./deploy/sync.sh new`
   → `./deploy/sync.sh migrate`。
-- 仍保留的客户冗余列：`product_delivery.customer`，由审计和修复命令覆盖。
+- 发货单客户不再存 `product_delivery.customer`；API 的 `customer`/`customer_name`
+  是只读别名，经 `plan.contract.customer` 派生，供旧客户端兼容。
 - 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、
   `product_delivery.contract_id` 实际都指向 `plan.id`；`plan.contract_id` 才指向合同。
 - `plan.completed` 必须与 `completed_status=3` 一致；改这类派生字段时同步更新审计规则。

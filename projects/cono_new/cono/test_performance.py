@@ -113,7 +113,7 @@ class ListQueryCountTests(TestCase):
                 invoice_number='QUERY-I{}'.format(i), amount=100,
                 invoice_man=self.user)
             models.ProductDelivery.objects.create(
-                customer=self.customer, date=datetime.date.today(), contract=plan,
+                date=datetime.date.today(), contract=plan,
                 productcategory='查询测试产品', product='QUERY-1', quantity=1,
                 delivery_man=self.user)
             models.ProductionTask.objects.create(

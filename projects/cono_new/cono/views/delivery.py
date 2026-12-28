@@ -14,8 +14,9 @@ from cono.tools.plan_status import refresh_plan_status
 
 def delivery_list(request):
     queryset = models.ProductDelivery.objects.filter(is_delete=False).select_related(
-        'customer', 'contract__contract', 'contract__reserve_batch',
-        'delivery_man').prefetch_related('customer__contacts').order_by('-date')
+        'contract__contract', 'contract__contract__customer',
+        'contract__reserve_batch', 'delivery_man',
+    ).prefetch_related('contract__contract__customer__contacts').order_by('-date')
     page_object = Pagination(request, queryset)
     title = "发货流水单"
 
@@ -84,15 +85,12 @@ def delivery_add(request):
 
     customer = None
     if plan and form.is_valid():
-        customer = models.Customer.objects.filter(
-            pk=request.POST.get('customer'),
-        ).first() or (plan.contract.customer if plan.contract else None)
+        customer = plan.contract.customer if plan.contract else None
         if customer is None:
-            form.add_error(None, '请选择客户：该项目未关联合同，无法从合同带出客户')
+            form.add_error(None, '该项目未关联合同，无法从合同带出客户')
 
     if plan and customer and form.is_valid():
         instance = form.save(commit=False)
-        instance.customer = customer
         instance.contract = plan
         instance.productcategory = request.POST.get('productcategory')
         instance.product = request.POST.get('product')
@@ -166,7 +164,8 @@ def delivery_delete(request):
 def delivery_edit(request, nid):
     title = "编辑发货单"
     row_object = models.ProductDelivery.objects.filter(id=nid).select_related(
-        'customer').prefetch_related('customer__contacts').first()
+        'contract__contract__customer',
+    ).prefetch_related('contract__contract__customer__contacts').first()
     if row_object is None:
         return redirect('/delivery/list/')
     customers = models.Customer.objects.filter(
@@ -216,15 +215,15 @@ def delivery_edit(request, nid):
                 form.add_error(None, '发货数量不能超出合同总数 {}'.format(plan.quantity))
 
     if row_object and form.is_valid() and not form.errors:
-        customer = models.Customer.objects.filter(
-            pk=request.POST.get('customer'),
-        ).first() or row_object.customer
-
         plan = models.Plan.objects.filter(
             pk=request.POST.get('contract'),
         ).select_related('contract__customer').first()
+        customer = plan.contract.customer if plan and plan.contract else None
+        if customer is None:
+            form.add_error(None, '该项目未关联合同，无法从合同带出客户')
+
+    if row_object and form.is_valid() and not form.errors:
         instance = form.save(commit=False)
-        instance.customer = customer
         instance.contract = plan
         instance.productcategory = request.POST.get('productcategory')
         instance.product = request.POST.get('product')
@@ -281,8 +280,6 @@ def delivery_multi(request):
                 if form.is_valid():
                     plan = contract_dict[contract]
                     form.instance.contract = plan
-                    if plan.contract_id:
-                        form.instance.customer_id = plan.contract.customer_id
                     form.instance.productcategory = productcategory_dict[productcategory]
                     form.instance.product = product_dict[product]
                     form.instance.quantity = row['数量']
@@ -293,20 +290,27 @@ def delivery_multi(request):
 
 def delivery_download_excel(request):
     deliveries = models.ProductDelivery.objects.select_related(
-        'customer', 'contract', 'delivery_man').prefetch_related(
-        'customer__contacts').all().order_by('-date')
-    data = [{
-        '客户名称': delivery.customer.company_name,
-        '发货日期': delivery.date,
-        '项目编号': delivery.contract.plan_number if delivery.contract else '',
-        '产品名称': delivery.productcategory,
-        '产品型号': delivery.product,
-        '数量': delivery.quantity,
-        '收货人': delivery.receiver or delivery.customer.primary_contact_name,
-        '收货人联系电话': delivery.receiver_phone or delivery.customer.primary_contact_phone,
-        '收货地址等': delivery.receiver_address or delivery.customer.address,
-        '发货人': delivery.delivery_man.username,
-    } for delivery in deliveries]
+        'contract__contract__customer', 'contract', 'delivery_man',
+    ).prefetch_related('contract__contract__customer__contacts').all().order_by('-date')
+    data = []
+    for delivery in deliveries:
+        contract = delivery.contract.contract if delivery.contract else None
+        customer = contract.customer if contract else None
+        data.append({
+            '客户名称': customer.company_name if customer else '',
+            '发货日期': delivery.date,
+            '项目编号': delivery.contract.plan_number if delivery.contract else '',
+            '产品名称': delivery.productcategory,
+            '产品型号': delivery.product,
+            '数量': delivery.quantity,
+            '收货人': delivery.receiver or (
+                customer.primary_contact_name if customer else ''),
+            '收货人联系电话': delivery.receiver_phone or (
+                customer.primary_contact_phone if customer else ''),
+            '收货地址等': delivery.receiver_address or (
+                customer.address if customer else ''),
+            '发货人': delivery.delivery_man.username,
+        })
     df = pd.DataFrame(data)
     output = BytesIO()
     df.to_excel(output, index=False, engine='openpyxl')

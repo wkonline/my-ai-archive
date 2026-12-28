@@ -1200,7 +1200,8 @@ class ProjectNameplateSerializer(serializers.ModelSerializer):
 
 class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('delivery_man',)
-    customer_name = serializers.CharField(source='customer.company_name', read_only=True)
+    customer = serializers.SerializerMethodField()
+    customer_name = serializers.SerializerMethodField()
     delivery_man_name = serializers.CharField(source='delivery_man.username', read_only=True)
     contract_number = serializers.SerializerMethodField()
     contract_id = serializers.SerializerMethodField()
@@ -1225,17 +1226,33 @@ class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer
     def get_plan_quantity(self, obj):
         return obj.contract.quantity if obj.contract else None
 
+    def _customer(self, obj):
+        contract = obj.contract.contract if obj.contract and obj.contract.contract else None
+        return contract.customer if contract else None
+
+    def get_customer(self, obj):
+        customer = self._customer(obj)
+        return customer.id if customer else None
+
+    def get_customer_name(self, obj):
+        customer = self._customer(obj)
+        return customer.company_name if customer else ''
+
     def get_contact_person(self, obj):
-        return obj.receiver or (obj.customer.primary_contact_name if obj.customer else '')
+        customer = self._customer(obj)
+        return obj.receiver or (customer.primary_contact_name if customer else '')
 
     def get_phone(self, obj):
-        return obj.receiver_phone or (obj.customer.primary_contact_phone if obj.customer else '')
+        customer = self._customer(obj)
+        return obj.receiver_phone or (customer.primary_contact_phone if customer else '')
 
     def get_address(self, obj):
-        return obj.receiver_address or (obj.customer.address if obj.customer else '')
+        customer = self._customer(obj)
+        return obj.receiver_address or (customer.address if customer else '')
 
     def validate(self, attrs):
-        customer = attrs.get('customer') or getattr(self.instance, 'customer', None)
+        plan = attrs.get('contract') or getattr(self.instance, 'contract', None)
+        customer = plan.contract.customer if plan and plan.contract else None
         if not customer:
             return attrs
 

@@ -164,7 +164,6 @@ class Command(BaseCommand):
                     delivery_date)
                 customer = contract.customer
                 models.ProductDelivery.objects.create(
-                    customer=customer,
                     date=delivery_date,
                     contract=plan,
                     productcategory=key[0][:32],
