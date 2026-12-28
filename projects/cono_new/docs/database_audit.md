@@ -260,12 +260,24 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
   api/.venv/bin/python api/manage.py db_repair_redundant_fields
 
+# 导出全部待修复行，便于逐条核对
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields --json \
+  > /tmp/repair.json
+
 # 应用低风险项：客户冗余列、备用编号、行金额、项目编号
 env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
   api/.venv/bin/python api/manage.py db_repair_redundant_fields --apply
 
-# 合同汇总金额必须显式指定；会同时重算回款/开票完结状态
+# 合同汇总金额先导出全部差异，确认财务影响后再 apply
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields \
+  --only contract_totals --json > /tmp/contract_totals.json
+
+# 确认后再执行；会同时重算回款/开票完结状态
 env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
   api/.venv/bin/python api/manage.py db_repair_redundant_fields \

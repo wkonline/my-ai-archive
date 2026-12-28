@@ -5,6 +5,7 @@
 合同汇总金额必须显式指定 --only contract_totals，因为它会影响财务口径。
 """
 
+import json
 from decimal import Decimal
 
 from django.apps import apps
@@ -42,16 +43,23 @@ class Command(BaseCommand):
         parser.add_argument(
             '--only', default='',
             help='逗号分隔：customers,reserve,line_amounts,workflow_numbers,contract_totals；all 表示全部')
+        parser.add_argument(
+            '--json', action='store_true',
+            help='输出全部待修复行的 JSON，便于逐条核对')
 
     def handle(self, *args, **options):
         targets = self._parse_targets(options['only'])
         apply = options['apply']
+        self.detail = options['json']
         results = []
         context = transaction.atomic() if apply else _NullContext()
         with context:
             for target in targets:
                 results.append(getattr(self, '_run_' + target)(apply))
-        self._print_results(results, apply)
+        if self.detail:
+            self.stdout.write(json.dumps(results, ensure_ascii=False, indent=2))
+        else:
+            self._print_results(results, apply)
 
     def _parse_targets(self, value):
         if not value:
@@ -73,6 +81,9 @@ class Command(BaseCommand):
             'samples': samples,
             'applied': applied,
         }
+
+    def _sample_rows(self, queryset):
+        return queryset if self.detail else queryset[:5]
 
     def _sample(self, label, obj, old, new):
         return '{}#{}: {}→{}'.format(label, obj.pk, old, new)
@@ -109,7 +120,7 @@ class Command(BaseCommand):
         for label, queryset, expected in specs:
             count = queryset.count()
             total += count
-            for obj in queryset[:3]:
+            for obj in self._sample_rows(queryset):
                 samples.append(self._sample(label, obj, obj.customer_id, expected(obj)))
             if apply:
                 for obj in queryset.iterator():
@@ -124,7 +135,7 @@ class Command(BaseCommand):
         count = queryset.count()
         samples = [
             self._sample('plan', obj, obj.contract_reserve, obj.reserve_batch.code)
-            for obj in queryset[:5]
+            for obj in self._sample_rows(queryset)
         ]
         if apply:
             for obj in queryset.iterator():
@@ -137,7 +148,7 @@ class Command(BaseCommand):
             total_price=F('quantity') * F('price'))
         count = queryset.count()
         samples = []
-        for obj in queryset[:5]:
+        for obj in self._sample_rows(queryset):
             expected = _money(Decimal(obj.quantity or 0) * (obj.price or Decimal('0')))
             samples.append(self._sample('contract_product', obj, obj.total_price, expected))
         if apply:
@@ -157,7 +168,7 @@ class Command(BaseCommand):
         samples = [
             self._sample('project_workflow', obj, obj.project_number,
                          obj.contract.contract_number)
-            for obj in queryset[:5]
+            for obj in self._sample_rows(queryset)
         ]
         if apply:
             for obj in queryset.iterator():
@@ -182,7 +193,7 @@ class Command(BaseCommand):
             'contract#{}: 数量 {}→{}，金额 {}→{}'.format(
                 obj.pk, obj.quantity, obj.expected_quantity,
                 obj.total_price, obj.expected_total)
-            for obj in queryset[:5]
+            for obj in self._sample_rows(queryset)
         ]
         if apply:
             for obj in queryset.iterator():
