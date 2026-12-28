@@ -52,8 +52,10 @@ remote_branch_exists() {
 }
 
 fetch_remote() {
-    local remote_url
+    local remote_url low_speed_limit low_speed_time
     remote_url=$(git_ remote get-url origin 2>/dev/null || true)
+    low_speed_limit="${GIT_LOW_SPEED_LIMIT:-1}"
+    low_speed_time="${GIT_LOW_SPEED_TIME:-120}"
 
     # SSH 认证/主机指纹确认在后台脚本里会表现为“卡住”，这里改成快速失败。
     if [ -z "${GIT_SSH_COMMAND:-}" ] && printf '%s' "$remote_url" | grep -qE '^(ssh://|git@)'; then
@@ -63,12 +65,17 @@ fetch_remote() {
     echo "    连接远程仓库 ..."
     # 有些仓库只配置了 main 的 fetch refspec；显式抓全部分支，
     # 否则 origin/feature 不存在，pull 会误报“远程没有分支”。
+    # 慢速网络下不要把 lowSpeedLimit 设得过高，否则会触发 curl 28；
+    # 强制 HTTP/1.1 可规避部分代理导致的 “expected flush after ref listing”。
     if ! GIT_TERMINAL_PROMPT=0 git_ \
-        -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+        -c http.version=HTTP/1.1 \
+        -c http.lowSpeedLimit="$low_speed_limit" \
+        -c http.lowSpeedTime="$low_speed_time" \
         fetch origin --prune --progress \
         '+refs/heads/*:refs/remotes/origin/*'; then
         echo "!! 拉取远程失败：请检查网络、代理或 Git 凭据。" >&2
         echo "   远程：${remote_url:-未配置}" >&2
+        echo "   可尝试调低速度阈值后重试：GIT_LOW_SPEED_LIMIT=0 GIT_LOW_SPEED_TIME=600 ./scripts/sync.sh pull" >&2
         return 1
     fi
 }
@@ -183,9 +190,9 @@ do_push() {
 
     echo "==> 推送到 origin/$branch ..."
     if remote_branch_exists "$branch"; then
-        git_ push origin "$branch"
+        git_ -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push origin "$branch"
     else
-        git_ push -u origin "$branch"
+        git_ -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -u origin "$branch"
     fi
     echo "    完成"
 }
