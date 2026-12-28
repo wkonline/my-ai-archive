@@ -1012,6 +1012,7 @@ def warehouse_delete(request):
   `python api/manage.py db_schema_doc` 从模型生成，不要手工维护。
 - 冗余/派生字段一致性：`docs/database_audit.md`，只读命令
   `python api/manage.py db_redundancy_audit`（`--json --fail-on-issues` 可用于定时任务）。
+  `service_return_status_legacy` 是历史例外，不计入失败。
 - 修复冗余字段漂移：`python api/manage.py db_repair_redundant_fields` 默认 dry-run；
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
 - 老系统 8000 与新 API 8002 共用同一个库。**不要直接删列**：先升级老系统、

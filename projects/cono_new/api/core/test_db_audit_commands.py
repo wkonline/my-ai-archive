@@ -95,6 +95,13 @@ class DbAuditCommandTests(TestCase):
             service_number='AUDIT-S2', warranty_end=2, return_status=2,
             date=datetime.date.today(), repairman=self.user)
 
+        output = StringIO()
+        call_command('db_redundancy_audit', '--json', stdout=output)
+        rows = {row['key']: row for row in json.loads(output.getvalue())}
+        self.assertEqual(rows['service_return_status_missing']['count'], 1)
+        self.assertEqual(rows['service_return_status_legacy']['count'], 1)
+        self.assertTrue(rows['service_return_status_legacy']['legacy'])
+
         call_command(
             'db_repair_redundant_fields', '--only', 'return_status',
             stdout=StringIO())

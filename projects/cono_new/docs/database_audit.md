@@ -299,7 +299,7 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   --only return_status --include-legacy --apply
 ```
 
-当前 15 组检查：
+当前 16 组检查（`service_return_status_legacy` 是历史例外，不计入 `--fail-on-issues`）：
 
 1. `contract_product.customer_id` 与合同客户
 2. `service_detail.customer_id` 与工单客户
@@ -312,10 +312,11 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 9. `contract.total_price` 与明细金额合计（仅统计有明细的合同）
 10. `contract_product.total_price` 与 `quantity * price`
 11. `quotation.total_amount` 与明细金额合计
-12. 工单已发货但无返件记录
-13. 工单未发货但已有返件记录
-14. `plan.contract_reserve` 与 `reserve_batch.code`
-15. `project_workflow.project_number` 与合同号
+12. 工单已发货但返件记录已全部软删除
+13. 工单已发货但从未有返件记录（历史例外，不计入失败）
+14. 工单未发货但已有返件记录
+15. `plan.contract_reserve` 与 `reserve_batch.code`
+16. `project_workflow.project_number` 与合同号
 
 ## 7. 本轮变更清单
 

@@ -26,7 +26,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         checks = self._checks()
         results = []
-        for key, title, description, queryset in checks:
+        for item in checks:
+            key, title, description, queryset = item[:4]
+            legacy = item[4] if len(item) > 4 else False
             count = queryset.count()
             sample_ids = list(queryset.values_list('pk', flat=True)[:5])
             results.append({
@@ -35,6 +37,7 @@ class Command(BaseCommand):
                 'description': description,
                 'count': count,
                 'sample_ids': sample_ids,
+                'legacy': legacy,
             })
 
         if options['json']:
@@ -42,7 +45,8 @@ class Command(BaseCommand):
         else:
             self._print_table(results)
 
-        issues = [item for item in results if item['count']]
+        issues = [
+            item for item in results if item['count'] and not item['legacy']]
         if issues and options['fail_on_issues']:
             raise CommandError('发现 {} 项冗余字段不一致'.format(len(issues)))
 
@@ -74,13 +78,19 @@ class Command(BaseCommand):
             .exclude(total_amount=F('item_amount'))
         )
         project_workflow_model = apps.get_model('core', 'ProjectWorkflow')
-        return_status_missing_return = (
+        return_status_base = (
             models.Service.objects.filter(is_delete=False, return_status=2)
             .annotate(
-                return_count=Count(
-                    'returnproduct', filter=Q(returnproduct__is_delete=False)))
-            .filter(return_count=0)
+                total_returns=Count('returnproduct'),
+                active_returns=Count(
+                    'returnproduct',
+                    filter=Q(returnproduct__is_delete=False)),
+            )
+            .filter(active_returns=0)
         )
+        return_status_missing_return = return_status_base.filter(
+            total_returns__gt=0)
+        return_status_legacy = return_status_base.filter(total_returns=0)
         return_status_with_return = (
             models.Service.objects.filter(is_delete=False, return_status=1)
             .annotate(
@@ -166,9 +176,16 @@ class Command(BaseCommand):
             ),
             (
                 'service_return_status_missing',
-                '工单已发货但无返件记录',
-                'service.return_status=2 时应存在未删除的 return_product。',
+                '工单已发货但返件记录已全部软删除',
+                'service.return_status=2 且曾有 return_product，但有效记录为 0；应改回未发货。',
                 return_status_missing_return,
+            ),
+            (
+                'service_return_status_legacy',
+                '工单已发货但从未有返件记录（历史例外）',
+                '老数据可能只改状态未登记返件单；不计入失败，需业务确认。',
+                return_status_legacy,
+                True,
             ),
             (
                 'service_return_status_extra',
@@ -216,9 +233,18 @@ class Command(BaseCommand):
         for row in rows:
             self.stdout.write(render(row))
 
-        issues = [item for item in results if item['count']]
+        issues = [
+            item for item in results if item['count'] and not item['legacy']]
+        legacy = [
+            item for item in results if item['count'] and item['legacy']]
         if issues:
             self.stdout.write(self.style.WARNING(
                 '共 {} 项存在不一致，详见 docs/database_audit.md'.format(len(issues))))
-        else:
+        if legacy:
+            self.stdout.write(self.style.WARNING(
+                '历史例外 {} 项（不计入失败）：{}'.format(
+                    len(legacy), '、'.join(item['title'] for item in legacy))))
+        if not issues and not legacy:
             self.stdout.write(self.style.SUCCESS('所有冗余字段一致性检查通过'))
+        elif not issues:
+            self.stdout.write(self.style.SUCCESS('无新增不一致；历史例外见上'))
