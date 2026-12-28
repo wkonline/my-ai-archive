@@ -1017,7 +1017,9 @@ def warehouse_delete(request):
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
 - 老系统 8000 与新 API 8002 共用同一个库。三个客户冗余列已删除（迁移 0081），
   读取统一走 `contract.customer` / `service.customer`。部署时必须先升级 8000/8002，
-  再执行迁移；旧代码不能和删列后的库混用。
+  再执行迁移；旧代码不能和删列后的库混用。安全顺序：
+  `SKIP_MIGRATE=1 ./deploy/sync.sh old` → `SKIP_MIGRATE=1 ./deploy/sync.sh new`
+  → `./deploy/sync.sh migrate`。
 - 仍保留的客户冗余列：`product_delivery.customer`、`collection.customer`、
   `invoice.customer`，由审计和修复命令覆盖。
 - 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、

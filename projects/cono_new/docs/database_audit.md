@@ -251,8 +251,19 @@ Django 只为外键和 `unique` 自动建索引。以下查询在数据量上来
 3. 移除所有写入、表单字段和模型字段。
 4. 生成迁移 `0081_remove_contract_product_customer_and_more.py`。
 
-部署顺序不能反：先把 8000/8002 都升级到包含读取切换的版本，再执行迁移。
-迁移执行后，旧代码如果还读这三列会直接报错。
+部署顺序不能反。因为 `sync.sh` 默认会在同步后自动迁移，直接 `all` 会让先升级的一套
+提前删列，另一套旧代码仍在写这三列。安全步骤：
+
+```bash
+# 1. 备份数据库
+# 2. 两套代码都升级到不含冗余字段写入的版本，但先不迁移
+SKIP_MIGRATE=1 ./deploy/sync.sh old
+SKIP_MIGRATE=1 ./deploy/sync.sh new
+# 3. 确认 8000/8002 页面正常后，单独执行迁移删列
+./deploy/sync.sh migrate
+```
+
+迁移执行后，旧代码如果还读写这三列会直接报错。
 
 仍保留的客户冗余列：`product_delivery.customer`、`collection.customer`、`invoice.customer`。
 它们仍由审计和修复命令覆盖。
