@@ -8,8 +8,7 @@
 
 > 重要：老系统 8000 和新 API 8002 共用同一个 MySQL 库。任何 `DROP COLUMN`
 > 都会让尚未同步升级的老系统直接 500。六个客户冗余列已完成代码读取切换；
-> 迁移 `0081`、`0082` 已于 2026-12-28 分步部署并验证，迁移 `0083`（发货客户）
-> 已生成、待部署。当前审计保留 10 组检查。
+> 迁移 `0081`、`0082`、`0083` 已于 2026-12-28 分步部署并验证，当前审计保留 10 组检查。
 
 ### 首次生产审计结果（2026-12-10，修复前）
 
@@ -28,7 +27,7 @@
 在新命令下会略低；以实际运行为准。
 
 2026-12-10 复核：当时 16 项检查全部为 0，包括历史例外；冗余字段回填和合同汇总修复完成。
-六个客户冗余列已按阶段 2 完成代码切换，其中 0081/0082 已删列，0083 待部署；
+六个客户冗余列已按阶段 2 完成代码切换，0081/0082/0083 均已删列；
 当前审计保留 10 组检查。
 
 `service.return_status` 的 627 条要业务确认：如果这些是历史“已发货但没登记返件单”，
@@ -96,7 +95,7 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 
 `contract_product.customer`、`service_detail.customer`、`return_product.customer`、
 `collection.customer`、`invoice.customer` 已于 2026-12-28 删除；
-`product_delivery.customer` 已切换读取，迁移 0083 待部署，详见 5.1。
+`product_delivery.customer` 已切换读取，迁移 0083 已部署，详见 5.1。
 
 | 字段 | 应来源于 | 当前谁在用 | 风险 | 建议 |
 | --- | --- | --- | --- | --- |
@@ -189,11 +188,11 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 - 删除 `return_product.customer_id`
 - 删除 `collection.customer_id`
 - 删除 `invoice.customer_id`
-- 删除 `product_delivery.customer_id`（0083，待部署）
+- 删除 `product_delivery.customer_id`（0083）
 
 迁移：`0081_remove_contract_product_customer_and_more.py`、
-`0082_remove_collection_invoice_customer.py` 已部署；
-`0083_remove_product_delivery_customer.py` 已生成，待部署。
+`0082_remove_collection_invoice_customer.py`、
+`0083_remove_product_delivery_customer.py` 均已部署。
 
 执行前必须：
 
@@ -279,7 +278,7 @@ SKIP_MIGRATE=1 ./deploy/sync.sh new
 迁移执行后，旧代码如果还读写这些列会直接报错。
 
 客户冗余列已全部切换为读取父单据；`product_delivery.customer` 的删列迁移
-`0083` 待按上面的顺序部署。
+`0083` 已按上面的顺序部署并验证。
 
 ## 6. 审计命令
 
@@ -375,4 +374,4 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 - 修复合同产品导入后合同表头数量/金额不更新的问题（新旧两套导入都调用
   `Contract.refresh_totals()`）；老版合同产品导入同时补写 `customer_id`。
 - 阶段 0/1 未删除生产字段；阶段 2 已按 5.1 完成 6 个客户冗余列的代码切换，
-  0081/0082 已删列，0083 待部署；未修改业务数据
+  0081/0082/0083 均已删列；未修改业务数据

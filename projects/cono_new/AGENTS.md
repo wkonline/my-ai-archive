@@ -1016,7 +1016,7 @@ def warehouse_delete(request):
 - 修复冗余字段漂移：`python api/manage.py db_repair_redundant_fields` 默认 dry-run；
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
 - 老系统 8000 与新 API 8002 共用同一个库。六个客户冗余列已完成代码切换：
-  0081/0082 已删除，`product_delivery.customer` 的 0083 待部署。
+  0081/0082/0083 均已删除并验证。
   读取统一走 `contract.customer` / `service.customer` / `plan.contract.customer`。
   部署时必须先升级 8000/8002，再执行迁移；旧代码不能和删列后的库混用。安全顺序：
   `SKIP_MIGRATE=1 ./deploy/sync.sh old` → `SKIP_MIGRATE=1 ./deploy/sync.sh new`
