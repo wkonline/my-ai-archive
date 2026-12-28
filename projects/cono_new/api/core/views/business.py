@@ -685,6 +685,7 @@ class ContractProductViewSet(BaseModelViewSet):
         product_dict = {s.model: s for s in models.Product.objects.all()}
         success = 0
         errors = []
+        contract_ids = set()
         try:
             with transaction.atomic():
                 for index, row in df.iterrows():
@@ -730,9 +731,12 @@ class ContractProductViewSet(BaseModelViewSet):
                             description='',
                         )
                         cp.save()
+                        contract_ids.add(contract.id)
                         success += 1
                     except Exception as e:
                         errors.append('第{}行：{}'.format(index + 2, e))
+                for contract in models.Contract.objects.filter(id__in=contract_ids):
+                    contract.refresh_totals()
         except Exception as e:
             return Response({'detail': '导入失败：{}'.format(e)}, status=status.HTTP_400_BAD_REQUEST)
         message = '成功导入 {} 条'.format(success)

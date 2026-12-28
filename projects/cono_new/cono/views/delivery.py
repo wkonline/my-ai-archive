@@ -279,7 +279,10 @@ def delivery_multi(request):
                 form = DeliveryForm(data)
                 print( form.errors)
                 if form.is_valid():
-                    form.instance.contract = contract_dict[contract]
+                    plan = contract_dict[contract]
+                    form.instance.contract = plan
+                    if plan.contract_id:
+                        form.instance.customer_id = plan.contract.customer_id
                     form.instance.productcategory = productcategory_dict[productcategory]
                     form.instance.product = product_dict[product]
                     form.instance.quantity = row['数量']

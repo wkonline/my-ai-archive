@@ -4,6 +4,7 @@ import datetime
 import os
 import re
 import uuid
+from decimal import Decimal
 
 # 无合同临时计划使用的备用合同编号
 TEMP_CONTRACT_NUMBER = 'No_Order_Stocking'
@@ -361,6 +362,18 @@ class Contract(ModelBase):
         self.invoice_completed = total_paid >= self.total_price
         Contract.objects.filter(pk=self.pk).update(
             invoice_completed=self.invoice_completed)
+    # 按合同产品明细重算合同数量/金额，并同步回款/开票完结状态
+    def refresh_totals(self):
+        totals = self.contract_product_set.aggregate(
+            quantity=models.Sum('quantity'),
+            total_price=models.Sum('total_price'),
+        )
+        self.quantity = totals['quantity'] or 0
+        self.total_price = totals['total_price'] or Decimal('0.00')
+        Contract.objects.filter(pk=self.pk).update(
+            quantity=self.quantity, total_price=self.total_price)
+        self.update_payment_completed_status()
+        self.update_invoice_completed_status()
 
 #合同产品表
 class Contract_Product(models.Model):

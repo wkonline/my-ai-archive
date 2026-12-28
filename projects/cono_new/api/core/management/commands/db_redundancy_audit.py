@@ -52,12 +52,14 @@ class Command(BaseCommand):
             (Q(completed=False) & Q(completed_status=models.Plan.STATUS_COMPLETED))
         )
         contract_quantity_mismatch = (
-            models.Contract.objects.filter(is_delete=False)
+            models.Contract.objects.filter(
+                is_delete=False, contract_product__isnull=False)
             .annotate(item_qty=Coalesce(Sum('contract_product__quantity'), 0))
             .exclude(quantity=F('item_qty'))
         )
         contract_amount_mismatch = (
-            models.Contract.objects.filter(is_delete=False)
+            models.Contract.objects.filter(
+                is_delete=False, contract_product__isnull=False)
             .annotate(
                 item_amount=Coalesce(
                     Sum('contract_product__total_price'), Decimal('0.00')))
@@ -140,13 +142,13 @@ class Command(BaseCommand):
             (
                 'contract_quantity',
                 '合同 quantity 与明细数量合计不一致',
-                'contract.quantity 是 contract_product 的汇总快照。',
+                'contract.quantity 是 contract_product 的汇总快照（仅统计有明细的合同）。',
                 contract_quantity_mismatch,
             ),
             (
                 'contract_total_price',
                 '合同 total_price 与明细金额合计不一致',
-                'contract.total_price 是 contract_product 的汇总快照。',
+                'contract.total_price 是 contract_product 的汇总快照（仅统计有明细的合同）。',
                 contract_amount_mismatch,
             ),
             (

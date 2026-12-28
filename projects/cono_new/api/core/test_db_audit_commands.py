@@ -1,5 +1,6 @@
 import datetime
 import json
+from decimal import Decimal
 import tempfile
 from io import StringIO
 from pathlib import Path
@@ -48,6 +49,34 @@ class DbAuditCommandTests(TestCase):
         self.assertEqual(rows['contract_total_price']['count'], 1)
         self.assertEqual(rows['contract_product_total_price']['count'], 0)
         self.assertEqual(rows['plan_completed']['count'], 1)
+
+    def test_repair_is_dry_run_by_default_and_can_apply(self):
+        cp = models.Contract_Product.objects.get(contract=self.contract)
+        cp.total_price = 99
+        cp.save(update_fields=['total_price'])
+
+        call_command(
+            'db_repair_redundant_fields', '--only', 'customers,line_amounts',
+            stdout=StringIO())
+        cp.refresh_from_db()
+        self.contract.refresh_from_db()
+        self.assertEqual(cp.customer_id, self.other_customer.id)
+        self.assertEqual(cp.total_price, Decimal('99.00'))
+        self.assertEqual(self.contract.quantity, 1)
+
+        call_command(
+            'db_repair_redundant_fields', '--apply', '--only',
+            'customers,line_amounts', stdout=StringIO())
+        cp.refresh_from_db()
+        self.assertEqual(cp.customer_id, self.customer.id)
+        self.assertEqual(cp.total_price, Decimal('20.00'))
+
+        call_command(
+            'db_repair_redundant_fields', '--apply', '--only', 'contract_totals',
+            stdout=StringIO())
+        self.contract.refresh_from_db()
+        self.assertEqual(self.contract.quantity, 2)
+        self.assertEqual(self.contract.total_price, Decimal('20.00'))
 
     def test_schema_doc_covers_business_tables(self):
         with tempfile.TemporaryDirectory() as tmp:

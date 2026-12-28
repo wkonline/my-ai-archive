@@ -381,6 +381,7 @@ def contract_product_multi(request):
             contract_dict = {s.contract_number: s for s in models.Contract.objects.all()}
             productcategory_dict = {s.name: s for s in models.ProductCategory.objects.all()}
             product_dict = {s.model: s for s in models.Product.objects.all()}
+            contract_ids = set()
             for index, row in df.iterrows():
                 customer = row['购货单位'],
                 customer = customer[0]
@@ -407,6 +408,10 @@ def contract_product_multi(request):
                 form = ContractProductModelForm(data)
                 if form.is_valid():
                     form.instance.contract = contract_dict[contract]
+                    form.instance.customer_id = form.instance.contract.customer_id
                     form.save()
+                    contract_ids.add(form.instance.contract_id)
+            for contract in models.Contract.objects.filter(id__in=contract_ids):
+                contract.refresh_totals()
             return render(request, 'success.html', {'title': title, 'url_path': '/contract/product_list/'})
     return redirect('/contract/product_list/')

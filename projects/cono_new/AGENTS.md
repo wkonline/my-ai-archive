@@ -1012,6 +1012,8 @@ def warehouse_delete(request):
   `python api/manage.py db_schema_doc` 从模型生成，不要手工维护。
 - 冗余/派生字段一致性：`docs/database_audit.md`，只读命令
   `python api/manage.py db_redundancy_audit`（`--json --fail-on-issues` 可用于定时任务）。
+- 修复冗余字段漂移：`python api/manage.py db_repair_redundant_fields` 默认 dry-run；
+  加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
 - 老系统 8000 与新 API 8002 共用同一个库。**不要直接删列**：先升级老系统、
   跑审计确认不一致为 0、备份后再按 `docs/database_audit.md` 的阶段执行。
 - 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、
@@ -1019,6 +1021,10 @@ def warehouse_delete(request):
 - 冗余列 `contract_product.customer_id`、`service_detail.customer_id`、
   `return_product.customer_id` 必须分别与合同/工单客户一致；`plan.completed`
   必须与 `completed_status=3` 一致。改这些字段时同步更新审计规则。
+- 合同产品导入后必须调用 `Contract.refresh_totals()`；否则合同表头数量/金额会停在
+  导入前的值。2026-12 生产首次审计的 1243/1253 条合同汇总漂移主要来自这里。
+- `service.return_status=2` 但无 `return_product` 的 627 条是历史数据，不要自动补
+  `return_product` 假记录；需业务确认是保留状态还是改回未发货。
 
 ## 数据库管理（2026-12）
 

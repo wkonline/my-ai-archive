@@ -10,6 +10,27 @@
 > 都会让尚未同步升级的老系统直接 500。本轮只做检测、文档和只读审计命令，
 > 没有删列、没有新增迁移。清理必须按本文的分阶段方案，先升级老系统，再动库。
 
+### 首次生产审计结果（2026-12-10，修复前）
+
+| 检查项 | 不一致数 | 判断与建议 |
+| --- | ---: | --- |
+| `contract_product.customer` | 16 | 历史导入/默认值漂移，可回填合同客户 |
+| `product_delivery.customer` | 48 | 旧发货导入可能落到默认客户，可回填计划合同客户 |
+| `collection.customer` | 9 | 回款客户应与合同客户一致，可回填 |
+| `invoice.customer` | 3 | 发票客户应与合同客户一致，可回填 |
+| `contract.quantity` | 1243（旧规则） | 合同产品导入后未回算表头，先 dry-run 再决定 |
+| `contract.total_price` | 1253（旧规则） | 同上，涉及财务口径，不能盲改 |
+| `contract_product.total_price` | 6 | 行金额与数量×单价不一致，可重算 |
+| `service.return_status=2` 但无返件记录 | 627 | 多为老数据只改状态没建返件单，不能自动造假数据 |
+| `plan.contract_reserve` | 3 | 旧版备用编号文本，可回填 `reserve_batch.code` |
+
+旧规则把无明细合同的表头也计入，新规则只统计有明细的合同，所以上面 1243/1253
+在新命令下会略低；以实际运行为准。
+
+`service.return_status` 的 627 条要业务确认：如果这些是历史“已发货但没登记返件单”，
+应保留状态并补业务说明；如果确认是误标，再单独批量改回“未发货”。不要自动创建
+`return_product` 假记录。
+
 ## 1. 全站字段说明
 
 逐表逐字段的完整清单见 [`database_schema.md`](./database_schema.md)。该文件由命令生成，
@@ -233,6 +254,22 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
   api/.venv/bin/python api/manage.py db_redundancy_audit --json --fail-on-issues
+
+# 修复数据漂移：默认 dry-run，只打印将要修改的行
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields
+
+# 应用低风险项：客户冗余列、备用编号、行金额、项目编号
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields --apply
+
+# 合同汇总金额必须显式指定；会同时重算回款/开票完结状态
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields \
+  --only contract_totals --apply
 ```
 
 当前 15 组检查：
@@ -244,8 +281,8 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 5. `collection.customer_id` 与合同客户
 6. `invoice.customer_id` 与合同客户
 7. `plan.completed` 与 `completed_status`
-8. `contract.quantity` 与明细数量合计
-9. `contract.total_price` 与明细金额合计
+8. `contract.quantity` 与明细数量合计（仅统计有明细的合同）
+9. `contract.total_price` 与明细金额合计（仅统计有明细的合同）
 10. `contract_product.total_price` 与 `quantity * price`
 11. `quotation.total_amount` 与明细金额合计
 12. 工单已发货但无返件记录
@@ -257,8 +294,11 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 
 - 新增 `api/core/management/commands/db_schema_doc.py`
 - 新增 `api/core/management/commands/db_redundancy_audit.py`
+- 新增 `api/core/management/commands/db_repair_redundant_fields.py`（默认 dry-run）
 - 新增 `docs/database_schema.md`（61 张表、614 个字段）
 - 新增 `docs/database_audit.md`（本文）
 - 补充 `AuthRole`、`AuthUserProfile`、`UserLog` 的中文字段名，新增迁移
   `cono/0080_alter_authrole_create_time_and_more.py`；只改 Django 元数据，不改列类型。
+- 修复合同产品导入后合同表头数量/金额不更新的问题（新旧两套导入都调用
+  `Contract.refresh_totals()`）；老版合同产品导入同时补写 `customer_id`。
 - 未删除任何生产字段，未修改任何业务数据
