@@ -101,27 +101,6 @@ class Command(BaseCommand):
 
         return (
             (
-                'contract_product_customer',
-                '合同明细 customer 与合同客户不一致',
-                'contract_product.customer_id 应等于 contract.customer_id；删列前必须为 0。',
-                models.Contract_Product.objects.exclude(
-                    customer_id=F('contract__customer_id')),
-            ),
-            (
-                'service_detail_customer',
-                '维修明细 customer 与工单客户不一致',
-                'service_detail.customer_id 应等于 service.customer_id。',
-                models.ServiceDetail.objects.filter(is_delete=False).exclude(
-                    customer_id=F('service__customer_id')),
-            ),
-            (
-                'return_product_customer',
-                '返件 customer 与工单客户不一致',
-                'return_product.customer_id 应等于 service.customer_id。',
-                models.ReturnProduct.objects.filter(is_delete=False).exclude(
-                    customer_id=F('service__customer_id')),
-            ),
-            (
                 'product_delivery_customer',
                 '发货 customer 与合同客户不一致',
                 'product_delivery.customer_id 应等于 plan.contract.customer_id。',

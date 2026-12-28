@@ -64,7 +64,6 @@ def return_product_add(request):
     form = ReturnProductModelForm(data=request.POST)
     if form.is_valid():
         instance = form.save(commit=False)
-        instance.customer_id = request.POST.get('customer')
         instance.service_id = request.POST.get('service')
         instance.product_id = request.POST.get('product')
         instance.productcategory_id = request.POST.get('productcategory')
@@ -107,7 +106,6 @@ def return_product_batch_add(request):
             if service is None:
                 continue
             models.ReturnProduct.objects.create(
-                customer=customer,
                 service=service,
                 date=return_date,
                 user_id=request.info_dict_useid,

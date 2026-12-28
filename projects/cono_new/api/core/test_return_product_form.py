@@ -44,20 +44,17 @@ class ReturnProductFormTests(APITestCase):
             product=self.product, service_number='WX20260101002',
             date=datetime.date(2026, 1, 1), repairman=self.user)
         self.return_product = models.ReturnProduct.objects.create(
-            customer=self.customer, service=self.service,
+            service=self.service,
             date=datetime.date(2026, 1, 2), user=self.user)
         self.return_product_2 = models.ReturnProduct.objects.create(
-            customer=self.customer, service=self.service,
+            service=self.service,
             date=datetime.date(2026, 1, 3), user=self.user)
         self.other_return_product = models.ReturnProduct.objects.create(
-            customer=self.other_customer, service=self.other_service,
+            service=self.other_service,
             date=datetime.date(2026, 1, 2), user=self.user)
         self.client.force_authenticate(self.user)
 
     def test_list_uses_service_customer_not_redundant_customer(self):
-        self.return_product.customer = self.other_customer
-        self.return_product.save(update_fields=['customer'])
-
         response = self.client.get(
             '/api/return-product/',
             {'page': 1, 'page_size': 50, 'customer_name': '返件单测试客户'})
@@ -66,6 +63,7 @@ class ReturnProductFormTests(APITestCase):
         rows = payload.get('results', payload)
         row = next(item for item in rows if item['id'] == self.return_product.id)
         self.assertEqual(row['customer_name'], '返件单测试客户')
+        self.assertEqual(row['customer'], self.customer.id)
 
         response = self.client.get(
             '/api/return-product/',

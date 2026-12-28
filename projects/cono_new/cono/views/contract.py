@@ -156,7 +156,6 @@ def contract_edit(request, nid):
                 for product in products:
                     if not product.pk:
                         product.contract = contract
-                        product.customer_id = contract.customer_id
                     product.save()
                 for product in product_formset.deleted_objects:
                     product.delete()
@@ -226,7 +225,6 @@ def contract_create(request):
                     except (TypeError, ValueError, InvalidOperation):
                         product.total_price = Decimal("0.00")
                     product.contract = contract
-                    product.customer_id = contract.customer_id
                     product.save()
                     quantity += product.quantity or 0
                     total_price += product.total_price
@@ -408,7 +406,6 @@ def contract_product_multi(request):
                 form = ContractProductModelForm(data)
                 if form.is_valid():
                     form.instance.contract = contract_dict[contract]
-                    form.instance.customer_id = form.instance.contract.customer_id
                     form.save()
                     contract_ids.add(form.instance.contract_id)
             for contract in models.Contract.objects.filter(id__in=contract_ids):

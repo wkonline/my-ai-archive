@@ -299,7 +299,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
         def search_cases(query_norm, limit=20):
             matched = []
             for row in models.ServiceDetail.objects.select_related(
-                'customer', 'product', 'productcategory', 'repairman', 'service'
+                'service__customer', 'product', 'productcategory', 'repairman', 'service'
             ).filter(is_delete=False).all():
                 fault = _normalize(row.fault_text)
                 if not fault or is_noise(row.fault_text):
@@ -409,7 +409,6 @@ class ServiceDetailViewSet(BaseModelViewSet):
                 errors.append('该项目暂无待维修产品')
                 break
             models.ServiceDetail.objects.create(
-                customer_id=customer_id,
                 service_id=service_id,
                 productcategory_id=item.get('productcategory') or service.productcategory_id,
                 product_id=item.get('product') or service.product_id,
@@ -581,7 +580,6 @@ class ReturnProductViewSet(BaseModelViewSet):
             if service is None:
                 continue
             models.ReturnProduct.objects.create(
-                customer_id=customer_id,
                 service=service,
                 date=return_date,
                 remark=remark or None,

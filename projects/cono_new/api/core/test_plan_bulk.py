@@ -38,7 +38,7 @@ class PlanBulkCreateTests(TestCase):
             warehouse=self.warehouse)
         for product, quantity in ((self.product1, 2), (self.product2, 1)):
             models.Contract_Product.objects.create(
-                contract=self.contract, customer=self.customer,
+                contract=self.contract,
                 category=self.category, product=product,
                 contract_type='sale', quantity=quantity,
                 price=Decimal('100.00'), total_price=Decimal('100.00'))
@@ -72,7 +72,7 @@ class PlanBulkCreateTests(TestCase):
             productcategory=category, model='MODEL-' + number,
             warehouse=self.warehouse)
         models.Contract_Product.objects.create(
-            contract=contract, customer=self.customer, category=category,
+            contract=contract, category=category,
             product=product, contract_type='sale', quantity=1,
             price=Decimal('100.00'), total_price=Decimal('100.00'))
         return contract
@@ -123,7 +123,7 @@ class PlanBulkCreateTests(TestCase):
             productcategory=unrelated, model='BULK-OTHER',
             warehouse=self.warehouse)
         models.Contract_Product.objects.create(
-            contract=self.contract, customer=self.customer, category=unrelated,
+            contract=self.contract, category=unrelated,
             product=product, contract_type='sale', quantity=1,
             price=Decimal('100.00'), total_price=Decimal('100.00'))
 

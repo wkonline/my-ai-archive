@@ -504,7 +504,7 @@ class ContractViewSet(BaseModelViewSet):
                     contract.save(update_fields=['attachment'])
 
                 for row in rows:
-                    models.Contract_Product(contract=contract, customer=customer, **row).save()
+                    models.Contract_Product(contract=contract, **row).save()
 
             serializer = self.get_serializer(contract)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -572,7 +572,7 @@ class ContractViewSet(BaseModelViewSet):
                 # 删除旧产品，重建
                 models.Contract_Product.objects.filter(contract=instance).delete()
                 for row in rows:
-                    models.Contract_Product(contract=instance, customer=customer, **row).save()
+                    models.Contract_Product(contract=instance, **row).save()
 
                 # 合同金额变化后，回款/开票完结状态必须重算，否则 1000 改成 5000
                 # 仍会显示"已付清"，应收报表也随之错误。
@@ -597,7 +597,14 @@ class ContractProductViewSet(BaseModelViewSet):
         'retrieve': ['contract_product', 'contract_list'],
     }
     filter_backends = [DjangoFilterBackend]
-    filterset_fields = ['contract', 'customer', 'category', 'product']
+    filterset_fields = ['contract', 'category', 'product']
+
+    def filter_queryset(self, queryset):
+        qs = super().filter_queryset(queryset)
+        customer_id = self.request.query_params.get('customer')
+        if customer_id:
+            qs = qs.filter(contract__customer_id=customer_id)
+        return qs
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -720,7 +727,6 @@ class ContractProductViewSet(BaseModelViewSet):
                             amount = Decimal('0.00')
                         cp = models.Contract_Product(
                             contract=contract,
-                            customer=contract.customer,
                             category=category,
                             product=product,
                             contract_type='sale',

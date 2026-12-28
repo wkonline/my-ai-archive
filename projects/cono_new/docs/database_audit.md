@@ -1,20 +1,20 @@
 # 数据库字段审计与冗余清理建议
 
 - 审计日期：2026-12-10
-- 范围：`cono_new` 的 `cono` 与 `core` 两个 app，共 61 张业务表、614 个字段、95 个迁移文件。
+- 范围：`cono_new` 的 `cono` 与 `core` 两个 app，共 61 张业务表、611 个字段、96 个迁移文件。
 - 不在范围：Django 自带的 `auth_*`、`django_*`、`sessions` 表，以及 NAS 上的备份文件。
 - 结论：模型与迁移一致（`makemigrations --check` 无变化）；没有发现“完全没用的业务表”。
   真正的冗余集中在 3 类：历史重复列、派生缓存列、业务快照列。
 
 > 重要：老系统 8000 和新 API 8002 共用同一个 MySQL 库。任何 `DROP COLUMN`
-> 都会让尚未同步升级的老系统直接 500。本轮只做检测、文档和只读审计命令，
-> 没有删列、没有新增迁移。清理必须按本文的分阶段方案，先升级老系统，再动库。
+> 都会让尚未同步升级的老系统直接 500。三个客户冗余列已完成代码读取切换，
+> 删列迁移 `0081_remove_contract_product_customer_and_more.py` 已生成但**尚未部署**。
+> 必须先让 8000/8002 都运行包含该迁移前代码的版本，再执行迁移。
 
 ### 首次生产审计结果（2026-12-10，修复前）
 
 | 检查项 | 不一致数 | 判断与建议 |
 | --- | ---: | --- |
-| `contract_product.customer` | 16 | 历史导入/默认值漂移，可回填合同客户 |
 | `product_delivery.customer` | 48 | 旧发货导入可能落到默认客户，可回填计划合同客户 |
 | `collection.customer` | 9 | 回款客户应与合同客户一致，可回填 |
 | `invoice.customer` | 3 | 发票客户应与合同客户一致，可回填 |
@@ -27,7 +27,8 @@
 旧规则把无明细合同的表头也计入，新规则只统计有明细的合同，所以上面 1243/1253
 在新命令下会略低；以实际运行为准。
 
-2026-12-10 复核：16 项检查全部为 0，包括历史例外；冗余字段回填和合同汇总修复完成。
+2026-12-10 复核：当时 16 项检查全部为 0，包括历史例外；冗余字段回填和合同汇总修复完成。
+三个客户冗余列已按阶段 2 删除，当前审计保留 13 组检查。
 
 `service.return_status` 的 627 条要业务确认：如果这些是历史“已发货但没登记返件单”，
 应保留状态并补业务说明；如果确认是误标，再单独批量改回“未发货”。不要自动创建
@@ -235,21 +236,37 @@ Django 只为外键和 `unique` 自动建索引。以下查询在数据量上来
 | `project_stage` | `(workflow_id, phase)` | 项目进度看板 |
 | `power_model_records` | `(industry_code, created_at)` | 型号按行业筛选 |
 
-## 5.1 删列前必须完成的代码切换
+## 5.1 三个客户冗余列的删除记录
 
-三个客户冗余列现在数据一致，但老系统仍有模板/导出直接读它们，不能直接 `DROP COLUMN`：
+已删除：
 
-- `contract_product.customer`：`contract/contract_product.html`、`contract/product_list.html`
-- `service_detail.customer`：`service/service_detail.html`
-- `return_product.customer`：`return_product/return_product_list.html`、`cono/views/return_product.py` 导出
+- `contract_product.customer`：统一读 `contract.customer`
+- `service_detail.customer`：统一读 `service.customer`
+- `return_product.customer`：统一读 `service.customer`
 
-先把这些读取改成父单据：`contract_product.contract.customer`、`service_detail.service.customer`、
-`return_product.service.customer`；确认老系统部署后不再访问冗余列，再安排删列迁移。
+完成顺序：
 
-2026-12-10 已完成读取切换，未删列：
-- 老模板、老导出、老列表筛选和 API 筛选/序列化均改读父单据客户。
-- 新增测试：即使冗余 `customer_id` 被故意改错，列表仍显示/筛选父单据客户。
-- 仍保留写入逻辑，避免老系统未升级时冗余列变空；下一步才是移除写入和字段。
+1. 老模板、老导出、老列表筛选、API 筛选/序列化全部改读父单据客户。
+2. 新增测试，故意制造冗余列与父单据不一致，确认列表仍显示/筛选父单据客户。
+3. 移除所有写入、表单字段和模型字段。
+4. 生成迁移 `0081_remove_contract_product_customer_and_more.py`。
+
+部署顺序不能反。因为 `sync.sh` 默认会在同步后自动迁移，直接 `all` 会让先升级的一套
+提前删列，另一套旧代码仍在写这三列。安全步骤：
+
+```bash
+# 1. 备份数据库
+# 2. 两套代码都升级到不含冗余字段写入的版本，但先不迁移
+SKIP_MIGRATE=1 ./deploy/sync.sh old
+SKIP_MIGRATE=1 ./deploy/sync.sh new
+# 3. 确认 8000/8002 页面正常后，单独执行迁移删列
+./deploy/sync.sh migrate
+```
+
+迁移执行后，旧代码如果还读写这三列会直接报错。
+
+仍保留的客户冗余列：`product_delivery.customer`、`collection.customer`、`invoice.customer`。
+它们仍由审计和修复命令覆盖。
 
 ## 6. 审计命令
 
@@ -317,32 +334,30 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   --only return_status --include-legacy --apply
 ```
 
-当前 16 组检查（`service_return_status_legacy` 是历史例外，不计入 `--fail-on-issues`）：
+当前 13 组检查（`service_return_status_legacy` 是历史例外，不计入 `--fail-on-issues`）：
 
-1. `contract_product.customer_id` 与合同客户
-2. `service_detail.customer_id` 与工单客户
-3. `return_product.customer_id` 与工单客户
-4. `product_delivery.customer_id` 与合同客户
-5. `collection.customer_id` 与合同客户
-6. `invoice.customer_id` 与合同客户
-7. `plan.completed` 与 `completed_status`
-8. `contract.quantity` 与明细数量合计（仅统计有明细的合同）
-9. `contract.total_price` 与明细金额合计（仅统计有明细的合同）
-10. `contract_product.total_price` 与 `quantity * price`
-11. `quotation.total_amount` 与明细金额合计
-12. 工单已发货但返件记录已全部软删除
-13. 工单已发货但从未有返件记录（历史例外，不计入失败）
-14. 工单未发货但已有返件记录
-15. `plan.contract_reserve` 与 `reserve_batch.code`
-16. `project_workflow.project_number` 与合同号
+1. `product_delivery.customer_id` 与合同客户
+2. `collection.customer_id` 与合同客户
+3. `invoice.customer_id` 与合同客户
+4. `plan.completed` 与 `completed_status`
+5. `contract.quantity` 与明细数量合计（仅统计有明细的合同）
+6. `contract.total_price` 与明细金额合计（仅统计有明细的合同）
+7. `contract_product.total_price` 与 `quantity * price`
+8. `quotation.total_amount` 与明细金额合计
+9. 工单已发货但返件记录已全部软删除
+10. 工单已发货但从未有返件记录（历史例外，不计入失败）
+11. 工单未发货但已有返件记录
+12. `plan.contract_reserve` 与 `reserve_batch.code`
+13. `project_workflow.project_number` 与合同号
 
 ## 7. 本轮变更清单
 
 - 新增 `api/core/management/commands/db_schema_doc.py`
 - 新增 `api/core/management/commands/db_redundancy_audit.py`
 - 新增 `api/core/management/commands/db_repair_redundant_fields.py`（默认 dry-run）
-- 新增 `docs/database_schema.md`（61 张表、614 个字段）
+- 新增 `docs/database_schema.md`（61 张表、611 个字段）
 - 新增 `docs/database_audit.md`（本文）
+- 新增迁移 `0081_remove_contract_product_customer_and_more.py`（删除三个客户冗余列）
 - 补充 `AuthRole`、`AuthUserProfile`、`UserLog` 的中文字段名，新增迁移
   `cono/0080_alter_authrole_create_time_and_more.py`；只改 Django 元数据，不改列类型。
 - 修复合同产品导入后合同表头数量/金额不更新的问题（新旧两套导入都调用

@@ -5,10 +5,12 @@
 #   ./deploy/sync.sh new         新版系统（前后端分离，8001 → API 8002）
 #   ./deploy/sync.sh vue [文件]  只同步前端产物（可选指定单个组件）
 #   ./deploy/sync.sh all         先 old 再 new
+#   ./deploy/sync.sh migrate     只执行数据库迁移，不同步代码
 #
 # 环境变量：
 #   DRY_RUN=1   只打印将要从 NAS 删除的文件，不实际删除
 #   PRUNE=0     不同步删除，保留 NAS 上多余的文件
+#   SKIP_MIGRATE=1  同步/重启后不自动迁移；用于 8000/8002 分步升级后单独执行 migrate
 #   BASE_IMAGE=...  覆盖 API 镜像基础镜像源（默认 docker.1ms.run/library/python:3.11-slim）
 #
 # 线上架构：
@@ -41,12 +43,13 @@ DB_PORT="${DB_PORT:-3306}"
 DB_NAME="${DB_NAME:-cono}"
 DB_USER="${DB_USER:-cono}"
 DB_PASSWORD="${DB_PASSWORD:-cono2024}"
+SKIP_MIGRATE="${SKIP_MIGRATE:-0}"
 
 # 数据库管理页切换主备库后会改写 NAS 上的 deploy/db.env。默认以远端为准，
 # 避免下次部署用 Mac 上的旧值把应用切回已故障的 201；要强制推送本地配置时设
 # DB_ENV_PUSH=1。
 case "${1:-}" in
-  old|new|vue|announce|all) _read_remote_db_env=1 ;;
+  old|new|vue|announce|all|migrate) _read_remote_db_env=1 ;;
   *) _read_remote_db_env=0 ;;
 esac
 if [ "$_read_remote_db_env" = "1" ] && [ "${DB_ENV_PUSH:-0}" != "1" ]; then
@@ -316,8 +319,12 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
 
   ensure_old_web_container
 
-  echo "==> [old] 执行数据库迁移 ..."
-  dkr "exec cono_web python manage.py migrate --noinput 2>&1 | tail -3"
+  if [ "$SKIP_MIGRATE" = "1" ]; then
+    echo "==> [old] 跳过数据库迁移（SKIP_MIGRATE=1）"
+  else
+    echo "==> [old] 执行数据库迁移 ..."
+    dkr "exec cono_web python manage.py migrate --noinput 2>&1 | tail -3"
+  fi
 
   echo "==> [old] 收集静态文件 ..."
   dkr "exec cono_web python manage.py collectstatic --noinput 2>&1 | tail -2"
@@ -469,10 +476,14 @@ sync_new() {
       cono_api:latest gunicorn cono_api.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 600 >/dev/null"
   dkr "ps --filter name=cono_api --format '    {{.Names}}  {{.Status}}'"
 
-  echo "==> [new] 6/8 执行数据库迁移 ..."
-  # 容器重建后新代码已生效，但表结构还没跟上，少了这步新增迁移对应的页面会 500。
-  # 走 cono_api（工作目录 /app/api，PyMySQL），与备份命令同一条路径。
-  dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
+  if [ "$SKIP_MIGRATE" = "1" ]; then
+    echo "==> [new] 6/8 跳过数据库迁移（SKIP_MIGRATE=1）"
+  else
+    echo "==> [new] 6/8 执行数据库迁移 ..."
+    # 容器重建后新代码已生效，但表结构还没跟上，少了这步新增迁移对应的页面会 500。
+    # 走 cono_api（工作目录 /app/api，PyMySQL），与备份命令同一条路径。
+    dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
+  fi
 
   if dkr "exec cono_web_new nginx -t >/dev/null 2>&1"; then
     dkr "exec cono_web_new nginx -s reload >/dev/null 2>&1" || true
@@ -753,6 +764,11 @@ EOF
 case "${1:-}" in
   old) sync_old ;;
   new) sync_new ;;
+  migrate)
+    echo "==> 执行数据库迁移 ..."
+    dkr "exec cono_api python manage.py migrate --noinput 2>&1 | tail -5"
+    dkr "exec cono_web python manage.py migrate --noinput 2>&1 | tail -3"
+    ;;
   vue) shift; sync_vue "${1:-}" ;;
   announce) sync_announce ;;
   db-status) exec "$ROOT/deploy/db-failover.sh" status ;;

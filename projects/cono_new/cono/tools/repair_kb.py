@@ -60,7 +60,7 @@ def search_cases(query, limit=SIMILAR_CASE_LIMIT):
 
     matched = []
     for row in models.ServiceDetail.objects.select_related(
-        'customer', 'product', 'productcategory', 'repairman', 'service'
+        'service__customer', 'product', 'productcategory', 'repairman', 'service'
     ).all():
         fault = _normalize(row.fault_text)
         if not fault or is_noise(row.fault_text):

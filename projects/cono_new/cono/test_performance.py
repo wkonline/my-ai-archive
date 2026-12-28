@@ -125,7 +125,7 @@ class ListQueryCountTests(TestCase):
                 product=self.product, service_number='QUERY-S{}'.format(i),
                 date=datetime.date.today(), repairman=self.user)
             models.ServiceDetail.objects.create(
-                customer=self.customer, service=service, productcategory=self.category,
+                service=service, productcategory=self.category,
                 product=self.product, repairman=self.user, fault_text='x',
                 fault_reason='x', repair_method='x',
                 repair_date=datetime.date.today())

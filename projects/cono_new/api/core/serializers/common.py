@@ -321,6 +321,7 @@ class ContractSerializer(serializers.ModelSerializer):
 
 
 class ContractProductSerializer(serializers.ModelSerializer):
+    customer = serializers.IntegerField(source='contract.customer_id', read_only=True)
     category_name = serializers.CharField(source='category.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
     customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
@@ -538,6 +539,7 @@ class ServiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
 
 class ServiceDetailSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('repairman',)
+    customer = serializers.IntegerField(source='service.customer_id', read_only=True)
     customer_name = serializers.CharField(source='service.customer.company_name', read_only=True)
     service_number = serializers.CharField(source='service.service_number', read_only=True)
     productcategory_name = serializers.CharField(source='productcategory.name', read_only=True)
@@ -555,6 +557,7 @@ class ServiceDetailSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
 
 class ReturnProductSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('user',)
+    customer = serializers.IntegerField(source='service.customer_id', read_only=True)
     customer_name = serializers.CharField(source='service.customer.company_name', read_only=True)
     service_number = serializers.CharField(source='service.service_number', read_only=True)
     user_name = serializers.CharField(source='user.username', read_only=True)

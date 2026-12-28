@@ -31,7 +31,7 @@ class BackfillShippingDeliveriesTests(TestCase):
             date=date, customer=self.customer, contract_number=number,
             total_price=Decimal('100'))
         models.Contract_Product.objects.create(
-            contract=contract, customer=self.customer, category=self.category,
+            contract=contract, category=self.category,
             product=self.product, quantity=quantity, price=Decimal('50'),
             total_price=Decimal('100'))
         return contract

@@ -379,8 +379,6 @@ class Contract(ModelBase):
 class Contract_Product(models.Model):
     # 合同编号
     contract = models.ForeignKey(verbose_name="合同编号", to="Contract", on_delete=models.PROTECT)
-    #客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT,default=1)
     # 产品名称
     category = models.ForeignKey(verbose_name="产品名称", to="ProductCategory", on_delete=models.PROTECT)
     # 产品型号
@@ -571,8 +569,6 @@ class Service(ModelBase):
 #售后维修
 class ServiceDetail(ModelBase):
     """ 服务明细表 """
-    #客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT,default=1)
     #服务编号
     service = models.ForeignKey(verbose_name="维修编号", to="Service", on_delete=models.PROTECT)
     #产品名称
@@ -597,8 +593,6 @@ class ServiceDetail(ModelBase):
 #售后返件
 class ReturnProduct(ModelBase):
     """ 售后返件登记表 """
-    # 客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT)
     #服务编号
     service = models.ForeignKey(verbose_name="维修编号", to="Service", on_delete=models.PROTECT,)
     #自动日期

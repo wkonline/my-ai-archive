@@ -1015,17 +1015,16 @@ def warehouse_delete(request):
   `service_return_status_legacy` 是历史例外，不计入失败。
 - 修复冗余字段漂移：`python api/manage.py db_repair_redundant_fields` 默认 dry-run；
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
-- 老系统 8000 与新 API 8002 共用同一个库。**不要直接删列**：先升级老系统、
-  跑审计确认不一致为 0、备份后再按 `docs/database_audit.md` 的阶段执行。
-- 删三个客户冗余列前，先改老模板：`contract/product_list.html` 读 `obj.customer`；
-  `service/service_detail.html`、`return_product/return_product_list.html` 和
-  `cono/views/return_product.py` 也读冗余客户。2026-12-10 已把读取切换到父单据，
-  但写入仍保留；下一步再移除写入和字段。
+- 老系统 8000 与新 API 8002 共用同一个库。三个客户冗余列已删除（迁移 0081），
+  读取统一走 `contract.customer` / `service.customer`。部署时必须先升级 8000/8002，
+  再执行迁移；旧代码不能和删列后的库混用。安全顺序：
+  `SKIP_MIGRATE=1 ./deploy/sync.sh old` → `SKIP_MIGRATE=1 ./deploy/sync.sh new`
+  → `./deploy/sync.sh migrate`。
+- 仍保留的客户冗余列：`product_delivery.customer`、`collection.customer`、
+  `invoice.customer`，由审计和修复命令覆盖。
 - 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、
   `product_delivery.contract_id` 实际都指向 `plan.id`；`plan.contract_id` 才指向合同。
-- 冗余列 `contract_product.customer_id`、`service_detail.customer_id`、
-  `return_product.customer_id` 必须分别与合同/工单客户一致；`plan.completed`
-  必须与 `completed_status=3` 一致。改这些字段时同步更新审计规则。
+- `plan.completed` 必须与 `completed_status=3` 一致；改这类派生字段时同步更新审计规则。
 - 合同产品导入后必须调用 `Contract.refresh_totals()`；否则合同表头数量/金额会停在
   导入前的值。2026-12 生产首次审计的 1243/1253 条合同汇总漂移主要来自这里。
 - `service.return_status=2` 但无 `return_product` 的 627 条是历史数据，不要自动补
