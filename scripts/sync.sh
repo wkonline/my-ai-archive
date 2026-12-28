@@ -4,7 +4,8 @@
 #   ./scripts/sync.sh pull        git → 本地（拉取远程更新）
 #   ./scripts/sync.sh push        本地 → git （提交并推送）
 #   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | announce | migrate | all | db-status | db-promote，默认 old）
-#   ./scripts/sync.sh all [目标]  依次 pull → push → nas（默认 old）
+#   ./scripts/sync.sh all [目标]  依次 pull → push → nas（默认 old；all 表示 old + new）
+#   ./scripts/sync.sh sync-all    依次 pull → push → old → new → migrate（完整同步）
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
 #
@@ -207,6 +208,9 @@ do_nas() {
             export SKIP_MIGRATE="${SKIP_MIGRATE:-1}"
             echo "    SKIP_MIGRATE=${SKIP_MIGRATE}（默认 1；需要迁移请显式 SKIP_MIGRATE=0 或 nas migrate）"
             ;;
+        migrate)
+            unset SKIP_MIGRATE
+            ;;
     esac
 
     if [ -n "$(git_ status --porcelain 2>/dev/null || true)" ]; then
@@ -224,7 +228,8 @@ do_nas_prompt() {
     echo "  3) vue       只同步前端产物"
     echo "  4) announce  只同步安装包公告"
     echo "  5) migrate   只执行数据库迁移"
-    printf "请选择 [1-5，默认 1]: "
+    echo "  6) all       old + new（跳过迁移）"
+    printf "请选择 [1-6，默认 1]: "
     if ! read -r choice; then
         return 1
     fi
@@ -234,6 +239,7 @@ do_nas_prompt() {
         3) target=vue ;;
         4) target=announce ;;
         5) target=migrate ;;
+        6) target=all; export ALLOW_ALL=1 ;;
         *) die "无效部署目标：$choice" ;;
     esac
     do_nas "$target"
@@ -282,11 +288,28 @@ do_dev() {
 
 # ── 全套 ─────────────────────────────────────────────────────
 do_all() {
+    local target="${1:-old}"
+    if [ "$target" = "all" ]; then
+        export ALLOW_ALL=1
+    fi
     do_pull
     echo ""
     do_push
     echo ""
-    do_nas "${1:-old}"
+    do_nas "$target"
+}
+
+# 完整同步：代码先 old/new 分步部署，最后统一执行数据库迁移。
+do_sync_all() {
+    do_pull || return 1
+    echo ""
+    do_push || return 1
+    echo ""
+    SKIP_MIGRATE=1 do_nas old || return 1
+    echo ""
+    SKIP_MIGRATE=1 do_nas new || return 1
+    echo ""
+    do_nas migrate || return 1
 }
 
 usage() {
@@ -297,7 +320,8 @@ usage() {
   push            本地 → git（提交 + 变基 + 推送；默认只提交已跟踪文件）
   nas [目标]      本地 → NAS，目标：old | new | vue | announce | migrate |
                   all | db-status | db-promote（默认 old）
-  all [目标]      依次 pull → push → nas（默认 old）
+  all [目标]      依次 pull → push → nas（默认 old；all 表示 old + new）
+  sync-all        依次 pull → push → old → new → migrate（完整同步）
   status          查看本地 / 远程状态
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
                   （start | restart | stop | status | log）
@@ -323,9 +347,10 @@ run_choice() {
         1) do_pull ;;
         2) do_push ;;
         3) do_nas_prompt ;;
-        4) do_all old ;;
+        4) do_all all ;;
         5) do_status ;;
         6) do_dev start ;;
+        7) do_sync_all ;;
     esac
 }
 
@@ -338,13 +363,14 @@ menu() {
         echo ""
         echo "  1) 从 git 拉取到本地"
         echo "  2) 本地提交并推送到 git"
-        echo "  3) 本地部署到 NAS（old/new/vue/announce/migrate）"
-        echo "  4) 全套（拉取 → 推送 → 部署 old）"
+        echo "  3) 同步到 NAS（old/new/vue/announce/migrate/all）"
+        echo "  4) 全套（拉取 → 推送 → 部署 NAS 全部，跳过迁移）"
         echo "  5) 查看状态"
         echo "  6) 启动本地开发服务"
+        echo "  7) 同步全部（拉取 → 推送 → old → new → 数据库迁移）"
         echo "  0) 退出"
         echo ""
-        printf "请选择 [0-6]: "
+        printf "请选择 [0-7]: "
         if ! read -r choice; then
             echo ""
             exit 0
@@ -352,7 +378,7 @@ menu() {
         echo ""
         case "$choice" in
             0) exit 0 ;;
-            1|2|3|4|5|6)
+            1|2|3|4|5|6|7)
                 # 子 shell 内重新开启 set -e，保留动作内部「失败即停」的语义；
                 # 外层临时关闭 set -e，动作失败只回到菜单，不退出脚本。
                 set +e
@@ -368,7 +394,7 @@ menu() {
                 echo ""
                 ;;
             *)
-                echo "无效选择：${choice}（请输入 0-6）" >&2
+                echo "无效选择：${choice}（请输入 0-7）" >&2
                 echo ""
                 ;;
         esac
@@ -380,6 +406,7 @@ case "${1:-}" in
     push)   do_push ;;
     nas)    shift; do_nas "${1:-old}" ;;
     all)    shift; do_all "${1:-old}" ;;
+    sync-all|syncall) do_sync_all ;;
     status) do_status ;;
     dev)    shift; do_dev "$@" ;;
     help|-h|--help) usage ;;

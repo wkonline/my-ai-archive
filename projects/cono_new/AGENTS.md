@@ -28,16 +28,19 @@ cono_new/
 ./scripts/sync.sh pull      # git → 本地（只快进，分叉时拒绝并提示）
 ./scripts/sync.sh push      # 本地 → git（默认只提交已跟踪文件 + 自动变基 + 推送）
 ./scripts/sync.sh nas old   # 本地 → NAS 老版（默认 old；默认 SKIP_MIGRATE=1）
-./scripts/sync.sh all       # pull → push → nas old
+./scripts/sync.sh all all   # pull → push → NAS all（old + new，跳过迁移）
+./scripts/sync.sh sync-all  # pull → push → old → new → migrate（完整同步）
 ./scripts/sync.sh status    # 本地 / 远程状态
 ./scripts/sync.sh dev       # 本地开发服务（透传 start.sh 的参数）
 ```
 `nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | announce | migrate |
-db-status | db-promote`，默认 `old`。直接 `all` 默认被拒绝；确需全套时设
-`ALLOW_ALL=1`，并按 `old → new → migrate` 分步执行。
+all | db-status | db-promote`，默认 `old`。直接 `nas all` 默认被拒绝；菜单 4 会设置
+`ALLOW_ALL=1` 执行 `old + new`，但仍跳过迁移。完整同步用 `sync-all`，按
+`old → new → migrate` 顺序执行。
 `push` 默认不提交未跟踪文件；确需一起提交时设 `PUSH_UNTRACKED=1`。
-不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径；菜单 3 会先让
-选择部署目标，菜单 4 只部署 old。
+不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径：
+菜单 3 选择 NAS 目标（含 all），菜单 4 拉取/推送后部署 NAS all（不迁移），
+菜单 7 拉取/推送后部署 old、new 并执行数据库迁移。
 
 底层部署细节：
 - 老系统：`deploy/sync.sh old`（tar 上传；数据库地址不变时 `docker restart cono_web`，
