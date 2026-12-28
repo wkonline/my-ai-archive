@@ -1,7 +1,9 @@
 #!/bin/bash
 # 删除项目跟踪表下所有以 ~ 开头的缓存文件（递归，仅普通文件）。
-# Office 临时文件常见形式：~$xxx.docx、~WRL0001.tmp。
+# Office / 同步临时文件常见形式：~~xxx、~$xxx.docx、~WRL0001.tmp。
 # 默认只预演；加 --yes 才实际删除。
+# 需要同时清理 project_document 索引时，用：
+#   python manage.py clean_project_temp_files --apply
 set -euo pipefail
 
 ROOT="/volume1/CompanyFiles/项目跟踪表"

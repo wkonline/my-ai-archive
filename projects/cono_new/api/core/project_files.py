@@ -393,7 +393,8 @@ def ensure_contract_folder(contract, user=None):
 def _countable_file(filename):
     """忽略目录同步工具产生的隐藏文件/临时文件。"""
     name = (filename or '').strip()
-    if not name or name.startswith('.') or name.startswith('~$'):
+    if (not name or name.startswith('.')
+            or name.startswith('~$') or name.startswith('~~')):
         return False
     return name.lower() not in ('thumbs.db', 'desktop.ini')
 
@@ -611,6 +612,8 @@ def scan_project_files(contract=None):
         seen_contract_ids.add(contract_obj.pk)
         stats['folders'] += 1
         for filename in filenames:
+            if not _countable_file(filename):
+                continue
             abs_file = os.path.join(dirpath, filename)
             if not os.path.isfile(abs_file):
                 continue

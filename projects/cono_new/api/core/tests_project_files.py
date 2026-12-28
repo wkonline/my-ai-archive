@@ -286,6 +286,21 @@ class ProjectFileTests(TestCase):
         self.assertEqual(doc.contract_id, self.contract.id)
         self.assertFalse(doc.missing)
 
+    def test_scan_ignores_temp_files(self):
+        ensure_contract_folder(self.contract)
+        folder = os.path.join(self._base(), '装箱资料')
+        os.makedirs(folder, exist_ok=True)
+        for name in ('~~sync.tmp', '~$报告.docx', '正常文件.pdf'):
+            with open(os.path.join(folder, name), 'wb') as f:
+                f.write(b'x')
+
+        stats, _unmatched = scan_project_files(self.contract)
+
+        self.assertEqual(stats['documents'], 1)
+        self.assertEqual(
+            list(models.ProjectDocument.objects.values_list('filename', flat=True)),
+            ['正常文件.pdf'])
+
     def test_upload_same_name_and_overwrite(self):
         ensure_contract_folder(self.contract)
         folder = contract_folder(self.contract) + '/装箱资料'
@@ -630,3 +645,44 @@ class ProjectFileScanCommandTests(TestCase):
 
         scan_files.assert_not_called()
         self.assertFalse(os.path.exists(self.state_path))
+
+
+class ProjectTempFileCleanupTests(TestCase):
+    def setUp(self):
+        self.tmp_root = tempfile.mkdtemp(prefix='cono-project-temp-')
+        self.override = override_settings(PROJECT_FILES_ROOT=self.tmp_root)
+        self.override.enable()
+        self.folder = os.path.join(self.tmp_root, '2026年度', '001----TEST----客户')
+        os.makedirs(self.folder, exist_ok=True)
+        for name in ('~~sync.tmp', '~$报告.docx', '正常文件.pdf'):
+            with open(os.path.join(self.folder, name), 'wb') as f:
+                f.write(b'x')
+            models.ProjectDocument.objects.create(
+                relative_path='2026年度/001----TEST----客户/{}'.format(name),
+                filename=name, size=1)
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.tmp_root, ignore_errors=True)
+
+    def test_dry_run_keeps_files_and_index(self):
+        out = StringIO()
+        call_command('clean_project_temp_files', stdout=out)
+
+        self.assertIn('临时文件 2 个，索引记录 2 条', out.getvalue())
+        self.assertEqual(
+            models.ProjectDocument.objects.count(), 3)
+        for name in ('~~sync.tmp', '~$报告.docx', '正常文件.pdf'):
+            self.assertTrue(os.path.exists(os.path.join(self.folder, name)))
+
+    def test_apply_deletes_temp_files_and_index_rows(self):
+        out = StringIO()
+        call_command('clean_project_temp_files', apply=True, stdout=out)
+
+        self.assertIn('已删除文件 2 个，索引记录 2 条', out.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.folder, '~~sync.tmp')))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, '~$报告.docx')))
+        self.assertTrue(os.path.exists(os.path.join(self.folder, '正常文件.pdf')))
+        self.assertEqual(
+            list(models.ProjectDocument.objects.values_list('filename', flat=True)),
+            ['正常文件.pdf'])

@@ -124,6 +124,15 @@ sudo -n /volume1/docker/cono_app/projects/cono_new/deploy/clean_tilde_cache.sh -
 
 定时清理：DSM 任务计划 → 用户定义的脚本 → 每天执行上面的 `--yes` 命令。
 
+需要同时清理数据库索引时，用 API 管理命令（默认只列出，`--apply` 才删除）：
+
+```bash
+sudo -n docker exec cono_api python manage.py clean_project_temp_files
+sudo -n docker exec cono_api python manage.py clean_project_temp_files --apply
+```
+
+扫描会自动跳过 `~~` / `~$` 文件，清理后不会又被重新索引。
+
 ## 双数据库与故障切换
 
 默认主库是 `192.168.1.201:3306`，NAS 上是只读从库
