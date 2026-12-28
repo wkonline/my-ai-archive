@@ -27,6 +27,8 @@
 旧规则把无明细合同的表头也计入，新规则只统计有明细的合同，所以上面 1243/1253
 在新命令下会略低；以实际运行为准。
 
+2026-12-10 复核：16 项检查全部为 0，包括历史例外；冗余字段回填和合同汇总修复完成。
+
 `service.return_status` 的 627 条要业务确认：如果这些是历史“已发货但没登记返件单”，
 应保留状态并补业务说明；如果确认是误标，再单独批量改回“未发货”。不要自动创建
 `return_product` 假记录。
@@ -232,6 +234,17 @@ Django 只为外键和 `unique` 自动建索引。以下查询在数据量上来
 | `announcement` | `(is_active, is_top, publish_time)` | 公告列表 |
 | `project_stage` | `(workflow_id, phase)` | 项目进度看板 |
 | `power_model_records` | `(industry_code, created_at)` | 型号按行业筛选 |
+
+## 5.1 删列前必须完成的代码切换
+
+三个客户冗余列现在数据一致，但老系统仍有模板/导出直接读它们，不能直接 `DROP COLUMN`：
+
+- `contract_product.customer`：`contract/contract_product.html`、`contract/product_list.html`
+- `service_detail.customer`：`service/service_detail.html`
+- `return_product.customer`：`return_product/return_product_list.html`、`cono/views/return_product.py` 导出
+
+先把这些读取改成父单据：`contract_product.contract.customer`、`service_detail.service.customer`、
+`return_product.service.customer`；确认老系统部署后不再访问冗余列，再安排删列迁移。
 
 ## 6. 审计命令
 
