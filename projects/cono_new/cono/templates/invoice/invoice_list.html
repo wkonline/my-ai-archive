@@ -342,7 +342,7 @@
                 {% for obj in queryset %}
                     <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
-                    <td>{{ obj.customer }}</td>
+                    <td>{{ obj.contract.customer }}</td>
                     <td><a href="/contract/detail/{{ obj.contract.id }}">{{ obj.contract }}</a></td>
                     <td>{{ obj.amount }}</td>
                     <td>{{ obj.date }}</td>

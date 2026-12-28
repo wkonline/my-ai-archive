@@ -43,7 +43,7 @@ class InvoicePendingContractsTests(APITestCase):
             (cls.full_only, '300.00', 'INV-004'),
         ):
             models.Invoice.objects.create(
-                date='2026-12-10', customer=contract.customer, contract=contract,
+                date='2026-12-10', contract=contract,
                 invoice_number=number, amount=Decimal(amount), invoice_man=cls.user)
 
         # 模拟历史脏标记：仍有余额，但 invoice_completed 被错误置为 True。
@@ -114,11 +114,11 @@ class ContractQueryTests(APITestCase):
                 contract_number='QUERY-{}'.format(index + 1),
                 quantity=1, total_price=Decimal('1000.00'))
             models.Invoice.objects.create(
-                date=cls.invoice_date, customer=cls.customer, contract=contract,
+                date=cls.invoice_date, contract=contract,
                 invoice_number='QUERY-INV-{}'.format(index + 1),
                 amount=Decimal('100.00'), invoice_man=cls.user)
             models.Collection.objects.create(
-                customer=cls.customer, contract=contract,
+                contract=contract,
                 date=cls.collection_date, amount=Decimal('200.00'),
                 collection_method=1)
             cls.contracts.append(contract)

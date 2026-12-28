@@ -64,13 +64,13 @@ class ContractTotalCacheTests(TestCase):
             date=datetime.date(2024, 1, 10), customer=customer,
             contract_number='TOTAL-1', total_price=1000)
         models.Collection.objects.create(
-            customer=customer, contract=cls.contract,
+            contract=cls.contract,
             date=datetime.date(2024, 1, 11), amount=100)
         models.Collection.objects.create(
-            customer=customer, contract=cls.contract,
+            contract=cls.contract,
             date=datetime.date(2024, 1, 12), amount=50, is_delete=True)
         models.Invoice.objects.create(
-            date=datetime.date(2024, 1, 13), customer=customer,
+            date=datetime.date(2024, 1, 13),
             contract=cls.contract, invoice_number='TOTAL-I1',
             amount=80, invoice_man=user)
 
@@ -106,10 +106,10 @@ class ListQueryCountTests(TestCase):
                 effective_date=datetime.date.today(),
                 delivery_date=datetime.date.today())
             models.Collection.objects.create(
-                customer=self.customer, contract=contract,
+                contract=contract,
                 date=datetime.date.today(), amount=100)
             models.Invoice.objects.create(
-                date=datetime.date.today(), customer=self.customer, contract=contract,
+                date=datetime.date.today(), contract=contract,
                 invoice_number='QUERY-I{}'.format(i), amount=100,
                 invoice_man=self.user)
             models.ProductDelivery.objects.create(

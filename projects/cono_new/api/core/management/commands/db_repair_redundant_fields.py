@@ -21,7 +21,7 @@ SAFE_TARGETS = ('customers', 'reserve', 'line_amounts', 'workflow_numbers')
 ALL_TARGETS = SAFE_TARGETS + ('contract_totals', 'return_status')
 
 TARGET_DESCRIPTIONS = {
-    'customers': '把发货/回款/发票的 customer 回填为上级单据客户',
+    'customers': '把发货单的 customer 回填为计划合同客户',
     'reserve': '把 plan.contract_reserve 回填为 reserve_batch.code',
     'line_amounts': '把 contract_product.total_price 重算为 quantity * price',
     'workflow_numbers': '把 project_workflow.project_number 回填为合同号',
@@ -100,14 +100,6 @@ class Command(BaseCommand):
                 customer_id=F('contract__contract__customer_id')).select_related(
                 'contract__contract'),
              lambda obj: obj.contract.contract.customer_id),
-            ('collection', models.Collection.objects.filter(
-                is_delete=False).exclude(
-                customer_id=F('contract__customer_id')).select_related('contract'),
-             lambda obj: obj.contract.customer_id),
-            ('invoice', models.Invoice.objects.filter(
-                is_delete=False).exclude(
-                customer_id=F('contract__customer_id')).select_related('contract'),
-             lambda obj: obj.contract.customer_id),
         )
         total = 0
         samples = []

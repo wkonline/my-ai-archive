@@ -372,10 +372,11 @@ class QuotationSerializer(serializers.ModelSerializer):
 
 
 class CollectionSerializer(serializers.ModelSerializer):
-    customer_name = serializers.CharField(source='customer.company_name', read_only=True)
+    customer = serializers.IntegerField(source='contract.customer_id', read_only=True)
+    customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
     collection_method_display = serializers.CharField(source='get_collection_method_display', read_only=True)
-    saler_name = serializers.CharField(source='customer.saler.username', read_only=True)
+    saler_name = serializers.CharField(source='contract.customer.saler.username', read_only=True)
     contract_total_price = serializers.SerializerMethodField()
     contract_balance = serializers.SerializerMethodField()
     collection_ratio = serializers.SerializerMethodField()
@@ -383,8 +384,6 @@ class CollectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Collection
         fields = '__all__'
-        # customer 一律由 contract 推导，前端不必传；也避免两者不一致。
-        extra_kwargs = {'customer': {'required': False}}
 
     def validate_amount(self, value):
         if value is None or value <= 0:
@@ -396,9 +395,6 @@ class CollectionSerializer(serializers.ModelSerializer):
         amount = attrs.get('amount')
         if contract is None:
             return attrs
-        # 客户必须与合同所属客户一致：业务员业绩、客户回款统计都按 collection.customer 汇总，
-        # 允许两者不同会让同一笔回款记到别的客户名下。
-        attrs['customer'] = contract.customer
         if amount is None:
             return attrs
         # 编辑时先把本条原有金额从已收里扣掉，再判断是否超出合同总额
@@ -433,7 +429,8 @@ class CollectionSerializer(serializers.ModelSerializer):
 
 class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     force_fields = ('invoice_man',)
-    customer_name = serializers.CharField(source='customer.company_name', read_only=True)
+    customer = serializers.IntegerField(source='contract.customer_id', read_only=True)
+    customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
     invoice_man_name = serializers.CharField(source='invoice_man.username', read_only=True)
     contract_total_price = serializers.SerializerMethodField()
@@ -444,12 +441,8 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = models.Invoice
         fields = '__all__'
-        # customer 由 contract 推导；invoice_man 由登录用户补全，
-        # 前端编辑表单不传这两个字段，否则每次修改都会因必填校验失败。
-        extra_kwargs = {
-            'customer': {'required': False},
-            'invoice_man': {'required': False},
-        }
+        # invoice_man 由登录用户补全，前端编辑表单不传，否则编辑会因必填校验失败。
+        extra_kwargs = {'invoice_man': {'required': False}}
 
     def validate_amount(self, value):
         if value is None or value <= 0:
@@ -461,7 +454,6 @@ class InvoiceSerializer(OperatorFieldsMixin, serializers.ModelSerializer):
         amount = attrs.get('amount')
         if contract is None:
             return attrs
-        attrs['customer'] = contract.customer
         if not attrs.get('invoice_man') and self.instance is None:
             request = self.context.get('request')
             user = getattr(request, 'user', None)

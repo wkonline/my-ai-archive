@@ -26,7 +26,6 @@ class CollectionCreateTests(APITestCase):
 
     def test_create_collection_saves_and_returns_balance(self):
         response = self.client.post('/api/collection/', {
-            'customer': self.customer.id,
             'contract': self.contract.id,
             'date': '2026-12-14',
             'amount': '100.00',
@@ -35,7 +34,8 @@ class CollectionCreateTests(APITestCase):
 
         self.assertEqual(response.status_code, 201, response.data)
         collection = models.Collection.objects.get(contract=self.contract)
-        self.assertEqual(collection.customer_id, self.customer.id)
+        self.assertEqual(collection.contract.customer_id, self.customer.id)
+        self.assertEqual(response.data['customer'], self.customer.id)
         self.assertEqual(collection.amount, Decimal('100.00'))
         self.assertEqual(response.data['contract_balance'], 900.0)
 
@@ -49,9 +49,38 @@ class CollectionCreateTests(APITestCase):
 
         self.assertEqual(response.status_code, 201, response.data)
         invoice = models.Invoice.objects.get(invoice_number='INVOICE-TEST-1')
-        self.assertEqual(invoice.customer_id, self.customer.id)
+        self.assertEqual(invoice.contract.customer_id, self.customer.id)
+        self.assertEqual(response.data['customer'], self.customer.id)
         self.assertEqual(invoice.invoice_man_id, self.user.id)
         self.assertEqual(response.data['contract_uninvoiced_amount'], 900.0)
+
+
+    def test_collection_list_filters_by_contract_customer(self):
+        models.Collection.objects.create(
+            contract=self.contract, date='2026-12-14',
+            amount=Decimal('100.00'), collection_method=1)
+
+        response = self.client.get('/api/collection/', {'keyword': '回款测试客户'})
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['count'], 1)
+        row = response.data['results'][0]
+        self.assertEqual(row['customer'], self.customer.id)
+        self.assertEqual(row['customer_name'], '回款测试客户')
+
+    def test_invoice_list_filters_by_contract_customer(self):
+        models.Invoice.objects.create(
+            contract=self.contract, date='2026-12-14',
+            invoice_number='INVOICE-LIST-1', amount=Decimal('100.00'),
+            invoice_man=self.user)
+
+        response = self.client.get('/api/invoice/', {'keyword': '回款测试客户'})
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['count'], 1)
+        row = response.data['results'][0]
+        self.assertEqual(row['customer'], self.customer.id)
+        self.assertEqual(row['customer_name'], '回款测试客户')
 
     def test_stats_returns_current_quarter_method_breakdown(self):
         today = datetime.date.today()
@@ -62,10 +91,10 @@ class CollectionCreateTests(APITestCase):
         for amount, method in (
                 ('100.00', 1), ('200.00', 2), ('300.00', 4), ('400.00', 5)):
             models.Collection.objects.create(
-                customer=self.customer, contract=self.contract, date=today,
+                contract=self.contract, date=today,
                 amount=Decimal(amount), collection_method=method)
         models.Collection.objects.create(
-            customer=self.customer, contract=self.contract, date=previous_day,
+            contract=self.contract, date=previous_day,
             amount=Decimal('9999.00'), collection_method=1)
 
         response = self.client.get('/api/collection/stats/')

@@ -30,7 +30,7 @@ class BackfillInvoicedDeliveriesTests(TestCase):
             warehouse=warehouse)
         self.contract = self._contract('BACKFILL-CONTRACT-1', Decimal('100'))
         models.Invoice.objects.create(
-            date=datetime.date(2026, 1, 2), customer=self.customer,
+            date=datetime.date(2026, 1, 2),
             contract=self.contract, invoice_number='BACKFILL-INVOICE-1',
             amount=Decimal('100'), invoice_man=self.user)
         models.Contract_Product.objects.create(
@@ -82,7 +82,7 @@ class BackfillInvoicedDeliveriesTests(TestCase):
     def test_contract_without_full_invoice_is_ignored(self):
         contract = self._contract('BACKFILL-CONTRACT-2', Decimal('100'))
         models.Invoice.objects.create(
-            date=datetime.date(2026, 1, 2), customer=self.customer,
+            date=datetime.date(2026, 1, 2),
             contract=contract, invoice_number='BACKFILL-INVOICE-2',
             amount=Decimal('50'), invoice_man=self.user)
         models.Contract_Product.objects.create(
