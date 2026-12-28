@@ -927,11 +927,11 @@ class QuotationViewSet(BaseModelViewSet):
 
 class CollectionViewSet(BaseModelViewSet):
     queryset = models.Collection.objects.select_related(
-        'customer', 'customer__saler', 'contract', 'contract__customer').all()
+        'contract', 'contract__customer', 'contract__customer__saler').all()
     serializer_class = CollectionSerializer
     permission_codes = 'collection_list'
     filter_backends = [filters.SearchFilter]
-    search_fields = ['contract__contract_number', 'customer__company_name']
+    search_fields = ['contract__contract_number', 'contract__customer__company_name']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -947,7 +947,7 @@ class CollectionViewSet(BaseModelViewSet):
         if keyword:
             kw = keyword.strip()
             qs = qs.filter(
-                Q(customer__company_name__icontains=kw) |
+                Q(contract__customer__company_name__icontains=kw) |
                 Q(contract__contract_number__icontains=kw))
         contract_id = self.request.query_params.get('contract')
         if contract_id:
@@ -989,10 +989,10 @@ class CollectionViewSet(BaseModelViewSet):
             date__lt=quarter_end,
         )
         salesman_sales = quarter_collections.values(
-            'customer__saler__username').annotate(
+            'contract__customer__saler__username').annotate(
             total=Sum('amount')).order_by('-total')
         salesman = [
-            {'name': item['customer__saler__username'] or '未分配',
+            {'name': item['contract__customer__saler__username'] or '未分配',
              'value': float(item['total'] or 0)}
             for item in salesman_sales
         ]
@@ -1084,13 +1084,14 @@ class CollectionViewSet(BaseModelViewSet):
         qs = self.filter_queryset(qs)
         data = [{
             '回款日期': c.date,
-            '客户名称': c.customer.company_name,
+            '客户名称': c.contract.customer.company_name,
             '合同号码': c.contract.contract_number,
             '合同金额': c.contract.total_price,
             '回款金额': c.amount,
             '回款方式': c.get_collection_method_display(),
             '回款比例': '{:.2f}%'.format(_collection_ratio(c)),
-            '业务经理': c.customer.saler.username if c.customer and c.customer.saler else '',
+            '业务经理': (c.contract.customer.saler.username
+                         if c.contract.customer.saler_id else ''),
         } for c in qs]
         df = pd.DataFrame(data)
         output = BytesIO()
@@ -1106,11 +1107,12 @@ class CollectionViewSet(BaseModelViewSet):
 
 class InvoiceViewSet(BaseModelViewSet):
     queryset = models.Invoice.objects.select_related(
-        'customer', 'contract', 'invoice_man').all()
+        'contract', 'contract__customer', 'invoice_man').all()
     serializer_class = InvoiceSerializer
     permission_codes = 'invoice_list'
     filter_backends = [filters.SearchFilter]
-    search_fields = ['invoice_number', 'contract__contract_number', 'customer__company_name']
+    search_fields = ['invoice_number', 'contract__contract_number',
+                     'contract__customer__company_name']
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -1126,7 +1128,7 @@ class InvoiceViewSet(BaseModelViewSet):
         if keyword:
             kw = keyword.strip()
             qs = qs.filter(
-                Q(customer__company_name__icontains=kw) |
+                Q(contract__customer__company_name__icontains=kw) |
                 Q(contract__contract_number__icontains=kw) |
                 Q(invoice_number__icontains=kw))
         contract_id = self.request.query_params.get('contract')
@@ -1176,17 +1178,21 @@ class InvoiceViewSet(BaseModelViewSet):
 
         top_customers = models.Invoice.objects.filter(
             is_delete=False, date__gte=year_start, date__lt=next_year_start,
-        ).values('customer__company_name').annotate(total=Sum('amount')).order_by('-total')[:5]
+        ).values('contract__customer__company_name').annotate(
+            total=Sum('amount')).order_by('-total')[:5]
         top_customers_data = [
-            {'name': item['customer__company_name'], 'value': float(item['total'] or 0)}
+            {'name': item['contract__customer__company_name'],
+             'value': float(item['total'] or 0)}
             for item in top_customers
         ]
 
         month_customers = models.Invoice.objects.filter(
             is_delete=False, date__gte=month_start, date__lt=next_month_start,
-        ).values('customer__company_name').annotate(total=Sum('amount')).order_by('-total')[:5]
+        ).values('contract__customer__company_name').annotate(
+            total=Sum('amount')).order_by('-total')[:5]
         month_customers_data = [
-            {'name': item['customer__company_name'], 'value': float(item['total'] or 0)}
+            {'name': item['contract__customer__company_name'],
+             'value': float(item['total'] or 0)}
             for item in month_customers
         ]
 
@@ -1519,7 +1525,6 @@ class InvoiceViewSet(BaseModelViewSet):
 
                         inv = models.Invoice(
                             date=date,
-                            customer=customer,
                             contract=contract,
                             invoice_number=number,
                             amount=amount_val,
@@ -1553,7 +1558,6 @@ class InvoiceViewSet(BaseModelViewSet):
 
         # 走 serializer 才能复用金额校验（>0 且不超过合同总额），不能直接 instance.save()
         payload = dict(data)
-        payload['customer'] = contract.customer_id
         payload['invoice_man'] = request.user.pk
         serializer = self.get_serializer(data=payload)
         serializer.is_valid(raise_exception=True)

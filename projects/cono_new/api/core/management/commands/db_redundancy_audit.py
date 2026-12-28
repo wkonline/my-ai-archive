@@ -109,20 +109,6 @@ class Command(BaseCommand):
                 ).exclude(customer_id=F('contract__contract__customer_id')),
             ),
             (
-                'collection_customer',
-                '回款 customer 与合同客户不一致',
-                'collection.customer_id 应等于 contract.customer_id。',
-                models.Collection.objects.filter(is_delete=False).exclude(
-                    customer_id=F('contract__customer_id')),
-            ),
-            (
-                'invoice_customer',
-                '发票 customer 与合同客户不一致',
-                'invoice.customer_id 应等于 contract.customer_id。',
-                models.Invoice.objects.filter(is_delete=False).exclude(
-                    customer_id=F('contract__customer_id')),
-            ),
-            (
                 'plan_completed',
                 '计划 completed 布尔值与 completed_status 不一致',
                 'completed 只是旧系统兼容缓存，应与 completed_status=3（已完成）一致。',

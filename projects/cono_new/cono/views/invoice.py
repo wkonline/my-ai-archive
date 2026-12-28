@@ -28,11 +28,11 @@ def invoice_list(request):
     elif date_to:
         q &= Q(date__lte=date_to)
     if keyword:
-        q &= (Q(customer__company_name__icontains=keyword) |
+        q &= (Q(contract__customer__company_name__icontains=keyword) |
               Q(contract__contract_number__icontains=keyword) |
               Q(invoice_number__icontains=keyword))
     queryset = models.Invoice.objects.filter(q, is_delete=False).select_related(
-        'customer', 'contract', 'invoice_man').order_by("-date")
+        'contract', 'contract__customer', 'invoice_man').order_by("-date")
     page_object = Pagination(request, queryset)
 
     today = datetime.date.today()
@@ -55,20 +55,20 @@ def invoice_list(request):
         is_delete=False,
         date__gte=year_start,
         date__lt=next_year_start,
-    ).values('customer__company_name').annotate(
+    ).values('contract__customer__company_name').annotate(
         total=Sum('amount')
     ).order_by('-total')[:5]
-    chart_top_customers_labels = [item['customer__company_name'] for item in top_customers]
+    chart_top_customers_labels = [item['contract__customer__company_name'] for item in top_customers]
     chart_top_customers_values = [float(item['total'] or 0) for item in top_customers]
 
     month_customers = models.Invoice.objects.filter(
         is_delete=False,
         date__gte=month_start,
         date__lt=next_month_start,
-    ).values('customer__company_name').annotate(
+    ).values('contract__customer__company_name').annotate(
         total=Sum('amount')
     ).order_by('-total')[:5]
-    chart_month_customers_labels = [item['customer__company_name'] for item in month_customers]
+    chart_month_customers_labels = [item['contract__customer__company_name'] for item in month_customers]
     chart_month_customers_values = [float(item['total'] or 0) for item in month_customers]
 
     context = {
@@ -102,7 +102,6 @@ def invoice_add(request):
     queryset = InvoiceModelForm(data=request.POST)
     if queryset.is_valid():
         instance = queryset.save(commit=False)
-        instance.customer_id=request.POST.get('customer')
         instance.contract_id=request.POST.get('contract')
         user_id = models.User.objects.filter(username=request.info_dict_username).first().id
         instance.invoice_man_id=user_id
@@ -145,7 +144,6 @@ def invoice_create(request):
     form = InvoiceModelForm(data=request.POST)
     if form.is_valid():
         instance = form.save(commit=False)
-        instance.customer_id = request.POST.get('customer')
         instance.contract_id = request.POST.get('contract')
         instance.invoice_man_id = request.info_dict_useid
         instance.save()
@@ -170,7 +168,6 @@ def invoice_multi(request):
                 for item in prepared:
                     invoice_form = InvoiceModelForm(item['data'])
                     instance = invoice_form.save(commit=False)
-                    instance.customer_id = item['customer_id']
                     instance.contract_id = item['contract_id']
                     instance.invoice_man_id = invoice_man_id
                     instance.save()

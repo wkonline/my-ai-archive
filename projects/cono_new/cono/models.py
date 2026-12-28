@@ -464,8 +464,6 @@ class QuotationItem(ModelBase):
 #合同回款表
 class Collection(ModelBase):
     """ 回款表 """
-    # 客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT)
     # 合同编号
     contract = models.ForeignKey(verbose_name="合同编号", to="Contract", on_delete=models.PROTECT)
     # 回款日期
@@ -499,8 +497,6 @@ class Invoice(ModelBase):
     """ 发票登记表 """
     #日期
     date = models.DateField(verbose_name="日期")
-    #客户名称
-    customer = models.ForeignKey(verbose_name="客户名称", to="Customer", on_delete=models.PROTECT)
     #合同编号
     contract = models.ForeignKey(verbose_name="合同编号", to="Contract", on_delete=models.PROTECT)
     #发票号码

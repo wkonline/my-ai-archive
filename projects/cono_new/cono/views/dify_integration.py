@@ -140,23 +140,29 @@ def search(request):
         }) for customer in customers]
     if 'collections' in modules:
         collections = models.Collection.objects.filter(
-            _match_terms(['customer__company_name', 'contract__contract_number'], terms),
+            _match_terms(
+                ['contract__customer__company_name', 'contract__contract_number'],
+                terms,
+            ),
             is_delete=False,
         ).order_by('-date')[:8]
         response['collections'] = [_clean_row(row) for row in collections.values(
-            'id', 'customer__company_name', 'contract__contract_number', 'date',
-            'amount', 'collection_method'
+            'id', 'contract__contract_number', 'date', 'amount',
+            'collection_method',
+            customer__company_name=F('contract__customer__company_name'),
         )]
     if 'invoices' in modules:
         invoices = models.Invoice.objects.filter(
             _match_terms(
-                ['customer__company_name', 'contract__contract_number', 'invoice_number'],
+                ['contract__customer__company_name',
+                 'contract__contract_number', 'invoice_number'],
                 terms,
             ),
             is_delete=False,
         ).order_by('-date')[:8]
         response['invoices'] = [_clean_row(row) for row in invoices.values(
-            'id', 'customer__company_name', 'contract__contract_number', 'date',
-            'invoice_number', 'amount', 'invoice_man__username'
+            'id', 'contract__contract_number', 'date',
+            'invoice_number', 'amount', 'invoice_man__username',
+            customer__company_name=F('contract__customer__company_name'),
         )]
     return JsonResponse(response, safe=False)

@@ -38,7 +38,7 @@ class BackfillShippingDeliveriesTests(TestCase):
 
     def _invoice(self, contract, date, number):
         return models.Invoice.objects.create(
-            date=date, customer=self.customer, contract=contract,
+            date=date, contract=contract,
             invoice_number=number, amount=Decimal('100'),
             invoice_man=self.user)
 

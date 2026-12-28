@@ -143,11 +143,12 @@ class HomeView(APIView):
         ).order_by('-mtime', '-id')[:6] if can_project_file else []
         recent_collections = models.Collection.objects.filter(
             is_delete=False,
-        ).select_related('customer', 'contract').order_by('-date', '-id')[:6] if can_collection else []
+        ).select_related('contract', 'contract__customer').order_by(
+            '-date', '-id')[:6] if can_collection else []
         recent_invoices = models.Invoice.objects.filter(
             is_delete=False,
         ).select_related(
-            'customer', 'contract',
+            'contract', 'contract__customer',
         ).order_by('-date', '-id')[:6] if can_invoice else []
         # 未完工计划按交货日期排序，逾期的排前面：它们最需要关注，
         # 原先只取「今天起 60 天内」，逾期计划整批消失，卡片说有待完工、
@@ -356,7 +357,8 @@ class HomeView(APIView):
             } for p in upcoming_plans],
             'recent_collections': [{
                 'id': c.id,
-                'customer_name': c.customer.company_name if c.customer else '',
+                'customer_name': (c.contract.customer.company_name
+                                  if c.contract.customer else ''),
                 'contract_id': c.contract_id,
                 'contract_number': c.contract.contract_number if c.contract else '',
                 'date': _fmt(c.date),
@@ -364,7 +366,8 @@ class HomeView(APIView):
             } for c in recent_collections],
             'recent_invoices': [{
                 'id': i.id,
-                'customer_name': i.customer.company_name if i.customer else '',
+                'customer_name': (i.contract.customer.company_name
+                                  if i.contract.customer else ''),
                 'contract_id': i.contract_id,
                 'contract_number': i.contract.contract_number if i.contract else '',
                 'date': _fmt(i.date),

@@ -16,7 +16,7 @@
             <form method="post" novalidate>
                 {% csrf_token %}
                 <label>客户名称:</label>
-                <input type="text" name="customer" value="{{ form.instance.customer }}" disabled class="form-control"
+                <input type="text" name="customer" value="{{ form.instance.contract.customer }}" disabled class="form-control"
                        placeholder="客户名称"
                        required id="id_customer">
                 <label>合同号:</label>

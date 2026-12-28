@@ -300,7 +300,7 @@
                 {% for obj in queryset %}
                     <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
-                    <td>{{ obj.customer }}</td>
+                    <td>{{ obj.contract.customer }}</td>
                     <td><a href="/contract/detail/{{ obj.contract.id }}">{{ obj.contract }}</a></td>
                     <td>{{ obj.contract.total_price }}</td>
                     <td>{{ obj.contract.outstanding_balance|floatformat:2 }}</td>
@@ -308,7 +308,7 @@
                     <td>{{ obj.amount }}</td>
                     <td>{{ obj.contract.collection_ratio|floatformat:0|default:"0" }}%</td>
                     <td>{{ obj.get_collection_method_display }}</td>
-                    <td>{{ obj.customer.saler }}</td>
+                    <td>{{ obj.contract.customer.saler }}</td>
                     <td>
                         <a class="btn btn-primary btn-xs" href="/collection/{{ obj.id }}/edit/"><span
                                 class="glyphicon glyphicon-wrench m-r-5" aria-hidden="true"></span>编辑</a>

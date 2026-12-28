@@ -34,11 +34,11 @@ class ContractListTests(APITestCase):
                 price=Decimal('1000.00'), total_price=Decimal('1000.00'))
             for _ in range(3):
                 models.Collection.objects.create(
-                    customer=self.customer, contract=contract,
+                    contract=contract,
                     date=datetime.date.today(), amount=Decimal('100.00'))
             for _ in range(2):
                 models.Invoice.objects.create(
-                    customer=self.customer, contract=contract,
+                    contract=contract,
                     date=datetime.date.today(),
                     invoice_number='INV-{}-{}'.format(index, _),
                     amount=Decimal('150.00'), invoice_man=self.user)

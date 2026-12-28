@@ -23,9 +23,9 @@ def collection_list(request):
     elif date_to:
         q &= Q(date__lte=date_to)
     if keyword:
-        q &= Q(customer__company_name__icontains=keyword) | Q(contract__contract_number__icontains=keyword)
+        q &= Q(contract__customer__company_name__icontains=keyword) | Q(contract__contract_number__icontains=keyword)
     queryset = models.Collection.objects.filter(q, is_delete=False).select_related(
-        'customer__saler', 'contract__customer').prefetch_related(
+        'contract', 'contract__customer', 'contract__customer__saler').prefetch_related(
         'contract__collection_set').order_by("-date")
     page_object = Pagination(request, queryset)
     summary = queryset.aggregate(collections_amount=Sum('amount'), total_count=Count('id'))
@@ -50,10 +50,10 @@ def collection_list(request):
         is_delete=False,
         date__gte=quarter_start,
         date__lt=quarter_end,
-    ).values('customer__saler__username').annotate(
+    ).values('contract__customer__saler__username').annotate(
         total=Sum('amount')
     ).order_by('-total')
-    chart_salesman_labels = [item['customer__saler__username'] for item in salesman_sales]
+    chart_salesman_labels = [item['contract__customer__saler__username'] for item in salesman_sales]
     chart_salesman_values = [float(item['total'] or 0) for item in salesman_sales]
 
     context = {
@@ -187,7 +187,6 @@ def collection_add(request):
     form = CollectionModelForm(data=request.POST)
     if form.is_valid():
         instance = form.save(commit=False)
-        instance.customer_id = request.POST.get('customer')
         instance.contract_id = request.POST.get('contract')
         instance.save()
         return redirect('/collection/list/')
@@ -197,7 +196,7 @@ def collection_download_excel(request):
     collections = models.Collection.objects.all().order_by('-date')
     data = [{
         '回款日期':collection.date,
-        '客户名称': collection.customer,
+        '客户名称': collection.contract.customer,
         '合同号码': collection.contract,
         '合同金额': collection.contract.total_price,
         '回款金额':collection.amount,
@@ -208,7 +207,7 @@ def collection_download_excel(request):
     # 构建导出数据
     data = [{
         '回款日期':collection.date,
-        '客户名称': collection.customer,
+        '客户名称': collection.contract.customer,
         '合同号码': collection.contract,
         '合同金额': collection.contract.total_price,
         '回款金额':collection.amount,

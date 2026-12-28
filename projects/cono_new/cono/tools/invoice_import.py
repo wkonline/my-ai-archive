@@ -182,7 +182,6 @@ def validate_records(records):
                 row_no, field_name, field_errors[0], ERROR_SUFFIX))
 
         prepared.append({
-            'customer_id': customer.id,
             'contract_id': contract.id,
             'data': invoice_form.cleaned_data,
         })

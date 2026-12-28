@@ -3,7 +3,7 @@
 > 本文件由 `python api/manage.py db_schema_doc` 生成，字段以 Django 模型为准。
 > 修改模型后请重新生成，不要手工维护字段清单。
 
-- 统计：61 张业务表，611 个字段。
+- 统计：61 张业务表，609 个字段。
 
 数据库为 MySQL，老系统 8000 与新 API 8002 共用同一套表。
 “类型（MySQL 参考）”是 Django 字段在 MySQL 下的常见落库类型；
@@ -353,7 +353,7 @@
 ### `collection` — 合同回款登记
 
 - 模型：`cono.models.Collection`
-- 用途：合同回款登记。customer 应与 contract.customer 一致，保存后重算合同回款完结状态。
+- 用途：合同回款登记。客户由 contract.customer 推导，保存后重算合同回款完结状态。
 - 模型说明：回款表
 
 | 字段 | 列名 | 类型（MySQL 参考） | 允许空 | 默认 | 约束/索引 | 中文名 | 说明 |
@@ -362,7 +362,6 @@
 | `create_time` | `create_time` | datetime(6) | 否 | 自动 |  | 创建时间 | 创建时间 |
 | `update_time` | `update_time` | datetime(6) | 否 | 自动 |  | 更新时间 | 更新时间 |
 | `is_delete` | `is_delete` | tinyint(1) | 否 | False |  | 是否删除 | 是否删除 |
-| `customer` | `customer_id` | int（外键） | 否 |  | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 客户名称 |
 | `contract` | `contract_id` | int（外键） | 否 |  | INDEX；FK→contract；on_delete=PROTECT | 合同编号 | 合同编号 |
 | `date` | `date` | date | 否 |  |  | 回款日期 | 回款日期 |
 | `amount` | `amount` | decimal(10,2) | 否 |  |  | 回款金额 | 回款金额 |
@@ -371,7 +370,7 @@
 ### `invoice` — 合同发票登记
 
 - 模型：`cono.models.Invoice`
-- 用途：合同发票登记。customer 应与 contract.customer 一致，保存后重算合同发票完结状态。
+- 用途：合同发票登记。客户由 contract.customer 推导，保存后重算合同发票完结状态。
 - 模型说明：发票登记表
 
 | 字段 | 列名 | 类型（MySQL 参考） | 允许空 | 默认 | 约束/索引 | 中文名 | 说明 |
@@ -381,7 +380,6 @@
 | `update_time` | `update_time` | datetime(6) | 否 | 自动 |  | 更新时间 | 更新时间 |
 | `is_delete` | `is_delete` | tinyint(1) | 否 | False |  | 是否删除 | 是否删除 |
 | `date` | `date` | date | 否 |  |  | 日期 | 日期 |
-| `customer` | `customer_id` | int（外键） | 否 |  | INDEX；FK→customer；on_delete=PROTECT | 客户名称 | 客户名称 |
 | `contract` | `contract_id` | int（外键） | 否 |  | INDEX；FK→contract；on_delete=PROTECT | 合同编号 | 合同编号 |
 | `invoice_number` | `invoice_number` | varchar(20) | 否 |  |  | 发票号码 | 发票号码 |
 | `amount` | `amount` | decimal(10,2) | 否 |  |  | 开票金额 | 开票金额 |
