@@ -4,6 +4,8 @@
 「列表页顺带接受的 POST」——模板里用 AJAX 提交到 /xxx/list/，而
 _WRITE_URL_NAMES 往往只登记了 /xxx/add/，操作就永远查不到。
 """
+import datetime
+
 from django.test import Client, TestCase
 
 from cono import models
@@ -55,6 +57,49 @@ class DepartmentListLogTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(models.UserLog.objects.count() - before, 0)
+
+
+class HomeRecentCustomerTests(TestCase):
+    """首页最新回款/发票的客户必须从合同读取。
+
+    invoice.customer / collection.customer 已删除，首页若继续
+    select_related('customer') 会直接 500。
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        department = models.Department.objects.create(title='首页回归测试部')
+        cls.user = models.User.objects.create(
+            username='home_tester', password='x', role='admin',
+            id_number='110101199001010088', phone='13800000000',
+            address='测试地址', department=department,
+            create_date='2024-01-01')
+        cls.customer = models.Customer.objects.create(
+            company_name='首页回归客户', saler=cls.user)
+        cls.contract = models.Contract.objects.create(
+            date=datetime.date(2026, 1, 10), customer=cls.customer,
+            contract_number='HOME-1', total_price=100)
+        models.Collection.objects.create(
+            contract=cls.contract, date=datetime.date(2026, 1, 11),
+            amount=10)
+        models.Invoice.objects.create(
+            date=datetime.date(2026, 1, 12), contract=cls.contract,
+            invoice_number='HOME-INV-1', amount=20, invoice_man=cls.user)
+
+    def test_home_renders_recent_collections_and_invoices(self):
+        client = Client()
+        session = client.session
+        session['info'] = {
+            'id': self.user.id,
+            'username': self.user.username,
+            'role': self.user.role,
+        }
+        session.save()
+
+        response = client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '首页回归客户')
 
 
 class WriteWhitelistConsistencyTests(TestCase):

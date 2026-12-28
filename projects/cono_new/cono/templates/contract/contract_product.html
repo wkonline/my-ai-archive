@@ -181,7 +181,7 @@
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
                     <td>{{ obj.date|date:"Y-m-d" }}</td>
-                    <td>{{ obj.customer.company_name }}</td>
+                    <td>{{ obj.contract.customer.company_name }}</td>
                     <td>{{ obj.invoice_number }}</td>
                     <td><strong>{{ obj.amount|floatformat:2 }}</strong></td>
                     <td>{{ obj.invoice_man.username }}</td>
@@ -220,7 +220,7 @@
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
                     <td>{{ obj.date|date:"Y-m-d" }}</td>
-                    <td>{{ obj.customer.company_name }}</td>
+                    <td>{{ obj.contract.customer.company_name }}</td>
                     <td><strong>{{ obj.amount|floatformat:2 }}</strong></td>
                     <td>{{ obj.get_collection_method_display }}</td>
                 </tr>

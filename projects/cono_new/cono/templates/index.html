@@ -570,7 +570,7 @@
                         {% for row in recent_collections %}
                             <tr>
                                 <td class="col-index" width="46">{{ forloop.counter }}</td>
-                                <td title="{{ row.customer.company_name }}">{{ row.customer.company_name }}</td>
+                                <td title="{{ row.contract.customer.company_name }}">{{ row.contract.customer.company_name }}</td>
                                 <td><a href="/contract/detail/{{ row.contract.id }}/">{{ row.contract.contract_number }}</a></td>
                                 <td>{{ row.date|date:"Y-m-d" }}</td>
                                 <td class="text-right">{{ row.amount|floatformat:2 }}</td>
@@ -605,7 +605,7 @@
                         {% for row in recent_invoices %}
                             <tr>
                                 <td class="col-index" width="46">{{ forloop.counter }}</td>
-                                <td title="{{ row.customer.company_name }}">{{ row.customer.company_name }}</td>
+                                <td title="{{ row.contract.customer.company_name }}">{{ row.contract.customer.company_name }}</td>
                                 <td><a href="/contract/detail/{{ row.contract.id }}/">{{ row.contract.contract_number }}</a></td>
                                 <td>{{ row.date|date:"Y-m-d" }}</td>
                                 <td class="text-right">{{ row.amount|floatformat:2 }}</td>

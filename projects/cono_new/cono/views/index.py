@@ -96,7 +96,7 @@ def home(request):
         quarter_collection_amount = _amount(quarter_collections)
         quarter_collection_count = quarter_collections.count()
         recent_collections = models.Collection.objects.filter(is_delete=False).select_related(
-            'customer',
+            'contract__customer',
             'contract',
         ).order_by('-date', '-id')[:6]
 
@@ -108,7 +108,7 @@ def home(request):
         month_invoice_amount = _amount(month_invoices)
         month_invoice_count = month_invoices.count()
         recent_invoices = models.Invoice.objects.select_related(
-            'customer',
+            'contract__customer',
             'contract',
         ).order_by('-date', '-id')[:6]
 

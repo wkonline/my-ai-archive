@@ -1020,6 +1020,9 @@ def warehouse_delete(request):
 - 老系统 8000 与新 API 8002 共用同一个库。六个客户冗余列已完成代码切换：
   0081/0082/0083 均已删除并验证。
   读取统一走 `contract.customer` / `service.customer` / `plan.contract.customer`。
+  删列后老系统查询和模板也必须走父单据：`Invoice`/`Collection` 没有 `customer`，
+  `select_related` 只能写 `contract__customer`，模板用 `obj.contract.customer`；
+  首页曾因 `select_related('customer')` 直接 500。
   部署时必须先升级 8000/8002，再执行迁移；旧代码不能和删列后的库混用。安全顺序：
   `SKIP_MIGRATE=1 ./deploy/sync.sh old` → `SKIP_MIGRATE=1 ./deploy/sync.sh new`
   → `./deploy/sync.sh migrate`。
