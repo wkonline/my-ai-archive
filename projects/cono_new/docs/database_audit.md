@@ -7,8 +7,9 @@
   真正的冗余集中在 3 类：历史重复列、派生缓存列、业务快照列。
 
 > 重要：老系统 8000 和新 API 8002 共用同一个 MySQL 库。任何 `DROP COLUMN`
-> 都会让尚未同步升级的老系统直接 500。五个客户冗余列已完成代码读取切换，
-> 迁移 `0081`、`0082` 已于 2026-12-28 分步部署并验证，当前 11 组审计检查全部为 0。
+> 都会让尚未同步升级的老系统直接 500。五个客户冗余列已完成代码读取切换；
+> 迁移 `0081` 已于 2026-12-28 部署，`0082` 已生成、待按分步流程部署。
+> 当前代码的 11 组审计检查在临时库上全部为 0。
 
 ### 首次生产审计结果（2026-12-10，修复前）
 
@@ -27,7 +28,7 @@
 在新命令下会略低；以实际运行为准。
 
 2026-12-10 复核：当时 16 项检查全部为 0，包括历史例外；冗余字段回填和合同汇总修复完成。
-五个客户冗余列已按阶段 2 删除，当前审计保留 11 组检查。
+五个客户冗余列已完成代码读取切换；前三个随 0081 删除，回款/发票列待 0082 部署后删除。当前审计保留 11 组检查。
 
 `service.return_status` 的 627 条要业务确认：如果这些是历史“已发货但没登记返件单”，
 应保留状态并补业务说明；如果确认是误标，再单独批量改回“未发货”。不要自动创建
@@ -92,8 +93,9 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 
 ### 3.1 历史重复列：可以清理，但要等老系统升级
 
-`contract_product.customer`、`service_detail.customer`、`return_product.customer`、
-`collection.customer`、`invoice.customer` 已于 2026-12-28 删除，详见 5.1。
+`contract_product.customer`、`service_detail.customer`、`return_product.customer`
+已随迁移 0081 删除；`collection.customer`、`invoice.customer` 已完成代码切换，
+待迁移 0082 部署后删除，详见 5.1。
 
 | 字段 | 应来源于 | 当前谁在用 | 风险 | 建议 |
 | --- | --- | --- | --- | --- |
@@ -178,7 +180,7 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 3. 合同、报价单保存时继续重算缓存列；补一条审计命令，纳入定时任务。
 4. 给 `Plan`、`PlanProjectParameter`、`ProjectWorkflow` 补二选一 CHECK 约束。
 
-### 阶段 2：删低风险重复列（2026-12-28 已完成）
+### 阶段 2：删低风险重复列（代码已完成，0082 待部署）
 
 在阶段 1 稳定运行、老系统已同步修改后：
 
@@ -188,8 +190,8 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
 - 删除 `collection.customer_id`
 - 删除 `invoice.customer_id`
 
-迁移：`0081_remove_contract_product_customer_and_more.py`、
-`0082_remove_collection_invoice_customer.py`。
+迁移：`0081_remove_contract_product_customer_and_more.py` 已部署；
+`0082_remove_collection_invoice_customer.py` 已生成，待按分步流程部署。
 
 执行前必须：
 
@@ -242,13 +244,13 @@ Django 只为外键和 `unique` 自动建索引。以下查询在数据量上来
 
 ## 5.1 五个客户冗余列的删除记录
 
-已删除：
+已删除或待 0082 删除：
 
 - `contract_product.customer`：统一读 `contract.customer`
 - `service_detail.customer`：统一读 `service.customer`
 - `return_product.customer`：统一读 `service.customer`
-- `collection.customer`：统一读 `contract.customer`
-- `invoice.customer`：统一读 `contract.customer`
+- `collection.customer`：统一读 `contract.customer`（待 0082 删列）
+- `invoice.customer`：统一读 `contract.customer`（待 0082 删列）
 
 完成顺序：
 
@@ -368,4 +370,4 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   `cono/0080_alter_authrole_create_time_and_more.py`；只改 Django 元数据，不改列类型。
 - 修复合同产品导入后合同表头数量/金额不更新的问题（新旧两套导入都调用
   `Contract.refresh_totals()`）；老版合同产品导入同时补写 `customer_id`。
-- 阶段 0/1 未删除生产字段；阶段 2 已按 5.1 删除 5 个客户冗余列，未修改业务数据
+- 阶段 0/1 未删除生产字段；阶段 2 的 0081 已删除 3 个客户冗余列，0082 待部署后删除剩余 2 列，未修改业务数据
