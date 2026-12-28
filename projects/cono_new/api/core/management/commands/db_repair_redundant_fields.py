@@ -11,14 +11,14 @@ from decimal import Decimal
 from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import F, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 
 from cono import models
 
 
 SAFE_TARGETS = ('customers', 'reserve', 'line_amounts', 'workflow_numbers')
-ALL_TARGETS = SAFE_TARGETS + ('contract_totals',)
+ALL_TARGETS = SAFE_TARGETS + ('contract_totals', 'return_status')
 
 TARGET_DESCRIPTIONS = {
     'customers': '把合同明细/维修/返件/发货/回款/发票的 customer 回填为上级单据客户',
@@ -26,6 +26,7 @@ TARGET_DESCRIPTIONS = {
     'line_amounts': '把 contract_product.total_price 重算为 quantity * price',
     'workflow_numbers': '把 project_workflow.project_number 回填为合同号',
     'contract_totals': '按合同明细重算 contract.quantity / total_price（会影响财务口径）',
+    'return_status': '把“返件记录已全部软删除但状态仍为已发货”的工单改回未发货',
 }
 
 
@@ -42,15 +43,19 @@ class Command(BaseCommand):
             help='实际写库；不加时只打印将要修改的行')
         parser.add_argument(
             '--only', default='',
-            help='逗号分隔：customers,reserve,line_amounts,workflow_numbers,contract_totals；all 表示全部')
+            help='逗号分隔：customers,reserve,line_amounts,workflow_numbers,contract_totals,return_status；all 表示全部')
         parser.add_argument(
             '--json', action='store_true',
             help='输出全部待修复行的 JSON，便于逐条核对')
+        parser.add_argument(
+            '--include-legacy', action='store_true',
+            help='return_status 修复时，连“从未有返件记录”的历史工单也改回未发货')
 
     def handle(self, *args, **options):
         targets = self._parse_targets(options['only'])
         apply = options['apply']
         self.detail = options['json']
+        self.include_legacy = options['include_legacy']
         results = []
         context = transaction.atomic() if apply else _NullContext()
         with context:
@@ -175,6 +180,50 @@ class Command(BaseCommand):
                 workflow_model.objects.filter(pk=obj.pk).update(
                     project_number=obj.contract.contract_number)
         return self._result('workflow_numbers', count, samples, apply)
+
+    def _run_return_status(self, apply):
+        queryset = (
+            models.Service.objects.filter(is_delete=False, return_status=2)
+            .annotate(
+                total_returns=Count('returnproduct'),
+                active_returns=Count(
+                    'returnproduct',
+                    filter=Q(returnproduct__is_delete=False)),
+            )
+            .filter(active_returns=0)
+        )
+        stale_deleted = queryset.filter(total_returns__gt=0)
+        legacy = queryset.filter(total_returns=0)
+        stale_count = stale_deleted.count()
+        legacy_count = legacy.count()
+        target = queryset if self.include_legacy else stale_deleted
+        count = target.count()
+        samples = [
+            self._sample('return_status/deleted', obj, obj.return_status, 1)
+            for obj in self._sample_rows(stale_deleted)
+        ]
+        if self.include_legacy:
+            samples.extend(
+                self._sample('return_status/legacy', obj, obj.return_status, 1)
+                for obj in self._sample_rows(legacy)
+            )
+        if apply:
+            for obj in target.iterator():
+                models.Service.objects.filter(pk=obj.pk).update(return_status=1)
+        description = TARGET_DESCRIPTIONS['return_status']
+        if legacy_count:
+            description += '；另有 {} 条无任何返件记录，{}'.format(
+                legacy_count,
+                '本次一并处理' if self.include_legacy else '需 --include-legacy 才处理')
+        return {
+            'name': 'return_status',
+            'description': description,
+            'count': count,
+            'samples': samples,
+            'applied': apply,
+            'stale_deleted': stale_count,
+            'legacy_no_record': legacy_count,
+        }
 
     def _run_contract_totals(self, apply):
         queryset = (

@@ -1024,7 +1024,9 @@ def warehouse_delete(request):
 - 合同产品导入后必须调用 `Contract.refresh_totals()`；否则合同表头数量/金额会停在
   导入前的值。2026-12 生产首次审计的 1243/1253 条合同汇总漂移主要来自这里。
 - `service.return_status=2` 但无 `return_product` 的 627 条是历史数据，不要自动补
-  `return_product` 假记录；需业务确认是保留状态还是改回未发货。
+  `return_product` 假记录。`db_repair_redundant_fields --only return_status` 默认只修
+  “有返件记录但全部软删除”的工单；完全无返件记录的历史工单需显式
+  `--include-legacy`，且必须先业务确认。
 
 ## 数据库管理（2026-12）
 

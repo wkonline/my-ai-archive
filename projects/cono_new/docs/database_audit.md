@@ -31,6 +31,9 @@
 应保留状态并补业务说明；如果确认是误标，再单独批量改回“未发货”。不要自动创建
 `return_product` 假记录。
 
+`db_repair_redundant_fields --only return_status` 默认只处理“有返件记录但全部软删除”
+的工单；完全没有返件记录的历史工单必须显式加 `--include-legacy` 才会改。
+
 ## 1. 全站字段说明
 
 逐表逐字段的完整清单见 [`database_schema.md`](./database_schema.md)。该文件由命令生成，
@@ -282,6 +285,18 @@ env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
   CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
   api/.venv/bin/python api/manage.py db_repair_redundant_fields \
   --only contract_totals --apply
+
+# 只修复“有返件记录但全部软删除”的工单，安全
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields \
+  --only return_status --apply
+
+# 连“从未有返件记录”的历史工单一起改回未发货；必须业务确认后再加 --include-legacy
+env -u LD_LIBRARY_PATH PYTHONPATH=.:api USE_SQLITE=1 \
+  CONO_LOCAL_DB_PATH=/tmp/cono-audit.sqlite3 \
+  api/.venv/bin/python api/manage.py db_repair_redundant_fields \
+  --only return_status --include-legacy --apply
 ```
 
 当前 15 组检查：

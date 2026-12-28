@@ -78,6 +78,43 @@ class DbAuditCommandTests(TestCase):
         self.assertEqual(self.contract.quantity, 2)
         self.assertEqual(self.contract.total_price, Decimal('20.00'))
 
+    def test_return_status_repair_skips_legacy_without_flag(self):
+        warehouse = models.Warehouse.objects.first()
+        category = models.ProductCategory.objects.create(name='返件测试产品')
+        product = models.Product.objects.create(
+            productcategory=category, model='AUDIT-R1', warehouse=warehouse)
+        stale = models.Service.objects.create(
+            customer=self.customer, productcategory=category, product=product,
+            service_number='AUDIT-S1', warranty_end=2, return_status=2,
+            date=datetime.date.today(), repairman=self.user)
+        models.ReturnProduct.objects.create(
+            customer=self.customer, service=stale, date=datetime.date.today(),
+            user=self.user, is_delete=True)
+        legacy = models.Service.objects.create(
+            customer=self.customer, productcategory=category, product=product,
+            service_number='AUDIT-S2', warranty_end=2, return_status=2,
+            date=datetime.date.today(), repairman=self.user)
+
+        call_command(
+            'db_repair_redundant_fields', '--only', 'return_status',
+            stdout=StringIO())
+        stale.refresh_from_db()
+        self.assertEqual(stale.return_status, 2)
+
+        call_command(
+            'db_repair_redundant_fields', '--apply', '--only', 'return_status',
+            stdout=StringIO())
+        stale.refresh_from_db()
+        legacy.refresh_from_db()
+        self.assertEqual(stale.return_status, 1)
+        self.assertEqual(legacy.return_status, 2)
+
+        call_command(
+            'db_repair_redundant_fields', '--apply', '--only', 'return_status',
+            '--include-legacy', stdout=StringIO())
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.return_status, 1)
+
     def test_schema_doc_covers_business_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / 'schema.md'
