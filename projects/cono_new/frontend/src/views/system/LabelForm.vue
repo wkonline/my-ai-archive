@@ -12,9 +12,11 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="产品名称" required>
-              <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
-                <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-              </el-select>
+              <ProductPicker
+                v-model:category="form.productcategory"
+                v-model:product="form.product"
+                @selected="onProductPicked"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -80,6 +82,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { PriceTag } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import ProductPicker from '../../components/ProductPicker.vue'
 
 const LABEL_FIELDS = [
   'power', 'frequency', 'sup_capacity', 'sup_voltage', 'sup_frequency',
@@ -97,7 +100,6 @@ const form = reactive({
   sup_frequency: '', sup_current: '', max_in_temp: '', max_pressure: '',
   min_flow: '', min_pressure: '',
 })
-const categories = ref([])
 const products = ref([])
 const lookupState = ref('')
 
@@ -117,7 +119,6 @@ const clearLabel = () => {
 const loadOptions = async () => {
   try {
     const data = await request.get('/product-label/options/', { silent: true })
-    categories.value = data.categories || []
     products.value = data.products || []
   } catch { /* 选项加载失败时保留空列表 */ }
 }
@@ -145,10 +146,17 @@ const loadLabel = async (productId) => {
   }
 }
 
-const onCategoryChange = () => {
-  form.product = null
-  clearLabel()
-  lookupState.value = ''
+const onProductPicked = (product) => {
+  if (!product) {
+    form.productcategory = null
+    form.product = null
+    clearLabel()
+    lookupState.value = ''
+    return
+  }
+  form.productcategory = product.productcategory
+  form.product = product.id
+  loadLabel(product.id)
 }
 
 const onProductChange = (productId) => {

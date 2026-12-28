@@ -61,11 +61,14 @@
           <el-table-column label="序号" width="60" align="center">
             <template #default="{ $index }">{{ $index + 1 }}</template>
           </el-table-column>
-          <el-table-column label="产品名称" min-width="140">
+          <el-table-column label="产品名称" min-width="220">
             <template #default="{ row }">
-              <el-select v-model="row.category" placeholder="请选择产品名称" filterable @change="onCategoryChange(row)">
-                <el-option v-for="c in productCategories" :key="c.id" :label="c.name" :value="c.id" />
-              </el-select>
+              <ProductPicker
+                v-model:category="row.category"
+                v-model:product="row.product"
+                placeholder="输入产品名称或型号"
+                @selected="onProductPicked(row, $event)"
+              />
             </template>
           </el-table-column>
           <el-table-column label="产品型号" min-width="130">
@@ -177,6 +180,7 @@ import { ElMessage } from 'element-plus'
 import { CreditCard, List, Plus, Delete, Document, Download, UploadFilled } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { applySearchResults } from '../../utils/dropdownOptions'
+import ProductPicker from '../../components/ProductPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -197,7 +201,6 @@ const rules = {
 
 const customers = ref([])
 const customerLoading = ref(false)
-const productCategories = ref([])
 const productRows = ref([])
 const contractNumberStatus = ref('')
 const categoryProducts = ref({})
@@ -240,9 +243,15 @@ const removeProductRow = (index) => {
   }
 }
 
-const onCategoryChange = (row) => {
-  row.product = null
-  loadProductsByCategory(row.category)
+const onProductPicked = (row, product) => {
+  if (!product) {
+    row.category = null
+    row.product = null
+    return
+  }
+  row.category = product.productcategory
+  row.product = product.id
+  loadProductsByCategory(product.productcategory)
 }
 
 const loadProductsByCategory = async (categoryId) => {
@@ -370,10 +379,6 @@ const prefillFromQuotation = async (quotationId) => {
 }
 
 const loadData = async () => {
-  try {
-    const catData = await request.get('/productcategory/', { params: { page_size: 200 }, silent: true })
-    productCategories.value = catData.results || catData || []
-  } catch {}
   await searchCustomers('')
 
   if (isEdit.value) {

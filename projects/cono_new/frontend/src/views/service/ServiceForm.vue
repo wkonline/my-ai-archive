@@ -24,9 +24,11 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="产品名称" required>
-              <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
-                <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-              </el-select>
+              <ProductPicker
+                v-model:category="form.productcategory"
+                v-model:product="form.product"
+                @selected="onProductPicked"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -77,6 +79,7 @@ import { ElMessage } from 'element-plus'
 import { Tools } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { applySearchResults, mergeSelectedOption } from '../../utils/dropdownOptions'
+import ProductPicker from '../../components/ProductPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -90,13 +93,18 @@ const form = reactive({
   product_number: '', warranty: 1, date: '', description: '',
 })
 const customers = ref([])
-const categories = ref([])
 const productOptions = ref([])
 
-// 选择产品名称后，按分类从后端拉取对应的产品型号，并清空上一次已选型号
-const onCategoryChange = async (categoryId) => {
-  form.product = null
-  await loadProductOptions(categoryId)
+const onProductPicked = async (product) => {
+  if (!product) {
+    form.productcategory = null
+    form.product = null
+    productOptions.value = []
+    return
+  }
+  form.productcategory = product.productcategory
+  form.product = product.id
+  await loadProductOptions(product.productcategory)
 }
 
 const loadProductOptions = async (categoryId) => {
@@ -116,7 +124,6 @@ const searchCustomers = async (q) => {
 
 const loadData = async () => {
   try {
-    categories.value = (await request.get('/productcategory/?page_size=200', { silent: true })).results || []
     await searchCustomers('')
   } catch {}
   const id = route.params.id

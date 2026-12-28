@@ -73,9 +73,13 @@
           <template v-if="isEdit && !isProjectEdit">
             <el-col :span="12">
               <el-form-item label="产品名称" required>
-                <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
-                  <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-                </el-select>
+                <ProductPicker
+                  v-model:category="form.productcategory"
+                  v-model:product="form.product"
+                  :products="products"
+                  :category-ids="categories.map(c => c.id)"
+                  @selected="onProductPicked"
+                />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -162,16 +166,14 @@
             <el-table-column label="产品名称" min-width="170">
               <template #default="{ row }">
                 <span v-if="row.locked" class="readonly-cell">{{ row.productcategory_name || '—' }}</span>
-                <el-select
+                <ProductPicker
                   v-else
-                  v-model="row.productcategory"
-                  filterable
-                  placeholder="请选择产品名称"
-                  style="width:100%"
-                  @change="onRowCategoryChange(row)"
-                >
-                  <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-                </el-select>
+                  v-model:category="row.productcategory"
+                  v-model:product="row.product"
+                  :products="products"
+                  :category-ids="categories.map(c => c.id)"
+                  @selected="onRowProductPicked(row, $event)"
+                />
               </template>
             </el-table-column>
             <el-table-column label="产品型号" min-width="150">
@@ -280,6 +282,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useDictStore } from '../../stores/dictCache'
 import { Box, Calendar, Delete, Plus, Setting } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import ProductPicker from '../../components/ProductPicker.vue'
 import PlanParameterPanel from './PlanParameterPanel.vue'
 
 const route = useRoute()
@@ -400,10 +403,17 @@ const canSave = computed(() => {
   return !!form.reserve_code && !reserveError.value
 })
 
-const onCategoryChange = () => {
-  form.product = null
-  form.industry_attachment_name = ''
-  form.industry_attachment_code = ''
+const onProductPicked = (product) => {
+  if (!product) {
+    form.productcategory = null
+    form.product = null
+    form.industry_attachment_name = ''
+    form.industry_attachment_code = ''
+    return
+  }
+  form.productcategory = product.productcategory
+  form.product = product.id
+  onProductChange()
 }
 
 const onProductChange = () => { loadPowerModelInfo(form) }
@@ -502,10 +512,17 @@ const removeRow = async (index, row) => {
   planRows.value.splice(index, 1)
 }
 
-const onRowCategoryChange = (row) => {
-  row.product = null
-  row.industry_attachment_name = ''
-  row.industry_attachment_code = ''
+const onRowProductPicked = (row, product) => {
+  if (!product) {
+    row.productcategory = null
+    row.product = null
+    row.industry_attachment_name = ''
+    row.industry_attachment_code = ''
+    return
+  }
+  row.productcategory = product.productcategory
+  row.product = product.id
+  onRowProductChange(row)
 }
 
 const onRowProductChange = (row) => { loadPowerModelInfo(row) }

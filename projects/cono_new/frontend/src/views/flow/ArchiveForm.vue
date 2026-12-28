@@ -22,9 +22,11 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="产品名称" required>
-              <el-select v-model="form.productcategory" filterable style="width:100%" @change="onCategoryChange">
-                <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
-              </el-select>
+              <ProductPicker
+                v-model:category="form.productcategory"
+                v-model:product="form.product"
+                @selected="onProductPicked"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -95,6 +97,7 @@ import { ElMessage } from 'element-plus'
 import { Box, Location } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { applySearchResults, mergeSelectedOption } from '../../utils/dropdownOptions'
+import ProductPicker from '../../components/ProductPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -115,7 +118,6 @@ const form = reactive({
   customer: null,
 })
 
-const categories = ref([])
 const products = ref([])
 const allProducts = ref([])
 const users = ref([])
@@ -129,9 +131,16 @@ const onStatusChange = (v) => {
   if (v === 1) form.customer = null
 }
 
-const onCategoryChange = () => {
-  form.product = null
-  products.value = allProducts.value.filter(p => p.productcategory === form.productcategory)
+const onProductPicked = (product) => {
+  if (!product) {
+    form.productcategory = null
+    form.product = null
+    products.value = allProducts.value
+    return
+  }
+  form.productcategory = product.productcategory
+  form.product = product.id
+  products.value = allProducts.value.filter(p => p.productcategory === product.productcategory)
 }
 
 const searchCustomers = async (q) => {
@@ -142,12 +151,10 @@ const searchCustomers = async (q) => {
 }
 
 const loadOptions = async () => {
-  const [catData, prodData, userData] = await Promise.all([
-    request.get('/productcategory/', { params: { page_size: 500 } }),
+  const [prodData, userData] = await Promise.all([
     request.get('/product/', { params: { page_size: 1000 } }),
     request.get('/user/options/'),
   ])
-  categories.value = catData.results || catData
   allProducts.value = prodData.results || prodData
   products.value = allProducts.value
   users.value = userData.results || userData
@@ -171,8 +178,7 @@ const loadData = async () => {
       location_type: data.location_type,
       customer: data.customer || null,
     })
-    onCategoryChange()
-    form.product = data.product
+    products.value = allProducts.value.filter(p => p.productcategory === form.productcategory)
     if (data.customer) customers.value = mergeSelectedOption(customers.value, data.customer, data.customer_name)
   } finally {
     loading.value = false
