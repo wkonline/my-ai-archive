@@ -15,7 +15,7 @@ from cono.models import (
 
 
 class ProjectFolder(ModelBase):
-    """项目跟踪表目录索引：共享目录仍是唯一事实来源，这里只做查询/展示。"""
+    """项目跟踪表目录索引：共享目录仍是唯一事实来源，删除为物理删除。"""
     contract = models.ForeignKey(
         Contract, null=True, blank=True, on_delete=models.CASCADE,
         related_name='project_folders', verbose_name='合同')
@@ -38,7 +38,7 @@ class ProjectFolder(ModelBase):
 
 
 class ProjectDocument(ModelBase):
-    """项目跟踪表文件索引。"""
+    """项目跟踪表文件索引；删除为物理删除，外部文件消失用 missing=True 标记。"""
     SOURCE_CHOICES = (
         ('web', '网站上传'),
         ('scan', '扫描发现'),

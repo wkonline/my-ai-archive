@@ -285,6 +285,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
 - 共享目录是唯一事实来源，数据库只做索引：
   - `ProjectFolder`：目录索引，`is_system=True` 的主目录/4 个固定目录禁止改名/删除。
   - `ProjectDocument`：文件索引，`source` 区分 `web`/`scan`，外部删除标 `missing`。
+  - 两张索引表删除时物理删行，不再写 `is_delete=True`；历史软删除行用
+    `python api/manage.py purge_project_file_index --apply` 清理（默认 dry-run）。
 - 扫描：`scan_project_files`；页面“检测”扫描当前合同整个目录（递归所有子目录），
   不按文件夹逐个检测。按 `size` + `mtime` 增量，变化才重算 sha256；合同号匹配不到进“未匹配”。
 - 自动扫描：`python api/manage.py scan_project_files --if-due --verbose` 每天在空闲窗口

@@ -167,8 +167,8 @@ class ProjectFileTests(TestCase):
             new_abs, '机构图纸', '2D', 'old.pdf')))
         self.assertTrue(os.path.isfile(os.path.join(
             new_abs, '机构图纸', '2D', 'new.pdf')))
-        old_folder.refresh_from_db()
-        self.assertTrue(old_folder.is_delete)
+        self.assertFalse(
+            models.ProjectFolder.objects.filter(pk=old_folder.pk).exists())
 
     def test_scan_merges_duplicate_and_returns_one_root(self):
         self.contract.order_number = 2026151
@@ -243,11 +243,7 @@ class ProjectFileTests(TestCase):
         self.assertEqual(
             [row['relative_path'] for row in tree.json()], [new_path])
         self.assertFalse(models.ProjectFolder.objects.filter(
-            contract=self.contract, relative_path__in=stale_paths,
-            is_delete=False).exists())
-        self.assertTrue(models.ProjectFolder.objects.filter(
-            contract=self.contract, relative_path__in=stale_paths,
-            is_delete=True).count() == 2)
+            contract=self.contract, relative_path__in=stale_paths).exists())
 
     def test_ensure_contract_folder(self):
         ensure_contract_folder(self.contract)
@@ -322,6 +318,26 @@ class ProjectFileTests(TestCase):
         self.assertEqual(third.status_code, 201, third.content)
         self.assertEqual(third.json()['filename'], '装箱单.pdf')
 
+    def test_delete_document_hard_deletes_index_and_file(self):
+        ensure_contract_folder(self.contract)
+        folder = contract_folder(self.contract) + '/装箱资料'
+        uploaded = self.client.post(
+            '/api/project-document/upload/', data={
+                'contract': self.contract.id, 'folder': folder,
+                'file': SimpleUploadedFile(
+                    '删除测试.pdf', b'%PDF-1.4 delete',
+                    content_type='application/pdf')}, **self.auth)
+        self.assertEqual(uploaded.status_code, 201, uploaded.content)
+        doc_id = uploaded.json()['id']
+        relative_path = uploaded.json()['relative_path']
+
+        deleted = self.client.delete(
+            '/api/project-document/{}/'.format(doc_id), **self.auth)
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+        self.assertFalse(
+            models.ProjectDocument.objects.filter(pk=doc_id).exists())
+        self.assertFalse(os.path.exists(os.path.join(self.tmp_root, relative_path)))
+
     def test_create_rename_delete_folder(self):
         ensure_contract_folder(self.contract)
         base = contract_folder(self.contract)
@@ -343,6 +359,8 @@ class ProjectFileTests(TestCase):
         deleted = self.client.delete(
             '/api/project-folder/{}/'.format(folder_id), **self.auth)
         self.assertEqual(deleted.status_code, 204, deleted.content)
+        self.assertFalse(
+            models.ProjectFolder.objects.filter(pk=folder_id).exists())
 
     def test_document_list_all_contract_files(self):
         ensure_contract_folder(self.contract)
@@ -499,6 +517,26 @@ class ProjectFileTests(TestCase):
         denied = self.client.get(
             '/api/project-document/{}/download/'.format(doc_id), **auth)
         self.assertEqual(denied.status_code, 403, denied.content)
+
+    def test_purge_project_file_index_command(self):
+        relative = '2026年度/旧目录'
+        folder = models.ProjectFolder.objects.create(
+            contract=self.contract, relative_path=relative,
+            name='旧目录', parent_path='2026年度', is_delete=True)
+        doc = models.ProjectDocument.objects.create(
+            contract=self.contract, folder=folder,
+            relative_path=relative + '/旧文件.pdf',
+            filename='旧文件.pdf', is_delete=True)
+
+        out = StringIO()
+        call_command('purge_project_file_index', stdout=out)
+        self.assertIn('预演模式', out.getvalue())
+        self.assertTrue(models.ProjectFolder.objects.filter(pk=folder.pk).exists())
+        self.assertTrue(models.ProjectDocument.objects.filter(pk=doc.pk).exists())
+
+        call_command('purge_project_file_index', '--apply', stdout=StringIO())
+        self.assertFalse(models.ProjectFolder.objects.filter(pk=folder.pk).exists())
+        self.assertFalse(models.ProjectDocument.objects.filter(pk=doc.pk).exists())
 
 
 class ProjectFileScanCommandTests(TestCase):

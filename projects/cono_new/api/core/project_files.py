@@ -275,13 +275,12 @@ def _merge_folder_tree(source, target):
         logger.warning('旧合同目录未能完全清空：%s', source, exc_info=True)
 
 
-def _mark_index_deleted(relative):
-    models.ProjectFolder.objects.filter(relative_path=relative).update(
-        is_delete=True)
-    models.ProjectFolder.objects.filter(
-        relative_path__startswith=relative + '/').update(is_delete=True)
+def _purge_index_path(relative):
     models.ProjectDocument.objects.filter(
-        relative_path__startswith=relative + '/').update(is_delete=True)
+        relative_path__startswith=relative + '/').delete()
+    models.ProjectFolder.objects.filter(
+        relative_path__startswith=relative + '/').delete()
+    models.ProjectFolder.objects.filter(relative_path=relative).delete()
 
 
 def _move_index_paths(contract, old, new, new_name):
@@ -348,7 +347,7 @@ def migrate_contract_folder(contract):
             continue
         try:
             _merge_folder_tree(source, target)
-            _mark_index_deleted(source)
+            _purge_index_path(source)
         except Exception:
             logger.warning('合并合同目录失败：%s -> %s', source, target, exc_info=True)
     apply_shared_permissions(safe_join(target), is_dir=True)
@@ -659,9 +658,8 @@ def scan_project_files(contract=None):
         for folder in stale_folders:
             models.ProjectDocument.objects.filter(
                 relative_path__startswith=folder.relative_path + '/',
-            ).update(is_delete=True)
-            folder.is_delete = True
-            folder.save(update_fields=['is_delete'])
+            ).delete()
+            folder.delete()
             stats['folders_missing'] += 1
     return stats, unmatched
 
@@ -779,13 +777,11 @@ def delete_path(obj):
             raise ValueError('目录非空，请先清空')
         if os.path.isdir(abs_path):
             os.rmdir(abs_path)
-        models.ProjectDocument.objects.filter(
-            relative_path__startswith=obj.relative_path + '/').update(is_delete=True)
+        _purge_index_path(obj.relative_path)
     else:
         if os.path.isfile(abs_path):
             os.remove(abs_path)
-    obj.is_delete = True
-    obj.save(update_fields=['is_delete'])
+        obj.delete()
     return obj
 
 
