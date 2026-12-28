@@ -205,7 +205,7 @@ do_nas() {
     case "$target" in
         old|new|all)
             export SKIP_MIGRATE="${SKIP_MIGRATE:-1}"
-            echo "    SKIP_MIGRATE=$SKIP_MIGRATE（默认 1；需要迁移请显式 SKIP_MIGRATE=0 或 nas migrate）"
+            echo "    SKIP_MIGRATE=${SKIP_MIGRATE}（默认 1；需要迁移请显式 SKIP_MIGRATE=0 或 nas migrate）"
             ;;
     esac
 
