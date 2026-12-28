@@ -141,7 +141,7 @@ def home(request):
 
     if can_servicedetail:
         recent_servicedetails = models.ServiceDetail.objects.filter(is_delete=False).select_related(
-            'customer',
+            'service__customer',
             'service',
             'productcategory',
             'product',
@@ -150,7 +150,7 @@ def home(request):
 
     if can_return_product:
         recent_return_products = models.ReturnProduct.objects.filter(is_delete=False).select_related(
-            'customer',
+            'service__customer',
             'service',
             'user',
         ).order_by('-date', '-id')[:6]

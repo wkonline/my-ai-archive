@@ -156,7 +156,7 @@ class ServiceViewSet(BaseModelViewSet):
 
 class ServiceDetailViewSet(BaseModelViewSet):
     queryset = models.ServiceDetail.objects.select_related(
-        'customer', 'service', 'service__customer', 'service__productcategory',
+        'service', 'service__customer', 'service__productcategory',
         'service__product', 'productcategory', 'product', 'repairman').all()
     serializer_class = ServiceDetailSerializer
     permission_codes = 'servicedetail_list'
@@ -169,7 +169,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
             qs = qs.filter(repair_date__range=(start_date, end_date))
         customer_name = self.request.query_params.get('customer_name')
         if customer_name:
-            qs = qs.filter(customer__company_name__icontains=customer_name.strip())
+            qs = qs.filter(service__customer__company_name__icontains=customer_name.strip())
         keyword = self.request.query_params.get('keyword')
         if keyword:
             qs = qs.filter(
@@ -365,7 +365,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
             case_list.append({
                 'score': case['score'],
                 'service_number': row.service.service_number if row.service else '',
-                'customer_name': row.customer.company_name if row.customer else '',
+                'customer_name': row.service.customer.company_name if row.service and row.service.customer else '',
                 'product_model': row.product.model if row.product else '',
                 'repair_date': str(row.repair_date),
                 'fault_text': row.fault_text,
@@ -458,7 +458,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
 
 class ReturnProductViewSet(BaseModelViewSet):
     queryset = models.ReturnProduct.objects.select_related(
-        'customer', 'service', 'service__productcategory', 'service__product', 'user').all()
+        'service', 'service__customer', 'service__productcategory', 'service__product', 'user').all()
     serializer_class = ReturnProductSerializer
     permission_codes = 'return_product_list'
 
@@ -470,7 +470,7 @@ class ReturnProductViewSet(BaseModelViewSet):
             qs = qs.filter(date__range=(start_date, end_date))
         customer_name = self.request.query_params.get('customer_name')
         if customer_name:
-            qs = qs.filter(customer__company_name__icontains=customer_name.strip())
+            qs = qs.filter(service__customer__company_name__icontains=customer_name.strip())
         service_number = self.request.query_params.get('service_number')
         if service_number:
             qs = qs.filter(service__service_number__icontains=service_number.strip())
@@ -483,7 +483,7 @@ class ReturnProductViewSet(BaseModelViewSet):
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
         data = [{
-            '客户名称': r.customer.company_name if r.customer else '',
+            '客户名称': r.service.customer.company_name if r.service and r.service.customer else '',
             '维修编号': r.service.service_number if r.service else '',
             '产品名称': r.service.productcategory.name if r.service and r.service.productcategory else '',
             '产品型号': r.service.product.model if r.service and r.service.product else '',
@@ -624,4 +624,4 @@ class ReturnProductViewSet(BaseModelViewSet):
         return result
 
     filter_backends = [filters.SearchFilter]
-    search_fields = ['service__service_number', 'customer__company_name']
+    search_fields = ['service__service_number', 'service__customer__company_name']

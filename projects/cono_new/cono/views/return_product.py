@@ -17,11 +17,11 @@ def return_product_list(request):
     if start_date and end_date:
         q_objects &= Q(date__range=(start_date, end_date))
     if customer_name:
-        q_objects &= Q(customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
+        q_objects &= Q(service__customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
     if service_number:
         q_objects &= Q(service__service_number__icontains = service_number.strip())
     queryset = models.ReturnProduct.objects.filter(q_objects, is_delete=False).select_related(
-        'customer', 'service__productcategory', 'service__product', 'user').order_by("-date")
+        'service__customer', 'service__productcategory', 'service__product', 'user').order_by("-date")
     page_object = Pagination(request, queryset)
     title = "售后返件列表"
     context = {
@@ -152,7 +152,7 @@ def return_product_edit(request, nid):
 def return_product_download_excel(request):
     return_products = models.ReturnProduct.objects.filter(is_delete=False)
     data = [{
-        '客户名称': return_product.customer,
+        '客户名称': return_product.service.customer,
         '服务编号': return_product.service,
         '维修人': return_product.repairman,
         '故障现象': return_product.fault_text,

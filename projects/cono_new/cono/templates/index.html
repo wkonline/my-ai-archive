@@ -680,7 +680,7 @@
                         {% for row in recent_servicedetails %}
                             <tr>
                                 <td class="col-index" width="46">{{ forloop.counter }}</td>
-                                <td title="{{ row.customer.company_name }}">{{ row.customer.company_name }}</td>
+                                <td title="{{ row.service.customer.company_name }}">{{ row.service.customer.company_name }}</td>
                                 <td><a href="/service/detail/{{ row.service.service_number }}/">{{ row.service.service_number }}</a></td>
                                 <td title="{{ row.product.model|default:'' }}">{{ row.product.model|default:"" }}</td>
                                 <td>{{ row.repairman.username }}</td>
@@ -718,7 +718,7 @@
                         {% for row in recent_return_products %}
                             <tr>
                                 <td class="col-index" width="46">{{ forloop.counter }}</td>
-                                <td title="{{ row.customer.company_name }}">{{ row.customer.company_name }}</td>
+                                <td title="{{ row.service.customer.company_name }}">{{ row.service.customer.company_name }}</td>
                                 <td><a href="/service/detail/{{ row.service.service_number }}/">{{ row.service.service_number }}</a></td>
                                 <td>{{ row.user.username }}</td>
                                 <td>{{ row.date|date:"Y-m-d" }}</td>

@@ -187,12 +187,12 @@ def service_detail(request, service_number):
     # 获取维修记录
     service_details = models.ServiceDetail.objects.filter(
         service=service
-    ).select_related('customer', 'productcategory', 'product', 'repairman').order_by('-repair_date')
+    ).select_related('service__customer', 'productcategory', 'product', 'repairman').order_by('-repair_date')
 
     # 获取售后返件
     return_products = models.ReturnProduct.objects.filter(
         service=service
-    ).select_related('customer', 'user').order_by('-date')
+    ).select_related('service__customer', 'user').order_by('-date')
 
     title = f"维修编号详情 - {service_number}"
     context = {

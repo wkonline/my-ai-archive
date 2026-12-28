@@ -291,7 +291,7 @@ def product_list(request):
         q_objects &= (Q(product__model__icontains=search_data.strip()) |
                       Q(category__name__icontains=search_data.strip())|
                       Q(contract__contract_number__icontains=search_data.strip())|
-                      Q(customer__company_name__icontains=search_data.strip()))
+                      Q(contract__customer__company_name__icontains=search_data.strip()))
     queryset=models.Contract_Product.objects.filter(q_objects).order_by('-id')
     # # queryset = models.Contract_Product.objects.all()
     page_object = Pagination(request, queryset)

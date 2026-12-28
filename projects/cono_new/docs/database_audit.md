@@ -246,6 +246,11 @@ Django 只为外键和 `unique` 自动建索引。以下查询在数据量上来
 先把这些读取改成父单据：`contract_product.contract.customer`、`service_detail.service.customer`、
 `return_product.service.customer`；确认老系统部署后不再访问冗余列，再安排删列迁移。
 
+2026-12-10 已完成读取切换，未删列：
+- 老模板、老导出、老列表筛选和 API 筛选/序列化均改读父单据客户。
+- 新增测试：即使冗余 `customer_id` 被故意改错，列表仍显示/筛选父单据客户。
+- 仍保留写入逻辑，避免老系统未升级时冗余列变空；下一步才是移除写入和字段。
+
 ## 6. 审计命令
 
 ```bash

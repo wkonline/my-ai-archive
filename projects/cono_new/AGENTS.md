@@ -1017,9 +1017,10 @@ def warehouse_delete(request):
   加 `--apply` 才写库。合同汇总金额必须显式 `--only contract_totals`，会重算财务口径。
 - 老系统 8000 与新 API 8002 共用同一个库。**不要直接删列**：先升级老系统、
   跑审计确认不一致为 0、备份后再按 `docs/database_audit.md` 的阶段执行。
-- 删三个客户冗余列前，先改老模板：`contract/contract_product.html`、
-  `contract/product_list.html` 读 `obj.customer`；`service/service_detail.html`、
-  `return_product/return_product_list.html` 和 `cono/views/return_product.py` 也读冗余客户。
+- 删三个客户冗余列前，先改老模板：`contract/product_list.html` 读 `obj.customer`；
+  `service/service_detail.html`、`return_product/return_product_list.html` 和
+  `cono/views/return_product.py` 也读冗余客户。2026-12-10 已把读取切换到父单据，
+  但写入仍保留；下一步再移除写入和字段。
 - 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、
   `product_delivery.contract_id` 实际都指向 `plan.id`；`plan.contract_id` 才指向合同。
 - 冗余列 `contract_product.customer_id`、`service_detail.customer_id`、

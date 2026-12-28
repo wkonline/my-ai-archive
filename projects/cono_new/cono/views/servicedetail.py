@@ -20,11 +20,11 @@ def servicedetail_list(request):
     if start_date and end_date:
         q_objects &= Q(repair_date__range=(start_date, end_date))
     if customer_name:
-        q_objects &= Q(customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
+        q_objects &= Q(service__customer__company_name__icontains=customer_name.strip())  # 使用|表示OR逻辑
     if keyword:
         q_objects &= (Q(product__model__icontains=keyword.strip())|Q(productcategory__name__icontains=keyword.strip()))
     queryset = models.ServiceDetail.objects.filter(q_objects, is_delete=False).select_related(
-        'customer', 'productcategory', 'product', 'repairman', 'service').order_by("-id")
+        'service__customer', 'productcategory', 'product', 'repairman', 'service').order_by("-id")
     page_object = Pagination(request, queryset)
 
     # querysets =models.ServiceDetail.objects.all()
@@ -226,7 +226,7 @@ def servicedetail_edit(request, nid):
 def servicedetail_download_excel(request):
     servicedetails = models.ServiceDetail.objects.filter(is_delete=False)
     data = [{
-        '客户名称': servicedetail.customer,
+        '客户名称': servicedetail.service.customer,
         '服务编号': servicedetail.service,
         '产品名称': servicedetail.productcategory,
         '产品型号': servicedetail.product,

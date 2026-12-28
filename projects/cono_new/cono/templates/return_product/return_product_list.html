@@ -69,7 +69,7 @@
             {% for obj in queryset %}
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
-                    <td>{{ obj.customer }}</td>
+                    <td>{{ obj.service.customer }}</td>
                     <td>{{ obj.service.productcategory }}</td>
                     <td style="max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ obj.service.product }}</td>
                     <td><a href="/service/detail/{{ obj.service.service_number }}/">{{ obj.service.service_number }}</a></td>

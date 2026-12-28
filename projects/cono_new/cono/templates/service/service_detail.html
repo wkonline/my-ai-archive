@@ -81,7 +81,7 @@
                 <div class="panel-heading clearfix">
                     <div class="float-left">
                         <strong>维修记录 #{{ forloop.counter }}</strong>
-                        <span class="label label-primary m-l-10">{{ obj.customer.company_name }}</span>
+                        <span class="label label-primary m-l-10">{{ obj.service.customer.company_name }}</span>
                         <span class="label label-default m-l-5">{{ obj.productcategory }}</span>
                         <span class="label label-default m-l-5">{{ obj.product }}</span>
                     </div>
@@ -143,7 +143,7 @@
                 {% for obj in return_products %}
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
-                    <td>{{ obj.customer.company_name }}</td>
+                    <td>{{ obj.service.customer.company_name }}</td>
                     <td>{{ obj.service.productcategory }}</td>
                     <td>{{ obj.service.product }}</td>
                     <td class="text-center">{{ obj.quantity|default:"-" }}</td>

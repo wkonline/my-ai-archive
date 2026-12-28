@@ -587,7 +587,7 @@ class ContractViewSet(BaseModelViewSet):
 
 class ContractProductViewSet(BaseModelViewSet):
     queryset = models.Contract_Product.objects.select_related(
-        'contract', 'customer', 'category', 'product').all()
+        'contract', 'contract__customer', 'category', 'product').all()
     serializer_class = ContractProductSerializer
     permission_codes = 'contract_product'
     # 合同详情/编辑页要显示产品明细；能看合同的人一定看得到明细（老版也是这样，
@@ -607,7 +607,6 @@ class ContractProductViewSet(BaseModelViewSet):
         if keyword:
             kw = keyword.strip()
             qs = qs.filter(
-                Q(customer__company_name__icontains=kw) |
                 Q(contract__customer__company_name__icontains=kw) |
                 Q(contract__contract_number__icontains=kw) |
                 Q(category__name__icontains=kw) |

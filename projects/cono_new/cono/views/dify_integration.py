@@ -4,7 +4,7 @@ import re
 import secrets
 
 from django.http import JsonResponse
-from django.db.models import Q
+from django.db.models import F, Q
 from django.views.decorators.csrf import csrf_exempt
 from cono import models
 
@@ -112,7 +112,6 @@ def search(request):
                 [
                     'contract__contract_number',
                     'contract__customer__company_name',
-                    'customer__company_name',
                     'category__name',
                     'product__model',
                 ],
@@ -120,9 +119,11 @@ def search(request):
             )
         ).order_by('-id')[:8]
         response['contract_products'] = [_clean_row(row) for row in contract_products.values(
-            'id', 'contract__contract_number', 'customer__company_name',
-            'category__name', 'product__model', 'contract_type',
-            'quantity', 'price', 'total_price'
+            'id', 'contract__contract_number', 'contract_type',
+            'quantity', 'price', 'total_price',
+            customer__company_name=F('contract__customer__company_name'),
+            category__name=F('category__name'),
+            product__model=F('product__model'),
         )]
     if 'customers' in modules:
         customers = models.Customer.objects.filter(

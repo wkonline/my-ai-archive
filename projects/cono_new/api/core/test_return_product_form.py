@@ -54,6 +54,27 @@ class ReturnProductFormTests(APITestCase):
             date=datetime.date(2026, 1, 2), user=self.user)
         self.client.force_authenticate(self.user)
 
+    def test_list_uses_service_customer_not_redundant_customer(self):
+        self.return_product.customer = self.other_customer
+        self.return_product.save(update_fields=['customer'])
+
+        response = self.client.get(
+            '/api/return-product/',
+            {'page': 1, 'page_size': 50, 'customer_name': '返件单测试客户'})
+        self.assertEqual(response.status_code, 200, response.content)
+        payload = response.json()
+        rows = payload.get('results', payload)
+        row = next(item for item in rows if item['id'] == self.return_product.id)
+        self.assertEqual(row['customer_name'], '返件单测试客户')
+
+        response = self.client.get(
+            '/api/return-product/',
+            {'page': 1, 'page_size': 50, 'customer_name': '另一个客户'})
+        payload = response.json()
+        rows = payload.get('results', payload)
+        self.assertNotIn(
+            self.return_product.id, {item['id'] for item in rows})
+
     def test_group_repair_items_uses_service_received_date(self):
         items = group_repair_items([self.return_product, self.return_product_2])
         self.assertEqual(len(items), 1)

@@ -161,11 +161,11 @@ class HomeView(APIView):
         recent_servicedetails = models.ServiceDetail.objects.filter(
             is_delete=False,
         ).select_related(
-            'customer', 'service', 'product', 'repairman',
+            'service__customer', 'service', 'product', 'repairman',
         ).order_by('-repair_date', '-id')[:6] if can_servicedetail else []
         recent_return_products = models.ReturnProduct.objects.filter(
             is_delete=False,
-        ).select_related('customer', 'service', 'user').order_by('-date', '-id')[:6] if can_return_product else []
+        ).select_related('service__customer', 'service', 'user').order_by('-date', '-id')[:6] if can_return_product else []
         recent_flow_outs = models.FlowOut.objects.filter(
             is_delete=False,
         ).select_related(
@@ -381,7 +381,7 @@ class HomeView(APIView):
             } for s in recent_services],
             'recent_servicedetails': [{
                 'id': sd.id,
-                'customer_name': sd.customer.company_name if sd.customer else '',
+                'customer_name': sd.service.customer.company_name if sd.service and sd.service.customer else '',
                 'service_number': sd.service.service_number if sd.service else '',
                 'product_model': sd.product.model if sd.product else '',
                 'repairman_name': sd.repairman.username if sd.repairman else '',
@@ -389,7 +389,7 @@ class HomeView(APIView):
             } for sd in recent_servicedetails],
             'recent_return_products': [{
                 'id': r.id,
-                'customer_name': r.customer.company_name if r.customer else '',
+                'customer_name': r.service.customer.company_name if r.service and r.service.customer else '',
                 'service_number': r.service.service_number if r.service else '',
                 'user_name': r.user.username if r.user else '',
                 'date': _fmt(r.date),

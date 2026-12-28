@@ -154,13 +154,13 @@ def generate_return_product_form_pdf(rows):
     rows = list(rows)
     if not rows:
         raise ValueError('请选择返件记录')
-    customer_ids = {row.customer_id for row in rows}
+    customer_ids = {row.service.customer_id for row in rows if row.service_id}
     if len(customer_ids) != 1:
         raise ValueError('请选择同一客户的返件记录')
     if not TEMPLATE_PATH.is_file():
         raise RuntimeError(f'售后维修返件单模板不存在：{TEMPLATE_PATH}')
 
-    customer = rows[0].customer
+    customer = rows[0].service.customer if rows[0].service else None
     customer_name = customer.company_name if customer else ''
     items = group_repair_items(rows)
 

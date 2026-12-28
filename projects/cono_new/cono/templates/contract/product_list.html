@@ -73,7 +73,7 @@
             {% for obj in queryset %}
                 <tr>
                     <th>{{ obj.contract.order_number }}</th>
-                    <td>{{ obj.customer}}</td>
+                    <td>{{ obj.contract.customer }}</td>
                     <td>{{ obj.category }}</td>
                     <td>{{ obj.product }}</td>
                     <td>{{ obj.get_contract_type_display }}</td>
