@@ -10,7 +10,7 @@ cono_new/
 ├── api/                          # 新版 API（DRF，8001/8002）
 ├── frontend/                     # 新版前端（Vue3，5173 / Nginx 8001）
 ├── deploy/
-│   ├── sync.sh                   # NAS 部署：old | new | vue | all（由 scripts/sync.sh nas 调用）
+│   ├── sync.sh                   # NAS 部署：old | new | vue | announce | migrate | all（由 scripts/sync.sh nas 调用）
 │   ├── nginx-new.conf
 │   └── docker-compose.new.yml
 ├── start.sh                      # 本地一键启停 8000/8001/5173（唯一实现）
@@ -26,19 +26,24 @@ cono_new/
 三个方向统一走这一个脚本，不要再用其它方式手工同步：
 ```bash
 ./scripts/sync.sh pull      # git → 本地（只快进，分叉时拒绝并提示）
-./scripts/sync.sh push      # 本地 → git（提交 + 自动变基 + 推送）
-./scripts/sync.sh nas all   # 本地 → NAS（默认 all）
-./scripts/sync.sh all       # pull → push → nas
+./scripts/sync.sh push      # 本地 → git（默认只提交已跟踪文件 + 自动变基 + 推送）
+./scripts/sync.sh nas old   # 本地 → NAS 老版（默认 old；默认 SKIP_MIGRATE=1）
+./scripts/sync.sh all       # pull → push → nas old
 ./scripts/sync.sh status    # 本地 / 远程状态
 ./scripts/sync.sh dev       # 本地开发服务（透传 start.sh 的参数）
 ```
-`nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | all | db-status | db-promote`。
-不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径。
+`nas` 的目标沿用 `deploy/sync.sh` 的 `old | new | vue | announce | migrate |
+db-status | db-promote`，默认 `old`。直接 `all` 默认被拒绝；确需全套时设
+`ALLOW_ALL=1`，并按 `old → new → migrate` 分步执行。
+`push` 默认不提交未跟踪文件；确需一起提交时设 `PUSH_UNTRACKED=1`。
+不带参数运行进入交互菜单，macOS 双击 `Sync.command` 走的就是这条路径；菜单 3 会先让
+选择部署目标，菜单 4 只部署 old。
 
 底层部署细节：
 - 老系统：`deploy/sync.sh old`（tar 上传；数据库地址不变时 `docker restart cono_web`，
   地址变化时用 `docker compose` 重建容器；不重建镜像）
-- 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 迁移 + 重载 Nginx）
+- 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 重载 Nginx；迁移由 wrapper
+  默认跳过，需单独执行 `./scripts/sync.sh nas migrate`）
 - 只同步前端产物：`deploy/sync.sh vue [文件]`
 - 同步会删除 NAS 上本地已不存在的文件；`DRY_RUN=1` 只打印，`PRUNE=0` 关闭删除
 - macOS 的 `tar` 会把 `com.apple.provenance` 扩展属性写成 pax 头，NAS 解包时逐文件打印

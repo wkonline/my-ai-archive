@@ -3,8 +3,8 @@
 #
 #   ./scripts/sync.sh pull        git → 本地（拉取远程更新）
 #   ./scripts/sync.sh push        本地 → git （提交并推送）
-#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | announce | all | db-status | db-promote，默认 all）
-#   ./scripts/sync.sh all         依次 pull → push → nas
+#   ./scripts/sync.sh nas [目标]  本地 → NAS（old | new | vue | announce | migrate | all | db-status | db-promote，默认 old）
+#   ./scripts/sync.sh all [目标]  依次 pull → push → nas（默认 old）
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
 #
@@ -46,26 +46,76 @@ require_repo() {
     git_ remote get-url origin >/dev/null 2>&1 || die "没有配置远程仓库 origin"
 }
 
+remote_branch_exists() {
+    git_ show-ref --verify --quiet "refs/remotes/origin/$1"
+}
+
+fetch_remote() {
+    local remote_url
+    remote_url=$(git_ remote get-url origin 2>/dev/null || true)
+
+    # SSH 认证/主机指纹确认在后台脚本里会表现为“卡住”，这里改成快速失败。
+    if [ -z "${GIT_SSH_COMMAND:-}" ] && printf '%s' "$remote_url" | grep -qE '^(ssh://|git@)'; then
+        export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+    fi
+
+    echo "    连接远程仓库 ..."
+    # 有些仓库只配置了 main 的 fetch refspec；显式抓全部分支，
+    # 否则 origin/feature 不存在，pull 会误报“远程没有分支”。
+    if ! GIT_TERMINAL_PROMPT=0 git_ \
+        -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+        fetch origin --prune --progress \
+        '+refs/heads/*:refs/remotes/origin/*'; then
+        echo "!! 拉取远程失败：请检查网络、代理或 Git 凭据。" >&2
+        echo "   远程：${remote_url:-未配置}" >&2
+        return 1
+    fi
+}
+
 # ── git → 本地 ────────────────────────────────────────────────
 do_pull() {
     require_repo
-    local branch
+    local branch ahead behind
     branch=$(current_branch)
 
     echo "==> 拉取 origin/$branch ..."
-    git_ fetch origin --prune
+    fetch_remote
 
-    if [ "$(git_ rev-parse HEAD)" = "$(git_ rev-parse "origin/$branch")" ]; then
-        echo "    已是最新"
+    if ! remote_branch_exists "$branch"; then
+        echo "!! 远程没有分支 origin/$branch。" >&2
+        echo "   如果是本地新分支，先执行：./scripts/sync.sh push" >&2
+        return 1
+    fi
+
+    if [ -n "$(git_ status --porcelain --untracked-files=no)" ]; then
+        echo "!! 工作区有未提交的已跟踪文件改动，先提交或暂存后再拉取。" >&2
+        echo "   ./scripts/sync.sh push   或   git stash -u" >&2
+        return 1
+    fi
+
+    ahead=$(git_ rev-list --count "origin/$branch..HEAD")
+    behind=$(git_ rev-list --count "HEAD..origin/$branch")
+
+    if [ "$behind" -eq 0 ]; then
+        if [ "$ahead" -gt 0 ]; then
+            echo "    已是最新（本地领先 $ahead 个提交，尚未推送）"
+        else
+            echo "    已是最新"
+        fi
         return 0
     fi
 
-    # 只接受快进：本地有未推送提交时不要自动合并，避免产生意外的合并提交
-    if ! git_ merge --ff-only "origin/$branch"; then
+    if [ "$ahead" -gt 0 ]; then
         echo ""
-        echo "!! 本地与远程已分叉，无法快进合并。"
-        echo "   先推送本地提交再拉取：./scripts/sync.sh push"
-        echo "   或手动处理：cd $ROOT && git rebase origin/$branch"
+        echo "!! 本地与远程已分叉（本地 $ahead 个提交，远程 $behind 个提交）。" >&2
+        echo "   先推送本地提交再拉取：./scripts/sync.sh push" >&2
+        echo "   或手动处理：cd $ROOT && git rebase origin/$branch" >&2
+        return 1
+    fi
+
+    # 只接受快进：本地没有未推送提交时，合并不会产生意外的 merge commit
+    if ! git_ merge --ff-only "origin/$branch"; then
+        echo "!! 快进合并失败，请检查工作区状态。" >&2
         return 1
     fi
     echo "    已更新到 $(git_ log --oneline -1)"
@@ -74,54 +124,119 @@ do_pull() {
 # ── 本地 → git ────────────────────────────────────────────────
 do_push() {
     require_repo
-    local branch
+    local branch untracked ahead behind
     branch=$(current_branch)
+    untracked=$(git_ ls-files --others --exclude-standard)
 
     if [ -n "$(git_ status --porcelain)" ]; then
         echo "==> 提交本地修改 ..."
-        git_ add -A
+        # 默认只提交已跟踪文件，避免把 .docx/.xls 等临时资料一起带上。
+        if [ "${PUSH_UNTRACKED:-0}" = "1" ]; then
+            git_ add -A
+        else
+            git_ add -u
+        fi
+
         if git_ diff --cached --quiet; then
-            echo "    暂存区无实际改动"
+            echo "    没有已跟踪文件改动"
         else
             git_ commit -q -m "Update: $(date '+%Y-%m-%d %H:%M:%S')"
             echo "    $(git_ log --oneline -1)"
+        fi
+
+        if [ -n "$untracked" ] && [ "${PUSH_UNTRACKED:-0}" != "1" ]; then
+            echo "!! 未跟踪文件不会自动提交："
+            printf '%s\n' "$untracked" | head -10 | sed 's/^/      /'
+            if [ "$(printf '%s\n' "$untracked" | wc -l | tr -d ' ')" -gt 10 ]; then
+                echo "      ..."
+            fi
+            echo "   如确需一起提交：PUSH_UNTRACKED=1 ./scripts/sync.sh push"
         fi
     else
         echo "==> 工作区干净，无需提交"
     fi
 
     echo "==> 检查远程 ..."
-    git_ fetch origin --prune
-    if [ "$(git_ rev-list --count "origin/$branch..HEAD")" -gt 0 ] &&
-       [ "$(git_ rev-list --count "HEAD..origin/$branch")" -gt 0 ]; then
-        echo "    远程有新提交，先变基"
-        git_ pull --rebase origin "$branch"
+    fetch_remote
+
+    if remote_branch_exists "$branch"; then
+        ahead=$(git_ rev-list --count "origin/$branch..HEAD")
+        behind=$(git_ rev-list --count "HEAD..origin/$branch")
+        if [ "$ahead" -gt 0 ] && [ "$behind" -gt 0 ]; then
+            echo "    远程有新提交，先变基"
+            if ! git_ pull --rebase origin "$branch"; then
+                echo "!! 变基失败，请手动处理：" >&2
+                echo "   cd $ROOT && git status && git rebase --continue（或 git rebase --abort）" >&2
+                return 1
+            fi
+        fi
+    else
+        echo "    远程还没有 origin/$branch，将创建分支"
     fi
 
-    if [ "$(git_ rev-list --count "origin/$branch..HEAD")" -eq 0 ]; then
+    if remote_branch_exists "$branch" &&
+       [ "$(git_ rev-list --count "origin/$branch..HEAD")" -eq 0 ]; then
         echo "    远程已包含全部提交"
         return 0
     fi
 
     echo "==> 推送到 origin/$branch ..."
-    git_ push origin "$branch"
+    if remote_branch_exists "$branch"; then
+        git_ push origin "$branch"
+    else
+        git_ push -u origin "$branch"
+    fi
     echo "    完成"
 }
 
 # ── 本地 → NAS ────────────────────────────────────────────────
 do_nas() {
-    local target="${1:-all}"
+    local target="${1:-old}"
     case "$target" in
-        old|new|vue|announce|all|db-status|db-promote) ;;
-        *) die "nas 目标只能是 old / new / vue / announce / all / db-status / db-promote，收到：$target" ;;
+        old|new|vue|announce|migrate|all|db-status|db-promote) ;;
+        *) die "nas 目标只能是 old / new / vue / announce / migrate / all / db-status / db-promote，收到：$target" ;;
     esac
     [ -x "$NAS_SYNC" ] || die "找不到部署脚本 $NAS_SYNC"
+
+    # 分步部署默认只同步代码，迁移必须单独执行，避免老版/新版代码与表结构错位。
+    if [ "$target" = "all" ] && [ "${ALLOW_ALL:-0}" != "1" ]; then
+        die "禁止直接部署 all。请按 old → new → migrate 分步执行；确需全套请设 ALLOW_ALL=1"
+    fi
+    case "$target" in
+        old|new|all)
+            export SKIP_MIGRATE="${SKIP_MIGRATE:-1}"
+            echo "    SKIP_MIGRATE=$SKIP_MIGRATE（默认 1；需要迁移请显式 SKIP_MIGRATE=0 或 nas migrate）"
+            ;;
+    esac
 
     if [ -n "$(git_ status --porcelain 2>/dev/null || true)" ]; then
         echo "!! 注意：工作区有未提交的修改，部署的是当前磁盘上的代码"
         echo ""
     fi
     "$NAS_SYNC" "$target"
+}
+
+do_nas_prompt() {
+    local choice target
+    echo "部署目标："
+    echo "  1) old       老版 8000（默认）"
+    echo "  2) new       新版 8001/8002"
+    echo "  3) vue       只同步前端产物"
+    echo "  4) announce  只同步安装包公告"
+    echo "  5) migrate   只执行数据库迁移"
+    printf "请选择 [1-5，默认 1]: "
+    if ! read -r choice; then
+        return 1
+    fi
+    case "$choice" in
+        1|"") target=old ;;
+        2) target=new ;;
+        3) target=vue ;;
+        4) target=announce ;;
+        5) target=migrate ;;
+        *) die "无效部署目标：$choice" ;;
+    esac
+    do_nas "$target"
 }
 
 # ── 状态 ─────────────────────────────────────────────────────
@@ -133,10 +248,14 @@ do_status() {
     echo "分支：$branch"
     echo "远程：$(git_ remote get-url origin)"
 
-    if git_ fetch origin --prune >/dev/null 2>&1; then
-        ahead=$(git_ rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 0)
-        behind=$(git_ rev-list --count "HEAD..origin/$branch" 2>/dev/null || echo 0)
-        echo "未推送：$ahead 个提交    未拉取：$behind 个提交"
+    if fetch_remote >/dev/null 2>&1; then
+        if remote_branch_exists "$branch"; then
+            ahead=$(git_ rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 0)
+            behind=$(git_ rev-list --count "HEAD..origin/$branch" 2>/dev/null || echo 0)
+            echo "未推送：$ahead 个提交    未拉取：$behind 个提交"
+        else
+            echo "远程还没有分支 origin/$branch"
+        fi
     else
         echo "!! 无法访问远程，跳过远程比较"
     fi
@@ -167,7 +286,7 @@ do_all() {
     echo ""
     do_push
     echo ""
-    do_nas "${1:-all}"
+    do_nas "${1:-old}"
 }
 
 usage() {
@@ -175,17 +294,20 @@ usage() {
 用法: ./scripts/sync.sh <命令>
 
   pull            git → 本地（只快进，分叉时拒绝）
-  push            本地 → git（提交 + 变基 + 推送）
-  nas [目标]      本地 → NAS，目标：old | new | vue | announce | all | db-status | db-promote
-                  （默认 all）
-  all [目标]      依次 pull → push → nas
+  push            本地 → git（提交 + 变基 + 推送；默认只提交已跟踪文件）
+  nas [目标]      本地 → NAS，目标：old | new | vue | announce | migrate |
+                  all | db-status | db-promote（默认 old）
+  all [目标]      依次 pull → push → nas（默认 old）
   status          查看本地 / 远程状态
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
                   （start | restart | stop | status | log）
 
   不带参数进入交互菜单（执行完一项后返回菜单，选 0 退出）。
 
-环境变量（仅 nas 生效）：
+环境变量：
+  SKIP_MIGRATE=0  nas old/new 时执行数据库迁移（默认 1，只同步代码）
+  ALLOW_ALL=1     允许 nas all；默认禁止直接 all，按 old → new → migrate 分步
+  PUSH_UNTRACKED=1  push 时连未跟踪文件一起提交
   DRY_RUN=1       只打印将要从 NAS 删除的文件，不实际删除
   PRUNE=0         不删除 NAS 上的多余文件
   BASE_IMAGE=...  覆盖 API 镜像的基础镜像源
@@ -200,8 +322,8 @@ run_choice() {
     case "$1" in
         1) do_pull ;;
         2) do_push ;;
-        3) do_nas all ;;
-        4) do_all all ;;
+        3) do_nas_prompt ;;
+        4) do_all old ;;
         5) do_status ;;
         6) do_dev start ;;
     esac
@@ -216,8 +338,8 @@ menu() {
         echo ""
         echo "  1) 从 git 拉取到本地"
         echo "  2) 本地提交并推送到 git"
-        echo "  3) 本地部署到 NAS"
-        echo "  4) 全套（拉取 → 推送 → 部署）"
+        echo "  3) 本地部署到 NAS（old/new/vue/announce/migrate）"
+        echo "  4) 全套（拉取 → 推送 → 部署 old）"
         echo "  5) 查看状态"
         echo "  6) 启动本地开发服务"
         echo "  0) 退出"
@@ -256,8 +378,8 @@ menu() {
 case "${1:-}" in
     pull)   do_pull ;;
     push)   do_push ;;
-    nas)    shift; do_nas "${1:-all}" ;;
-    all)    shift; do_all "${1:-all}" ;;
+    nas)    shift; do_nas "${1:-old}" ;;
+    all)    shift; do_all "${1:-old}" ;;
     status) do_status ;;
     dev)    shift; do_dev "$@" ;;
     help|-h|--help) usage ;;
