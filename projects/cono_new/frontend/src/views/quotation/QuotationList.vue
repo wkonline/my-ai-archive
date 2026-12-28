@@ -82,13 +82,16 @@
             <span class="total-amount">¥{{ money(row.total_amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" class-name="op-cell" width="390" fixed="right" :show-overflow-tooltip="false">
+        <el-table-column label="操作" class-name="op-cell" width="500" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }">
             <el-button class="op-btn op-generate" size="small" :loading="generatingId === row.id" @click="generatePdf(row)">
               <el-icon><Document /></el-icon>&nbsp;生成报价单
             </el-button>
             <el-button class="op-btn op-contract" size="small" :loading="generatingContractId === row.id" @click="generateContract(row)">
-              <el-icon><DocumentAdd /></el-icon>&nbsp;生成合同
+              <el-icon><Download /></el-icon>&nbsp;合同PDF
+            </el-button>
+            <el-button class="op-btn op-transfer" size="small" @click="convertToContract(row)">
+              <el-icon><DocumentAdd /></el-icon>&nbsp;转合同
             </el-button>
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)">
               <el-icon><Edit /></el-icon>&nbsp;编辑
@@ -117,7 +120,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Plus, Search, Refresh, ArrowDown, ArrowUp, Document, DocumentAdd, Edit, Delete,
+  Plus, Search, Refresh, ArrowDown, ArrowUp, Document, DocumentAdd, Download, Edit, Delete,
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
@@ -175,6 +178,15 @@ const openAdd = () => {
 const openEdit = (row) => {
   if (!requirePerm(['quotation_edit'], '编辑报价单')) return
   router.push(`/quotation/edit/${row.id}`)
+}
+
+const convertToContract = (row) => {
+  if (!requirePerm(['contract_add', 'contract_create'], '转新增合同')) return
+  if (Number(row.item_count) === 0) {
+    ElMessage.warning('该报价单没有产品明细，无法转合同')
+    return
+  }
+  router.push({ path: '/contract/new', query: { quotation: row.id } })
 }
 
 const handleDelete = async (row) => {
@@ -263,6 +275,8 @@ onMounted(fetchList)
 .op-generate:hover { background: #0078e0; color: #fff; border-color: #0078e0; }
 .op-contract { color: #059669; border-color: #6ee7b7; background: #ecfdf5; }
 .op-contract:hover { background: #059669; color: #fff; border-color: #059669; }
+.op-transfer { color: #7c3aed; border-color: #c4b5fd; background: #f5f3ff; }
+.op-transfer:hover { background: #7c3aed; color: #fff; border-color: #7c3aed; }
 .op-edit { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
 .op-edit:hover { background: #f59e0b; color: #fff; border-color: #f59e0b; }
 .op-delete { color: #f56c6c; border-color: #fbc4c4; background: #fef0f0; }

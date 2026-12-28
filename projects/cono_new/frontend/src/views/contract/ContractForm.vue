@@ -6,6 +6,15 @@
       </template>
     </el-page-header>
 
+    <el-alert
+      v-if="quotationSource"
+      :title="`已从产品报价单 #${quotationSource} 带入客户和产品明细，请核对后保存。`"
+      type="success"
+      :closable="false"
+      show-icon
+      class="prefill-alert"
+    />
+
     <el-card shadow="never" class="form-card">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <el-divider content-position="left"><el-icon><CreditCard /></el-icon> 基础信息</el-divider>
@@ -174,6 +183,7 @@ const router = useRouter()
 
 const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
+const quotationSource = ref(null)
 const formRef = ref()
 const form = reactive({
   id: null, date: new Date().toISOString().slice(0,10), customer: null, contract_number: '',
@@ -313,6 +323,52 @@ const ensureCustomerOption = async (cid) => {
   } catch {}
 }
 
+const resetNewForm = () => {
+  Object.assign(form, {
+    id: null, date: new Date().toISOString().slice(0,10), customer: null,
+    contract_number: defaultContractNumber(), quantity: 1, total_price: 0,
+    remark: '', attachment: ''
+  })
+  productRows.value = [emptyProductRow()]
+}
+
+const prefillFromQuotation = async (quotationId) => {
+  const quotation = await request.get(`/quotation/${quotationId}/`)
+  quotationSource.value = quotationId
+  Object.assign(form, {
+    id: null,
+    date: new Date().toISOString().slice(0,10),
+    customer: quotation.customer,
+    contract_number: defaultContractNumber(),
+    quantity: 1,
+    total_price: 0,
+    remark: '',
+    attachment: '',
+  })
+  await ensureCustomerOption(quotation.customer)
+  await onCustomerChange(quotation.customer)
+
+  const items = (quotation.items || [])
+    .filter(item => item.productcategory && item.product)
+    .map(item => {
+      const quantity = Number(item.quantity) || 1
+      const price = Number(item.unit_price) || 0
+      return {
+        id: null,
+        category: item.productcategory,
+        product: item.product,
+        contract_type: item.service_type || 'sale',
+        quantity,
+        price,
+        amount: Math.round(quantity * price * 100) / 100,
+        description: item.remark || '',
+      }
+    })
+  productRows.value = items.length ? items : [emptyProductRow()]
+  items.forEach(item => loadProductsByCategory(item.category))
+  if (!items.length) ElMessage.warning('该报价单没有可用的产品明细，请手动添加')
+}
+
 const loadData = async () => {
   try {
     const catData = await request.get('/productcategory/', { params: { page_size: 200 }, silent: true })
@@ -345,8 +401,17 @@ const loadData = async () => {
       }
     } catch {}
   } else {
-    Object.assign(form, { id: null, date: new Date().toISOString().slice(0,10), customer: null, contract_number: defaultContractNumber(), quantity: 1, total_price: 0, remark: '', attachment: '' })
-    productRows.value = [emptyProductRow()]
+    const quotationId = Number(route.query.quotation || 0)
+    if (quotationId) {
+      try {
+        await prefillFromQuotation(quotationId)
+      } catch {
+        resetNewForm()
+        ElMessage.warning('读取报价单失败，请手动填写合同')
+      }
+    } else {
+      resetNewForm()
+    }
   }
 }
 
@@ -429,6 +494,7 @@ onMounted(loadData)
 <style scoped>
 .page-header { margin-bottom: 16px; }
 .page-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
+.prefill-alert { margin-bottom: 12px; }
 .form-card { width: 100%; }
 .form-card :deep(.el-form) { width: 100%; }
 .product-toolbar {
