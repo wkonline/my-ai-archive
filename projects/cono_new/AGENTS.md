@@ -586,6 +586,8 @@ def warehouse_delete(request):
   不要改成 `display_title`，否则栏目改名后授权会丢。
 - 老系统（8000）没有该页面，`cono/templatetags/menu.py` 的 `LEGACY_HIDDEN_MENUS` 已把
   「栏目管理」隐藏，避免老侧边栏出现 404 链接。
+- 老系统也没有「产品报价单」「API管理」页面，`menu_entry_url()` 会把这两个入口指向
+  `NEW_APP_URL`（新版前端），新窗口打开；只有角色已有对应权限时才会补进老菜单。
 
 ## API 管理
 

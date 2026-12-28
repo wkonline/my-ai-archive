@@ -6,6 +6,7 @@ _WRITE_URL_NAMES 往往只登记了 /xxx/add/，操作就永远查不到。
 """
 import datetime
 
+from django.conf import settings
 from django.test import Client, TestCase
 
 from cono import models
@@ -100,6 +101,42 @@ class HomeRecentCustomerTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '首页回归客户')
+        self.assertContains(response, '产品报价单')
+        self.assertContains(response, 'API管理')
+        new_app = settings.NEW_APP_URL.rstrip('/')
+        self.assertContains(response, new_app + '/quotation')
+        self.assertContains(response, new_app + '/api-management')
+
+
+class LegacyNewOnlyMenuTests(TestCase):
+    """老系统角色菜单是存量数据，新增的新版栏目要按权限补进来。"""
+
+    @classmethod
+    def setUpTestData(cls):
+        department = models.Department.objects.create(title='新版栏目测试部')
+        cls.user = models.User.objects.create(
+            username='saler_menu_tester', password='x', role='saler',
+            id_number='110101199001010099', phone='13800000000',
+            address='测试地址', department=department,
+            create_date='2024-01-01')
+        models.AuthRole.objects.create(
+            key='saler', name='销售', permissions=['quotation_list'], menus=[])
+
+    def test_quotation_menu_is_added_from_settings_when_role_menus_are_stale(self):
+        client = Client()
+        session = client.session
+        session['info'] = {
+            'id': self.user.id,
+            'username': self.user.username,
+            'role': self.user.role,
+        }
+        session.save()
+
+        response = client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '产品报价单')
+        self.assertNotContains(response, 'API管理')
 
 
 class WriteWhitelistConsistencyTests(TestCase):

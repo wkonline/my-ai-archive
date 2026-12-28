@@ -2,13 +2,18 @@ import copy
 from django.template import Library
 from django.conf import settings
 from cono import models
-from cono.tools.auth_profile import get_effective_menus
+from cono.tools.auth_profile import (
+    NEW_APP_MENU_PATHS,
+    get_effective_menus,
+    menu_entry_url,
+)
 
 register = Library()
 
 
 MENU_ICONS = {
     '合同管理': 'glyphicon-briefcase',
+    '产品报价单': 'glyphicon-list-alt',
     '回款登记': 'glyphicon-piggy-bank',
     '发票登记': 'glyphicon-list-alt',
     '生产计划': 'glyphicon-cog',
@@ -31,6 +36,7 @@ MENU_ICONS = {
     '公司信息': 'glyphicon-tower',
     '账号密码': 'glyphicon-lock',
     '权限管理': 'glyphicon-lock',
+    'API管理': 'glyphicon-link',
     '发货资料': 'glyphicon-file',
 }
 
@@ -62,6 +68,8 @@ def cono_menu(request):
         if request.path_info.startswith(row['url']):
             row['class'] = 'active'
         row['icon'] = menu_icon(row.get('title', ''))
+        row['href'] = menu_entry_url(row)
+        row['external'] = row.get('title') in NEW_APP_MENU_PATHS
     # 返回菜单列表到模板
     return {'user_menu_list': user_menu_list, 'request': request}
 

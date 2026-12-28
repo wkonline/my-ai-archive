@@ -409,13 +409,27 @@ def filter_allowed_menus(menus, permissions):
     return [item for item in (menus or []) if menu_allowed(item.get('title', ''), permissions)]
 
 
+# 老系统没有产品报价单、API 管理页面，菜单入口直接跳到新版前端。
+NEW_APP_MENU_PATHS = {
+    '产品报价单': '/quotation',
+    'API管理': '/api-management',
+}
+
+
 def menu_entry_url(item):
     """把 CONO_MENU 中的入口地址转换为可点击的列表页地址。
 
     CONO_MENU 里的 url 是模块前缀（如 /contract/），实际列表页多为前缀 + list/；
     但已有少部分配置直接写成完整地址（如 /database/backup/），需要原样保留。
+    老系统没有实现的模块跳到新版前端，避免渲染出 404 死链接。
     """
     from django.urls import resolve
+
+    title = (item or {}).get('title', '')
+    if title in NEW_APP_MENU_PATHS:
+        base = (getattr(settings, 'NEW_APP_URL', '') or '').rstrip('/')
+        if base:
+            return base + NEW_APP_MENU_PATHS[title]
 
     url = (item or {}).get('url', '/') or '/'
     if not url.endswith('/'):
@@ -451,7 +465,7 @@ MENU_GROUP_ORDER = [
 # 勾选栏目时看到的分组，应当和侧边栏的分组同名同序，否则两边对不上。
 # 值为完整菜单标题，按精确匹配分组（不是前缀匹配）。
 MENU_GROUPS = {
-    '业务单据': ['合同管理', '回款登记', '发票登记', '应收应付'],
+    '业务单据': ['合同管理', '产品报价单', '回款登记', '发票登记', '应收应付'],
     '生产交付': ['生产计划', '项目进度', '派任务单', '项目资料', '发货信息', '发货资料'],
     '售后服务': ['售后服务', '维修服务', '售后返件', '售后流转'],
     '基础资料': ['客户管理', '产品管理', '产品铭牌', '电源型号选型', '仓库管理', '部门管理', '公司信息'],
@@ -575,19 +589,40 @@ def get_effective_menus(user):
     # 管理员始终看全部栏目：新增栏目只改 settings 时，库里的 admin 记录可能还没同步，
     # 直接读 settings 才不会出现「新栏目看不到」。
     if getattr(user, 'role', '') == 'admin':
-        return list(settings.CONO_MENU.get('admin', []) or [])
-    profile = get_user_profile(user.id)
-    if profile is not None and profile.menu_customize:
-        raw = profile.menus or []
-        return _ensure_list(raw)
-    role_profile = get_role_profile(user.role)
-    if role_profile is not None:
-        raw = role_profile.menus or []
-        return _ensure_list(raw)
-    # 非内置角色没有 auth_role 记录 = 角色已被删除，不下发菜单（与权限的 fail-closed 一致）
-    if not is_builtin_role(user.role):
-        return []
-    return settings.CONO_MENU.get(user.role, [])
+        menus = list(settings.CONO_MENU.get('admin', []) or [])
+    else:
+        profile = get_user_profile(user.id)
+        if profile is not None and profile.menu_customize:
+            menus = _ensure_list(profile.menus or [])
+        else:
+            role_profile = get_role_profile(user.role)
+            if role_profile is not None:
+                menus = _ensure_list(role_profile.menus or [])
+            elif is_builtin_role(user.role):
+                menus = settings.CONO_MENU.get(user.role, [])
+            else:
+                # 非内置角色没有 auth_role 记录 = 角色已被删除，不下发菜单（与权限的 fail-closed 一致）
+                menus = []
+    return _append_new_app_menus(menus, user)
+
+
+def _append_new_app_menus(menus, user):
+    """把老系统没有页面、但角色已有权限的新版栏目补进菜单。
+
+    角色菜单存在 auth_role 表里，新增栏目后老角色不会自动多出一行；
+    只补 NEW_APP_MENU_PATHS 里的入口，且必须有对应权限，避免越权展示。
+    """
+    items = list(menus or [])
+    existing = {item.get('title') for item in items if isinstance(item, dict)}
+    permissions = get_session_permissions(
+        getattr(user, 'role', ''), getattr(user, 'id', None))
+    for item in settings.CONO_MENU.get(getattr(user, 'role', ''), []):
+        title = item.get('title')
+        if (title in NEW_APP_MENU_PATHS and title not in existing
+                and menu_allowed(title, permissions)):
+            items.append(dict(item))
+            existing.add(title)
+    return items
 
 
 def _ensure_list(raw):
