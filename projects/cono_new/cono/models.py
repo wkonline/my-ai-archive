@@ -929,9 +929,9 @@ class MyCompany(models.Model):
 
 class UserLog(models.Model):
     user = models.ForeignKey(verbose_name="用户", to="User", on_delete=models.PROTECT)
-    action = models.CharField(max_length=255)
-    ip = models.CharField(max_length=64,default="192.168.1.1")
-    timestamp = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(verbose_name="操作内容", max_length=255)
+    ip = models.CharField(verbose_name="IP 地址", max_length=64, default="192.168.1.1")
+    timestamp = models.DateTimeField(verbose_name="操作时间", auto_now_add=True)
 
     def __str__(self):
         return f'{self.user.username} - {self.action}'
@@ -943,8 +943,8 @@ class AuthRole(models.Model):
     name = models.CharField(verbose_name="角色名称", max_length=64)
     permissions = models.JSONField(verbose_name="权限编码", default=list, blank=True)
     menus = models.JSONField(verbose_name="顶部栏目", default=list, blank=True)
-    create_time = models.DateTimeField(auto_now_add=True)
-    update_time = models.DateTimeField(auto_now=True)
+    create_time = models.DateTimeField(verbose_name="创建时间", auto_now_add=True)
+    update_time = models.DateTimeField(verbose_name="更新时间", auto_now=True)
 
     class Meta:
         db_table = 'auth_role'
@@ -957,11 +957,11 @@ class AuthRole(models.Model):
 class AuthUserProfile(models.Model):
     """ 单个用户相对角色的权限/栏目覆盖 """
     user = models.OneToOneField(User, verbose_name="用户", on_delete=models.CASCADE, related_name="auth_profile")
-    extra_permissions = models.JSONField(default=list, blank=True)
-    denied_permissions = models.JSONField(default=list, blank=True)
-    menus = models.JSONField(default=list, blank=True)
-    menu_customize = models.BooleanField(default=False)
-    update_time = models.DateTimeField(auto_now=True)
+    extra_permissions = models.JSONField(verbose_name="额外权限", default=list, blank=True)
+    denied_permissions = models.JSONField(verbose_name="禁用权限", default=list, blank=True)
+    menus = models.JSONField(verbose_name="顶部栏目", default=list, blank=True)
+    menu_customize = models.BooleanField(verbose_name="自定义栏目", default=False)
+    update_time = models.DateTimeField(verbose_name="更新时间", auto_now=True)
 
     class Meta:
         db_table = 'auth_user_profile'

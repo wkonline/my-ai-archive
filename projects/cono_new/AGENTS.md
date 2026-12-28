@@ -1006,6 +1006,20 @@ def warehouse_delete(request):
 - 老版 `AccountVaultModelForm` 使用下拉框；新版 `VaultForm.vue` 使用 `el-select`，两边保持一致。
 - 历史自由文本分类在编辑时临时加入选项，避免旧记录被迫丢失原值；新增只展示两个内置分类。
 
+## 数据库字段与冗余审计（2026-12）
+
+- 全站字段说明：`docs/database_schema.md`，由
+  `python api/manage.py db_schema_doc` 从模型生成，不要手工维护。
+- 冗余/派生字段一致性：`docs/database_audit.md`，只读命令
+  `python api/manage.py db_redundancy_audit`（`--json --fail-on-issues` 可用于定时任务）。
+- 老系统 8000 与新 API 8002 共用同一个库。**不要直接删列**：先升级老系统、
+  跑审计确认不一致为 0、备份后再按 `docs/database_audit.md` 的阶段执行。
+- 容易误读的字段：`production_task.contract_id`、`contractfile.contract_id`、
+  `product_delivery.contract_id` 实际都指向 `plan.id`；`plan.contract_id` 才指向合同。
+- 冗余列 `contract_product.customer_id`、`service_detail.customer_id`、
+  `return_product.customer_id` 必须分别与合同/工单客户一致；`plan.completed`
+  必须与 `completed_status=3` 一致。改这些字段时同步更新审计规则。
+
 ## 数据库管理（2026-12）
 
 - 新版「系统管理 → 数据库管理」路由 `/database`（旧 `/backup` 重定向），页面
