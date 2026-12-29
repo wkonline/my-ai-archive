@@ -51,11 +51,80 @@ remote_branch_exists() {
     git_ show-ref --verify --quiet "refs/remotes/origin/$1"
 }
 
+configured_proxies() {
+    local name names=()
+    for name in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy; do
+        [ -n "${!name:-}" ] && names+=("$name")
+    done
+    git_ config --get http.proxy >/dev/null 2>&1 && names+=("http.proxy")
+    git_ config --get https.proxy >/dev/null 2>&1 && names+=("https.proxy")
+    git_ config --get remote.origin.proxy >/dev/null 2>&1 && names+=("remote.origin.proxy")
+    printf '%s' "${names[*]}"
+}
+
+proxy_url() {
+    if [ -n "${HTTPS_PROXY:-}" ]; then printf '%s' "$HTTPS_PROXY"
+    elif [ -n "${https_proxy:-}" ]; then printf '%s' "$https_proxy"
+    elif [ -n "${ALL_PROXY:-}" ]; then printf '%s' "$ALL_PROXY"
+    elif [ -n "${all_proxy:-}" ]; then printf '%s' "$all_proxy"
+    elif [ -n "${HTTP_PROXY:-}" ]; then printf '%s' "$HTTP_PROXY"
+    elif [ -n "${http_proxy:-}" ]; then printf '%s' "$http_proxy"
+    else git_ config --get remote.origin.proxy 2>/dev/null \
+        || git_ config --get http.proxy 2>/dev/null \
+        || git_ config --get https.proxy 2>/dev/null \
+        || true
+    fi
+}
+
+# 代理进程没启动时，git/libcurl 可能一直等连接超时。先用 5 秒探测，
+# 不可用就直接走直连，避免每次同步都先卡几十秒。
+proxy_reachable() {
+    local proxy="$1"
+    [ -n "$proxy" ] || return 0
+    command -v curl >/dev/null 2>&1 || return 0
+    curl -sS -I --connect-timeout 5 --max-time 10 --noproxy '' \
+        -x "$proxy" https://github.com >/dev/null 2>&1
+}
+
+# 代理挂了时 curl 可能卡到默认超时。这里把输出同时写到日志，
+# 网络类错误后自动去掉代理再试一次直连。
+fetch_attempt() {
+    local mode="$1" log="$2" rc
+    local low_speed_limit="${GIT_LOW_SPEED_LIMIT:-1}"
+    local low_speed_time="${GIT_LOW_SPEED_TIME:-60}"
+    local -a opts=(
+        -c http.version=HTTP/1.1
+        -c http.lowSpeedLimit="$low_speed_limit"
+        -c http.lowSpeedTime="$low_speed_time"
+        -c http.maxRequests=1
+        -c fetch.parallel=1
+        -c gc.auto=0
+    )
+
+    if [ "$mode" = "direct" ]; then
+        opts+=(-c http.proxy= -c https.proxy= -c remote.origin.proxy=)
+        (
+            unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+            GIT_TERMINAL_PROMPT=0 git_ "${opts[@]}" fetch origin --prune --progress \
+                '+refs/heads/*:refs/remotes/origin/*'
+        ) 2>&1 | tee "$log"
+    else
+        GIT_TERMINAL_PROMPT=0 git_ "${opts[@]}" fetch origin --prune --progress \
+            '+refs/heads/*:refs/remotes/origin/*' 2>&1 | tee "$log"
+    fi
+    rc=${PIPESTATUS[0]}
+    return "$rc"
+}
+
+is_network_error() {
+    grep -qiE 'proxy|CONNECT tunnel|connection timed out|failed to connect|recv failure|empty reply|expected flush|curl (28|35|52|56)|SSL_ERROR|could not resolve' "$1"
+}
+
 fetch_remote() {
-    local remote_url low_speed_limit low_speed_time
+    local remote_url proxy_names proxy log
     remote_url=$(git_ remote get-url origin 2>/dev/null || true)
-    low_speed_limit="${GIT_LOW_SPEED_LIMIT:-1}"
-    low_speed_time="${GIT_LOW_SPEED_TIME:-120}"
+    proxy_names=$(configured_proxies)
+    proxy=$(proxy_url)
 
     # SSH 认证/主机指纹确认在后台脚本里会表现为“卡住”，这里改成快速失败。
     if [ -z "${GIT_SSH_COMMAND:-}" ] && printf '%s' "$remote_url" | grep -qE '^(ssh://|git@)'; then
@@ -63,21 +132,46 @@ fetch_remote() {
     fi
 
     echo "    连接远程仓库 ..."
-    # 有些仓库只配置了 main 的 fetch refspec；显式抓全部分支，
-    # 否则 origin/feature 不存在，pull 会误报“远程没有分支”。
-    # 慢速网络下不要把 lowSpeedLimit 设得过高，否则会触发 curl 28；
-    # 强制 HTTP/1.1 可规避部分代理导致的 “expected flush after ref listing”。
-    if ! GIT_TERMINAL_PROMPT=0 git_ \
-        -c http.version=HTTP/1.1 \
-        -c http.lowSpeedLimit="$low_speed_limit" \
-        -c http.lowSpeedTime="$low_speed_time" \
-        fetch origin --prune --progress \
-        '+refs/heads/*:refs/remotes/origin/*'; then
-        echo "!! 拉取远程失败：请检查网络、代理或 Git 凭据。" >&2
-        echo "   远程：${remote_url:-未配置}" >&2
-        echo "   可尝试调低速度阈值后重试：GIT_LOW_SPEED_LIMIT=0 GIT_LOW_SPEED_TIME=600 ./scripts/sync.sh pull" >&2
-        return 1
+    log=$(mktemp "${TMPDIR:-/tmp}/cono-sync-fetch.XXXXXX") || log=""
+    [ -n "$log" ] || log=/dev/null
+
+    local direct_mode="${SYNC_NO_PROXY:-0}"
+    if [ "$direct_mode" != "1" ] && [ -n "$proxy" ] && ! proxy_reachable "$proxy"; then
+        echo "!! 代理不可用（${proxy_names:-已配置}），直接尝试直连 ..." >&2
+        direct_mode=1
     fi
+
+    if [ "$direct_mode" = "1" ]; then
+        [ "${SYNC_NO_PROXY:-0}" = "1" ] && echo "    已按 SYNC_NO_PROXY=1 忽略代理，直连远程仓库 ..."
+        if ! fetch_attempt direct "$log"; then
+            echo "!! 直连拉取失败：请检查网络或 Git 凭据。" >&2
+            echo "   远程：${remote_url:-未配置}" >&2
+            echo "   网络自检：curl -I --max-time 15 https://github.com" >&2
+            [ "$log" = /dev/null ] || rm -f "$log"
+            return 1
+        fi
+    elif ! fetch_attempt proxy "$log"; then
+        if [ -n "$proxy_names" ] && is_network_error "$log"; then
+            echo "!! 代理连接异常（$proxy_names），自动尝试绕过代理直连 ..." >&2
+            if ! fetch_attempt direct "$log"; then
+                echo "!! 绕过代理后仍然失败：请检查网络或 Git 凭据。" >&2
+                echo "   远程：${remote_url:-未配置}" >&2
+                [ "$log" = /dev/null ] || rm -f "$log"
+                return 1
+            fi
+        else
+            echo "!! 拉取远程失败：请检查网络、代理或 Git 凭据。" >&2
+            echo "   远程：${remote_url:-未配置}" >&2
+            [ -n "$proxy_names" ] && echo "   检测到代理配置：$proxy_names" >&2
+            echo "   可绕过代理重试：SYNC_NO_PROXY=1 ./scripts/sync.sh pull" >&2
+            echo "   也可调低速度阈值：GIT_LOW_SPEED_LIMIT=0 GIT_LOW_SPEED_TIME=600 ./scripts/sync.sh pull" >&2
+            echo "   网络自检：curl -I --max-time 15 https://github.com" >&2
+            [ "$log" = /dev/null ] || rm -f "$log"
+            return 1
+        fi
+    fi
+
+    [ "$log" = /dev/null ] || rm -f "$log"
 }
 
 # ── git → 本地 ────────────────────────────────────────────────
@@ -339,6 +433,9 @@ usage() {
   SKIP_MIGRATE=0  nas old/new 时执行数据库迁移（默认 1，只同步代码）
   ALLOW_ALL=1     允许 nas all；默认禁止直接 all，按 old → new → migrate 分步
   PUSH_UNTRACKED=1  push 时连未跟踪文件一起提交
+  SYNC_NO_PROXY=1  git 操作忽略代理直连；代理异常时脚本也会自动重试直连
+  GIT_LOW_SPEED_LIMIT / GIT_LOW_SPEED_TIME
+                  git 低速判定阈值（默认 1 B/s、60 秒）
   DRY_RUN=1       只打印将要从 NAS 删除的文件，不实际删除
   PRUNE=0         不删除 NAS 上的多余文件
   BASE_IMAGE=...  覆盖 API 镜像的基础镜像源
