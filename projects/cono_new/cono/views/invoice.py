@@ -1,8 +1,11 @@
-from django.db.models import Q, Exists, OuterRef, Sum
+from django.db.models import Q, Exists, OuterRef, Sum, Subquery, Value, DecimalField
+from django.db.models.functions import Coalesce
 from django.db import transaction
 import datetime
 import json
-from django.http import JsonResponse
+import pandas as pd
+from io import BytesIO
+from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect
 from cono import models
 from cono.tools.pagination import Pagination
@@ -15,8 +18,7 @@ from cono.tools.invoice_import import (
     validate_records,
 )
 
-def invoice_list(request):
-    title = "发票登记列表"
+def _invoice_queryset(request):
     date_from = request.GET.get('date_from')
     date_to = request.GET.get('date_to')
     keyword = request.GET.get('keyword', '').strip()
@@ -31,8 +33,14 @@ def invoice_list(request):
         q &= (Q(contract__customer__company_name__icontains=keyword) |
               Q(contract__contract_number__icontains=keyword) |
               Q(invoice_number__icontains=keyword))
-    queryset = models.Invoice.objects.filter(q, is_delete=False).select_related(
+    return models.Invoice.objects.filter(q, is_delete=False).select_related(
         'contract', 'contract__customer', 'invoice_man').order_by("-date")
+
+
+def invoice_list(request):
+    title = "发票登记列表"
+    keyword = request.GET.get('keyword', '').strip()
+    queryset = _invoice_queryset(request)
     page_object = Pagination(request, queryset)
 
     today = datetime.date.today()
@@ -84,6 +92,51 @@ def invoice_list(request):
         'chart_month_customers_values': json.dumps(chart_month_customers_values),
     }
     return render(request, 'invoice/invoice_list.html', context)
+
+
+def invoice_download_excel(request):
+    money = DecimalField(max_digits=12, decimal_places=2)
+    invoiced_sum = models.Invoice.objects.filter(
+        contract=OuterRef('contract_id'), is_delete=False,
+    ).values('contract').annotate(total=Sum('amount')).values('total')
+    queryset = _invoice_queryset(request).annotate(
+        contract_invoiced_total=Coalesce(
+            Subquery(invoiced_sum, output_field=money),
+            Value(0, output_field=money),
+            output_field=money,
+        )
+    )
+    data = []
+    for index, invoice in enumerate(queryset, start=1):
+        contract = invoice.contract
+        remaining = max(
+            (contract.total_price or 0) - (invoice.contract_invoiced_total or 0), 0)
+        data.append({
+            '序号': index,
+            '客户名称': contract.customer.company_name if contract.customer else '',
+            '合同号码': contract.contract_number,
+            '开票金额': float(invoice.amount or 0),
+            '剩余未开发票': float(remaining),
+            '开票日期': invoice.date,
+            '发票号': invoice.invoice_number,
+            '开票人': invoice.invoice_man.username if invoice.invoice_man else '',
+        })
+    columns = ['序号', '客户名称', '合同号码', '开票金额',
+               '剩余未开发票', '开票日期', '发票号', '开票人']
+    df = pd.DataFrame(data, columns=columns)
+    output = BytesIO()
+    df.to_excel(output, index=False, engine='openpyxl')
+    output.seek(0)
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    filename = 'invoice_data_{}.xlsx'.format(
+        datetime.datetime.now().strftime('%Y%m%d'))
+    response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
+    return response
+
+
 def get_invoice_contracts(request):
     customer_id = request.GET.get('customer_id')
     contracts = models.Contract.objects.filter(

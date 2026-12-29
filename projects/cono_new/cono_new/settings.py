@@ -325,7 +325,7 @@ CONO_PERMISSION = {
         #发货信息
         'delivery_list','delivery_add','delivery_edit','delivery_delete','delivery_multi','delivery_download_excel',
         #发票登记
-        'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts','invoice_create','invoice_multi',#发票登记
+        'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts','invoice_create','invoice_multi','invoice_download_excel',#发票登记
         #平台账号密码
         'account_vault_list','account_vault_add','account_vault_edit','account_vault_delete','account_vault_password',
         #API管理
@@ -457,6 +457,6 @@ CONO_PERMISSION = {
         'productlabel_list',#产品铭牌
         'projectnameplate_list',#项目铭牌
         'delivery_list','delivery_download_excel',#发货信息
-        'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts'#发票登记
+        'invoice_list','invoice_add','invoice_edit','invoice_delete','get_invoice_contracts','invoice_download_excel'#发票登记
     }
 }

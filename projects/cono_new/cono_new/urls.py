@@ -176,6 +176,7 @@ urlpatterns = [
     path('invoice/create/',invoice.invoice_create,name='invoice_create'),
     path('invoice/delete/',invoice.invoice_delete,name='invoice_delete'),
     path('invoice/<int:nid>/edit/',invoice.invoice_edit,name='invoice_edit'),
+    path('invoice/download_excel/', invoice.invoice_download_excel, name='invoice_download_excel'),
     #批量上传
     path('invoice/multi/', invoice.invoice_multi, name='invoice_multi'),
     path('ajax/get-invoice_contracts/', invoice.get_invoice_contracts, name='get_invoice_contracts'),

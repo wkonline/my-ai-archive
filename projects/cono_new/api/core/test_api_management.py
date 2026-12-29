@@ -186,7 +186,6 @@ class ApiManagementTests(APITestCase):
             ('GET', '/api/product/export/'),
             ('GET', '/api/productcategory/export/'),
             ('POST', '/api/productcategory/batch/'),
-            ('GET', '/api/invoice/export/'),
             ('GET', '/api/invoice/template/'),
         ):
             response = getattr(self.client, method.lower())(path)

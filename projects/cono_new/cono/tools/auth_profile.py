@@ -268,6 +268,7 @@ PERMISSION_LABELS = {
     'invoice_edit': '发票登记 - 编辑发票',
     'invoice_delete': '发票登记 - 删除发票',
     'invoice_multi': '发票登记 - 批量导入',
+    'invoice_download_excel': '发票登记 - 导出数据',
     'get_invoice_contracts': '发票登记 - 读取合同',
     'chart_list': '应收应付 - 列表页面',
     'chart_bar': '应收应付 - 柱状图',

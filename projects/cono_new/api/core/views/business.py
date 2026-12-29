@@ -1157,6 +1157,44 @@ class InvoiceViewSet(BaseModelViewSet):
         return qs.order_by('-date')
 
     @action(detail=False, methods=['get'])
+    def export(self, request):
+        """按列表筛选条件导出发票 Excel。"""
+        import pandas as pd
+        from io import BytesIO
+
+        qs = self.filter_queryset(self.get_queryset())
+        data = []
+        for index, invoice in enumerate(qs, start=1):
+            contract = invoice.contract
+            invoiced = getattr(invoice, 'contract_invoiced_total', None)
+            if invoiced is None:
+                invoiced = contract.total_invoice()
+            remaining = max((contract.total_price or 0) - (invoiced or 0), 0)
+            data.append({
+                '序号': index,
+                '客户名称': contract.customer.company_name if contract.customer else '',
+                '合同号码': contract.contract_number,
+                '开票金额': float(invoice.amount or 0),
+                '剩余未开发票': float(remaining),
+                '开票日期': invoice.date,
+                '发票号': invoice.invoice_number,
+                '开票人': invoice.invoice_man.username if invoice.invoice_man else '',
+            })
+        columns = ['序号', '客户名称', '合同号码', '开票金额',
+                   '剩余未开发票', '开票日期', '发票号', '开票人']
+        df = pd.DataFrame(data, columns=columns)
+        output = BytesIO()
+        df.to_excel(output, index=False, engine='openpyxl')
+        output.seek(0)
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        filename = 'invoice_data_{}.xlsx'.format(
+            datetime.date.today().strftime('%Y%m%d'))
+        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
+        return response
+
+    @action(detail=False, methods=['get'])
     def stats(self, request):
         """统计：本年度每月开票额/年度前五/本月前五占比（与原版一致）"""
         import datetime

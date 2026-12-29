@@ -1,6 +1,8 @@
 import datetime
 from decimal import Decimal
+from io import BytesIO
 
+from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
 from cono import models
@@ -78,6 +80,24 @@ class InvoicePendingContractsTests(APITestCase):
         self.assertEqual(rows['INV-002']['contract_uninvoiced_amount'], 0.0)
         self.assertEqual(rows['INV-003']['contract_uninvoiced_amount'], 600.0)
         self.assertEqual(rows['INV-004']['contract_uninvoiced_amount'], 0.0)
+
+    def test_invoice_export_respects_filters_and_columns(self):
+        response = self.client.get('/api/invoice/export/', {'keyword': 'INV-001'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn('attachment; filename="invoice_data_', response['Content-Disposition'])
+
+        sheet = load_workbook(BytesIO(response.content)).active
+        self.assertEqual(
+            [cell.value for cell in sheet[1]],
+            ['序号', '客户名称', '合同号码', '开票金额',
+             '剩余未开发票', '开票日期', '发票号', '开票人'])
+        self.assertEqual(sheet.max_row, 2)
+        row = [cell.value for cell in sheet[2]]
+        self.assertEqual(row[1], '发票下拉测试客户')
+        self.assertEqual(row[2], 'INV-PARTIAL')
+        self.assertEqual(float(row[3]), 400)
+        self.assertEqual(float(row[4]), 600)
+        self.assertEqual(row[6], 'INV-001')
 
     def test_customers_only_include_customers_with_remaining_invoice(self):
         response = self.client.get('/api/invoice/customers/')

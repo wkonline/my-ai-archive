@@ -170,11 +170,19 @@
             </form>
         </div>
     </div>
-    <div>
-        <a class="btn btn-success" href="/invoice/create/">
-            <span class="glyphicon glyphicon-plus-sign" aria-hidden="true"></span>
-            新增发票
-        </a>
+    <div class="clearfix">
+        <div class="float-left">
+            <a class="btn btn-success" href="/invoice/create/">
+                <span class="glyphicon glyphicon-plus-sign" aria-hidden="true"></span>
+                新增发票
+            </a>
+        </div>
+        <div class="float-right m-r-10">
+            <a class="btn btn-info" href="{% url 'invoice_download_excel' %}?{{ request.GET.urlencode }}">
+                <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
+                数据下载
+            </a>
+        </div>
     </div>
     <div class="row" style="margin: 4px 0 14px;">
         <div class="col-sm-4">

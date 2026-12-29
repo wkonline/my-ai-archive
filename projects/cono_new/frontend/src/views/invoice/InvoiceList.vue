@@ -147,6 +147,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增发票</el-button>
+        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
     </el-card>
 
@@ -217,8 +218,9 @@ import { ref, onMounted, computed } from 'vue'
 import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh, TrendCharts, PieChart, User, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, User, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
+import { download } from '../../utils/download'
 import { requirePerm } from '../../utils/perm'
 import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
@@ -443,7 +445,15 @@ const resetFilter = () => {
   fetchList()
 }
 
-
+const exportData = () => {
+  const params = {}
+  if (dateRange.value?.length === 2) {
+    params.date_from = dateRange.value[0]
+    params.date_to = dateRange.value[1]
+  }
+  if (keyword.value) params.keyword = keyword.value
+  return download('/invoice/export/', params, 'invoice_data.xlsx')
+}
 
 const openAdd = () => { if (!requirePerm(['invoice_add', 'invoice_create'], '新增发票')) return; router.push('/invoice/new') }
 const openEdit = (row) => { if (!requirePerm(['invoice_edit'], '编辑发票')) return; router.push(`/invoice/edit/${row.id}`) }
