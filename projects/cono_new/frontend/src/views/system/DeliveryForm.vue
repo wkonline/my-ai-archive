@@ -74,7 +74,7 @@
 
         <el-divider content-position="left"><el-icon><Goods /></el-icon> 发货产品</el-divider>
         <div v-if="!form.contract" class="empty-tip">请先选择项目编号，系统将自动带出该项目的全部产品</div>
-        <el-table v-else :data="items" border size="small" empty-text="该项目下暂无合同产品">
+        <el-table v-else :data="items" border size="small" :empty-text="isEdit ? '该项目下暂无合同产品' : '该项目下暂无待发货产品'">
           <el-table-column type="index" label="序号" width="60" align="center" />
           <el-table-column prop="productcategory" label="产品名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="product" label="产品型号" min-width="140" show-overflow-tooltip />
@@ -219,6 +219,8 @@ const loadContractItems = async (contractId) => {
         rows[0].maxSend = rows[0].remaining + editingQuantity.value
         rows[0].send = editingQuantity.value
       }
+    } else {
+      rows = rows.filter(it => Number(it.remaining) > 0)
     }
     items.value = rows
     if (data.customer && !form.customer) {
