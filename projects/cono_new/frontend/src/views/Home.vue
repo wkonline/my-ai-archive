@@ -51,7 +51,7 @@
     <!-- 图表 -->
     <div class="section-title" id="analysis" v-if="hasAnalysis">
       <h4><el-icon><TrendCharts /></el-icon>经营分析</h4>
-      <span class="section-hint">合同、回款、生产与产品结构</span>
+      <span class="section-hint">合同、客户、回款与生产</span>
     </div>
     <div class="chart-grid" v-if="hasAnalysis">
       <div class="panel chart-span-2" v-if="canSee('chart')">
@@ -74,54 +74,30 @@
           <BaseChart :option="pieChartOption" height="300px" />
         </div>
       </div>
-      <div class="panel chart-span-2" v-if="canSee('collection') || canSee('invoice')">
-        <div class="panel-heading">
-          <el-icon><Money /></el-icon>
-          <span>近12个月回款与开票</span>
-          <span class="panel-hint">月度趋势</span>
+      <div
+        class="chart-pair"
+        v-if="showFinanceChart || showAssemblyChart"
+        :class="{ 'is-single': !(showFinanceChart && showAssemblyChart) }"
+      >
+        <div class="panel" v-if="showFinanceChart">
+          <div class="panel-heading">
+            <el-icon><Money /></el-icon>
+            <span>近12个月回款与开票</span>
+            <span class="panel-hint">月度趋势</span>
+          </div>
+          <div class="panel-body">
+            <BaseChart :option="financeChartOption" height="300px" />
+          </div>
         </div>
-        <div class="panel-body">
-          <BaseChart :option="financeChartOption" height="300px" />
-        </div>
-      </div>
-      <div class="panel" v-if="canSee('chart')">
-        <div class="panel-heading">
-          <el-icon><User /></el-icon>
-          <span>业务员销售占比</span>
-          <span class="panel-hint">本年度 TOP5</span>
-        </div>
-        <div class="panel-body">
-          <BaseChart :option="salerPieChartOption" height="300px" />
-        </div>
-      </div>
-      <div class="panel chart-span-2" v-if="canSee('chart')">
-        <div class="panel-heading">
-          <el-icon><Goods /></el-icon>
-          <span>产品分类销售</span>
-          <span class="panel-hint">本年度 TOP6</span>
-        </div>
-        <div class="panel-body">
-          <BaseChart :option="categorySalesChartOption" height="300px" />
-        </div>
-      </div>
-      <div class="panel" v-if="canSee('plan')">
-        <div class="panel-heading">
-          <el-icon><Calendar /></el-icon>
-          <span>生产计划状态</span>
-          <span class="panel-hint">全部计划</span>
-        </div>
-        <div class="panel-body">
-          <BaseChart :option="planStatusChartOption" height="300px" />
-        </div>
-      </div>
-      <div class="panel chart-span-3" v-if="canSee('plan')">
-        <div class="panel-heading">
-          <el-icon><Monitor /></el-icon>
-          <span>电源装配趋势</span>
-          <span class="panel-hint">2013–{{ charts.assembly_labels?.at(-1) || '' }}</span>
-        </div>
-        <div class="panel-body">
-          <BaseChart :option="assemblyChartOption" height="300px" />
+        <div class="panel" v-if="showAssemblyChart">
+          <div class="panel-heading">
+            <el-icon><Monitor /></el-icon>
+            <span>电源装配趋势</span>
+            <span class="panel-hint">2013–{{ charts.assembly_labels?.at(-1) || '' }}</span>
+          </div>
+          <div class="panel-body">
+            <BaseChart :option="assemblyChartOption" height="300px" />
+          </div>
         </div>
       </div>
     </div>
@@ -132,18 +108,30 @@
       <span class="section-hint">共 {{ menuCount }} 个入口</span>
     </div>
     <div class="menu-group-grid" v-if="menuGroups.length">
-      <div class="menu-group-card" v-for="group in menuGroups" :key="group.path">
+      <section
+        class="menu-group-card"
+        v-for="(group, gi) in menuGroups"
+        :key="group.path"
+        :class="'tone-' + (gi % 6)"
+      >
         <div class="menu-group-head">
           <span class="menu-group-icon"><el-icon><component :is="group.icon" /></el-icon></span>
           <span class="menu-group-title">{{ group.title }}</span>
-          <span class="menu-group-count">{{ group.children.length }}</span>
+          <span class="menu-group-count">{{ group.children.length }} 项</span>
         </div>
         <div class="menu-group-links">
-          <router-link v-for="item in group.children" :key="item.path" :to="item.path" class="menu-chip">
-            <el-icon v-if="item.icon"><component :is="item.icon" /></el-icon>{{ item.title }}
+          <router-link
+            v-for="item in group.children"
+            :key="item.path"
+            :to="item.path"
+            class="menu-chip"
+            :title="item.title"
+          >
+            <el-icon v-if="item.icon"><component :is="item.icon" /></el-icon>
+            <span class="menu-chip-text">{{ item.title }}</span>
           </router-link>
         </div>
-      </div>
+      </section>
     </div>
     <div class="panel" v-else>
       <div class="empty">暂无可显示的栏目入口</div>
@@ -402,7 +390,6 @@ import { pickColors } from '../components/chartColors'
 import {
   Monitor, Document, Money, Calendar, Briefcase, TrendCharts, List, User,
   PieChart, Grid, PhoneFilled, RefreshLeft, Setting, Van, Postcard, Upload,
-  Goods,
 } from '@element-plus/icons-vue'
 import {
   SIDEBAR_ITEMS, MENU_PERM, MENU_TITLE_ALIASES, applyMenuColumns,
@@ -431,11 +418,8 @@ const recentFlowOuts = ref([])
 const recentFlowReturns = ref([])
 const charts = ref({
   year_labels: [], year_values: [], pie_labels: [], pie_values: [],
-  saler_pie_labels: [], saler_pie_values: [],
   assembly_labels: [], assembly_values: [], assembly_plan_from_year: 2023,
   monthly_labels: [], monthly_collection_values: [], monthly_invoice_values: [],
-  plan_status_labels: [], plan_status_values: [],
-  category_sales_labels: [], category_sales_values: [],
 })
 const visible = ref({})
 
@@ -448,6 +432,8 @@ const hasOverview = computed(() => (
 const hasAnalysis = computed(() => (
   ['chart', 'plan', 'collection', 'invoice'].some(key => canSee(key))
 ))
+const showFinanceChart = computed(() => canSee('collection') || canSee('invoice'))
+const showAssemblyChart = computed(() => canSee('plan'))
 
 const allowedTitles = computed(() => {
   const titles = new Set()
@@ -621,15 +607,6 @@ const pieChartOption = computed(() => pieOption(
   charts.value.pie_labels || [], charts.value.pie_values || [], '客户业绩',
 ))
 
-const salerPieChartOption = computed(() => pieOption(
-  charts.value.saler_pie_labels || [], charts.value.saler_pie_values || [], '业务员业绩',
-))
-
-const planStatusChartOption = computed(() => pieOption(
-  charts.value.plan_status_labels || [], charts.value.plan_status_values || [],
-  '计划数', '{b}: {c} 条',
-))
-
 const financeChartOption = computed(() => {
   const labels = charts.value.monthly_labels || []
   const series = []
@@ -674,40 +651,6 @@ const financeChartOption = computed(() => {
       splitLine: { lineStyle: { color: 'rgba(0,120,224,0.06)' } },
     },
     series,
-  }
-})
-
-const categorySalesChartOption = computed(() => {
-  const labels = [...(charts.value.category_sales_labels || [])].reverse()
-  const values = [...(charts.value.category_sales_values || [])].reverse()
-  const colors = pickColors(values.length)
-  return {
-    tooltip: {
-      trigger: 'axis', axisPointer: { type: 'shadow' },
-      valueFormatter: (value) => '¥' + fmt(value),
-    },
-    grid: { left: 18, right: 62, top: 18, bottom: 18, containLabel: true },
-    xAxis: {
-      type: 'value',
-      axisLabel: {
-        color: '#4a5a6a', fontSize: 11,
-        formatter: (value) => value >= 10000 ? `${value / 10000}万` : value,
-      },
-      splitLine: { lineStyle: { color: 'rgba(0,120,224,0.06)' } },
-    },
-    yAxis: {
-      type: 'category', data: labels,
-      axisLabel: { color: '#4a5a6a', fontSize: 11, width: 110, overflow: 'truncate' },
-    },
-    series: [{
-      type: 'bar', barMaxWidth: 22,
-      data: values.map((value, i) => ({ value, itemStyle: { color: colors[i % colors.length] } })),
-      itemStyle: { borderRadius: [0, 6, 6, 0] },
-      label: {
-        show: true, position: 'right', color: '#4a5a6a', fontSize: 11,
-        formatter: ({ value }) => '¥' + fmt(value),
-      },
-    }],
   }
 })
 
@@ -828,7 +771,13 @@ onMounted(load)
   gap: 18px; margin-bottom: 22px;
 }
 .chart-span-2 { grid-column: span 2; }
-.chart-span-3 { grid-column: span 3; }
+/* 回款开票与装配趋势固定同排，1:1 等宽；只有一项权限时独占整行 */
+.chart-pair {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 18px;
+}
+.chart-pair.is-single { grid-template-columns: 1fr; }
 .panel {
   border-radius: var(--radius-lg); background: var(--bg-card);
   border: 1px solid var(--border);
@@ -865,33 +814,62 @@ onMounted(load)
 .see-all:hover { text-decoration: underline; }
 
 /* ── 全站栏目 ── */
-.menu-group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 16px; margin-bottom: 22px; }
+.menu-group-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr));
+  align-items: start; gap: 16px; margin-bottom: 22px;
+}
 .menu-group-card {
+  --group-accent: var(--navy-500);
+  --group-soft: var(--navy-50);
+  position: relative; overflow: hidden;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-card);
-  box-shadow: var(--shadow-sm); padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
               border-color var(--dur) var(--ease);
 }
+.menu-group-card::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--group-accent); opacity: .75;
+}
+.menu-group-card.tone-0 { --group-accent: #0078e0; --group-soft: #eaf3fc; }
+.menu-group-card.tone-1 { --group-accent: #0f766f; --group-soft: #e8f7f5; }
+.menu-group-card.tone-2 { --group-accent: #5b5bd6; --group-soft: #efeffd; }
+.menu-group-card.tone-3 { --group-accent: #b45309; --group-soft: #fff7ed; }
+.menu-group-card.tone-4 { --group-accent: #7a5bb5; --group-soft: #f4effb; }
+.menu-group-card.tone-5 { --group-accent: #4b6b8a; --group-soft: #eef3f8; }
 .menu-group-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-bright); }
-.menu-group-head { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.menu-group-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px 11px 18px; border-bottom: 1px solid var(--border-soft);
+}
 .menu-group-icon {
-  display: flex; align-items: center; justify-content: center; width: 30px; height: 30px;
-  border-radius: 8px; background: var(--navy-50); color: var(--navy-600);
+  display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: 9px; background: var(--group-soft); color: var(--group-accent); font-size: 16px;
+  flex: none;
 }
-.menu-group-title { color: var(--text-main); font-size: 13.5px; font-weight: 650; }
+.menu-group-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-main); font-size: 13.5px; font-weight: 650;
+}
 .menu-group-count {
-  margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px;
-  background: var(--bg-subtle); color: var(--text-dim); font-size: 11px; text-align: center;
+  margin-left: auto; padding: 2px 8px; border-radius: 999px;
+  background: var(--group-soft); color: var(--group-accent);
+  font-size: 10.5px; font-weight: 600; white-space: nowrap;
 }
-.menu-group-links { display: flex; flex-wrap: wrap; gap: 7px; }
+.menu-group-links { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3px 6px; padding: 9px 10px 12px 12px; }
 .menu-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-soft);
-  background: var(--bg-subtle); color: var(--text-sub); font-size: 12px;
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 6px 8px; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--text-sub); font-size: 12px;
   text-decoration: none; transition: all var(--dur) var(--ease);
 }
-.menu-chip .el-icon { font-size: 13px; color: var(--navy-500); }
-.menu-chip:hover { background: var(--navy-50); border-color: var(--border-bright); color: var(--navy-600); }
+.menu-chip .el-icon {
+  width: 18px; height: 18px; padding: 3px; box-sizing: border-box;
+  border-radius: 5px; background: var(--group-soft); color: var(--group-accent);
+  font-size: 12px; flex: none;
+}
+.menu-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-chip:hover { background: var(--group-soft); color: var(--group-accent); transform: translateX(2px); }
 
 /* ── 表格 ── */
 .home-lists { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-bottom: 18px; }
@@ -960,14 +938,14 @@ onMounted(load)
 
 @media (max-width: 1200px) {
   .chart-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .chart-span-3 { grid-column: span 2; }
 }
 /* 列表改单栏的断点比两栏布局的 991px 提前到 1240px：
    双栏下面板只剩 451px，6 列表格塞不下会截断内容。 */
 @media (max-width: 1240px) { .home-lists { grid-template-columns: 1fr; } }
 @media (max-width: 991px) {
   .chart-grid { grid-template-columns: 1fr; }
-  .chart-span-2, .chart-span-3 { grid-column: span 1; }
+  .chart-span-2 { grid-column: span 1; }
+  .chart-pair { grid-template-columns: 1fr; }
   .home-lists { grid-template-columns: 1fr; }
   .menu-group-grid { grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); }
 }
@@ -977,6 +955,10 @@ onMounted(load)
   .home-hero h3 { font-size: 20px; }
   .hero-actions .el-button { margin-left: 0; }
   .chart-grid { gap: 14px; }
+  .chart-pair { gap: 14px; }
   .home-anchor-nav { gap: 5px; }
+}
+@media (max-width: 480px) {
+  .menu-group-links { grid-template-columns: 1fr; }
 }
 </style>
