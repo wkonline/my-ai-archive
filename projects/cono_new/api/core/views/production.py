@@ -39,7 +39,7 @@ from api.core.task_instruction_pdf import (
 )
 from cono.tools import plan_status
 from cono.tools.plan_categories import (
-    is_production_plan_category, production_plan_category_q,
+    production_plan_category_q,
     production_power_record_category_q,
 )
 from cono.tools.helper import save_receiver_as_contact
@@ -1625,16 +1625,12 @@ def _delivery_product_rows(contract):
     """
     contract_products = list(models.Contract_Product.objects.filter(
         contract=contract,
-    ).filter(
-        production_plan_category_q('category'),
     ).select_related('category', 'product').order_by('id'))
     delivered = models.ProductDelivery.objects.filter(
         contract=OuterRef('pk'), is_delete=False,
     ).values('contract').annotate(total=Sum('quantity')).values('total')
     plans = list(models.Plan.objects.filter(
         contract=contract, is_delete=False,
-    ).filter(
-        production_plan_category_q('productcategory'),
     ).select_related('productcategory', 'product').annotate(
         delivered=Coalesce(
             Subquery(delivered, output_field=IntegerField()), 0),
@@ -1730,8 +1726,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         _refresh_plan_delivery_status(plan)
 
     def get_queryset(self):
-        qs = super().get_queryset().filter(
-            production_power_record_category_q())
+        qs = super().get_queryset()
         contract_id = self.request.query_params.get('contract')
         if contract_id:
             qs = qs.filter(contract__contract_id=contract_id)
@@ -1760,8 +1755,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             contract__shipping_completed=False,
             contract__customer_id__isnull=False,
             is_delete=False,
-        ).filter(
-            production_plan_category_q('productcategory'),
         ).annotate(
             delivered=Coalesce(
                 Subquery(delivered, output_field=IntegerField()), 0),
@@ -1777,8 +1770,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         product_customer_ids = set(models.Contract_Product.objects.filter(
             contract__is_delete=False,
             contract__shipping_completed=False,
-        ).filter(
-            production_plan_category_q('category'),
         ).annotate(
             planned=Coalesce(
                 Subquery(planned, output_field=IntegerField()), 0),
@@ -1806,16 +1797,12 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             contract__customer_id=customer_id,
             contract__is_delete=False,
             contract__shipping_completed=False,
-        ).filter(
-            production_plan_category_q('category'),
         ).values_list('contract_id', flat=True))
         contract_ids.update(models.Plan.objects.filter(
             contract__customer_id=customer_id,
             contract__is_delete=False,
             contract__shipping_completed=False,
             is_delete=False,
-        ).filter(
-            production_plan_category_q('productcategory'),
         ).values_list('contract_id', flat=True))
         if include_contract.isdigit():
             contract_ids.add(int(include_contract))
@@ -1905,8 +1892,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             raise ValidationError({'ids': '发货记录格式不正确'})
         qs = models.ProductDelivery.objects.filter(
             pk__in=ids, is_delete=False,
-        ).filter(
-            production_power_record_category_q(),
         ).select_related('contract', 'contract__contract__customer')
         delivery_map = {delivery.pk: delivery for delivery in qs}
         if len(delivery_map) != len(ids):
@@ -2091,9 +2076,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                 if plan is None:
                     errors.append('第 {} 行：产品不存在或不属于该项目号'.format(index))
                     continue
-                if not is_production_plan_category(plan.productcategory):
-                    errors.append('第 {} 行：仅支持感应加热电源和感应斩波电源'.format(index))
-                    continue
                 remaining = max(plan.quantity - (
                     models.ProductDelivery.objects.filter(
                         contract=plan, is_delete=False,
@@ -2106,9 +2088,6 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                     'category', 'product').first()
                 if product is None:
                     errors.append('第 {} 行：合同产品不存在或不属于该项目号'.format(index))
-                    continue
-                if not is_production_plan_category(product.category):
-                    errors.append('第 {} 行：仅支持感应加热电源和感应斩波电源'.format(index))
                     continue
                 planned = models.Plan.objects.filter(
                     contract=contract,
@@ -2208,11 +2187,10 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         """本年度分月发货数量 + 本年发货汇总"""
         today = datetime.date.today()
         months = ['{}月'.format(month) for month in range(1, 13)]
-        delivery_qs = models.ProductDelivery.objects.filter(
-            is_delete=False,
-        ).filter(
-            production_power_record_category_q(),
-        )
+        delivery_qs = models.ProductDelivery.objects.filter(is_delete=False)
+        if _truthy(request.query_params.get('power_only')):
+            delivery_qs = delivery_qs.filter(
+                production_power_record_category_q())
         values = [
             int(total or 0) for total in monthly_sums(
                 delivery_qs, 'date', 'quantity', today.year)

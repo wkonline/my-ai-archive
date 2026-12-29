@@ -96,8 +96,6 @@ class HomeView(APIView):
         month_deliveries = models.ProductDelivery.objects.filter(
             is_delete=False,
             date__gte=month_start, date__lt=next_month,
-        ).filter(
-            production_power_record_category_q(),
         ) if can_delivery else models.ProductDelivery.objects.none()
         # 待完工以 completed_status 为准：它是界面显示的状态，也是发货/派单流程
         # 唯一维护的字段。completed 布尔值只在发货流程里一并写入，计划表单改状态

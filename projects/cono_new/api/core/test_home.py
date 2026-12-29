@@ -80,6 +80,32 @@ class HomeNewBusinessSectionsTests(APITestCase):
             data['recent_project_documents'][0]['contract_number'],
             'HOME-TEST-101')
 
+    def test_home_month_delivery_includes_all_categories(self):
+        category = models.ProductCategory.objects.create(name='普通配件')
+        product = models.Product.objects.create(
+            productcategory=category, model='HOME-OTHER-1',
+            warehouse=models.Warehouse.objects.get(name='首页测试仓库'))
+        contract = models.Contract.objects.create(
+            order_number=102, date=datetime.date.today(),
+            customer=self.customer, contract_number='HOME-TEST-102',
+            quantity=4, total_price=Decimal('4000.00'))
+        plan = models.Plan.objects.create(
+            contract=contract, productcategory=category, product=product,
+            quantity=4, production_man=self.user,
+            effective_date=datetime.date.today(),
+            delivery_date=datetime.date.today())
+        models.ProductDelivery.objects.create(
+            date=datetime.date.today(), contract=plan,
+            productcategory=category.name, product=product.model,
+            quantity=4, delivery_man=self.user)
+
+        response = self.client.get('/api/home/')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        metrics = response.data['metrics']
+        self.assertEqual(metrics['month_delivery_count'], 1)
+        self.assertEqual(metrics['month_delivery_qty'], 4)
+
     def test_home_gates_new_sections_by_permission(self):
         limited = models.User.objects.create(
             username='home_limited', password='x', role='no_such_role',

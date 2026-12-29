@@ -6,7 +6,7 @@ from cono import models
 
 
 class PowerCategoryScopeTests(APITestCase):
-    """业务模块只展示感应加热电源和感应斩波电源。"""
+    """除发货信息外，业务模块只展示感应加热电源和感应斩波电源。"""
 
     def setUp(self):
         department = models.Department.objects.create(title='电源范围测试部')
@@ -72,8 +72,15 @@ class PowerCategoryScopeTests(APITestCase):
             [row['id'] for row in response.json()['results']],
             [self.power_task.id])
 
-    def test_delivery_list_only_returns_power_categories(self):
+    def test_delivery_list_returns_all_categories(self):
         response = self.client.get('/api/delivery/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            sorted(row['id'] for row in response.json()['results']),
+            sorted([self.power_delivery.id, self.other_delivery.id]))
+
+    def test_delivery_power_only_still_filters_power_categories(self):
+        response = self.client.get('/api/delivery/', {'power_only': 1})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(
             [row['id'] for row in response.json()['results']],

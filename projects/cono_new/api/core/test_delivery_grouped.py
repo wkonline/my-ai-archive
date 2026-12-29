@@ -296,14 +296,14 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
                 receiver_phone='13900000000', receiver_address='收货地址')
         self.client.force_authenticate(self.user)
 
-    def test_stats_defaults_to_power_categories(self):
+    def test_stats_defaults_to_all_categories(self):
         response = self.client.get('/api/delivery/stats/')
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
-        self.assertEqual(data['total_qty'], 3)
-        self.assertEqual(data['delivery_count'], 2)
-        self.assertEqual(sum(data['values']), 3)
-        self.assertNotIn(
+        self.assertEqual(data['total_qty'], 6)
+        self.assertEqual(data['delivery_count'], 3)
+        self.assertEqual(sum(data['values']), 6)
+        self.assertIn(
             '普通产品', [row['name'] for row in data['product_categories']])
 
     def test_stats_ignores_previous_year(self):
@@ -322,18 +322,84 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
         response = self.client.get('/api/delivery/stats/')
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
-        self.assertEqual(data['total_qty'], 3)
-        self.assertEqual(data['delivery_count'], 2)
-        self.assertEqual(sum(data['values']), 3)
+        self.assertEqual(data['total_qty'], 6)
+        self.assertEqual(data['delivery_count'], 3)
+        self.assertEqual(sum(data['values']), 6)
 
-    def test_grouped_always_limits_to_power_categories(self):
+    def test_grouped_defaults_to_all_categories(self):
         response = self.client.get('/api/delivery/grouped/', {'power_only': 0})
         self.assertEqual(response.status_code, 200, response.content)
         rows = response.json()['results']
         self.assertEqual(len(rows), 1)
         self.assertEqual(
             sorted(item['productcategory'] for item in rows[0]['items']),
-            ['感应加热电源', '感应斩波电源'])
+            ['感应加热电源', '感应斩波电源', '普通产品'])
+
+    def test_flat_list_defaults_to_all_categories(self):
+        response = self.client.get('/api/delivery/')
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()['results']
+        self.assertEqual(
+            sorted(row['productcategory'] for row in rows),
+            ['感应加热电源', '感应斩波电源', '普通产品'])
+
+    def test_pending_lists_include_non_power_products(self):
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(self.customer.id, [row['id'] for row in response.json()])
+
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()
+        self.assertEqual(len(rows), 1)
+        products = {p['productcategory']: p for p in rows[0]['products']}
+        self.assertEqual(products['普通产品']['remaining'], 7)
+
+    def test_batch_create_allows_non_power_plan(self):
+        plan = models.Plan.objects.get(productcategory__name='普通产品')
+        response = self.client.post('/api/delivery/batch-create/', {
+            'contract': self.contract.id,
+            'date': '2026-01-04',
+            'items': [{'plan': plan.id, 'quantity': 1}],
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            models.ProductDelivery.objects.filter(
+                contract=plan, is_delete=False).count(), 2)
+
+    def test_single_create_allows_non_power_plan(self):
+        plan = models.Plan.objects.get(productcategory__name='普通产品')
+        response = self.client.post('/api/delivery/', {
+            'contract': plan.id,
+            'date': '2026-01-04',
+            'productcategory': '普通产品',
+            'product': 'POWER-FILTER-3',
+            'quantity': 1,
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(models.ProductDelivery.objects.filter(
+            contract=plan, is_delete=False, quantity=1).exists())
+
+    def test_batch_update_allows_non_power_delivery(self):
+        delivery = models.ProductDelivery.objects.get(
+            productcategory='普通产品')
+        response = self.client.post('/api/delivery/batch-update/', {
+            'ids': [delivery.id],
+            'items': [{'id': delivery.id, 'quantity': 2}],
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.quantity, 2)
+
+    def test_batch_delete_allows_non_power_delivery(self):
+        delivery = models.ProductDelivery.objects.get(
+            productcategory='普通产品')
+        response = self.client.post(
+            '/api/delivery/batch-delete/', {'ids': [delivery.id]}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        delivery.refresh_from_db()
+        self.assertTrue(delivery.is_delete)
 
     def test_stats_power_only_filters_categories(self):
         response = self.client.get('/api/delivery/stats/', {'power_only': 1})

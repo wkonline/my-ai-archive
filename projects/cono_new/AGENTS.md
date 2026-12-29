@@ -682,6 +682,9 @@ def warehouse_delete(request):
 
 - 发货流水和顶部统计默认都按全部产品分类；只有勾选「只看感应加热/斩波电源」时，
   前端才传 `power_only=1`，列表、年度趋势、客户 Top5、分类占比一起切换。
+- 新增发货的 `pending-customers` / `pending-contracts` / `contract-items` / `batch-create`
+  同样覆盖全部产品，不能按电源分类过滤；分类限制只属于项目进度、生产计划、项目资料、
+  派任务单、发货资料。
 - 年度发货趋势的累计发货单、总件数和分月发货量统一按当前年度发货日期统计，
   不能混入往年记录。
 

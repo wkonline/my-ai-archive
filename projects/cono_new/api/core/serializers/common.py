@@ -1258,10 +1258,6 @@ class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer
 
     def validate(self, attrs):
         plan = attrs.get('contract') or getattr(self.instance, 'contract', None)
-        if plan is not None and not is_production_plan_category(
-                plan.productcategory):
-            raise serializers.ValidationError({
-                'contract': '发货资料只支持感应加热电源和感应斩波电源'})
         customer = plan.contract.customer if plan and plan.contract else None
         if not customer:
             return attrs
