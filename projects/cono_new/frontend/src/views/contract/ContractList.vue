@@ -47,7 +47,7 @@
         <el-button class="btn-export" @click="exportContracts"><el-icon><Download /></el-icon>&nbsp;数据导出</el-button>
         <el-button class="btn-goods" @click="goContractProduct"><el-icon><Goods /></el-icon>&nbsp;合同产品展示</el-button>
         <span class="spacer"></span>
-        <el-button size="small" class="btn-filter" @click="toggleFilter">{{ filterVisible ? '收起' : '筛选' }} <el-icon><ArrowDown v-if="!filterVisible" /><ArrowUp v-else /></el-icon></el-button>
+        <el-button size="small" class="btn-filter" @click="toggleFilter">{{ filterVisible ? '收起' : '展开' }} <el-icon><ArrowDown v-if="!filterVisible" /><ArrowUp v-else /></el-icon></el-button>
       </div>
       <div class="selection-bar">
         <div class="selection-info">
@@ -323,7 +323,7 @@ const salesmanSubtitle = computed(() => {
 const searchRange = ref(null)
 const searchStatus = ref('')
 const searchKeyword = ref('')
-const filterVisible = ref(false)
+const filterVisible = ref(true)
 const sortField = ref('')
 const sortOrder = ref('')
 

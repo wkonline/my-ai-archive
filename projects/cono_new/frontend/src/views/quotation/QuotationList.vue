@@ -7,7 +7,7 @@
         </el-button>
         <span class="spacer"></span>
         <el-button size="small" class="btn-filter" @click="filterVisible = !filterVisible">
-          {{ filterVisible ? '收起' : '筛选' }}
+          {{ filterVisible ? '收起' : '展开' }}
           <el-icon><ArrowUp v-if="filterVisible" /><ArrowDown v-else /></el-icon>
         </el-button>
       </div>
@@ -137,7 +137,7 @@ const page = ref(1)
 const loading = ref(false)
 const generatingId = ref(null)
 const generatingContractId = ref(null)
-const filterVisible = ref(false)
+const filterVisible = ref(true)
 const searchRange = ref(null)
 const searchCustomer = ref('')
 
