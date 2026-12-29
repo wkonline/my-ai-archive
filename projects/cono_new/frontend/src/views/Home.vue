@@ -137,174 +137,102 @@
       <div class="empty">暂无可显示的栏目入口</div>
     </div>
 
-    <!-- 业务动态：时间线 + 交期/售后侧栏 -->
-    <div class="section-title" id="activity">
-      <h4><el-icon><List /></el-icon>业务动态</h4>
-      <span class="section-hint">按时间汇总合同、回款、生产、发货与售后</span>
+    <!-- 业务动态：简洁时间线 + 交期提醒 -->
+    <div class="section-title activity-titlebar" id="activity">
+      <div class="activity-title-left">
+        <h4><el-icon><List /></el-icon>业务动态</h4>
+        <span class="section-hint">合同、回款、生产、售后，按时间汇总</span>
+      </div>
+      <div class="activity-head-stats" v-if="activityItems.length">
+        <span>今日 <b>{{ activityStats.today }}</b></span>
+        <span class="head-stat-week">近 7 天 <b>{{ activityStats.week }}</b></span>
+        <span v-if="activityStats.attention" class="is-warn">待关注 <b>{{ activityStats.attention }}</b></span>
+      </div>
     </div>
 
-    <div class="activity-shell" v-if="activityItems.length || planRadar.length || serviceAlerts.length">
-      <div class="activity-summary">
-        <div class="activity-stat">
-          <span class="stat-icon"><el-icon><Calendar /></el-icon></span>
-          <div class="stat-copy"><strong>{{ activityStats.today }}</strong><span>今日新增</span></div>
-          <small>条动态</small>
+    <div class="panel activity-panel" v-if="activityItems.length || planRadar.length">
+      <div class="activity-toolbar">
+        <div class="activity-tabs">
+          <button
+            v-for="filter in activityFilterOptions"
+            :key="filter.key"
+            type="button"
+            :class="{ 'is-active': activityFilter === filter.key }"
+            @click="setActivityFilter(filter.key)"
+          >
+            {{ filter.label }}<em>{{ filter.count }}</em>
+          </button>
         </div>
-        <div class="activity-stat">
-          <span class="stat-icon green"><el-icon><TrendCharts /></el-icon></span>
-          <div class="stat-copy"><strong>{{ activityStats.week }}</strong><span>近 7 天</span></div>
-          <small>条动态</small>
-        </div>
-        <div class="activity-stat">
-          <span class="stat-icon violet"><el-icon><Grid /></el-icon></span>
-          <div class="stat-copy"><strong>{{ activityStats.modules }}</strong><span>覆盖模块</span></div>
-          <small>个业务域</small>
-        </div>
-        <div
-          class="activity-stat"
-          :class="{ 'is-clickable': activityStats.attention > 0, 'is-active': activityFilter === 'attention' }"
-          @click="activityStats.attention > 0 && setActivityFilter('attention')"
-        >
-          <span class="stat-icon alert"><el-icon><Warning /></el-icon></span>
-          <div class="stat-copy"><strong>{{ activityStats.attention }}</strong><span>待关注</span></div>
-          <small>条动态</small>
-        </div>
+        <span class="activity-count">共 {{ filteredActivityItems.length }} 条</span>
       </div>
 
-      <div class="activity-layout">
-        <div class="panel activity-feed">
-          <div class="activity-toolbar">
-            <div class="activity-filters">
-              <button
-                v-for="filter in activityFilterOptions"
-                :key="filter.key"
-                type="button"
-                :class="{ 'is-active': activityFilter === filter.key }"
-                @click="setActivityFilter(filter.key)"
-              >
-                {{ filter.label }}<em>{{ filter.count }}</em>
-              </button>
-            </div>
-            <span class="activity-feed-count">共 {{ filteredActivityItems.length }} 条</span>
-          </div>
+      <div class="deadline-strip" v-if="planRadar.length">
+        <span class="deadline-label"><el-icon><Calendar /></el-icon>交期提醒</span>
+        <span v-if="overduePlanCount" class="deadline-overdue">逾期 {{ overduePlanCount }}</span>
+        <router-link
+          v-for="plan in planRadar.slice(0, 3)"
+          :key="plan.id"
+          to="/plan"
+          class="deadline-item"
+          :class="{ 'is-overdue': plan.isOverdue }"
+          :title="`${plan.productcategory_name} · ${plan.product_model}`"
+        >
+          <span class="deadline-contract">{{ plan.contract_number }}</span>
+          <span class="deadline-due">{{ plan.dueLabel }}</span>
+        </router-link>
+        <router-link to="/plan" class="deadline-more">全部计划 <span>›</span></router-link>
+      </div>
 
-          <div class="activity-timeline" v-if="activityGroups.length">
-            <section v-for="group in activityGroups" :key="group.key" class="activity-day">
-              <div class="activity-day-head">
-                <span class="day-label">{{ group.label }}</span>
-                <span class="day-count">{{ group.items.length }} 条</span>
-              </div>
-              <div class="activity-day-list">
-                <article
-                  v-for="item in group.items"
-                  :key="item.id"
-                  class="activity-item"
-                  :class="'act-tone-' + item.tone"
-                >
-                  <span class="activity-time">{{ item.timeLabel }}</span>
-                  <span class="activity-axis"><i class="activity-dot"></i></span>
-                  <router-link :to="item.to" class="activity-card">
-                    <span class="activity-icon"><el-icon><component :is="item.icon" /></el-icon></span>
-                    <span class="activity-main">
-                      <span class="activity-line">
-                        <span class="activity-type">{{ item.type }}</span>
-                        <span v-if="item.attention" class="activity-alert">{{ item.attentionReason }}</span>
-                        <span v-if="item.status" class="status-pill" :class="item.statusTone">{{ item.status }}</span>
-                      </span>
-                      <span class="activity-title">{{ item.title }}</span>
-                      <span class="activity-sub" v-if="item.subtitle">{{ item.subtitle }}</span>
-                      <span class="activity-meta" v-if="item.meta.length">
-                        <span v-for="(text, index) in item.meta" :key="index">{{ text }}</span>
-                      </span>
-                    </span>
-                    <span class="activity-side">
-                      <span v-if="item.amount !== null" class="activity-amount">¥{{ fmt(item.amount) }}</span>
-                      <span v-if="item.amountLabel" class="activity-amount-label">{{ item.amountLabel }}</span>
-                      <span class="activity-arrow">›</span>
-                    </span>
-                  </router-link>
-                </article>
-              </div>
-            </section>
-            <button
-              v-if="filteredActivityItems.length > activityLimit"
-              type="button"
-              class="activity-more"
-              @click="activityLimit += 12"
+      <div class="activity-list" v-if="activityGroups.length">
+        <section v-for="group in activityGroups" :key="group.key" class="activity-day">
+          <div class="activity-day-head">
+            <span class="day-label">{{ group.label }}</span>
+            <span class="day-count">{{ group.items.length }} 条</span>
+          </div>
+          <div class="activity-day-list">
+            <router-link
+              v-for="item in group.items"
+              :key="item.id"
+              :to="item.to"
+              class="activity-row"
+              :class="'act-tone-' + item.tone"
             >
-              显示更多动态 <span>+{{ Math.min(12, filteredActivityItems.length - activityLimit) }}</span>
-            </button>
-          </div>
-
-          <div class="activity-empty" v-else>
-            <el-icon><List /></el-icon>
-            <strong>{{ activityFilter === 'attention' ? '暂无待关注动态' : '当前筛选下暂无动态' }}</strong>
-            <span>换个分类看看，或稍后再来。</span>
-          </div>
-        </div>
-
-        <aside class="activity-sidebar">
-          <section class="insight-card">
-            <div class="insight-head">
-              <span class="insight-icon"><el-icon><Calendar /></el-icon></span>
-              <div class="insight-copy"><strong>交期雷达</strong><small>未完工计划按交期排序</small></div>
-              <span class="insight-count">{{ planRadar.length }}</span>
-            </div>
-            <div class="plan-list" v-if="planRadar.length">
-              <router-link
-                v-for="plan in planRadar"
-                :key="plan.id"
-                to="/plan"
-                class="plan-row"
-                :class="{ 'is-overdue': plan.isOverdue }"
-              >
-                <span class="plan-date"><strong>{{ plan.day }}</strong><small>{{ plan.month }}</small></span>
-                <span class="plan-main">
-                  <span class="plan-title">{{ plan.contract_number }}</span>
-                  <span class="plan-sub">{{ plan.productcategory_name }} · {{ plan.product_model }}</span>
-                  <span class="plan-status">{{ plan.completed_status_display }}</span>
+              <span class="activity-time">{{ item.timeLabel }}</span>
+              <span class="activity-axis"><i class="activity-dot"></i></span>
+              <span class="activity-icon"><el-icon><component :is="item.icon" /></el-icon></span>
+              <span class="activity-main">
+                <span class="activity-title-line">
+                  <i v-if="item.attention" class="activity-alert-dot" :title="item.attentionReason"></i>
+                  <span class="activity-type">{{ item.type }}</span>
+                  <span class="activity-title">{{ item.title }}</span>
+                  <span v-if="item.status" class="status-pill" :class="item.statusTone">{{ item.status }}</span>
                 </span>
-                <span class="plan-badge" :class="plan.tone">{{ plan.dueLabel }}</span>
-              </router-link>
-            </div>
-            <div class="insight-empty" v-else>暂无待完工计划</div>
-            <router-link to="/plan" class="insight-more">查看全部生产计划 <span>›</span></router-link>
-          </section>
-
-          <section class="insight-card" v-if="serviceAlerts.length">
-            <div class="insight-head">
-              <span class="insight-icon warn"><el-icon><Bell /></el-icon></span>
-              <div class="insight-copy"><strong>售后提醒</strong><small>正在维修的售后单</small></div>
-              <span class="insight-count">{{ serviceAlerts.length }}</span>
-            </div>
-            <div class="alert-list">
-              <router-link v-for="alert in serviceAlerts" :key="alert.id" to="/service" class="alert-row">
-                <span class="alert-dot"></span>
-                <span class="alert-main">
-                  <span class="alert-title">{{ alert.customer_name }}</span>
-                  <span class="alert-sub">{{ alert.service_number }} · {{ alert.product_model || '—' }}</span>
+                <span class="activity-sub" v-if="item.subtitle">{{ item.subtitle }}</span>
+                <span class="activity-meta" v-if="item.meta.length">
+                  <span v-for="(text, index) in item.meta" :key="index">{{ text }}</span>
                 </span>
-                <span class="alert-badge">{{ alert.warranty_end_display }}</span>
-              </router-link>
-            </div>
-            <router-link to="/service" class="insight-more">查看全部售后服务 <span>›</span></router-link>
-          </section>
+              </span>
+              <span class="activity-side">
+                <span v-if="item.amount !== null" class="activity-amount">¥{{ fmt(item.amount) }}</span>
+                <span class="activity-arrow">›</span>
+              </span>
+            </router-link>
+          </div>
+        </section>
+        <button
+          v-if="filteredActivityItems.length > activityLimit"
+          type="button"
+          class="activity-more"
+          @click="activityLimit += 12"
+        >
+          显示更多 <span>+{{ Math.min(12, filteredActivityItems.length - activityLimit) }}</span>
+        </button>
+      </div>
 
-          <section class="insight-card" v-if="moduleStats.length">
-            <div class="insight-head">
-              <span class="insight-icon"><el-icon><PieChart /></el-icon></span>
-              <div class="insight-copy"><strong>动态构成</strong><small>本次加载的模块分布</small></div>
-            </div>
-            <div class="mix-list">
-              <div v-for="item in moduleStats" :key="item.key" class="mix-row" :class="'act-tone-' + item.tone">
-                <span class="mix-dot"></span>
-                <span class="mix-label">{{ item.label }}</span>
-                <span class="mix-bar"><i :style="{ width: item.percent + '%' }"></i></span>
-                <span class="mix-count">{{ item.count }}</span>
-              </div>
-            </div>
-          </section>
-        </aside>
+      <div class="activity-empty" v-else>
+        <el-icon><List /></el-icon>
+        <strong>{{ activityFilter === 'attention' ? '暂无待关注动态' : '当前筛选下暂无动态' }}</strong>
+        <span>换个分类看看，或稍后再来。</span>
       </div>
     </div>
     <div class="panel" v-else>
@@ -323,7 +251,6 @@ import { pickColors } from '../components/chartColors'
 import {
   Monitor, Document, Money, Calendar, Briefcase, TrendCharts, List, User,
   PieChart, Grid, PhoneFilled, RefreshLeft, Setting, Van, Postcard, Upload,
-  Warning, Bell,
 } from '@element-plus/icons-vue'
 import {
   SIDEBAR_ITEMS, MENU_PERM, MENU_TITLE_ALIASES, applyMenuColumns,
@@ -683,36 +610,24 @@ const planRadar = computed(() => {
     const date = parsed?.date || null
     const days = date ? Math.round((date - today) / 86400000) : null
     let dueLabel = '未排期'
-    let tone = 'muted'
     if (days !== null) {
       if (days < 0) {
         dueLabel = `逾期 ${Math.abs(days)} 天`
-        tone = 'danger'
       } else if (days === 0) {
         dueLabel = '今天到期'
-        tone = 'warning'
-      } else if (days <= 7) {
-        dueLabel = `${days} 天后`
-        tone = 'warning'
       } else {
         dueLabel = `${days} 天后`
-        tone = 'info'
       }
     }
     return {
       ...plan,
-      day: date ? pad2(date.getDate()) : '—',
-      month: date ? `${date.getMonth() + 1}月` : '',
       isOverdue: days !== null && days < 0,
-      days,
       dueLabel,
-      tone,
     }
   })
 })
 
-const serviceAlerts = computed(() => recentServices.value
-  .filter((row) => row.warranty_end === 1))
+const overduePlanCount = computed(() => planRadar.value.filter((plan) => plan.isOverdue).length)
 
 const activityStats = computed(() => {
   const now = new Date()
@@ -723,7 +638,6 @@ const activityStats = computed(() => {
     today: items.filter((item) => item.dateObj && activityDayKey(item.dateObj) === activityDayKey(today)).length,
     week: items.filter((item) => item.dateObj && item.dateObj >= weekStart).length,
     attention: items.filter((item) => item.attention).length,
-    modules: new Set(items.map((item) => item.module)).size,
   }
 })
 
@@ -765,27 +679,6 @@ const activityGroups = computed(() => {
     group.items.push(item)
   })
   return groups
-})
-
-const moduleStats = computed(() => {
-  const counts = new Map()
-  activityItems.value.forEach((item) => {
-    counts.set(item.module, (counts.get(item.module) || 0) + 1)
-  })
-  const total = activityItems.value.length || 1
-  return [...counts.entries()]
-    .map(([module, count]) => {
-      const meta = ACTIVITY_MODULE_META[module]
-      return {
-        key: module,
-        label: meta.label,
-        tone: meta.tone,
-        count,
-        percent: Math.max(4, Math.round((count / total) * 100)),
-      }
-    })
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 6)
 })
 
 const setActivityFilter = (key) => {
@@ -1148,81 +1041,135 @@ onMounted(load)
 .menu-chip:hover { background: var(--group-soft); color: var(--group-accent); transform: translateX(2px); }
 
 /* ── 业务动态 ── */
-.activity-shell { margin-bottom: 22px; }
-.activity-summary {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px; margin-bottom: 14px;
-}
-.activity-stat {
-  display: flex; align-items: center; gap: 11px; min-width: 0;
-  padding: 13px 15px; border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--bg-card); box-shadow: var(--shadow-sm);
-  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
-              border-color var(--dur) var(--ease), background var(--dur) var(--ease);
-}
-.activity-stat.is-clickable { cursor: pointer; }
-.activity-stat.is-clickable:hover {
-  transform: translateY(-2px); border-color: var(--border-bright); box-shadow: var(--shadow-md);
-}
-.activity-stat.is-active { border-color: #f0b45b; background: #fffaf2; }
-.stat-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border-radius: 11px; flex: none;
-  background: var(--navy-50); color: var(--navy-600); font-size: 17px;
-}
-.stat-icon.green { background: #ecfdf5; color: #047857; }
-.stat-icon.violet { background: #f5f3ff; color: #6d28d9; }
-.stat-icon.alert { background: #fff7ed; color: #b45309; }
-.stat-copy { min-width: 0; }
-.stat-copy strong {
-  display: block; color: var(--text-main); font-size: 22px; line-height: 1.05;
-  letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
-}
-.stat-copy span { display: block; margin-top: 3px; color: var(--text-sub); font-size: 11.5px; font-weight: 600; }
-.activity-stat small { margin-left: auto; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; }
+.activity-titlebar { align-items: flex-end; gap: 16px; }
+.activity-title-left { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.activity-head-stats { display: flex; align-items: center; gap: 14px; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.activity-head-stats b { margin-left: 3px; color: var(--text-main); font-size: 13px; font-weight: 700; }
+.activity-head-stats .is-warn, .activity-head-stats .is-warn b { color: #b45309; }
 
-.activity-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
-.activity-feed { overflow: hidden; }
+.activity-panel { overflow: hidden; }
 .activity-toolbar {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 12px 16px; border-bottom: 1px solid var(--border-soft);
+  padding: 10px 16px; border-bottom: 1px solid var(--border-soft);
 }
-.activity-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.activity-filters button {
-  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--bg-subtle);
+.activity-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.activity-tabs button {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px;
+  border: 0; border-radius: 7px; background: transparent;
   color: var(--text-sub); font-size: 11.5px; font-weight: 600; cursor: pointer;
-  transition: all var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.activity-filters button em {
-  font-style: normal; padding: 0 5px; border-radius: 999px;
-  background: #fff; color: var(--text-dim); font-size: 10px;
-}
-.activity-filters button:hover { border-color: var(--border-bright); color: var(--navy-600); }
-.activity-filters button.is-active {
-  background: var(--navy-600); border-color: var(--navy-600); color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 120, 224, 0.22);
-}
-.activity-filters button.is-active em { background: rgba(255, 255, 255, 0.2); color: #fff; }
-.activity-feed-count { margin-left: auto; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.activity-tabs button em { font-style: normal; color: var(--text-dim); font-size: 10px; }
+.activity-tabs button:hover { background: var(--bg-subtle); color: var(--navy-600); }
+.activity-tabs button.is-active { background: var(--navy-50); color: var(--navy-700); }
+.activity-tabs button.is-active em { color: var(--navy-500); }
+.activity-count { margin-left: auto; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
 
-.activity-timeline { padding: 4px 16px 16px; }
-.activity-day { margin-top: 12px; }
-.activity-day-head { display: flex; align-items: center; gap: 8px; padding: 8px 0 7px; }
-.day-label { color: var(--text-main); font-size: 12px; font-weight: 700; letter-spacing: .2px; }
-.day-count {
-  padding: 1px 7px; border-radius: 999px; background: var(--bg-subtle);
-  color: var(--text-dim); font-size: 10px; font-weight: 600;
+.deadline-strip {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  background: #fffaf2; border-bottom: 1px solid #fde7c7; overflow-x: auto;
 }
-.activity-day-list { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.deadline-strip::-webkit-scrollbar { display: none; }
+.deadline-label {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  color: #b45309; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.deadline-overdue {
+  flex: none; padding: 1px 6px; border-radius: 999px;
+  background: #fef2f2; color: #b91c1c; font-size: 10px; font-weight: 700; white-space: nowrap;
+}
+.deadline-item {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 3px 8px; border: 1px solid #fde7c7; border-radius: 6px;
+  background: #fff; color: var(--text-sub); font-size: 11px; text-decoration: none;
+  white-space: nowrap; transition: border-color var(--dur) var(--ease);
+}
+.deadline-item:hover { border-color: #f5c77e; }
+.deadline-item.is-overdue { background: #fef2f2; border-color: #fecaca; }
+.deadline-contract { color: var(--text-main); font-weight: 600; }
+.deadline-due { color: #b45309; font-weight: 700; }
+.deadline-item.is-overdue .deadline-due { color: #b91c1c; }
+.deadline-more {
+  flex: none; margin-left: auto; color: var(--navy-600);
+  font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.deadline-more:hover { text-decoration: underline; }
+
+.activity-list { padding: 0 16px 4px; }
+.activity-day { padding-top: 2px; }
+.activity-day-head { display: flex; align-items: center; gap: 8px; padding: 11px 0 6px; }
+.day-label { color: var(--text-main); font-size: 11.5px; font-weight: 700; letter-spacing: .2px; }
+.day-count { color: var(--text-dim); font-size: 10px; }
+.activity-day-list { position: relative; }
 .activity-day-list::before {
-  content: ''; position: absolute; left: 53px; top: 16px; bottom: 16px;
+  content: ''; position: absolute; left: 63px; top: 14px; bottom: 14px;
   width: 1px; background: var(--border-soft);
 }
-.activity-item {
+.activity-row {
   --tone: var(--navy-500); --tone-soft: var(--navy-50);
-  display: grid; grid-template-columns: 44px 18px minmax(0, 1fr); align-items: stretch;
+  display: grid; grid-template-columns: 44px 18px 30px minmax(0, 1fr) auto;
+  align-items: center; gap: 10px; padding: 10px 6px 10px 0;
+  border-bottom: 1px solid var(--border-soft); color: inherit; text-decoration: none;
+  transition: background var(--dur) var(--ease);
 }
+.activity-row:last-child { border-bottom: none; }
+.activity-row:hover { background: var(--navy-50); }
+.activity-time {
+  text-align: right; color: var(--text-dim); font-size: 10px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.activity-axis { display: flex; justify-content: center; }
+.activity-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--tone); box-shadow: 0 0 0 3px var(--bg-card);
+}
+.activity-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 8px; flex: none;
+  background: var(--tone-soft); color: var(--tone); font-size: 14px;
+}
+.activity-main { display: flex; flex-direction: column; min-width: 0; }
+.activity-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.activity-alert-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; flex: none; }
+.activity-type { flex: none; color: var(--tone); font-size: 10px; font-weight: 700; letter-spacing: .2px; }
+.activity-title {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-main); font-size: 13px; font-weight: 650;
+}
+.activity-sub {
+  margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-sub); font-size: 11.5px;
+}
+.activity-meta {
+  display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap;
+  margin-top: 3px; color: var(--text-dim); font-size: 10.5px;
+}
+.activity-meta span:not(:first-child)::before { content: '·'; margin-right: 8px; color: var(--border-bright); }
+.activity-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.activity-amount {
+  color: var(--navy-700); font-size: 13px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.activity-arrow {
+  color: var(--border-bright); font-size: 18px; line-height: 1;
+  transition: color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.activity-row:hover .activity-arrow { color: var(--tone); transform: translateX(2px); }
+.activity-more {
+  display: block; width: 100%; padding: 11px; border: 0; border-top: 1px solid var(--border-soft);
+  background: transparent; color: var(--navy-600); font-size: 11.5px; font-weight: 600; cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.activity-more:hover { background: var(--navy-50); }
+.activity-more span { margin-left: 4px; color: var(--text-dim); font-weight: 500; }
+.activity-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 42px 20px; text-align: center; color: var(--text-dim);
+}
+.activity-empty .el-icon { color: var(--border-bright); font-size: 24px; }
+.activity-empty strong { color: var(--text-sub); font-size: 12.5px; font-weight: 600; }
+.activity-empty span { font-size: 11px; }
+
 .act-tone-blue { --tone: #0078e0; --tone-soft: #eaf3fc; }
 .act-tone-violet { --tone: #7c3aed; --tone-soft: #f4efff; }
 .act-tone-green { --tone: #0f9d76; --tone-soft: #e9f8f2; }
@@ -1232,183 +1179,6 @@ onMounted(load)
 .act-tone-slate { --tone: #475569; --tone-soft: #f1f5f9; }
 .act-tone-rose { --tone: #be123c; --tone-soft: #fff1f3; }
 .act-tone-cyan { --tone: #0891b2; --tone-soft: #ecfeff; }
-.activity-time {
-  padding-top: 15px; text-align: right; color: var(--text-dim);
-  font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.activity-axis { position: relative; display: flex; justify-content: center; }
-.activity-dot {
-  display: block; width: 8px; height: 8px; margin-top: 17px; border-radius: 50%;
-  background: var(--tone); box-shadow: 0 0 0 3px var(--tone-soft); flex: none;
-}
-.activity-card {
-  display: flex; align-items: center; gap: 12px; min-width: 0;
-  padding: 11px 13px; border: 1px solid var(--border-soft); border-radius: 12px;
-  background: var(--bg-card); color: inherit; text-decoration: none;
-  transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease),
-              box-shadow var(--dur) var(--ease), background var(--dur) var(--ease);
-}
-.activity-card:hover {
-  transform: translateX(2px); border-color: var(--border-bright);
-  background: linear-gradient(90deg, var(--tone-soft), var(--bg-card) 42%);
-  box-shadow: var(--shadow-sm);
-}
-.activity-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: 10px; flex: none;
-  background: var(--tone-soft); color: var(--tone); font-size: 16px;
-}
-.activity-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.activity-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.activity-type {
-  padding: 1px 7px; border-radius: 999px; background: var(--tone-soft);
-  color: var(--tone); font-size: 10px; font-weight: 700; letter-spacing: .2px;
-}
-.activity-alert {
-  padding: 1px 7px; border-radius: 999px; background: #fff7ed;
-  color: #b45309; font-size: 10px; font-weight: 600;
-}
-.activity-title {
-  margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-main); font-size: 13.5px; font-weight: 650;
-}
-.activity-sub {
-  margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-sub); font-size: 11.5px;
-}
-.activity-meta {
-  display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap;
-  margin-top: 5px; color: var(--text-dim); font-size: 10.5px;
-}
-.activity-meta span:not(:first-child)::before { content: '·'; margin-right: 8px; color: var(--border-bright); }
-.activity-side {
-  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
-  gap: 2px; min-width: 88px; margin-left: 6px; flex: none;
-}
-.activity-amount {
-  color: var(--navy-700); font-size: 14px; font-weight: 700;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.activity-amount-label { color: var(--text-dim); font-size: 10px; }
-.activity-arrow {
-  margin-top: 2px; color: var(--border-bright); font-size: 18px; line-height: 1;
-  transition: color var(--dur) var(--ease), transform var(--dur) var(--ease);
-}
-.activity-card:hover .activity-arrow { color: var(--tone); transform: translateX(3px); }
-.activity-more {
-  display: block; width: 100%; margin-top: 14px; padding: 9px;
-  border: 1px dashed var(--border); border-radius: 10px; background: var(--bg-subtle);
-  color: var(--navy-600); font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: all var(--dur) var(--ease);
-}
-.activity-more:hover { border-color: var(--border-bright); background: var(--navy-50); }
-.activity-more span { margin-left: 4px; color: var(--text-dim); font-weight: 500; }
-.activity-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 48px 20px; text-align: center; color: var(--text-dim);
-}
-.activity-empty .el-icon { color: var(--border-bright); font-size: 26px; }
-.activity-empty strong { color: var(--text-sub); font-size: 13px; font-weight: 600; }
-.activity-empty span { font-size: 11.5px; }
-
-.activity-sidebar { display: flex; flex-direction: column; gap: 14px; align-self: start; }
-.insight-card {
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--bg-card); box-shadow: var(--shadow-sm); overflow: hidden;
-}
-.insight-head {
-  display: flex; align-items: center; gap: 9px; padding: 12px 14px;
-  border-bottom: 1px solid var(--border-soft);
-}
-.insight-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 9px; flex: none;
-  background: var(--navy-50); color: var(--navy-600); font-size: 15px;
-}
-.insight-icon.warn { background: #fff7ed; color: #b45309; }
-.insight-copy { min-width: 0; }
-.insight-copy strong { display: block; color: var(--text-main); font-size: 12.5px; font-weight: 650; }
-.insight-copy small { display: block; margin-top: 2px; color: var(--text-dim); font-size: 10.5px; }
-.insight-count {
-  margin-left: auto; padding: 2px 7px; border-radius: 999px;
-  background: var(--navy-50); color: var(--navy-600); font-size: 10.5px; font-weight: 700;
-}
-.insight-empty { padding: 20px 14px; text-align: center; color: var(--text-dim); font-size: 11.5px; }
-.insight-more {
-  display: flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 9px; border-top: 1px solid var(--border-soft);
-  color: var(--navy-600); font-size: 11.5px; font-weight: 600; text-decoration: none;
-}
-.insight-more:hover { background: var(--navy-50); }
-
-.plan-list { padding: 6px 10px; }
-.plan-row {
-  display: flex; align-items: center; gap: 9px; padding: 8px 6px;
-  border-radius: 9px; color: inherit; text-decoration: none;
-  transition: background var(--dur) var(--ease);
-}
-.plan-row + .plan-row { border-top: 1px solid var(--border-soft); }
-.plan-row:hover { background: var(--navy-50); }
-.plan-date {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 38px; height: 38px; border-radius: 10px; flex: none;
-  background: var(--bg-subtle); color: var(--text-main);
-}
-.plan-row.is-overdue .plan-date { background: #fef2f2; color: #b91c1c; }
-.plan-date strong { font-size: 15px; line-height: 1; }
-.plan-date small { margin-top: 2px; color: var(--text-dim); font-size: 9.5px; }
-.plan-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.plan-title {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-main); font-size: 12px; font-weight: 650;
-}
-.plan-sub {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-sub); font-size: 10.5px;
-}
-.plan-status { color: var(--text-dim); font-size: 10px; }
-.plan-badge {
-  padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
-  white-space: nowrap; flex: none;
-}
-.plan-badge.danger { background: #fef2f2; color: #b91c1c; }
-.plan-badge.warning { background: #fff7ed; color: #b45309; }
-.plan-badge.info { background: var(--navy-50); color: var(--navy-600); }
-.plan-badge.muted { background: var(--bg-subtle); color: var(--text-dim); }
-
-.alert-list { padding: 6px 10px; }
-.alert-row {
-  display: flex; align-items: center; gap: 9px; padding: 8px 6px;
-  border-radius: 9px; color: inherit; text-decoration: none;
-  transition: background var(--dur) var(--ease);
-}
-.alert-row + .alert-row { border-top: 1px solid var(--border-soft); }
-.alert-row:hover { background: #fffaf2; }
-.alert-dot {
-  width: 7px; height: 7px; border-radius: 50%; flex: none;
-  background: #f59e0b; box-shadow: 0 0 0 3px #fff7ed;
-}
-.alert-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.alert-title {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-main); font-size: 12px; font-weight: 650;
-}
-.alert-sub {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-dim); font-size: 10.5px;
-}
-.alert-badge {
-  padding: 2px 7px; border-radius: 999px; background: #fff7ed;
-  color: #b45309; font-size: 10px; font-weight: 700; white-space: nowrap; flex: none;
-}
-
-.mix-list { display: flex; flex-direction: column; gap: 8px; padding: 9px 14px 13px; }
-.mix-row { display: grid; grid-template-columns: 8px 46px minmax(0, 1fr) 24px; align-items: center; gap: 7px; }
-.mix-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
-.mix-label { color: var(--text-sub); font-size: 10.5px; }
-.mix-bar { height: 6px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; }
-.mix-bar i { display: block; height: 100%; border-radius: inherit; background: var(--tone); opacity: .8; }
-.mix-count { text-align: right; color: var(--text-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
 
 .empty { padding: 24px 0; text-align: center; color: var(--text-dim); white-space: normal; font-size: 13px; }
 
@@ -1428,16 +1198,12 @@ onMounted(load)
 @media (max-width: 1200px) {
   .chart-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
-@media (max-width: 1240px) {
-  .activity-layout { grid-template-columns: 1fr; }
-  .activity-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 991px) {
   .chart-grid { grid-template-columns: 1fr; }
   .chart-span-2 { grid-column: span 1; }
   .chart-pair { grid-template-columns: 1fr; }
-  .activity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .activity-sidebar { grid-template-columns: 1fr; }
+  .activity-titlebar { gap: 12px; }
+  .activity-head-stats { gap: 10px; }
   .menu-group-grid { grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); }
 }
 @media (max-width: 640px) {
@@ -1448,26 +1214,23 @@ onMounted(load)
   .chart-grid { gap: 14px; }
   .chart-pair { gap: 14px; }
   .home-anchor-nav { gap: 5px; }
-  .activity-summary { gap: 8px; }
-  .activity-stat { padding: 10px 11px; gap: 8px; }
-  .stat-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
-  .stat-copy strong { font-size: 18px; }
-  .activity-stat small { display: none; }
-  .activity-toolbar { padding: 10px 12px; gap: 8px; }
-  .activity-timeline { padding: 2px 12px 12px; }
-  .activity-item { grid-template-columns: 0 18px minmax(0, 1fr); }
+  .activity-titlebar { align-items: flex-start; }
+  .activity-title-left { gap: 6px; }
+  .activity-head-stats .head-stat-week { display: none; }
+  .activity-toolbar { padding: 9px 12px; gap: 8px; }
+  .activity-list { padding: 0 12px 4px; }
+  .activity-row { grid-template-columns: 18px 30px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; }
   .activity-time { display: none; }
-  .activity-day-list::before { left: 9px; }
-  .activity-card { padding: 10px 11px; gap: 9px; }
-  .activity-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
-  .activity-side { min-width: 70px; }
-  .activity-amount { font-size: 12.5px; }
+  .activity-day-list::before { display: none; }
   .activity-meta { display: none; }
+  .activity-amount { font-size: 12.5px; }
+  .deadline-strip { padding: 8px 12px; }
 }
 @media (max-width: 480px) {
   .menu-group-links { grid-template-columns: 1fr; }
-  .activity-summary { grid-template-columns: 1fr 1fr; }
-  .activity-feed-count { display: none; }
-  .activity-side { min-width: 64px; }
+  .activity-head-stats { display: none; }
+  .activity-count { display: none; }
+  .activity-title { font-size: 12.5px; }
+  .activity-sub { font-size: 11px; }
 }
 </style>
