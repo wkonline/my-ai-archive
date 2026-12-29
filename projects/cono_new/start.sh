@@ -59,8 +59,18 @@ port_pids() {
 
 # ── 环境准备 ──────────────────────────────────────────────
 prepare_venv() {
+    local req="$ROOT/api/requirements.txt"
+    local stamp="$VENV/.requirements.sha256"
+    local want
     # api/.venv 不入库，新克隆的仓库没有它，首次运行自动创建
     if [ -x "$PY" ] && "$PY" -c "import django" >/dev/null 2>&1; then
+        # requirements.txt 变更后旧 venv 可能缺新依赖，按内容哈希补装一次。
+        want="$("$PY" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$req")"
+        if [ ! -f "$stamp" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
+            echo "==> Python 依赖有更新，安装 requirements"
+            "$PY" -m pip install -r "$req" || die "安装依赖失败"
+            printf '%s\n' "$want" > "$stamp"
+        fi
         return 0
     fi
     local PY3="${PYTHON:-python3}"
@@ -69,7 +79,9 @@ prepare_venv() {
     "$PY3" -m venv "$VENV" || die "创建 venv 失败"
     "$PY" -m pip --version >/dev/null 2>&1 || "$PY" -m ensurepip --upgrade >/dev/null 2>&1
     "$PY" -m pip install --upgrade pip >/dev/null
-    "$PY" -m pip install -r "$ROOT/api/requirements.txt" || die "安装依赖失败"
+    "$PY" -m pip install -r "$req" || die "安装依赖失败"
+    want="$("$PY" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$req")"
+    printf '%s\n' "$want" > "$stamp"
 }
 
 prepare_frontend() {
