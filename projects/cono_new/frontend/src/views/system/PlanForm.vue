@@ -726,6 +726,15 @@ const loadData = async () => {
     resetProjectParameters()
     if (form.source === 'reserve') addRow()
     await loadProjectOptions()
+    const contractId = Number(route.query.contract) || null
+    if (contractId) {
+      if (!projectOptions.value.some(c => c.id === contractId)) {
+        ElMessage.warning('该合同已生成生产计划或暂无可排产产品')
+        return
+      }
+      form.contract = contractId
+      await loadContractProducts()
+    }
     return
   }
   try {

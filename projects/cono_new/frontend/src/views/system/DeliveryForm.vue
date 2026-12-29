@@ -203,7 +203,7 @@ const loadContracts = async (customerId, includeContractId = null) => {
 const loadContractItems = async (contractId) => {
   if (!contractId) {
     items.value = []
-    return
+    return null
   }
   try {
     const data = await request.get('/delivery/contract-items/', { params: { contract: contractId } })
@@ -237,8 +237,10 @@ const loadContractItems = async (contractId) => {
         form.receiver_phone = primary.phone || ''
       }
     }
+    return data
   } catch {
     items.value = []
+    return null
   }
 }
 
@@ -325,6 +327,16 @@ const loadData = async () => {
       receiver: '', receiver_phone: '', receiver_address: '',
       ship_to_other: false, receiver_customer: null,
     })
+    const contractId = Number(route.query.contract) || null
+    if (contractId) {
+      form.contract = contractId
+      const data = await loadContractItems(contractId)
+      if (data) {
+        await loadContracts(data.customer, contractId)
+        if (!items.value.length) ElMessage.warning('该合同暂无待发货产品')
+        return
+      }
+    }
     await loadContracts(null)
     return
   }

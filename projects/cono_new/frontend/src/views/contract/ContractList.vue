@@ -49,6 +49,40 @@
         <span class="spacer"></span>
         <el-button size="small" class="btn-filter" @click="toggleFilter">{{ filterVisible ? '收起' : '筛选' }} <el-icon><ArrowDown v-if="!filterVisible" /><ArrowUp v-else /></el-icon></el-button>
       </div>
+      <div class="selection-bar">
+        <div class="selection-info">
+          <span class="selected-count" :class="{ active: selectedRows.length }">已选 <strong>{{ selectedRows.length }}</strong> 条</span>
+          <span class="stat-text">共 {{ total }} 条记录</span>
+          <span class="selection-divider"></span>
+          <el-button link size="small" :disabled="!list.length" @click="toggleSelectAll">
+            {{ allSelected ? '取消全选' : '全选本页' }}
+          </el-button>
+          <el-button link size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
+          <el-button link size="small" type="primary" :disabled="!selectedRows.length" @click="clearSelection">清空选择</el-button>
+          <span v-if="selectedRows.length > 1" class="selection-hint">单据转换仅支持单选</span>
+        </div>
+        <div class="selection-actions">
+          <el-button
+            class="btn-delivery"
+            type="primary"
+            :disabled="selectedRows.length !== 1"
+            title="选择 1 条合同后生成发货单"
+            @click="goDelivery"
+          >
+            <el-icon><Van /></el-icon>&nbsp;生成发货单
+          </el-button>
+          <el-button
+            class="btn-plan"
+            type="primary"
+            plain
+            :disabled="selectedRows.length !== 1"
+            title="选择 1 条合同后生成生产计划"
+            @click="goPlan"
+          >
+            <el-icon><Calendar /></el-icon>&nbsp;生成生产计划
+          </el-button>
+        </div>
+      </div>
       <el-collapse-transition>
         <el-form v-show="filterVisible" inline class="search-form">
           <el-form-item label="日期范围">
@@ -78,7 +112,8 @@
         <el-icon><Sort /></el-icon>
         左右滑动表格可查看其它列
       </div>
-      <el-table :data="list" stripe border v-loading="loading" row-key="id" @sort-change="onSortChange">
+      <el-table ref="tableRef" :data="list" stripe border v-loading="loading" row-key="id" @sort-change="onSortChange" @selection-change="onSelectionChange">
+        <el-table-column type="selection" width="46" fixed="left" />
         <el-table-column type="expand" width="42" fixed="left">
           <template #default="{ row }">
             <div class="expand-wrap">
@@ -175,7 +210,7 @@
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, View, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, View, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort, Van, Calendar } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
@@ -201,6 +236,9 @@ const page = ref(1)
 const settingStore = useSystemSettingStore()
 const page_size = computed(() => settingStore.pageSize)
 const loading = ref(false)
+const tableRef = ref(null)
+const selectedRows = ref([])
+const allSelected = computed(() => list.value.length > 0 && selectedRows.value.length === list.value.length)
 const money = (value) => Number(value || 0).toLocaleString('zh-CN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -310,6 +348,8 @@ const fetchCharts = async () => {
 }
 
 const fetchList = async () => {
+  tableRef.value?.clearSelection()
+  selectedRows.value = []
   loading.value = true
   try {
     const params = { page: page.value, page_size: page_size.value }
@@ -343,6 +383,43 @@ const onSortChange = ({ prop, order }) => {
   sortField.value = prop || ''
   sortOrder.value = order || ''
   fetchList()
+}
+
+const onSelectionChange = (rows) => { selectedRows.value = rows }
+const toggleSelectAll = () => { tableRef.value?.toggleAllSelection() }
+const clearSelection = () => { tableRef.value?.clearSelection() }
+const invertSelection = () => {
+  const selectedIds = new Set(selectedRows.value.map(row => row.id))
+  tableRef.value?.clearSelection()
+  list.value.forEach(row => {
+    if (!selectedIds.has(row.id)) tableRef.value?.toggleRowSelection(row, true)
+  })
+}
+
+const selectedContract = () => {
+  if (selectedRows.value.length !== 1) {
+    ElMessage.warning('请先选择 1 条合同')
+    return null
+  }
+  return selectedRows.value[0]
+}
+
+const goDelivery = () => {
+  const row = selectedContract()
+  if (!row) return
+  if (!requirePerm(['delivery_add', 'delivery_create'], '新增发货单')) return
+  if (row.shipping_completed) {
+    ElMessage.warning('该合同已发货完成，无需再生成发货单')
+    return
+  }
+  router.push({ path: '/delivery/new', query: { contract: row.id } })
+}
+
+const goPlan = () => {
+  const row = selectedContract()
+  if (!row) return
+  if (!requirePerm(['plan_add'], '新增生产计划')) return
+  router.push({ path: '/plan/new', query: { contract: row.id } })
 }
 
 // 跳转到独立页面
@@ -390,14 +467,43 @@ onBeforeUnmount(() => {
 <style scoped>
 .insight-row { margin-bottom: 12px; }
 .toolbar-card { margin-bottom: 12px; }
-.toolbar-row { display: flex; align-items: center; gap: 10px; }
+.toolbar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .spacer { flex: 1; }
+.selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #e4e7ed;
+}
+.selection-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.selection-info .el-button + .el-button { margin-left: 0; }
+.selection-divider { width: 1px; height: 16px; background: #e4e7ed; }
+.selection-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stat-text { color: #4a5a6a; font-size: 13px; }
+.selection-hint { color: #e6a23c; font-size: 12px; }
+.selected-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #6b7a8a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.selected-count.active { background: #eef3fb; color: var(--navy-600); }
+.selected-count strong { font-size: 15px; }
 .search-form { margin-top: 12px; }
 .price { font-weight: 600; color: var(--text-main); }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 
 /* 工具栏按钮 */
-.btn-add, .btn-import, .btn-export, .btn-goods, .btn-filter { display: inline-flex; align-items: center; font-weight: 500; }
+.btn-add, .btn-import, .btn-export, .btn-goods, .btn-filter, .btn-delivery, .btn-plan { display: inline-flex; align-items: center; font-weight: 500; }
 .btn-add { background: linear-gradient(135deg, #0078e0, #004a99); border-color: #005cc5; color: #fff; }
 .btn-add:hover { background: linear-gradient(135deg, #60a5fa, #005cc5); border-color: #0078e0; color: #fff; }
 .btn-export { background: linear-gradient(135deg, #8b5cf6, #7c3aed); border-color: #7c3aed; color: #fff; }
