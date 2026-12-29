@@ -125,6 +125,46 @@ class DeliveryGroupedApiTests(APITestCase):
         self.assertFalse(models.ProductDelivery.objects.filter(
             pk__in=ids, is_delete=False).exists())
 
+    def test_batch_delete_clears_manual_shipping_completed_flag(self):
+        self.contract.shipping_completed = True
+        self.contract.save(update_fields=['shipping_completed'])
+
+        ids = self._delivery_ids()
+        response = self.client.post(
+            '/api/delivery/batch-delete/', {'ids': ids}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.shipping_completed)
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(
+            self.customer.id, [row['id'] for row in response.json()])
+
+    def test_batch_delete_restores_pending_contracts(self):
+        ids = self._delivery_ids()
+        response = self.client.post(
+            '/api/delivery/batch-delete/', {'ids': ids}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+
+        response = self.client.get('/api/delivery/pending-customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(
+            self.customer.id, [row['id'] for row in response.json()])
+
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()
+        self.assertEqual(len(rows), 1)
+        products = {p['product']: p for p in rows[0]['products']}
+        self.assertEqual(products['GROUP-MODEL-1']['remaining'], 10)
+        self.assertEqual(products['GROUP-MODEL-2']['remaining'], 5)
+        self.plan_1.refresh_from_db()
+        self.plan_2.refresh_from_db()
+        self.assertEqual(self.plan_1.completed_status, models.Plan.STATUS_PENDING)
+        self.assertEqual(self.plan_2.completed_status, models.Plan.STATUS_PENDING)
+
     def test_pending_contracts_includes_remaining_products(self):
         response = self.client.get(
             '/api/delivery/pending-contracts/', {'customer': self.customer.id})

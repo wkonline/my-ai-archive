@@ -65,6 +65,45 @@ class ShippingCompletedTests(APITestCase):
         self.assertEqual(
             self._pending_contract_numbers(self.customer_completed), set())
 
+    def test_old_delete_clears_stale_shipping_completed_flag(self):
+        plan = self.contract_pending.plans.get(is_delete=False)
+        delivery = models.ProductDelivery.objects.create(
+            date=datetime.date(2026, 1, 3), contract=plan,
+            productcategory=plan.productcategory.name,
+            product=plan.product.model, quantity=10,
+            delivery_man=self.user)
+        self.contract_pending.shipping_completed = True
+        self.contract_pending.save(update_fields=['shipping_completed'])
+        session = self.client.session
+        session['info'] = {
+            'id': self.user.id, 'username': self.user.username,
+            'role': self.user.role,
+        }
+        session.save()
+
+        with self.settings(ROOT_URLCONF='cono_new.urls'):
+            response = self.client.get(
+                '/delivery/delete/', {'nid': delivery.id})
+        self.assertEqual(response.status_code, 200, response.content)
+
+        self.contract_pending.refresh_from_db()
+        self.assertFalse(self.contract_pending.shipping_completed)
+        self.assertIn(
+            self.customer_pending.id, self._pending_customer_ids())
+
+        plan.refresh_from_db()
+        self.assertEqual(plan.completed_status, models.Plan.STATUS_PENDING)
+        from django.test import RequestFactory
+        from cono.views.delivery import delivery_add
+        request = RequestFactory().get('/delivery/add/')
+        request.info_dict_useid = self.user.id
+        request.info_dict_username = self.user.username
+        request.info_dict_role = self.user.role
+        with self.settings(ROOT_URLCONF='cono_new.urls'):
+            add_response = delivery_add(request)
+        self.assertEqual(add_response.status_code, 200)
+        self.assertContains(add_response, self.contract_pending.contract_number)
+
     def test_marked_contract_can_still_be_included_for_edit(self):
         self.contract_completed.shipping_completed = True
         self.contract_completed.save(update_fields=['shipping_completed'])

@@ -100,6 +100,16 @@ def _refresh_plan_delivery_status(plan):
     if plan is None:
         return
     _apply_plan_status(plan, *_derive_plan_status(plan))
+    _refresh_contract_shipping_status(plan.contract)
+
+
+def _refresh_contract_shipping_status(contract):
+    """发货记录变化后撤销已不成立的「发货完结」历史标记。"""
+    if contract is None or not contract.shipping_completed:
+        return
+    if any(row['remaining'] > 0 for row in _delivery_product_rows(contract)):
+        contract.shipping_completed = False
+        contract.save(update_fields=['shipping_completed'])
 
 
 def _refresh_plan_task_status(plan):

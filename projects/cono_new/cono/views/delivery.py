@@ -43,8 +43,10 @@ def delivery_add(request):
             customer=OuterRef("pk"), payment_completed=False,
             shipping_completed=False))).order_by('company_name')
     if request.method == "GET":
+        # 待排产也要保留：删掉发货记录后计划会退回待排产，合同必须重新出现在候选里。
         contracts = models.Plan.objects.filter(completed_status__in=(
-            models.Plan.STATUS_PRODUCING, models.Plan.STATUS_PARTIAL),
+            models.Plan.STATUS_PENDING, models.Plan.STATUS_PRODUCING,
+            models.Plan.STATUS_PARTIAL),
         ).exclude(contract__shipping_completed=True)
         form= DeliveryForm()
         title = "新增发货单"
@@ -152,6 +154,17 @@ def _refresh_plan_delivery_status(plan):
     """按累计发货数量刷新生产计划的完结状态。"""
     refresh_plan_status(plan)
 
+
+def _clear_stale_shipping_completed(contract):
+    """发货减少后撤销已不成立的「发货完结」历史标记。"""
+    if contract is None or not contract.shipping_completed:
+        return
+    from api.core.views.production import _delivery_product_rows
+    if any(row['remaining'] > 0 for row in _delivery_product_rows(contract)):
+        contract.shipping_completed = False
+        contract.save(update_fields=['shipping_completed'])
+
+
 def delivery_delete(request):
     nid = request.GET.get('nid')
     row_object = models.ProductDelivery.objects.get(id=nid)
@@ -159,6 +172,7 @@ def delivery_delete(request):
     row_object.is_delete = True
     row_object.save()
     _refresh_plan_delivery_status(plan)
+    _clear_stale_shipping_completed(plan.contract if plan else None)
     return JsonResponse({'status': True})
 
 def delivery_edit(request, nid):
@@ -241,6 +255,7 @@ def delivery_edit(request, nid):
             save_receiver_as_contact(customer, receiver, receiver_phone)
 
         refresh_plan_status(plan)
+        _clear_stale_shipping_completed(plan.contract if plan else None)
         return redirect('/delivery/list/')
 
     context = {
