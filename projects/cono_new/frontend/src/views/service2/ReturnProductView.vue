@@ -5,25 +5,30 @@
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
         <el-button class="btn-import" @click="openBatchAdd"><el-icon><List /></el-icon>&nbsp;批量登记</el-button>
-        <span class="spacer"></span>
-        <div class="selection-tools">
-          <span class="stat-text selected-count">已选 {{ selectedRows.length }} 条</span>
-          <el-button size="small" :disabled="!list.length" @click="toggleSelectAll">
+        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+      </div>
+      <div class="selection-bar">
+        <div class="selection-info">
+          <span class="selected-count" :class="{ active: selectedRows.length }">已选 <strong>{{ selectedRows.length }}</strong> 条</span>
+          <span class="stat-text">共 {{ total }} 条记录</span>
+          <span class="selection-divider"></span>
+          <el-button link size="small" :disabled="!list.length" @click="toggleSelectAll">
             {{ allSelected ? '取消全选' : '全选本页' }}
           </el-button>
-          <el-button size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
-          <el-button v-if="selectedRows.length" size="small" link type="primary" @click="clearSelection">清空选择</el-button>
+          <el-button link size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
+          <el-button link size="small" type="primary" :disabled="!selectedRows.length" @click="clearSelection">清空选择</el-button>
         </div>
-        <el-button
-          class="btn-generate"
-          :disabled="!selectedRows.length"
-          title="选择同一客户的多行，同型号会自动合并数量"
-          @click="generateRepairForm"
-        >
-          <el-icon><Document /></el-icon>&nbsp;生成返件单
-        </el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
-        <span class="stat-text">共 {{ total }} 条记录</span>
+        <div class="selection-actions">
+          <el-button
+            class="btn-generate"
+            type="primary"
+            :disabled="!selectedRows.length"
+            title="选择同一客户的多行，同型号会自动合并数量"
+            @click="generateRepairForm"
+          >
+            <el-icon><Document /></el-icon>&nbsp;生成返件单
+          </el-button>
+        </div>
       </div>
     </el-card>
 
@@ -214,11 +219,34 @@ onMounted(fetchList)
 <style scoped>
 .toolbar-card { margin-bottom: 12px; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.spacer { flex: 1; }
+.selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #e4e7ed;
+}
+.selection-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.selection-info .el-button + .el-button { margin-left: 0; }
+.selection-divider { width: 1px; height: 16px; background: #e4e7ed; }
+.selection-actions { display: flex; align-items: center; gap: 8px; }
 .stat-text { color: #4a5a6a; font-size: 13px; }
-.selection-tools { display: inline-flex; align-items: center; gap: 6px; }
-.selection-tools .el-button + .el-button { margin-left: 0; }
-.selected-count { color: var(--navy-600); font-weight: 600; }
+.selected-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #6b7a8a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.selected-count.active { background: #eef3fb; color: var(--navy-600); }
+.selected-count strong { font-size: 15px; }
 .filter-card { margin-bottom: 12px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; }
 .filter-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-main); }
