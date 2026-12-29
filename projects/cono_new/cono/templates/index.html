@@ -336,72 +336,136 @@
         color: #217c54;
     }
 
-    .new-app-banner {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-        padding: 14px 18px;
-        border: 1px solid #bfe3e1;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #f2fbfa, #e8f7f5);
-        box-shadow: 0 8px 20px rgba(14, 68, 76, .06);
+    body.new-app-modal-open {
+        overflow: hidden;
     }
 
-    .new-app-banner-icon {
+    .new-app-modal-mask {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
         display: flex;
         align-items: center;
         justify-content: center;
-        flex: 0 0 38px;
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: #0d918d;
+        padding: 20px;
+        background: rgba(6, 40, 45, .55);
+        backdrop-filter: blur(2px);
+    }
+
+    .new-app-modal {
+        position: relative;
+        width: min(520px, 100%);
+        padding: 28px 30px 22px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 24px 60px rgba(4, 32, 38, .28);
+        text-align: center;
+        animation: newAppModalIn .18s ease-out;
+    }
+
+    .new-app-modal:focus {
+        outline: none;
+    }
+
+    @keyframes newAppModalIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .new-app-modal-close {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: #8aa0a5;
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .new-app-modal-close:hover {
+        background: #f2f7f7;
+        color: #0a6f74;
+    }
+
+    .new-app-modal-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 54px;
+        margin: 0 auto 14px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #0d918d, #12a5a1);
         color: #ffffff;
-        font-size: 17px;
+        font-size: 24px;
+        box-shadow: 0 8px 18px rgba(13, 145, 141, .25);
     }
 
-    .new-app-banner-main {
-        flex: 1 1 360px;
-        min-width: 0;
-    }
-
-    .new-app-banner-title {
-        color: #0a5f66;
-        font-size: 15px;
+    .new-app-modal h3 {
+        margin: 0 0 8px;
+        color: #17363e;
+        font-size: 20px;
         font-weight: 700;
     }
 
-    .new-app-banner-text {
-        margin-top: 3px;
-        color: #517078;
-        font-size: 13px;
-        line-height: 1.55;
+    .new-app-modal p {
+        max-width: 420px;
+        margin: 0 auto;
+        color: #5a747b;
+        font-size: 14px;
+        line-height: 1.7;
     }
 
-    .new-app-banner-actions {
+    .new-app-modal-actions {
         display: flex;
-        align-items: center;
-        gap: 8px;
+        justify-content: center;
+        gap: 10px;
         flex-wrap: wrap;
+        margin-top: 22px;
     }
 
-    .new-app-banner-actions .btn {
+    .new-app-modal-actions .btn {
+        min-width: 120px;
         margin: 0;
     }
 
-    .new-app-banner-dismiss {
-        padding: 4px 2px;
+    .new-app-modal-dismiss {
+        margin-top: 12px;
+        padding: 2px 4px;
         border: 0;
         background: transparent;
-        color: #6f8a90;
-        font-size: 13px;
+        color: #7d9399;
+        font-size: 12px;
         text-decoration: underline;
     }
 
-    .new-app-banner-dismiss:hover {
+    .new-app-modal-dismiss:hover {
         color: #0a6f74;
+    }
+
+    @media (max-width: 480px) {
+        .new-app-modal {
+            padding: 24px 18px 18px;
+        }
+
+        .new-app-modal-actions {
+            flex-direction: column;
+        }
+
+        .new-app-modal-actions .btn {
+            width: 100%;
+        }
     }
 
     @media (max-width: 991px) {
@@ -426,21 +490,22 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="home-page">
-    {% if new_app_url %}
-    <div class="new-app-banner" id="new-app-banner" style="display:none;">
-        <span class="new-app-banner-icon"><span class="glyphicon glyphicon-flash" aria-hidden="true"></span></span>
-        <div class="new-app-banner-main">
-            <div class="new-app-banner-title">新版系统已上线</div>
-            <div class="new-app-banner-text">合同、生产、发货、售后等常用功能已迁移，数据与老版实时同步。建议从新版进入，操作更集中、查询更快。</div>
+{% if new_app_url %}
+<div class="new-app-modal-mask" id="new-app-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="new-app-modal-title">
+    <div class="new-app-modal" tabindex="-1">
+        <button type="button" class="new-app-modal-close" id="new-app-modal-close" aria-label="关闭">&times;</button>
+        <div class="new-app-modal-icon"><span class="glyphicon glyphicon-flash" aria-hidden="true"></span></div>
+        <h3 id="new-app-modal-title">新版系统已上线</h3>
+        <p>合同、生产、发货、售后等常用功能已迁移，数据与老版实时同步。建议从新版进入，操作更集中、查询更快。</p>
+        <div class="new-app-modal-actions">
+            <a class="btn btn-primary" href="{{ new_app_url }}" target="_blank" rel="noopener noreferrer">进入新版</a>
+            <button type="button" class="btn btn-default" id="new-app-modal-later">继续使用老版</button>
         </div>
-        <div class="new-app-banner-actions">
-            <a class="btn btn-primary btn-sm" href="{{ new_app_url }}" target="_blank" rel="noopener noreferrer">进入新版</a>
-            <button type="button" class="btn btn-default btn-sm" id="new-app-banner-later">继续使用老版</button>
-            <button type="button" class="new-app-banner-dismiss" id="new-app-banner-dismiss">不再提示</button>
-        </div>
+        <button type="button" class="new-app-modal-dismiss" id="new-app-modal-dismiss">不再提示</button>
     </div>
-    {% endif %}
+</div>
+{% endif %}
+<div class="home-page">
     <div class="row">
         <div class="col-xs-12">
             <div class="home-hero">
@@ -820,8 +885,8 @@
 {% block js %}
     <script>
         (function () {
-            var banner = document.getElementById('new-app-banner');
-            if (!banner) return;
+            var mask = document.getElementById('new-app-modal');
+            if (!mask) return;
             var DISMISS_KEY = 'cono_new_app_banner_dismissed_at';
             var SESSION_KEY = 'cono_new_app_banner_later';
             var THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
@@ -831,21 +896,50 @@
                 if (sessionStorage.getItem(SESSION_KEY)) return;
             } catch (e) {}
             if (dismissedAt && Date.now() - dismissedAt < THIRTY_DAYS) return;
-            banner.style.display = 'flex';
-            var later = document.getElementById('new-app-banner-later');
-            if (later) {
-                later.addEventListener('click', function () {
-                    banner.style.display = 'none';
+
+            var dialog = mask.querySelector('.new-app-modal');
+            var closed = false;
+
+            function close(hideForSession) {
+                if (closed) return;
+                closed = true;
+                mask.style.display = 'none';
+                document.body.classList.remove('new-app-modal-open');
+                document.removeEventListener('keydown', onKeydown);
+                if (hideForSession) {
                     try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
-                });
+                }
             }
-            var dismiss = document.getElementById('new-app-banner-dismiss');
+
+            function onKeydown(event) {
+                if (event.key === 'Escape') close(true);
+            }
+
+            mask.style.display = 'flex';
+            document.body.classList.add('new-app-modal-open');
+            if (dialog) dialog.focus();
+
+            var primary = mask.querySelector('.new-app-modal-actions .btn-primary');
+            if (primary) primary.addEventListener('click', function () { close(true); });
+
+            var later = document.getElementById('new-app-modal-later');
+            if (later) later.addEventListener('click', function () { close(true); });
+
+            var closeBtn = document.getElementById('new-app-modal-close');
+            if (closeBtn) closeBtn.addEventListener('click', function () { close(true); });
+
+            var dismiss = document.getElementById('new-app-modal-dismiss');
             if (dismiss) {
                 dismiss.addEventListener('click', function () {
-                    banner.style.display = 'none';
                     try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+                    close(false);
                 });
             }
+
+            mask.addEventListener('click', function (event) {
+                if (event.target === mask) close(true);
+            });
+            document.addEventListener('keydown', onKeydown);
         })();
     </script>
     <script src="{% static 'js/echarts.min.js' %}"></script>
