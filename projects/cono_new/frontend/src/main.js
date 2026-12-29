@@ -25,7 +25,7 @@ import {
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,
   PieChart, Plus, Postcard, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
-  UploadFilled, User, UserFilled, Van, VideoCamera, View,
+  UploadFilled, User, UserFilled, Van, VideoCamera, View, Warning,
 } from '@element-plus/icons-vue'
 import './styles/tech-style.css'
 import App from './App.vue'
@@ -52,7 +52,7 @@ const icons = {
   Menu, Money, Monitor, MoreFilled, OfficeBuilding, Paperclip, PhoneFilled, Picture,
   PieChart, Plus, Postcard, PriceTag, Promotion, Reading, Refresh, RefreshLeft, Search,
   Setting, Sort, Switch, Ticket, Tickets, Tools, TrendCharts, Upload,
-  UploadFilled, User, UserFilled, Van, VideoCamera, View,
+  UploadFilled, User, UserFilled, Van, VideoCamera, View, Warning,
 }
 
 const app = createApp(App)
