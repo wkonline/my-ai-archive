@@ -2,6 +2,7 @@
 import datetime
 
 from django.db.models import Sum, Count, Q
+from django.db.models.functions import TruncMonth
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -191,6 +192,14 @@ class HomeView(APIView):
             'flow_out', 'flow_out__customer', 'flow_out__archive',
         ).order_by('-actual_return_date', '-id')[:6] if can_flow_return else []
 
+        monthly_labels = []
+        monthly_collection_values = []
+        monthly_invoice_values = []
+        plan_status_labels = []
+        plan_status_values = []
+        category_sales_labels = []
+        category_sales_values = []
+
         # 图表：年度合同业绩柱状图 + 客户销售占比饼图
         if can_chart:
             year_labels = [str(y) for y in range(2013, today.year + 1)]
@@ -235,6 +244,71 @@ class HomeView(APIView):
             year_labels, year_amounts = [], []
             pie_labels, pie_values = [], []
             saler_pie_labels, saler_pie_values = [], []
+
+        if can_chart:
+            category_rows = (
+                models.Contract_Product.objects.filter(
+                    contract__is_delete=False,
+                    contract__date__gte=year_start,
+                    contract__date__lt=next_year,
+                    contract_type='sale',
+                ).values('category__name')
+                .annotate(total=Sum('total_price'))
+                .order_by('-total')[:6]
+            )
+            category_sales_labels = [row['category__name'] or '未分类' for row in category_rows]
+            category_sales_values = [float(row['total'] or 0) for row in category_rows]
+
+        if can_plan:
+            status_counts = (
+                models.Plan.objects.filter(is_delete=False)
+                .filter(Q(contract__isnull=True) | Q(contract__is_delete=False))
+                .filter(production_plan_category_q('productcategory'))
+                .values('completed_status')
+                .annotate(total=Count('id'))
+            )
+            status_map = {row['completed_status']: row['total'] for row in status_counts}
+            plan_status_labels = [label for _, label in models.Plan.STATUS_CHOICES]
+            plan_status_values = [status_map.get(code, 0) for code, _ in models.Plan.STATUS_CHOICES]
+
+        if can_collection or can_invoice:
+            month_points = []
+            for offset in range(11, -1, -1):
+                year = today.year
+                month = today.month - offset
+                while month <= 0:
+                    month += 12
+                    year -= 1
+                monthly_labels.append('{}-{:02d}'.format(year, month))
+                month_points.append((year, month))
+            start_year, start_month = month_points[0]
+            monthly_start = datetime.date(start_year, start_month, 1)
+            monthly_collection_values = [0.0] * len(monthly_labels)
+            monthly_invoice_values = [0.0] * len(monthly_labels)
+
+            if can_collection:
+                rows = models.Collection.objects.filter(
+                    is_delete=False,
+                    date__gte=monthly_start,
+                    date__lt=next_month,
+                ).annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount'))
+                value_map = {
+                    row['month'].strftime('%Y-%m'): float(row['total'] or 0)
+                    for row in rows if row['month']
+                }
+                monthly_collection_values = [value_map.get(label, 0.0) for label in monthly_labels]
+
+            if can_invoice:
+                rows = models.Invoice.objects.filter(
+                    is_delete=False,
+                    date__gte=monthly_start,
+                    date__lt=next_month,
+                ).annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount'))
+                value_map = {
+                    row['month'].strftime('%Y-%m'): float(row['total'] or 0)
+                    for row in rows if row['month']
+                }
+                monthly_invoice_values = [value_map.get(label, 0.0) for label in monthly_labels]
 
         # 电源装配数量：早年取历史台账，2023 年起按生效日期从生产计划汇总。
         # 口径与生产计划列表的年度数量一致（Plan.quantity + effective_date + 未删除）。
@@ -452,5 +526,12 @@ class HomeView(APIView):
                 'assembly_labels': assembly_labels,
                 'assembly_values': assembly_values,
                 'assembly_plan_from_year': ASSEMBLY_PLAN_FROM_YEAR,
+                'monthly_labels': monthly_labels,
+                'monthly_collection_values': monthly_collection_values,
+                'monthly_invoice_values': monthly_invoice_values,
+                'plan_status_labels': plan_status_labels,
+                'plan_status_values': plan_status_values,
+                'category_sales_labels': category_sales_labels,
+                'category_sales_values': category_sales_values,
             },
         })

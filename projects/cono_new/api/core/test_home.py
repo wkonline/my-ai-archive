@@ -32,6 +32,17 @@ class HomeNewBusinessSectionsTests(APITestCase):
             product=cls.product, quantity=2, production_man=cls.user,
             effective_date=datetime.date(2026, 1, 2),
             delivery_date=datetime.date(2026, 2, 1))
+        models.Contract_Product.objects.create(
+            contract=cls.contract, category=category, product=cls.product,
+            contract_type='sale', quantity=2, price=Decimal('10000.00'),
+            total_price=Decimal('20000.00'))
+        models.Collection.objects.create(
+            contract=cls.contract, date=datetime.date.today(),
+            amount=Decimal('3000.00'))
+        models.Invoice.objects.create(
+            contract=cls.contract, date=datetime.date.today(),
+            invoice_number='HOME-INV-1', amount=Decimal('4000.00'),
+            invoice_man=cls.user)
         quotation = models.Quotation.objects.create(
             date=datetime.date(2026, 1, 11), customer=cls.customer,
             total_amount=Decimal('12000.00'))
@@ -79,6 +90,22 @@ class HomeNewBusinessSectionsTests(APITestCase):
         self.assertEqual(
             data['recent_project_documents'][0]['contract_number'],
             'HOME-TEST-101')
+
+    def test_home_charts_include_business_trends(self):
+        response = self.client.get('/api/home/')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        charts = response.data['charts']
+        self.assertEqual(len(charts['monthly_labels']), 12)
+        self.assertIn(3000.0, charts['monthly_collection_values'])
+        self.assertIn(4000.0, charts['monthly_invoice_values'])
+        self.assertIn('感应加热电源', charts['category_sales_labels'])
+        self.assertEqual(
+            charts['category_sales_values'][
+                charts['category_sales_labels'].index('感应加热电源')],
+            20000.0)
+        self.assertEqual(len(charts['plan_status_labels']), 4)
+        self.assertEqual(sum(charts['plan_status_values']), 1)
 
     def test_home_month_delivery_includes_all_categories(self):
         category = models.ProductCategory.objects.create(name='普通配件')
