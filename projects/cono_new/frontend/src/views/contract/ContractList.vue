@@ -182,9 +182,8 @@
           </template>
         </el-table-column>
         <el-table-column prop="saler_name" label="业务经理" width="90" show-overflow-tooltip />
-        <el-table-column v-if="!isMobile" label="操作" class-name="op-cell" width="280" fixed="right" :show-overflow-tooltip="false">
+        <el-table-column v-if="!isMobile" label="操作" class-name="op-cell" width="220" fixed="right" :show-overflow-tooltip="false">
           <template #default="{ row }">
-            <el-button class="op-btn op-detail" size="small" @click="openDetail(row)"><el-icon><View /></el-icon>&nbsp;详情</el-button>
             <el-button class="op-btn op-edit" size="small" @click="openEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
             <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
             <el-button v-if="row.attachment" class="op-btn op-download" size="small" @click="downloadAttachment(row)">
@@ -210,7 +209,7 @@
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, View, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort, Van, Calendar } from '@element-plus/icons-vue'
+import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort, Van, Calendar } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
@@ -425,7 +424,6 @@ const goPlan = () => {
 // 跳转到独立页面
 const openAdd = () => { if (!requirePerm(['contract_add', 'contract_create'], '新增合同')) return; router.push('/contract/new') }
 const openEdit = (row) => { if (!requirePerm(['contract_edit'], '编辑合同')) return; router.push(`/contract/edit/${row.id}`) }
-const openDetail = (row) => router.push(`/contract/${row.id}`)
 
 const handleDelete = async (row) => {
   if (!requirePerm(['contract_delete'], '删除合同')) return
@@ -531,7 +529,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-/* 操作列按钮：详情/编辑/文件 默认 12px */
+/* 操作列按钮：编辑/删除/文件 默认 12px */
 .op-btn {
   display: inline-flex;
   align-items: center;
@@ -549,8 +547,6 @@ onBeforeUnmount(() => {
 }
 .op-btn .el-icon { font-size: 12px !important; }
 .op-btn + .op-btn { margin-left: 4px; }
-.op-detail { color: #0078e0; border-color: #7cc4f7; background: #eaf5ff; }
-.op-detail:hover { background: #0078e0; color: #fff; border-color: #0078e0; }
 .op-edit { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
 .op-edit:hover { background: #f59e0b; color: #fff; border-color: #f59e0b; }
 .op-download { color: #10b981; border-color: #6ee7b7; background: #ecfdf5; }
