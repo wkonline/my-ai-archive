@@ -58,24 +58,56 @@ port_pids() {
 }
 
 # ── 环境准备 ──────────────────────────────────────────────
+python_supported() {
+    "$1" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1
+}
+
+find_python() {
+    local candidate
+    for candidate in "${PYTHON:-}" python3.11 python3.12 python3.13 python3; do
+        [ -n "$candidate" ] || continue
+        command -v "$candidate" >/dev/null 2>&1 || continue
+        if python_supported "$candidate"; then
+            command -v "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 prepare_venv() {
     local req="$ROOT/api/requirements.txt"
     local stamp="$VENV/.requirements.sha256"
     local want
     # api/.venv 不入库，新克隆的仓库没有它，首次运行自动创建
     if [ -x "$PY" ] && "$PY" -c "import django" >/dev/null 2>&1; then
-        # requirements.txt 变更后旧 venv 可能缺新依赖，按内容哈希补装一次。
-        want="$("$PY" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$req")"
-        if [ ! -f "$stamp" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
-            echo "==> Python 依赖有更新，安装 requirements"
-            "$PY" -m pip install -r "$req" || die "安装依赖失败"
-            printf '%s\n' "$want" > "$stamp"
+        if python_supported "$PY"; then
+            # requirements.txt 变更后旧 venv 可能缺新依赖，按内容哈希补装一次。
+            want="$("$PY" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$req")"
+            if [ ! -f "$stamp" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
+                echo "==> Python 依赖有更新，安装 requirements"
+                "$PY" -m pip install -r "$req" || die "安装依赖失败"
+                printf '%s\n' "$want" > "$stamp"
+            fi
+        else
+            # 老机器可能已有 3.9 venv；requirements 里的 Pillow 13 等已不支持 3.9，
+            # 不做全量升级，只补当前代码新增的 docx，避免把原本可用的环境弄坏。
+            echo "!! 当前 $("$PY" -V 2>&1) 低于推荐的 Python 3.11，跳过 requirements 全量更新"
+            if ! "$PY" -c "import docx" >/dev/null 2>&1; then
+                echo "==> 补装 python-docx"
+                "$PY" -m pip install 'python-docx==1.2.0' || die "安装 python-docx 失败"
+            fi
         fi
         return 0
     fi
-    local PY3="${PYTHON:-python3}"
-    command -v "$PY3" >/dev/null 2>&1 || die "找不到 $PY3，请先安装 Python 3.11+"
-    echo "==> 初始化虚拟环境（首次运行，需要联网）"
+    local PY3
+    PY3="$(find_python)" || die "需要 Python 3.11+（当前 api/.venv 是 $("$PY" -V 2>&1 || echo '未知版本')）。请安装 Python 3.11+ 后重试，例如 brew install python@3.11。"
+    if [ -x "$PY" ]; then
+        echo "==> 当前虚拟环境 Python 版本低于 3.11，使用 $PY3 重建"
+        rm -rf "$VENV"
+    else
+        echo "==> 初始化虚拟环境（首次运行，需要联网）"
+    fi
     "$PY3" -m venv "$VENV" || die "创建 venv 失败"
     "$PY" -m pip --version >/dev/null 2>&1 || "$PY" -m ensurepip --upgrade >/dev/null 2>&1
     "$PY" -m pip install --upgrade pip >/dev/null
