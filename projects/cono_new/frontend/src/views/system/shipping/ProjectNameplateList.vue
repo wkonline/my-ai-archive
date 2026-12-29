@@ -15,7 +15,7 @@
       </div>
     </div>
 
-    <el-card shadow="never" class="filter-card">
+    <FilterCard :resettable="false">
       <div class="filter-row">
         <el-input
           v-model="search"
@@ -33,7 +33,7 @@
         <span class="spacer"></span>
         <span class="record-count">共 {{ total }} 个项目铭牌</span>
       </div>
-    </el-card>
+    </FilterCard>
 
     <el-card shadow="never" class="table-card">
       <el-table :data="list" stripe v-loading="loading">
@@ -160,6 +160,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import FilterCard from '../../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowDown, Box, Edit, MoreFilled, Plus, Refresh, Search,

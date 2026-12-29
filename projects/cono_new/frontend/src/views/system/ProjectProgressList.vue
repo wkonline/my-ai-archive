@@ -36,7 +36,7 @@
       </button>
     </div>
 
-    <el-card shadow="never" class="filter-card">
+    <FilterCard :resettable="false">
       <div class="filter-row">
         <el-date-picker
           v-model="dateRange"
@@ -65,7 +65,7 @@
         </el-button>
         <el-button @click="resetFilter">清空</el-button>
       </div>
-    </el-card>
+    </FilterCard>
 
     <div class="view-bar">
       <el-radio-group v-model="view">
@@ -115,6 +115,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import request from '../../api/request'
