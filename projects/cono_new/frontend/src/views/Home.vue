@@ -137,106 +137,248 @@
       <div class="empty">暂无可显示的栏目入口</div>
     </div>
 
-    <!-- 业务动态：简洁时间线 + 交期提醒 -->
-    <div class="section-title activity-titlebar" id="activity">
-      <div class="activity-title-left">
-        <h4><el-icon><List /></el-icon>业务动态</h4>
-        <span class="section-hint">合同、回款、生产、售后，按时间汇总</span>
-      </div>
-      <div class="activity-head-stats" v-if="activityItems.length">
-        <span>今日 <b>{{ activityStats.today }}</b></span>
-        <span class="head-stat-week">近 7 天 <b>{{ activityStats.week }}</b></span>
-        <span v-if="activityStats.attention" class="is-warn">待关注 <b>{{ activityStats.attention }}</b></span>
-      </div>
+    <!-- 数据列表：合同 / 报价单 / 回款 / 发票 / 生产计划 / 派任务单 / 发货资料 / 项目资料 / 售后 -->
+    <div class="section-title" id="activity">
+      <h4><el-icon><List /></el-icon>业务动态</h4>
+      <span class="section-hint">最新单据与售后记录</span>
     </div>
-
-    <div class="panel activity-panel" v-if="activityItems.length || planRadar.length">
-      <div class="activity-toolbar">
-        <div class="activity-tabs">
-          <button
-            v-for="filter in activityFilterOptions"
-            :key="filter.key"
-            type="button"
-            :class="{ 'is-active': activityFilter === filter.key }"
-            @click="setActivityFilter(filter.key)"
-          >
-            {{ filter.label }}<em>{{ filter.count }}</em>
-          </button>
-        </div>
-        <span class="activity-count">共 {{ filteredActivityItems.length }} 条</span>
+    <div class="home-lists">
+      <div class="panel home-table" v-if="canSee('contract') && recentContracts.length">
+        <div class="panel-heading"><el-icon><Document /></el-icon><span>最新合同</span><span class="panel-count" v-if="recentContracts.length">{{ recentContracts.length }}</span><router-link to="/contract" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">合同号</th><th class="col-customer">客户</th><th>业务员</th><th class="col-date">日期</th><th class="col-amount">金额</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentContracts" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td><router-link :to="`/contract/${row.id}`">{{ row.contract_number }}</router-link></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td>{{ row.saler_name }}</td>
+              <td>{{ row.date }}</td>
+              <td class="amount-cell">{{ fmt(row.total_price) }}</td>
+            </tr>
+            <tr v-if="!recentContracts.length"><td colspan="6" class="empty">暂无合同数据</td></tr>
+          </tbody>
+        </table></div>
       </div>
 
-      <div class="deadline-strip" v-if="planRadar.length">
-        <span class="deadline-label"><el-icon><Calendar /></el-icon>交期提醒</span>
-        <span v-if="overduePlanCount" class="deadline-overdue">逾期 {{ overduePlanCount }}</span>
-        <router-link
-          v-for="plan in planRadar.slice(0, 3)"
-          :key="plan.id"
-          to="/plan"
-          class="deadline-item"
-          :class="{ 'is-overdue': plan.isOverdue }"
-          :title="`${plan.productcategory_name} · ${plan.product_model}`"
-        >
-          <span class="deadline-contract">{{ plan.contract_number }}</span>
-          <span class="deadline-due">{{ plan.dueLabel }}</span>
-        </router-link>
-        <router-link to="/plan" class="deadline-more">全部计划 <span>›</span></router-link>
+      <div class="panel home-table" v-if="canSee('quotation') && recentQuotations.length">
+        <div class="panel-heading"><el-icon><Document /></el-icon><span>最新产品报价单</span><span class="panel-count" v-if="recentQuotations.length">{{ recentQuotations.length }}</span><router-link to="/quotation" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-date">报价日期</th><th class="col-amount">报价金额</th><th class="col-status">明细</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentQuotations" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td>{{ row.date }}</td>
+              <td class="amount-cell">{{ fmt(row.total_amount) }}</td>
+              <td><span class="status-pill">{{ row.item_count }} 项</span></td>
+            </tr>
+            <tr v-if="!recentQuotations.length"><td colspan="5" class="empty">暂无产品报价单</td></tr>
+          </tbody>
+        </table></div>
       </div>
 
-      <div class="activity-list" v-if="activityGroups.length">
-        <section v-for="group in activityGroups" :key="group.key" class="activity-day">
-          <div class="activity-day-head">
-            <span class="day-label">{{ group.label }}</span>
-            <span class="day-count">{{ group.items.length }} 条</span>
-          </div>
-          <div class="activity-day-list">
-            <router-link
-              v-for="item in group.items"
-              :key="item.id"
-              :to="item.to"
-              class="activity-row"
-              :class="'act-tone-' + item.tone"
-            >
-              <span class="activity-time">{{ item.timeLabel }}</span>
-              <span class="activity-axis"><i class="activity-dot"></i></span>
-              <span class="activity-icon"><el-icon><component :is="item.icon" /></el-icon></span>
-              <span class="activity-main">
-                <span class="activity-title-line">
-                  <i v-if="item.attention" class="activity-alert-dot" :title="item.attentionReason"></i>
-                  <span class="activity-type">{{ item.type }}</span>
-                  <span class="activity-title">{{ item.title }}</span>
-                  <span v-if="item.status" class="status-pill" :class="item.statusTone">{{ item.status }}</span>
-                </span>
-                <span class="activity-sub" v-if="item.subtitle">{{ item.subtitle }}</span>
-                <span class="activity-meta" v-if="item.meta.length">
-                  <span v-for="(text, index) in item.meta" :key="index">{{ text }}</span>
-                </span>
-              </span>
-              <span class="activity-side">
-                <span v-if="item.amount !== null" class="activity-amount">¥{{ fmt(item.amount) }}</span>
-                <span class="activity-arrow">›</span>
-              </span>
-            </router-link>
-          </div>
-        </section>
-        <button
-          v-if="filteredActivityItems.length > activityLimit"
-          type="button"
-          class="activity-more"
-          @click="activityLimit += 12"
-        >
-          显示更多 <span>+{{ Math.min(12, filteredActivityItems.length - activityLimit) }}</span>
-        </button>
+      <div class="panel home-table" v-if="canSee('collection') && recentCollections.length">
+        <div class="panel-heading"><el-icon><Money /></el-icon><span>最新回款</span><span class="panel-count" v-if="recentCollections.length">{{ recentCollections.length }}</span><router-link to="/collection" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-contract">合同</th><th class="col-date">日期</th><th class="col-amount">金额</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentCollections" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td><router-link :to="`/contract/${row.contract_id}`">{{ row.contract_number }}</router-link></td>
+              <td>{{ row.date }}</td>
+              <td class="amount-cell">{{ fmt(row.amount) }}</td>
+            </tr>
+            <tr v-if="!recentCollections.length"><td colspan="5" class="empty">暂无回款数据</td></tr>
+          </tbody>
+        </table></div>
       </div>
 
-      <div class="activity-empty" v-else>
-        <el-icon><List /></el-icon>
-        <strong>{{ activityFilter === 'attention' ? '暂无待关注动态' : '当前筛选下暂无动态' }}</strong>
-        <span>换个分类看看，或稍后再来。</span>
+      <div class="panel home-table" v-if="canSee('invoice') && recentInvoices.length">
+        <div class="panel-heading"><el-icon><List /></el-icon><span>最新发票</span><span class="panel-count" v-if="recentInvoices.length">{{ recentInvoices.length }}</span><router-link to="/invoice" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-contract">合同</th><th class="col-date">日期</th><th class="col-amount">金额</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentInvoices" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td><router-link :to="`/contract/${row.contract_id}`">{{ row.contract_number }}</router-link></td>
+              <td>{{ row.date }}</td>
+              <td class="amount-cell">{{ fmt(row.amount) }}</td>
+            </tr>
+            <tr v-if="!recentInvoices.length"><td colspan="5" class="empty">暂无发票数据</td></tr>
+          </tbody>
+        </table></div>
       </div>
-    </div>
-    <div class="panel" v-else>
-      <div class="empty">暂无可显示的业务动态</div>
+
+      <div class="panel home-table" v-if="canSee('plan') && upcomingPlans.length">
+        <div class="panel-heading"><el-icon><Calendar /></el-icon><span>最新生产计划</span><span class="panel-count" v-if="upcomingPlans.length">{{ upcomingPlans.length }}</span><router-link to="/plan" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">合同</th><th class="col-code">产品</th><th class="col-code">型号</th><th class="col-date">交货日期</th><th class="col-status">状态</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in upcomingPlans" :key="row.id" :class="{ 'is-overdue': row.is_overdue }">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td><router-link :to="`/contract/${row.contract_id}`">{{ row.contract_number }}</router-link></td>
+              <td>{{ row.productcategory_name }}</td>
+              <td :title="row.product_model">{{ row.product_model }}</td>
+              <td :class="{ 'overdue-date': row.is_overdue }">{{ row.delivery_date }}</td>
+              <td><span class="status-pill" :class="statusClass(row.completed_status)">{{ row.completed_status_display }}</span></td>
+            </tr>
+            <tr v-if="!upcomingPlans.length"><td colspan="6" class="empty">暂无生产计划</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('task') && recentTasks.length">
+        <div class="panel-heading"><el-icon><Postcard /></el-icon><span>最新派任务单</span><span class="panel-count" v-if="recentTasks.length">{{ recentTasks.length }}</span><router-link to="/task" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">合同</th><th>产品 / 型号</th><th class="col-status">数量</th><th>负责人</th><th class="col-date">日期</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentTasks" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td>
+                <router-link v-if="row.contract_id" :to="`/contract/${row.contract_id}`">{{ row.plan_number }}</router-link>
+                <span v-else>{{ row.plan_number }}</span>
+              </td>
+              <td :title="`${row.productcategory_name} / ${row.product_model}`">{{ row.productcategory_name || '—' }} / {{ row.product_model || '—' }}</td>
+              <td>{{ row.quantity }}</td>
+              <td>{{ row.production_man_name }}</td>
+              <td>{{ row.date }}</td>
+            </tr>
+            <tr v-if="!recentTasks.length"><td colspan="6" class="empty">暂无派任务单</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('shipping_docs') && recentShippingDocs.length">
+        <div class="panel-heading"><el-icon><Van /></el-icon><span>最新发货资料</span><span class="panel-count" v-if="recentShippingDocs.length">{{ recentShippingDocs.length }}</span><router-link to="/shipping-docs" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-contract">项目</th><th class="col-customer">客户</th><th>型号</th><th class="col-code">订单号</th><th class="col-date">出厂日期</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentShippingDocs" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td>{{ row.plan_number }}</td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td :title="row.product_model">{{ row.product_model }}</td>
+              <td :title="row.order_number">{{ row.order_number || '—' }}</td>
+              <td>{{ row.factory_date || '—' }}</td>
+            </tr>
+            <tr v-if="!recentShippingDocs.length"><td colspan="6" class="empty">暂无发货资料</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('project_file') && recentProjectDocuments.length">
+        <div class="panel-heading"><el-icon><Upload /></el-icon><span>最新项目资料</span><span class="panel-count" v-if="recentProjectDocuments.length">{{ recentProjectDocuments.length }}</span><router-link to="/contract-file" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th>文件名</th><th class="col-contract">合同</th><th class="col-customer">客户</th><th class="col-date">更新时间</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentProjectDocuments" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.filename">
+                <router-link v-if="row.contract_id" :to="`/contract-file?contract=${row.contract_id}`">{{ row.filename }}</router-link>
+                <span v-else>{{ row.filename }}</span>
+              </td>
+              <td>{{ row.contract_number || '—' }}</td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td>{{ row.mtime || '—' }}</td>
+            </tr>
+            <tr v-if="!recentProjectDocuments.length"><td colspan="5" class="empty">暂无项目资料</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('service') && recentServices.length">
+        <div class="panel-heading"><el-icon><PhoneFilled /></el-icon><span>最新售后服务</span><span class="panel-count" v-if="recentServices.length">{{ recentServices.length }}</span><router-link to="/service" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-code">维修编号</th><th class="col-code">型号</th><th class="col-date">接收日期</th><th class="col-status">状态</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentServices" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td><router-link :to="`/service`">{{ row.service_number }}</router-link></td>
+              <td :title="row.product_model">{{ row.product_model }}</td>
+              <td>{{ row.date }}</td>
+              <td><span class="status-pill" :class="warrantyClass(row.warranty_end)">{{ row.warranty_end_display }}</span></td>
+            </tr>
+            <tr v-if="!recentServices.length"><td colspan="6" class="empty">暂无售后服务数据</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('servicedetail') && recentServiceDetails.length">
+        <div class="panel-heading"><el-icon><Setting /></el-icon><span>最新维修记录</span><span class="panel-count" v-if="recentServiceDetails.length">{{ recentServiceDetails.length }}</span><router-link to="/servicedetail" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-code">维修编号</th><th class="col-code">型号</th><th>维修人</th><th class="col-date">完成时间</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentServiceDetails" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td><router-link :to="`/servicedetail`">{{ row.service_number }}</router-link></td>
+              <td :title="row.product_model">{{ row.product_model }}</td>
+              <td>{{ row.repairman_name }}</td>
+              <td>{{ row.repair_date }}</td>
+            </tr>
+            <tr v-if="!recentServiceDetails.length"><td colspan="6" class="empty">暂无维修记录</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('return_product') && recentReturnProducts.length">
+        <div class="panel-heading"><el-icon><RefreshLeft /></el-icon><span>最新售后返件</span><span class="panel-count" v-if="recentReturnProducts.length">{{ recentReturnProducts.length }}</span><router-link to="/return-product" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-customer">客户</th><th class="col-code">维修编号</th><th>发货人</th><th class="col-date">发货时间</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentReturnProducts" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td><router-link :to="`/return-product`">{{ row.service_number }}</router-link></td>
+              <td>{{ row.user_name }}</td>
+              <td>{{ row.date }}</td>
+            </tr>
+            <tr v-if="!recentReturnProducts.length"><td colspan="5" class="empty">暂无售后返件数据</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="panel home-table" v-if="canSee('flow_out') && recentFlowOuts.length">
+        <div class="panel-heading"><el-icon><Van /></el-icon><span>最新寄给客户</span><span class="panel-count" v-if="recentFlowOuts.length">{{ recentFlowOuts.length }}</span><router-link to="/flow/out" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-code">流转编号</th><th class="col-customer">客户</th><th class="col-code">产品序列号</th><th class="col-date">寄出日期</th><th class="col-status">状态</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentFlowOuts" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td><router-link to="/flow/out">{{ row.flow_number }}</router-link></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td :title="row.archive_serial">{{ row.archive_serial }}</td>
+              <td>{{ row.ship_date }}</td>
+              <td><span class="status-pill" :class="row.status === 1 ? 'warning' : 'success'">{{ row.status_display }}</span></td>
+            </tr>
+            <tr v-if="!recentFlowOuts.length"><td colspan="6" class="empty">暂无寄出记录</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="panel home-table" v-if="canSee('flow_return') && recentFlowReturns.length">
+        <div class="panel-heading"><el-icon><RefreshLeft /></el-icon><span>最新客户返回</span><span class="panel-count" v-if="recentFlowReturns.length">{{ recentFlowReturns.length }}</span><router-link to="/flow/return" class="see-all">查看全部</router-link></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th class="col-index">#</th><th class="col-code">流转编号</th><th class="col-customer">客户</th><th class="col-code">产品序列号</th><th class="col-date">返回日期</th><th class="col-status">返回后状态</th></tr></thead>
+          <tbody>
+            <tr v-for="(row, i) in recentFlowReturns" :key="row.id">
+              <td class="col-index"><span class="rank">{{ i + 1 }}</span></td>
+              <td><router-link to="/flow/return">{{ row.flow_number }}</router-link></td>
+              <td :title="row.customer_name">{{ row.customer_name }}</td>
+              <td :title="row.archive_serial">{{ row.archive_serial }}</td>
+              <td>{{ row.actual_return_date }}</td>
+              <td><span class="status-pill" :class="row.result_status_display === '维修中' ? 'warning' : 'success'">{{ row.result_status_display }}</span></td>
+            </tr>
+            <tr v-if="!recentFlowReturns.length"><td colspan="6" class="empty">暂无返回记录</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="panel home-empty" v-if="!hasActivityData">
+        <div class="empty">暂无可显示的业务动态</div>
+      </div>
     </div>
   </div>
 </template>
@@ -283,11 +425,24 @@ const charts = ref({
   monthly_labels: [], monthly_collection_values: [], monthly_invoice_values: [],
 })
 const visible = ref({})
-const activityFilter = ref('all')
-const activityLimit = ref(12)
 
 // 无权限的模块既不显示卡片也不显示表格，与后端门控保持一致
 const canSee = (key) => visible.value[key] !== false
+const hasActivityData = computed(() => [
+  ['contract', recentContracts],
+  ['quotation', recentQuotations],
+  ['collection', recentCollections],
+  ['invoice', recentInvoices],
+  ['plan', upcomingPlans],
+  ['task', recentTasks],
+  ['shipping_docs', recentShippingDocs],
+  ['project_file', recentProjectDocuments],
+  ['service', recentServices],
+  ['servicedetail', recentServiceDetails],
+  ['return_product', recentReturnProducts],
+  ['flow_out', recentFlowOuts],
+  ['flow_return', recentFlowReturns],
+].some(([key, rows]) => canSee(key) && rows.value.length))
 const hasOverview = computed(() => (
   ['contract', 'quotation', 'collection', 'invoice', 'plan', 'customer']
     .some(key => canSee(key))
@@ -368,324 +523,7 @@ const metricCards = computed(() => {
   return cards.map((c, i) => ({ ...c, color: i }))
 })
 
-const ACTIVITY_MODULE_META = {
-  contract: { label: '合同', tone: 'blue', icon: Document },
-  quotation: { label: '报价', tone: 'violet', icon: Document },
-  collection: { label: '回款', tone: 'green', icon: Money },
-  invoice: { label: '发票', tone: 'amber', icon: List },
-  task: { label: '任务', tone: 'indigo', icon: Postcard },
-  shipping_docs: { label: '发货', tone: 'teal', icon: Van },
-  project_file: { label: '项目', tone: 'slate', icon: Upload },
-  service: { label: '售后', tone: 'rose', icon: PhoneFilled },
-  servicedetail: { label: '维修', tone: 'rose', icon: Setting },
-  return_product: { label: '返件', tone: 'rose', icon: RefreshLeft },
-  flow_out: { label: '寄出', tone: 'cyan', icon: Van },
-  flow_return: { label: '返回', tone: 'cyan', icon: RefreshLeft },
-}
-
-const ACTIVITY_FILTERS = [
-  { key: 'all', label: '全部', modules: null },
-  { key: 'business', label: '业务', modules: ['contract', 'quotation', 'collection', 'invoice'] },
-  { key: 'production', label: '生产', modules: ['task'] },
-  { key: 'delivery', label: '发货', modules: ['shipping_docs', 'flow_out'] },
-  { key: 'project', label: '项目', modules: ['project_file'] },
-  { key: 'service', label: '售后', modules: ['service', 'servicedetail', 'return_product', 'flow_return'] },
-  { key: 'attention', label: '待关注', modules: null },
-]
-
-const pad2 = (value) => String(value).padStart(2, '0')
-
-const parseActivityDate = (value) => {
-  const match = String(value || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/)
-  if (!match) return null
-  const date = new Date(
-    Number(match[1]), Number(match[2]) - 1, Number(match[3]),
-    Number(match[4] || 0), Number(match[5] || 0),
-  )
-  if (Number.isNaN(date.getTime())) return null
-  return { date, hasTime: match[4] !== undefined }
-}
-
-const activityDayKey = (date) => (
-  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-)
-
-const activityDayLabel = (date) => {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const diff = Math.round((today - target) / 86400000)
-  const base = `${date.getMonth() + 1}月${date.getDate()}日`
-  if (diff === 0) return `今天 · ${base}`
-  if (diff === 1) return `昨天 · ${base}`
-  return `${base} · 周${'日一二三四五六'[date.getDay()]}`
-}
-
-const makeActivityItem = (module, row, config) => {
-  const meta = ACTIVITY_MODULE_META[module]
-  const parsed = parseActivityDate(config.date)
-  return {
-    id: `${module}-${row.id}`,
-    module,
-    type: config.type || meta.label,
-    tone: meta.tone,
-    icon: meta.icon,
-    dateObj: parsed?.date || null,
-    timeLabel: parsed?.hasTime ? `${pad2(parsed.date.getHours())}:${pad2(parsed.date.getMinutes())}` : '',
-    title: config.title,
-    subtitle: config.subtitle || '',
-    meta: (config.meta || []).filter(Boolean),
-    amount: config.amount === undefined ? null : config.amount,
-    amountLabel: config.amountLabel || '',
-    status: config.status || '',
-    statusTone: config.statusTone || '',
-    attention: Boolean(config.attention),
-    attentionReason: config.attentionReason || '',
-    to: config.to,
-  }
-}
-
-const activityItems = computed(() => {
-  const items = []
-
-  if (canSee('contract')) {
-    recentContracts.value.forEach((row) => items.push(makeActivityItem('contract', row, {
-      date: row.date,
-      title: `合同 ${row.contract_number}`,
-      subtitle: row.customer_name,
-      meta: [row.saler_name ? `业务员 ${row.saler_name}` : ''],
-      amount: row.total_price,
-      amountLabel: '合同金额',
-      to: `/contract/${row.id}`,
-    })))
-  }
-  if (canSee('quotation')) {
-    recentQuotations.value.forEach((row) => items.push(makeActivityItem('quotation', row, {
-      date: row.date,
-      title: '产品报价单',
-      subtitle: row.customer_name,
-      meta: [`${row.item_count || 0} 项明细`],
-      amount: row.total_amount,
-      amountLabel: '报价金额',
-      to: '/quotation',
-    })))
-  }
-  if (canSee('collection')) {
-    recentCollections.value.forEach((row) => items.push(makeActivityItem('collection', row, {
-      date: row.date,
-      title: '回款登记',
-      subtitle: row.customer_name,
-      meta: [row.contract_number ? `合同 ${row.contract_number}` : ''],
-      amount: row.amount,
-      amountLabel: '回款金额',
-      to: '/collection',
-    })))
-  }
-  if (canSee('invoice')) {
-    recentInvoices.value.forEach((row) => items.push(makeActivityItem('invoice', row, {
-      date: row.date,
-      title: '发票登记',
-      subtitle: row.customer_name,
-      meta: [row.contract_number ? `合同 ${row.contract_number}` : ''],
-      amount: row.amount,
-      amountLabel: '开票金额',
-      to: '/invoice',
-    })))
-  }
-  if (canSee('task')) {
-    recentTasks.value.forEach((row) => items.push(makeActivityItem('task', row, {
-      date: row.date,
-      title: `派任务单 ${row.plan_number || '—'}`,
-      subtitle: `${row.productcategory_name || '—'} · ${row.product_model || '—'}`,
-      meta: [
-        `${row.quantity || 0} 台`,
-        row.production_man_name ? `负责人 ${row.production_man_name}` : '',
-      ],
-      to: '/task',
-    })))
-  }
-  if (canSee('shipping_docs')) {
-    recentShippingDocs.value.forEach((row) => items.push(makeActivityItem('shipping_docs', row, {
-      date: row.factory_date,
-      title: `发货资料 ${row.plan_number || '—'}`,
-      subtitle: row.customer_name,
-      meta: [
-        `${row.productcategory_name || '—'} · ${row.product_model || '—'}`,
-        row.order_number ? `订单 ${row.order_number}` : '',
-      ],
-      to: '/shipping-docs',
-    })))
-  }
-  if (canSee('project_file')) {
-    recentProjectDocuments.value.forEach((row) => items.push(makeActivityItem('project_file', row, {
-      date: row.mtime,
-      title: row.filename,
-      subtitle: [
-        row.contract_number ? `合同 ${row.contract_number}` : '',
-        row.customer_name,
-      ].filter(Boolean).join(' · '),
-      meta: ['项目资料', row.source_display].filter(Boolean),
-      to: row.contract_id ? `/contract-file?contract=${row.contract_id}` : '/contract-file',
-    })))
-  }
-  if (canSee('service')) {
-    recentServices.value.forEach((row) => items.push(makeActivityItem('service', row, {
-      date: row.date,
-      title: `售后服务 ${row.service_number}`,
-      subtitle: row.customer_name,
-      meta: [`型号 ${row.product_model || '—'}`],
-      status: row.warranty_end_display,
-      statusTone: warrantyClass(row.warranty_end),
-      attention: row.warranty_end === 1,
-      attentionReason: '维修中',
-      to: '/service',
-    })))
-  }
-  if (canSee('servicedetail')) {
-    recentServiceDetails.value.forEach((row) => items.push(makeActivityItem('servicedetail', row, {
-      date: row.repair_date,
-      title: `维修记录 ${row.service_number}`,
-      subtitle: row.customer_name,
-      meta: [
-        `维修人 ${row.repairman_name || '—'}`,
-        `型号 ${row.product_model || '—'}`,
-      ],
-      to: '/servicedetail',
-    })))
-  }
-  if (canSee('return_product')) {
-    recentReturnProducts.value.forEach((row) => items.push(makeActivityItem('return_product', row, {
-      date: row.date,
-      title: `售后返件 ${row.service_number}`,
-      subtitle: row.customer_name,
-      meta: [`发货人 ${row.user_name || '—'}`],
-      to: '/return-product',
-    })))
-  }
-  if (canSee('flow_out')) {
-    recentFlowOuts.value.forEach((row) => items.push(makeActivityItem('flow_out', row, {
-      date: row.ship_date,
-      title: `寄给客户 ${row.flow_number}`,
-      subtitle: row.customer_name,
-      meta: [
-        `序列号 ${row.archive_serial || '—'}`,
-        row.product_model,
-      ].filter(Boolean),
-      status: row.status_display,
-      statusTone: row.status === 1 ? 'warning' : 'success',
-      attention: row.status === 1,
-      attentionReason: '在途待返回',
-      to: '/flow/out',
-    })))
-  }
-  if (canSee('flow_return')) {
-    recentFlowReturns.value.forEach((row) => items.push(makeActivityItem('flow_return', row, {
-      date: row.actual_return_date,
-      title: `客户返回 ${row.flow_number}`,
-      subtitle: row.customer_name,
-      meta: [
-        `序列号 ${row.archive_serial || '—'}`,
-        row.productcategory_name,
-      ].filter(Boolean),
-      status: row.result_status_display,
-      statusTone: row.result_status_display === '维修中' ? 'warning' : 'success',
-      attention: row.result_status_display === '维修中',
-      attentionReason: '维修中',
-      to: '/flow/return',
-    })))
-  }
-
-  return items.sort((a, b) => {
-    const aTime = a.dateObj ? a.dateObj.getTime() : 0
-    const bTime = b.dateObj ? b.dateObj.getTime() : 0
-    return bTime - aTime
-  })
-})
-
-const planRadar = computed(() => {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return upcomingPlans.value.map((plan) => {
-    const parsed = parseActivityDate(plan.delivery_date)
-    const date = parsed?.date || null
-    const days = date ? Math.round((date - today) / 86400000) : null
-    let dueLabel = '未排期'
-    if (days !== null) {
-      if (days < 0) {
-        dueLabel = `逾期 ${Math.abs(days)} 天`
-      } else if (days === 0) {
-        dueLabel = '今天到期'
-      } else {
-        dueLabel = `${days} 天后`
-      }
-    }
-    return {
-      ...plan,
-      isOverdue: days !== null && days < 0,
-      dueLabel,
-    }
-  })
-})
-
-const overduePlanCount = computed(() => planRadar.value.filter((plan) => plan.isOverdue).length)
-
-const activityStats = computed(() => {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const weekStart = new Date(today.getTime() - 6 * 86400000)
-  const items = activityItems.value
-  return {
-    today: items.filter((item) => item.dateObj && activityDayKey(item.dateObj) === activityDayKey(today)).length,
-    week: items.filter((item) => item.dateObj && item.dateObj >= weekStart).length,
-    attention: items.filter((item) => item.attention).length,
-  }
-})
-
-const activityFilterOptions = computed(() => ACTIVITY_FILTERS
-  .map((filter) => {
-    let count = 0
-    if (filter.key === 'all') count = activityItems.value.length
-    else if (filter.key === 'attention') count = activityItems.value.filter((item) => item.attention).length
-    else count = activityItems.value.filter((item) => filter.modules.includes(item.module)).length
-    return { ...filter, count }
-  })
-  .filter((filter) => filter.key === 'all' || filter.count > 0))
-
-const filteredActivityItems = computed(() => {
-  const key = activityFilter.value
-  if (key === 'all') return activityItems.value
-  if (key === 'attention') return activityItems.value.filter((item) => item.attention)
-  const filter = ACTIVITY_FILTERS.find((item) => item.key === key)
-  return filter?.modules
-    ? activityItems.value.filter((item) => filter.modules.includes(item.module))
-    : activityItems.value
-})
-
-const activityGroups = computed(() => {
-  const groups = []
-  const byDay = new Map()
-  filteredActivityItems.value.slice(0, activityLimit.value).forEach((item) => {
-    const key = item.dateObj ? activityDayKey(item.dateObj) : 'unknown'
-    let group = byDay.get(key)
-    if (!group) {
-      group = {
-        key,
-        label: item.dateObj ? activityDayLabel(item.dateObj) : '日期未知',
-        items: [],
-      }
-      byDay.set(key, group)
-      groups.push(group)
-    }
-    group.items.push(item)
-  })
-  return groups
-})
-
-const setActivityFilter = (key) => {
-  activityFilter.value = key
-  activityLimit.value = 12
-}
-
+const statusClass = (val) => val === 2 ? 'warning' : val === 3 ? 'success' : ''
 const warrantyClass = (val) => val === 1 ? 'danger' : val === 2 ? 'warning' : 'success'
 
 const yearChartOption = computed(() => {
@@ -1040,154 +878,95 @@ onMounted(load)
 .menu-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-chip:hover { background: var(--group-soft); color: var(--group-accent); transform: translateX(2px); }
 
-/* ── 业务动态 ── */
-.activity-titlebar { align-items: flex-end; gap: 16px; }
-.activity-title-left { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.activity-head-stats { display: flex; align-items: center; gap: 14px; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
-.activity-head-stats b { margin-left: 3px; color: var(--text-main); font-size: 13px; font-weight: 700; }
-.activity-head-stats .is-warn, .activity-head-stats .is-warn b { color: #b45309; }
-
-.activity-panel { overflow: hidden; }
-.activity-toolbar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 10px 16px; border-bottom: 1px solid var(--border-soft);
+/* ── 业务动态列表 ── */
+.home-lists {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start; gap: 18px; margin-bottom: 18px;
 }
-.activity-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.activity-tabs button {
-  display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px;
-  border: 0; border-radius: 7px; background: transparent;
-  color: var(--text-sub); font-size: 11.5px; font-weight: 600; cursor: pointer;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+.home-table {
+  border-radius: var(--radius-lg); background: var(--bg-card);
+  border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow-sm);
 }
-.activity-tabs button em { font-style: normal; color: var(--text-dim); font-size: 10px; }
-.activity-tabs button:hover { background: var(--bg-subtle); color: var(--navy-600); }
-.activity-tabs button.is-active { background: var(--navy-50); color: var(--navy-700); }
-.activity-tabs button.is-active em { color: var(--navy-500); }
-.activity-count { margin-left: auto; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
-
-.deadline-strip {
-  display: flex; align-items: center; gap: 8px; padding: 8px 16px;
-  background: #fffaf2; border-bottom: 1px solid #fde7c7; overflow-x: auto;
+.home-empty { grid-column: 1 / -1; }
+.home-table .panel-heading { gap: 7px; padding: 10px 16px; }
+.home-table .panel-heading .el-icon {
+  padding: 4px; border-radius: 6px; background: var(--navy-50); box-sizing: content-box;
 }
-.deadline-strip::-webkit-scrollbar { display: none; }
-.deadline-label {
-  display: inline-flex; align-items: center; gap: 5px; flex: none;
-  color: #b45309; font-size: 11px; font-weight: 700; white-space: nowrap;
-}
-.deadline-overdue {
-  flex: none; padding: 1px 6px; border-radius: 999px;
-  background: #fef2f2; color: #b91c1c; font-size: 10px; font-weight: 700; white-space: nowrap;
-}
-.deadline-item {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
-  padding: 3px 8px; border: 1px solid #fde7c7; border-radius: 6px;
-  background: #fff; color: var(--text-sub); font-size: 11px; text-decoration: none;
-  white-space: nowrap; transition: border-color var(--dur) var(--ease);
-}
-.deadline-item:hover { border-color: #f5c77e; }
-.deadline-item.is-overdue { background: #fef2f2; border-color: #fecaca; }
-.deadline-contract { color: var(--text-main); font-weight: 600; }
-.deadline-due { color: #b45309; font-weight: 700; }
-.deadline-item.is-overdue .deadline-due { color: #b91c1c; }
-.deadline-more {
-  flex: none; margin-left: auto; color: var(--navy-600);
-  font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap;
-}
-.deadline-more:hover { text-decoration: underline; }
-
-.activity-list { padding: 0 16px 4px; }
-.activity-day { padding-top: 2px; }
-.activity-day-head { display: flex; align-items: center; gap: 8px; padding: 11px 0 6px; }
-.day-label { color: var(--text-main); font-size: 11.5px; font-weight: 700; letter-spacing: .2px; }
-.day-count { color: var(--text-dim); font-size: 10px; }
-.activity-day-list { position: relative; }
-.activity-day-list::before {
-  content: ''; position: absolute; left: 63px; top: 14px; bottom: 14px;
-  width: 1px; background: var(--border-soft);
-}
-.activity-row {
-  --tone: var(--navy-500); --tone-soft: var(--navy-50);
-  display: grid; grid-template-columns: 44px 18px 30px minmax(0, 1fr) auto;
-  align-items: center; gap: 10px; padding: 10px 6px 10px 0;
-  border-bottom: 1px solid var(--border-soft); color: inherit; text-decoration: none;
-  transition: background var(--dur) var(--ease);
-}
-.activity-row:last-child { border-bottom: none; }
-.activity-row:hover { background: var(--navy-50); }
-.activity-time {
-  text-align: right; color: var(--text-dim); font-size: 10px;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.activity-axis { display: flex; justify-content: center; }
-.activity-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--tone); box-shadow: 0 0 0 3px var(--bg-card);
-}
-.activity-icon {
+.panel-count {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 8px; flex: none;
-  background: var(--tone-soft); color: var(--tone); font-size: 14px;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--navy-50); color: var(--navy-500);
+  font-size: 10px; font-weight: 700; line-height: 1;
 }
-.activity-main { display: flex; flex-direction: column; min-width: 0; }
-.activity-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
-.activity-alert-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; flex: none; }
-.activity-type { flex: none; color: var(--tone); font-size: 10px; font-weight: 700; letter-spacing: .2px; }
-.activity-title {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-main); font-size: 13px; font-weight: 650;
+.home-table .panel-heading .see-all {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 2px;
+  font-size: 11.5px;
 }
-.activity-sub {
-  margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-sub); font-size: 11.5px;
+.home-table .panel-heading .see-all::after { content: '›'; font-size: 14px; line-height: 1; }
+
+.table-wrap { width: 100%; overflow-x: auto; }
+.table-wrap::-webkit-scrollbar { height: 6px; }
+.table-wrap::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--border-bright); }
+.table-wrap::-webkit-scrollbar-track { background: transparent; }
+.home-table .table { table-layout: fixed; width: 100%; border-collapse: collapse; margin: 0; }
+.home-table .table thead th {
+  height: 32px; padding: 0 12px; box-sizing: border-box;
+  background: var(--bg-subtle); color: var(--text-sub);
+  font-size: 11.5px; font-weight: 620; text-align: left; letter-spacing: .2px;
+  border-bottom: 1px solid var(--border-soft); vertical-align: middle;
 }
-.activity-meta {
-  display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap;
-  margin-top: 3px; color: var(--text-dim); font-size: 10.5px;
-}
-.activity-meta span:not(:first-child)::before { content: '·'; margin-right: 8px; color: var(--border-bright); }
-.activity-side { display: flex; align-items: center; gap: 8px; flex: none; }
-.activity-amount {
-  color: var(--navy-700); font-size: 13px; font-weight: 700;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.activity-arrow {
-  color: var(--border-bright); font-size: 18px; line-height: 1;
-  transition: color var(--dur) var(--ease), transform var(--dur) var(--ease);
-}
-.activity-row:hover .activity-arrow { color: var(--tone); transform: translateX(2px); }
-.activity-more {
-  display: block; width: 100%; padding: 11px; border: 0; border-top: 1px solid var(--border-soft);
-  background: transparent; color: var(--navy-600); font-size: 11.5px; font-weight: 600; cursor: pointer;
+.home-table .table tbody td {
+  height: 44px; padding: 0 12px; box-sizing: border-box;
+  vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-main); font-size: 12.5px;
   transition: background var(--dur) var(--ease);
 }
-.activity-more:hover { background: var(--navy-50); }
-.activity-more span { margin-left: 4px; color: var(--text-dim); font-weight: 500; }
-.activity-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 42px 20px; text-align: center; color: var(--text-dim);
-}
-.activity-empty .el-icon { color: var(--border-bright); font-size: 24px; }
-.activity-empty strong { color: var(--text-sub); font-size: 12.5px; font-weight: 600; }
-.activity-empty span { font-size: 11px; }
+.home-table .table tbody tr:last-child td { border-bottom: none; }
+.home-table .table tbody tr:hover td { background: var(--navy-50); }
+.home-table .table thead th.col-amount,
+.home-table .table tbody td.col-amount,
+.home-table .table tbody td.amount-cell { text-align: right; }
+.home-table .table thead th.col-status,
+.home-table .table tbody td.col-status { text-align: center; }
 
-.act-tone-blue { --tone: #0078e0; --tone-soft: #eaf3fc; }
-.act-tone-violet { --tone: #7c3aed; --tone-soft: #f4efff; }
-.act-tone-green { --tone: #0f9d76; --tone-soft: #e9f8f2; }
-.act-tone-amber { --tone: #d97706; --tone-soft: #fff7e8; }
-.act-tone-indigo { --tone: #4f46e5; --tone-soft: #eef2ff; }
-.act-tone-teal { --tone: #0f766e; --tone-soft: #e8f7f5; }
-.act-tone-slate { --tone: #475569; --tone-soft: #f1f5f9; }
-.act-tone-rose { --tone: #be123c; --tone-soft: #fff1f3; }
-.act-tone-cyan { --tone: #0891b2; --tone-soft: #ecfeff; }
+/* 只固定窄列，剩余宽度给合同/客户/型号等宽列 */
+.col-date { width: 112px; }
+.col-amount { width: 110px; }
+.col-status { width: 100px; }
+.home-table .table thead th.col-index,
+.home-table .table tbody td.col-index {
+  width: 34px !important; padding: 0 !important; text-align: center;
+  color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: 11.5px;
+}
+.col-index span.rank {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 5px;
+  background: var(--bg-subtle); color: var(--text-dim);
+  font-size: 11px; font-weight: 600; line-height: 1;
+}
+.home-table tbody tr:hover .col-index span.rank { background: #fff; color: var(--navy-600); }
+.amount-cell {
+  font-variant-numeric: tabular-nums; color: var(--navy-600); font-weight: 600;
+}
+.home-table a { color: var(--navy-500); text-decoration: none; }
+.home-table a:hover { text-decoration: underline; }
+
+/* 逾期：交货日期已过还没完工，用红色左缘提示，不整行染色 */
+.home-table tbody tr.is-overdue td:first-child { box-shadow: inset 2px 0 0 #e57373; }
+.home-table tbody td.overdue-date { color: #c62828; font-weight: 600; }
+
+.home-table .table tbody td.empty {
+  height: 44px; padding: 0 12px; text-align: center;
+  color: var(--text-dim); font-size: 12px;
+}
 
 .empty { padding: 24px 0; text-align: center; color: var(--text-dim); white-space: normal; font-size: 13px; }
-
 .status-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--navy-50); color: var(--navy-600);
 }
-/* 状态点：颜色跟着状态语义走，比纯文字色块更容易在扫视时区分 */
 .status-pill::before {
   content: ''; width: 5px; height: 5px; border-radius: 50%;
   background: currentColor; opacity: .75; flex: none;
@@ -1195,6 +974,9 @@ onMounted(load)
 .status-pill.warning { background: #fff7ed; color: #b45309; }
 .status-pill.danger { background: #fef2f2; color: #b91c1c; }
 .status-pill.success { background: #eef3f8; color: var(--navy-700); }
+@media (max-width: 1240px) {
+  .home-lists { grid-template-columns: 1fr; }
+}
 @media (max-width: 1200px) {
   .chart-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
@@ -1202,8 +984,6 @@ onMounted(load)
   .chart-grid { grid-template-columns: 1fr; }
   .chart-span-2 { grid-column: span 1; }
   .chart-pair { grid-template-columns: 1fr; }
-  .activity-titlebar { gap: 12px; }
-  .activity-head-stats { gap: 10px; }
   .menu-group-grid { grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); }
 }
 @media (max-width: 640px) {
@@ -1214,23 +994,15 @@ onMounted(load)
   .chart-grid { gap: 14px; }
   .chart-pair { gap: 14px; }
   .home-anchor-nav { gap: 5px; }
-  .activity-titlebar { align-items: flex-start; }
-  .activity-title-left { gap: 6px; }
-  .activity-head-stats .head-stat-week { display: none; }
-  .activity-toolbar { padding: 9px 12px; gap: 8px; }
-  .activity-list { padding: 0 12px 4px; }
-  .activity-row { grid-template-columns: 18px 30px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; }
-  .activity-time { display: none; }
-  .activity-day-list::before { display: none; }
-  .activity-meta { display: none; }
-  .activity-amount { font-size: 12.5px; }
-  .deadline-strip { padding: 8px 12px; }
+  .home-lists { gap: 14px; }
+  .home-table .panel-heading { padding: 9px 12px; }
+  .home-table .table { min-width: 520px; }
+  .home-table .table thead th,
+  .home-table .table tbody td { padding-left: 10px; padding-right: 10px; }
 }
 @media (max-width: 480px) {
   .menu-group-links { grid-template-columns: 1fr; }
-  .activity-head-stats { display: none; }
-  .activity-count { display: none; }
-  .activity-title { font-size: 12.5px; }
-  .activity-sub { font-size: 11px; }
+  .home-table .table { min-width: 480px; }
+  .home-table .panel-heading { font-size: 12.5px; }
 }
 </style>
