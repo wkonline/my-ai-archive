@@ -37,7 +37,7 @@ class ProjectProgressTests(APITestCase):
             order_number=1, date=datetime.date(2026, 1, 1),
             customer=self.customer, contract_number='CN2026P0001',
             quantity=1, total_price=100)
-        category = models.ProductCategory.objects.create(name='项目进度产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         warehouse = models.Warehouse.objects.create(
             name='项目进度仓库', address='测试地址')
         product = models.Product.objects.create(
@@ -101,7 +101,7 @@ class ProjectProgressTests(APITestCase):
         plan = plan or self.plan
         return models.ProductDelivery.objects.create(
             date=datetime.date(self.year, 2, 2),
-            contract=plan, productcategory='项目进度产品',
+            contract=plan, productcategory='感应加热电源',
             product='PP-TEST-001', quantity=quantity,
             delivery_man=self.user)
 
@@ -145,7 +145,7 @@ class ProjectProgressTests(APITestCase):
 
         models.ProductionTask.objects.create(
             contract=self.plan, date=datetime.date(self.year, 1, 2),
-            productcategory='项目进度产品', product='PP-TEST-001',
+            productcategory='感应加热电源', product='PP-TEST-001',
             quantity=1, production_man=self.user)
         row = self._row()
         self.assertEqual(row['progress_status'], 'production')
@@ -278,7 +278,7 @@ class ProjectProgressTests(APITestCase):
         self._write(MECHANICAL_FOLDER)
         models.ProductionTask.objects.create(
             contract=self.plan, date=datetime.date(self.year, 1, 2),
-            productcategory='项目进度产品', product='PP-TEST-001',
+            productcategory='感应加热电源', product='PP-TEST-001',
             quantity=1, production_man=self.user)
         row = self._row()
         self.assertEqual(row['progress_status'], 'production')
@@ -447,7 +447,7 @@ class ProjectProgressTests(APITestCase):
         self._write(MECHANICAL_FOLDER)
         models.ProductionTask.objects.create(
             contract=self.plan, date=datetime.date(self.year, 1, 2),
-            productcategory='项目进度产品', product='PP-TEST-001',
+            productcategory='感应加热电源', product='PP-TEST-001',
             quantity=1, production_man=self.user)
         self._document('电源装箱清单-CN2026P0001.pdf')
 

@@ -14,7 +14,7 @@
             filterable
             clearable
             :disabled="isEdit"
-            placeholder="请选择项目"
+            :placeholder="isEdit ? '请选择项目' : '请选择项目（仅显示未发货且未提交铭牌的产品）'"
             style="width: 100%"
             @change="onProjectChange"
           >
@@ -108,9 +108,12 @@ const tabLabel = (product) => {
   return product.product_name || product.product_model || '未命名产品'
 }
 
-const loadOptions = async () => {
+const loadOptions = async (available = false) => {
   try {
-    const data = await request.get('/project-nameplate/options/', { silent: true })
+    const data = await request.get('/project-nameplate/options/', {
+      params: available ? { available: 1 } : undefined,
+      silent: true,
+    })
     projects.value = data.projects || []
   } catch {
     projects.value = []
@@ -278,7 +281,7 @@ const goBack = () => router.push('/shipping-docs')
 
 onMounted(() => {
   if (isEdit.value) loadEdit()
-  else loadOptions()
+  else loadOptions(true)
 })
 </script>
 

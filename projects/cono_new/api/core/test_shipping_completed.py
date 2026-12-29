@@ -17,7 +17,7 @@ class ShippingCompletedTests(APITestCase):
             create_date=datetime.date(2026, 1, 1))
         warehouse = models.Warehouse.objects.create(
             name='发货完结测试仓库', address='仓库地址')
-        category = models.ProductCategory.objects.create(name='发货完结产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         product = models.Product.objects.create(
             productcategory=category, model='SHIP-MODEL', warehouse=warehouse)
         self.customer_pending = models.Customer.objects.create(

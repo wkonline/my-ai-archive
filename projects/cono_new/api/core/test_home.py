@@ -22,7 +22,7 @@ class HomeNewBusinessSectionsTests(APITestCase):
             order_number=101, date=datetime.date(2026, 1, 1),
             customer=cls.customer, contract_number='HOME-TEST-101',
             quantity=2, total_price=Decimal('20000.00'))
-        category = models.ProductCategory.objects.create(name='首页测试产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         warehouse = models.Warehouse.objects.create(
             name='首页测试仓库', address='测试地址')
         cls.product = models.Product.objects.create(

@@ -39,7 +39,8 @@ from api.core.task_instruction_pdf import (
 )
 from cono.tools import plan_status
 from cono.tools.plan_categories import (
-    production_plan_category_q, production_power_record_category_q,
+    is_production_plan_category, production_plan_category_q,
+    production_power_record_category_q,
 )
 from cono.tools.helper import save_receiver_as_contact
 from cono.tools.power_model import (
@@ -233,7 +234,8 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         return obj.product.model if obj.product_id else ''
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_plan_category_q('productcategory'))
         # 列表直接展示「已派单 / 已发」缺口，用子查询一次算出来，避免逐行 N+1
         tasked = models.ProductionTask.objects.filter(
             contract=OuterRef('pk'), is_delete=False,
@@ -288,7 +290,11 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         tasked = models.ProductionTask.objects.filter(
             contract=OuterRef('pk'), is_delete=False,
         ).values('contract').annotate(total=Sum('quantity')).values('total')
-        qs = models.Plan.objects.filter(is_delete=False).exclude(
+        qs = models.Plan.objects.filter(
+            is_delete=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
+        ).exclude(
             completed_status=models.Plan.STATUS_COMPLETED,
         ).annotate(
             tasked_total=Coalesce(Subquery(tasked, output_field=IntegerField()),
@@ -375,6 +381,8 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         ).values_list('contract_id', flat=True).distinct()
         planned_contract_ids = models.Plan.objects.filter(
             is_delete=False, contract_id__isnull=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
         ).values_list('contract_id', flat=True)
         contracts = models.Contract.objects.filter(
             pk__in=contract_ids, is_delete=False,
@@ -598,7 +606,11 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         return None, batch
 
     def _project_plans(self, contract, batch):
-        qs = self.queryset.filter(is_delete=False)
+        qs = self.queryset.filter(
+            is_delete=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
+        )
         if contract is not None:
             return qs.filter(contract=contract)
         return qs.filter(contract__isnull=True, reserve_batch=batch)
@@ -1111,7 +1123,8 @@ class ProjectProgressViewSet(BaseModelViewSet):
     }
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_plan_category_q('productcategory'))
         year = _parse_year(self.request.query_params.get('year'))
         qs = qs.filter(effective_date__year=year)
         start_date = self.request.query_params.get('start_date')
@@ -1153,18 +1166,24 @@ class ProjectProgressViewSet(BaseModelViewSet):
         tasks_by_plan = defaultdict(list)
         for task in models.ProductionTask.objects.filter(
                 contract_id__in=plan_ids, is_delete=False,
+        ).filter(
+            production_power_record_category_q(),
         ).only('contract_id', 'date', 'quantity').order_by('date', 'id'):
             tasks_by_plan[task.contract_id].append(task)
 
         deliveries_by_plan = defaultdict(list)
         for delivery in models.ProductDelivery.objects.filter(
                 contract_id__in=plan_ids, is_delete=False,
+        ).filter(
+            production_power_record_category_q(),
         ).only('contract_id', 'date', 'quantity').order_by('date', 'id'):
             deliveries_by_plan[delivery.contract_id].append(delivery)
 
         nameplates_by_plan = defaultdict(list)
         for nameplate in models.ProjectNameplate.objects.filter(
                 plan_id__in=plan_ids, is_delete=False,
+        ).filter(
+            production_plan_category_q('plan__productcategory'),
         ).only('plan_id', 'create_time').order_by('create_time', 'id'):
             nameplates_by_plan[nameplate.plan_id].append(nameplate)
 
@@ -1336,7 +1355,8 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         return Response({'pdf': result.as_dict()})
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_power_record_category_q())
         # 同一计划可能分多次派单，列表要显示计划已派总量和剩余可派量。
         tasked = models.ProductionTask.objects.filter(
             contract=OuterRef('contract_id'), is_delete=False,
@@ -1449,7 +1469,8 @@ class ContractFileViewSet(BaseModelViewSet):
     }
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_plan_category_q('contract__productcategory'))
         keyword = self.request.query_params.get('keyword')
         if keyword:
             qs = qs.filter(
@@ -1594,12 +1615,16 @@ def _delivery_product_rows(contract):
     """
     contract_products = list(models.Contract_Product.objects.filter(
         contract=contract,
+    ).filter(
+        production_plan_category_q('category'),
     ).select_related('category', 'product').order_by('id'))
     delivered = models.ProductDelivery.objects.filter(
         contract=OuterRef('pk'), is_delete=False,
     ).values('contract').annotate(total=Sum('quantity')).values('total')
     plans = list(models.Plan.objects.filter(
         contract=contract, is_delete=False,
+    ).filter(
+        production_plan_category_q('productcategory'),
     ).select_related('productcategory', 'product').annotate(
         delivered=Coalesce(
             Subquery(delivered, output_field=IntegerField()), 0),
@@ -1695,7 +1720,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         _refresh_plan_delivery_status(plan)
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_power_record_category_q())
         contract_id = self.request.query_params.get('contract')
         if contract_id:
             qs = qs.filter(contract__contract_id=contract_id)
@@ -1724,6 +1750,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             contract__shipping_completed=False,
             contract__customer_id__isnull=False,
             is_delete=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
         ).annotate(
             delivered=Coalesce(
                 Subquery(delivered, output_field=IntegerField()), 0),
@@ -1739,6 +1767,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         product_customer_ids = set(models.Contract_Product.objects.filter(
             contract__is_delete=False,
             contract__shipping_completed=False,
+        ).filter(
+            production_plan_category_q('category'),
         ).annotate(
             planned=Coalesce(
                 Subquery(planned, output_field=IntegerField()), 0),
@@ -1766,12 +1796,16 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             contract__customer_id=customer_id,
             contract__is_delete=False,
             contract__shipping_completed=False,
+        ).filter(
+            production_plan_category_q('category'),
         ).values_list('contract_id', flat=True))
         contract_ids.update(models.Plan.objects.filter(
             contract__customer_id=customer_id,
             contract__is_delete=False,
             contract__shipping_completed=False,
             is_delete=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
         ).values_list('contract_id', flat=True))
         if include_contract.isdigit():
             contract_ids.add(int(include_contract))
@@ -1861,6 +1895,8 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             raise ValidationError({'ids': '发货记录格式不正确'})
         qs = models.ProductDelivery.objects.filter(
             pk__in=ids, is_delete=False,
+        ).filter(
+            production_power_record_category_q(),
         ).select_related('contract', 'contract__contract__customer')
         delivery_map = {delivery.pk: delivery for delivery in qs}
         if len(delivery_map) != len(ids):
@@ -2045,6 +2081,9 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                 if plan is None:
                     errors.append('第 {} 行：产品不存在或不属于该项目号'.format(index))
                     continue
+                if not is_production_plan_category(plan.productcategory):
+                    errors.append('第 {} 行：仅支持感应加热电源和感应斩波电源'.format(index))
+                    continue
                 remaining = max(plan.quantity - (
                     models.ProductDelivery.objects.filter(
                         contract=plan, is_delete=False,
@@ -2057,6 +2096,9 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                     'category', 'product').first()
                 if product is None:
                     errors.append('第 {} 行：合同产品不存在或不属于该项目号'.format(index))
+                    continue
+                if not is_production_plan_category(product.category):
+                    errors.append('第 {} 行：仅支持感应加热电源和感应斩波电源'.format(index))
                     continue
                 planned = models.Plan.objects.filter(
                     contract=contract,
@@ -2156,10 +2198,11 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         """本年度分月发货数量 + 本年发货汇总"""
         today = datetime.date.today()
         months = ['{}月'.format(month) for month in range(1, 13)]
-        delivery_qs = models.ProductDelivery.objects.filter(is_delete=False)
-        if _truthy(self.request.query_params.get('power_only')):
-            delivery_qs = delivery_qs.filter(
-                production_power_record_category_q())
+        delivery_qs = models.ProductDelivery.objects.filter(
+            is_delete=False,
+        ).filter(
+            production_power_record_category_q(),
+        )
         values = [
             int(total or 0) for total in monthly_sums(
                 delivery_qs, 'date', 'quantity', today.year)

@@ -17,7 +17,7 @@ class DeliveryGroupedApiTests(APITestCase):
             company_name='发货分组测试客户', address='客户地址')
         warehouse = models.Warehouse.objects.create(
             name='发货分组测试仓库', address='仓库地址')
-        category = models.ProductCategory.objects.create(name='发货分组产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         self.product_1 = models.Product.objects.create(
             productcategory=category, model='GROUP-MODEL-1', warehouse=warehouse)
         self.product_2 = models.Product.objects.create(
@@ -256,14 +256,14 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
                 receiver_phone='13900000000', receiver_address='收货地址')
         self.client.force_authenticate(self.user)
 
-    def test_stats_defaults_to_all_categories(self):
+    def test_stats_defaults_to_power_categories(self):
         response = self.client.get('/api/delivery/stats/')
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
-        self.assertEqual(data['total_qty'], 6)
-        self.assertEqual(data['delivery_count'], 3)
-        self.assertEqual(sum(data['values']), 6)
-        self.assertIn(
+        self.assertEqual(data['total_qty'], 3)
+        self.assertEqual(data['delivery_count'], 2)
+        self.assertEqual(sum(data['values']), 3)
+        self.assertNotIn(
             '普通产品', [row['name'] for row in data['product_categories']])
 
     def test_stats_ignores_previous_year(self):
@@ -282,18 +282,18 @@ class DeliveryPowerCategoryFilterTests(APITestCase):
         response = self.client.get('/api/delivery/stats/')
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
-        self.assertEqual(data['total_qty'], 6)
-        self.assertEqual(data['delivery_count'], 3)
-        self.assertEqual(sum(data['values']), 6)
+        self.assertEqual(data['total_qty'], 3)
+        self.assertEqual(data['delivery_count'], 2)
+        self.assertEqual(sum(data['values']), 3)
 
-    def test_grouped_power_only_zero_returns_all(self):
+    def test_grouped_always_limits_to_power_categories(self):
         response = self.client.get('/api/delivery/grouped/', {'power_only': 0})
         self.assertEqual(response.status_code, 200, response.content)
         rows = response.json()['results']
         self.assertEqual(len(rows), 1)
         self.assertEqual(
             sorted(item['productcategory'] for item in rows[0]['items']),
-            ['感应加热电源', '感应斩波电源', '普通产品'])
+            ['感应加热电源', '感应斩波电源'])
 
     def test_stats_power_only_filters_categories(self):
         response = self.client.get('/api/delivery/stats/', {'power_only': 1})

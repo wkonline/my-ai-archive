@@ -91,6 +91,40 @@ class ProjectNameplateTests(APITestCase):
         other = next(p for p in project['products'] if p['product_model'] == 'PN-800')
         self.assertFalse(other['has_label'])
 
+    def test_options_available_excludes_shipped_and_named_products(self):
+        ProjectNameplate.objects.create(
+            plan=self.plan, content='已有铭牌', factory_date='2026-03-01')
+        models.ProductDelivery.objects.create(
+            date='2026-03-02', contract=self.other_plan, quantity=1,
+            delivery_man=self.admin)
+        third = self._plan(self.no_label_product, 'PN-900')
+
+        response = self.client.get(
+            '/api/project-nameplate/options/', {'available': 1})
+        self.assertEqual(response.status_code, 200, response.content)
+        project = next(
+            p for p in response.json()['projects']
+            if p['project_number'] == 'CN2026P9001')
+        self.assertEqual(
+            [product['plan_id'] for product in project['products']],
+            [third.id])
+
+    def test_options_excludes_non_power_categories(self):
+        other_category = models.ProductCategory.objects.create(name='非电源配件')
+        models.Plan.objects.create(
+            contract=self.contract, productcategory=other_category,
+            product=self.other_product, quantity=1, production_man=self.admin,
+            effective_date='2026-01-01', delivery_date='2026-02-01')
+
+        response = self.client.get('/api/project-nameplate/options/')
+        self.assertEqual(response.status_code, 200, response.content)
+        project = next(
+            p for p in response.json()['projects']
+            if p['project_number'] == 'CN2026P9001')
+        self.assertNotIn(
+            other_category.name,
+            [product['product_name'] for product in project['products']])
+
     def test_options_prefers_plan_with_nameplate_for_duplicate_product(self):
         newer_plan = self._plan(self.product, 'PN-500')
         ProjectNameplate.objects.create(

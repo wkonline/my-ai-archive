@@ -42,6 +42,12 @@ class ProjectFileTests(TestCase):
         self.product = models.Product.objects.create(
             productcategory=self.category, model='PF-TEST-001',
             warehouse=self.warehouse, description='测试产品')
+        self.plan = models.Plan.objects.create(
+            contract=self.contract, productcategory=self.category,
+            product=self.product, quantity=1, production_man=self.user,
+            unit=1, configuration='测试配置',
+            effective_date=datetime.date(2026, 1, 1),
+            delivery_date=datetime.date(2026, 2, 1))
         token = RefreshToken.for_user(self.user).access_token
         self.auth = {'HTTP_AUTHORIZATION': 'Bearer {}'.format(token)}
 

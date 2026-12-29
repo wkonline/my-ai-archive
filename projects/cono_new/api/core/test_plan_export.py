@@ -18,7 +18,7 @@ class PlanExportTests(APITestCase):
             name='计划导出仓库', address='测试地址')
         customer = models.Customer.objects.create(
             company_name='计划导出客户', phone='13800007777', address='测试地址')
-        category = models.ProductCategory.objects.create(name='计划导出产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         contract = models.Contract.objects.create(
             order_number=1, date=datetime.date.today(), customer=customer,
             contract_number='PLAN-EXPORT-1', quantity=10, total_price=1000)

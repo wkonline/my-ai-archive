@@ -8,6 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 
 from api.core import models
 from api.core.permissions import get_effective_permissions
+from cono.tools.plan_categories import (
+    production_plan_category_q, production_power_record_category_q,
+)
 
 
 def _amount(queryset, field='amount'):
@@ -93,6 +96,8 @@ class HomeView(APIView):
         month_deliveries = models.ProductDelivery.objects.filter(
             is_delete=False,
             date__gte=month_start, date__lt=next_month,
+        ).filter(
+            production_power_record_category_q(),
         ) if can_delivery else models.ProductDelivery.objects.none()
         # 待完工以 completed_status 为准：它是界面显示的状态，也是发货/派单流程
         # 唯一维护的字段。completed 布尔值只在发货流程里一并写入，计划表单改状态
@@ -106,8 +111,11 @@ class HomeView(APIView):
                 models.Plan.STATUS_PRODUCING,
                 models.Plan.STATUS_PARTIAL,
             ),
-        ).filter(Q(contract__isnull=True) | Q(contract__is_delete=False)) \
-            if can_plan else models.Plan.objects.none()
+        ).filter(
+            Q(contract__isnull=True) | Q(contract__is_delete=False),
+        ).filter(
+            production_plan_category_q('productcategory'),
+        ) if can_plan else models.Plan.objects.none()
         pending_plans = pending_plan_qs.count()
         overdue_plans = pending_plan_qs.filter(delivery_date__lt=today).count()
         customer_count = models.Customer.objects.filter(
@@ -125,6 +133,8 @@ class HomeView(APIView):
         ).order_by('-date', '-id')[:6] if can_quotation else []
         recent_tasks = models.ProductionTask.objects.filter(
             is_delete=False,
+        ).filter(
+            production_power_record_category_q(),
         ).select_related(
             'contract', 'contract__contract', 'contract__contract__customer',
             'contract__reserve_batch', 'contract__productcategory',
@@ -132,13 +142,18 @@ class HomeView(APIView):
         ).order_by('-date', '-id')[:6] if can_task else []
         recent_shipping_docs = models.ProjectNameplate.objects.filter(
             is_delete=False,
+        ).filter(
+            production_plan_category_q('plan__productcategory'),
         ).select_related(
             'plan', 'plan__contract', 'plan__contract__customer',
             'plan__productcategory', 'plan__product',
         ).order_by('-create_time', '-id')[:6] if can_shipping_docs else []
         recent_project_documents = models.ProjectDocument.objects.filter(
             is_delete=False, missing=False,
-        ).select_related(
+        ).filter(
+            Q(contract__plans__is_delete=False),
+            production_plan_category_q('contract__plans__productcategory'),
+        ).distinct().select_related(
             'contract', 'contract__customer',
         ).order_by('-mtime', '-id')[:6] if can_project_file else []
         recent_collections = models.Collection.objects.filter(
@@ -236,6 +251,8 @@ class HomeView(APIView):
                     is_delete=False,
                     effective_date__gte=datetime.date(year, 1, 1),
                     effective_date__lt=datetime.date(year + 1, 1, 1),
+                ).filter(
+                    production_plan_category_q('productcategory'),
                 ).aggregate(total=Sum('quantity'))['total'] or 0
                 assembly_values.append(total)
 

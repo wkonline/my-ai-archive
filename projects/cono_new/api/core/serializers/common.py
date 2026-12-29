@@ -1067,6 +1067,9 @@ class ProductionTaskSerializer(OperatorFieldsMixin, serializers.ModelSerializer)
         quantity = attrs.get('quantity', getattr(self.instance, 'quantity', 0))
         if plan is None or not quantity:
             return attrs
+        if not is_production_plan_category(plan.productcategory):
+            raise serializers.ValidationError({
+                'contract': '派任务单只支持感应加热电源和感应斩波电源'})
 
         tasked = models.ProductionTask.objects.filter(
             contract=plan, is_delete=False,
@@ -1164,6 +1167,9 @@ class ProjectNameplateSerializer(serializers.ModelSerializer):
     def validate_plan(self, plan):
         if plan.is_delete:
             raise serializers.ValidationError('项目已删除')
+        if not is_production_plan_category(plan.productcategory):
+            raise serializers.ValidationError(
+                '发货资料只支持感应加热电源和感应斩波电源')
         if not models.ProductLabel.objects.filter(
                 product_id=plan.product_id, is_delete=False).exists():
             raise serializers.ValidationError(
@@ -1252,6 +1258,10 @@ class ProductDeliverySerializer(OperatorFieldsMixin, serializers.ModelSerializer
 
     def validate(self, attrs):
         plan = attrs.get('contract') or getattr(self.instance, 'contract', None)
+        if plan is not None and not is_production_plan_category(
+                plan.productcategory):
+            raise serializers.ValidationError({
+                'contract': '发货资料只支持感应加热电源和感应斩波电源'})
         customer = plan.contract.customer if plan and plan.contract else None
         if not customer:
             return attrs

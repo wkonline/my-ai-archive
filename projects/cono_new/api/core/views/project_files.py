@@ -1,5 +1,6 @@
 import os
 
+from django.db.models import Q
 from django.http import FileResponse
 from rest_framework import status
 from rest_framework.decorators import action
@@ -10,6 +11,15 @@ from api.core import project_files
 from api.core.serializers.project_files import (
     ProjectDocumentSerializer, ProjectFolderSerializer)
 from api.core.views.base import BaseModelViewSet
+from cono.tools.plan_categories import production_plan_category_q
+
+
+def _has_power_plan(contract):
+    return models.Plan.objects.filter(
+        contract=contract, is_delete=False,
+    ).filter(
+        production_plan_category_q('productcategory'),
+    ).exists()
 
 
 class ProjectFolderViewSet(BaseModelViewSet):
@@ -28,7 +38,10 @@ class ProjectFolderViewSet(BaseModelViewSet):
     }
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            Q(contract__plans__is_delete=False),
+            production_plan_category_q('contract__plans__productcategory'),
+        ).distinct()
         contract = self.request.query_params.get('contract')
         if contract:
             qs = qs.filter(contract_id=contract)
@@ -43,6 +56,8 @@ class ProjectFolderViewSet(BaseModelViewSet):
             pk=contract_id, is_delete=False).first()
         if contract is None:
             return Response({'detail': '合同不存在'}, status=404)
+        if not _has_power_plan(contract):
+            return Response({'detail': '该项目没有电源产品'}, status=404)
         return Response(project_files.folder_tree(contract))
 
     @action(detail=False, methods=['get'])
@@ -80,13 +95,16 @@ class ProjectFolderViewSet(BaseModelViewSet):
             pk=contract_id, is_delete=False).first()
         if contract is None:
             return Response({'detail': '合同不存在'}, status=404)
+        if not _has_power_plan(contract):
+            return Response({'detail': '该项目没有电源产品'}, status=404)
         return contract
 
     @action(detail=False, methods=['get'])
     def contracts(self, request):
-        """合同下拉：只返回有未删除生产计划的合同，用 project_file_list 权限。"""
+        """合同下拉：只返回含电源产品生产计划的合同，用 project_file_list 权限。"""
         qs = models.Contract.objects.filter(
-            is_delete=False, plans__is_delete=False,
+            Q(is_delete=False, plans__is_delete=False),
+            production_plan_category_q('plans__productcategory'),
         ).distinct().select_related('customer').order_by('-order_number')
         keyword = (request.query_params.get('keyword') or '').strip()
         if keyword:
@@ -113,6 +131,8 @@ class ProjectFolderViewSet(BaseModelViewSet):
             pk=contract_id, is_delete=False).first()
         if contract is None:
             return Response({'detail': '合同不存在'}, status=404)
+        if not _has_power_plan(contract):
+            return Response({'detail': '该项目没有电源产品'}, status=404)
         try:
             folder = project_files.create_folder(
                 contract, parent, name, request.user)
@@ -154,11 +174,15 @@ class ProjectDocumentViewSet(BaseModelViewSet):
     }
 
     def get_queryset(self):
-        return project_files.document_queryset(
+        qs = project_files.document_queryset(
             contract=self.request.query_params.get('contract'),
             folder=self.request.query_params.get('folder'),
             keyword=self.request.query_params.get('keyword'),
         )
+        return qs.filter(
+            Q(contract__plans__is_delete=False),
+            production_plan_category_q('contract__plans__productcategory'),
+        ).distinct()
 
     @action(detail=False, methods=['post'])
     def upload(self, request):
@@ -173,6 +197,8 @@ class ProjectDocumentViewSet(BaseModelViewSet):
             pk=contract_id, is_delete=False).first()
         if contract is None:
             return Response({'detail': '合同不存在'}, status=404)
+        if not _has_power_plan(contract):
+            return Response({'detail': '该项目没有电源产品'}, status=404)
         try:
             doc = project_files.upload_file(
                 contract, folder, upload, overwrite=overwrite,
@@ -191,6 +217,8 @@ class ProjectDocumentViewSet(BaseModelViewSet):
                 pk=contract_id, is_delete=False).first()
             if contract is None:
                 return Response({'detail': '合同不存在'}, status=404)
+            if not _has_power_plan(contract):
+                return Response({'detail': '该项目没有电源产品'}, status=404)
             # 合同目录/固定子目录缺失时补建，保证树里始终能看到二级目录
             project_files.ensure_contract_folder(contract, request.user)
         stats, unmatched = project_files.scan_project_files(contract=contract)

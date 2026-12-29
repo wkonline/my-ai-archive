@@ -1,5 +1,6 @@
 """发货资料：项目铭牌。"""
-from django.db.models import Q
+from django.db.models import Exists, F, OuterRef, Q, Sum
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from rest_framework import filters
 from rest_framework.decorators import action
@@ -15,6 +16,7 @@ from api.core.packing_pdf import (
 from api.core.project_files import project_order_number
 from api.core.serializers.common import ProjectNameplateSerializer
 from api.core.views.base import BaseModelViewSet
+from cono.tools.plan_categories import production_plan_category_q
 
 
 class ProjectNameplateViewSet(BaseModelViewSet):
@@ -39,7 +41,8 @@ class ProjectNameplateViewSet(BaseModelViewSet):
     ]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(
+            production_plan_category_q('plan__productcategory'))
         plan_id = self.request.query_params.get('plan')
         if plan_id:
             qs = qs.filter(plan_id=plan_id)
@@ -138,9 +141,29 @@ class ProjectNameplateViewSet(BaseModelViewSet):
         一个项目有多个产品时，前端按产品拆成多个 tab；产品是否已有铭牌库
         参数也在这里返回，避免表单逐项查询时把无铭牌产品漏掉。
         """
-        qs = models.Plan.objects.filter(is_delete=False).select_related(
+        qs = models.Plan.objects.filter(
+            is_delete=False,
+        ).filter(
+            production_plan_category_q('productcategory'),
+        ).select_related(
             'contract', 'contract__customer', 'reserve_batch',
             'product', 'productcategory').order_by('-effective_date', '-id')
+        available = str(request.query_params.get('available') or '').lower() in (
+            '1', 'true', 'yes', 'on')
+        if available:
+            qs = qs.annotate(
+                delivered_total=Coalesce(Sum(
+                    'productdelivery__quantity',
+                    filter=Q(productdelivery__is_delete=False),
+                ), 0),
+            ).annotate(
+                has_nameplate=Exists(models.ProjectNameplate.objects.filter(
+                    plan=OuterRef('pk'), is_delete=False)),
+            ).filter(
+                has_nameplate=False,
+                quantity__gt=F('delivered_total'),
+            ).exclude(completed_status=models.Plan.STATUS_COMPLETED).exclude(
+                contract__shipping_completed=True)
         keyword = (request.query_params.get('q') or '').strip()
         if keyword:
             qs = qs.filter(

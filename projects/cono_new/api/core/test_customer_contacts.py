@@ -20,7 +20,7 @@ class DeliveryContactSnapshotApiTests(TestCase):
         cls.contact = models.CustomerContact.objects.create(
             customer=cls.customer, name='API主联系人', phone='13900000001',
             is_primary=True)
-        category = models.ProductCategory.objects.create(name='API发货产品')
+        category = models.ProductCategory.objects.create(name='感应加热电源')
         warehouse = models.Warehouse.objects.create(name='API发货仓库', address='仓库地址')
         product = models.Product.objects.create(
             productcategory=category, model='API-DELIVERY-1', warehouse=warehouse)
@@ -34,7 +34,7 @@ class DeliveryContactSnapshotApiTests(TestCase):
             delivery_date=datetime.date.today())
         cls.delivery = models.ProductDelivery.objects.create(
             date=datetime.date.today(), contract=cls.plan,
-            productcategory='API发货产品', product='API-DELIVERY-1', quantity=1,
+            productcategory='感应加热电源', product='API-DELIVERY-1', quantity=1,
             delivery_man=cls.user, receiver='', receiver_phone='')
 
     def test_serializer_falls_back_to_primary_contact_when_snapshot_empty(self):
@@ -60,7 +60,7 @@ class DeliveryContactSnapshotApiTests(TestCase):
         serializer = ProductDeliverySerializer(data={
             'contract': self.plan.id,
             'date': datetime.date.today().isoformat(),
-            'productcategory': 'API发货产品',
+            'productcategory': '感应加热电源',
             'product': 'API-DELIVERY-1',
             'quantity': 1,
             'receiver': '',
