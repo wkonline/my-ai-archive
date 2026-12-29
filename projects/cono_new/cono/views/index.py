@@ -1,10 +1,13 @@
 import json
 from django.db.models import Q, Sum
 from django.db.models import Count
+from django.db.models.functions import TruncMonth
 from cono import models
 from django.shortcuts import render
 from datetime import date
 from cono.tools.auth_profile import (
+    MENU_GROUPS,
+    MENU_GROUP_ORDER,
     filter_allowed_menus,
     get_effective_menus,
     get_session_permissions,
@@ -36,8 +39,10 @@ def home(request):
     # 先按权限判定各模块是否可见，未授权的模块不做任何查询，
     # 避免无关数据被读取并写入模板上下文。
     can_contract = 'contract_list' in permissions
+    can_quotation = 'quotation_list' in permissions
     can_collection = 'collection_list' in permissions
     can_invoice = 'invoice_list' in permissions
+    can_delivery = 'delivery_list' in permissions
     can_plan = 'plan_list' in permissions
     can_customer = 'customer_list' in permissions
     can_service = 'service_list' in permissions
@@ -52,15 +57,25 @@ def home(request):
     month_collection_amount = month_collection_count = 0
     quarter_collection_amount = quarter_collection_count = 0
     month_invoice_amount = month_invoice_count = 0
+    month_delivery_count = month_delivery_qty = 0
     pending_plans = 0
     customer_count = 0
     recent_contracts = []
+    recent_quotations = []
     recent_collections = []
     recent_invoices = []
+    recent_deliveries = []
     upcoming_plans = []
     recent_services = []
     recent_servicedetails = []
     recent_return_products = []
+    monthly_labels = []
+    monthly_collection_values = []
+    monthly_invoice_values = []
+    plan_status_labels = []
+    plan_status_values = []
+    category_sales_labels = []
+    category_sales_values = []
 
     if can_contract:
         contract_stats = models.Contract.objects.filter(is_delete=False).aggregate(
@@ -78,6 +93,11 @@ def home(request):
         recent_contracts = models.Contract.objects.filter(is_delete=False).select_related(
             'customer',
             'customer__saler',
+        ).order_by('-date', '-id')[:6]
+
+    if can_quotation:
+        recent_quotations = models.Quotation.objects.filter(is_delete=False).select_related(
+            'customer',
         ).order_by('-date', '-id')[:6]
 
     if can_collection:
@@ -112,6 +132,20 @@ def home(request):
             'contract',
         ).order_by('-date', '-id')[:6]
 
+    if can_delivery:
+        month_deliveries = models.ProductDelivery.objects.filter(
+            is_delete=False,
+            date__gte=month_start,
+            date__lt=next_month,
+        )
+        month_delivery_count = month_deliveries.count()
+        month_delivery_qty = month_deliveries.aggregate(total=Sum('quantity'))['total'] or 0
+        recent_deliveries = models.ProductDelivery.objects.filter(is_delete=False).select_related(
+            'contract__contract__customer',
+            'contract',
+            'delivery_man',
+        ).order_by('-date', '-id')[:6]
+
     if can_plan:
         # 与新版 api/core/views/home.py 同一口径：以 completed_status 为准，
         # 并排除合同已软删的计划。completed 布尔值不跟手，不能用来计数。
@@ -131,6 +165,15 @@ def home(request):
             'productcategory',
             'product',
         ).order_by('delivery_date', 'id')[:6]
+        status_counts = (
+            models.Plan.objects.filter(is_delete=False)
+            .filter(Q(contract__isnull=True) | Q(contract__is_delete=False))
+            .values('completed_status')
+            .annotate(total=Count('id'))
+        )
+        status_map = {row['completed_status']: row['total'] for row in status_counts}
+        plan_status_labels = [label for _, label in models.Plan.STATUS_CHOICES]
+        plan_status_values = [status_map.get(code, 0) for code, _ in models.Plan.STATUS_CHOICES]
 
     if can_service:
         recent_services = models.Service.objects.filter(is_delete=False).select_related(
@@ -168,31 +211,41 @@ def home(request):
     # 只展示当前用户真正有权限访问的入口，避免出现点击后“无权访问”的链接。
     allowed_menus = filter_allowed_menus(menus, permissions)
 
-    icon_rules = (
-        ('合同', 'glyphicon-file'),
-        ('回款', 'glyphicon-piggy-bank'),
-        ('发票', 'glyphicon-list-alt'),
-        ('生产', 'glyphicon-cog'),
-        ('客户', 'glyphicon-user'),
-        ('统计', 'glyphicon-stats'),
-        ('售后', 'glyphicon-wrench'),
-        ('资料', 'glyphicon-folder-open'),
-        ('用户', 'glyphicon-th-list'),
-        ('权限', 'glyphicon-lock'),
-        ('备份', 'glyphicon-hdd'),
-        ('日志', 'glyphicon-time'),
-    )
-    quick_menus = []
-    for item in allowed_menus[:10]:
-        icon = 'glyphicon-th-large'
-        for keyword, matched_icon in icon_rules:
-            if keyword in item.get('title', ''):
-                icon = matched_icon
-                break
-        quick_menus.append({
-            'title': item.get('title', ''),
-            'url': menu_entry_url(item),
-            'icon': icon,
+    # 首页“全站栏目”沿用权限页的分组，避免首页和侧边栏/权限树各说各话。
+    group_icons = {
+        '业务单据': 'glyphicon-file',
+        '生产交付': 'glyphicon-cog',
+        '售后服务': 'glyphicon-wrench',
+        '基础资料': 'glyphicon-book',
+        '系统设置': 'glyphicon-lock',
+    }
+    menu_groups = []
+    grouped_titles = set()
+    for group_title in MENU_GROUP_ORDER:
+        group_titles = set(MENU_GROUPS.get(group_title, ()))
+        items = [
+            {'title': item.get('title', ''), 'url': menu_entry_url(item)}
+            for item in allowed_menus
+            if item.get('title') in group_titles
+        ]
+        if not items:
+            continue
+        grouped_titles.update(item['title'] for item in items)
+        menu_groups.append({
+            'title': group_title,
+            'icon': group_icons.get(group_title, 'glyphicon-th-large'),
+            'items': items,
+        })
+    remaining_menus = [
+        {'title': item.get('title', ''), 'url': menu_entry_url(item)}
+        for item in allowed_menus
+        if item.get('title') not in grouped_titles
+    ]
+    if remaining_menus:
+        menu_groups.append({
+            'title': '其他',
+            'icon': 'glyphicon-th-large',
+            'items': remaining_menus,
         })
 
     # 图表数据仅在具备统计权限时才查询
@@ -227,12 +280,66 @@ def home(request):
             pie_labels.append('其他')
             pie_values.append(round(total_amount - top_amount, 2))
 
+        # 本年度产品分类销售 TOP6（横向柱状图）
+        category_rows = (
+            models.Contract_Product.objects.filter(
+                contract__is_delete=False,
+                contract__date__gte=year_start,
+                contract__date__lt=next_year,
+                contract_type='sale',
+            ).values('category__name')
+            .annotate(total=Sum('total_price'))
+            .order_by('-total')[:6]
+        )
+        category_sales_labels = [row['category__name'] or '未分类' for row in category_rows]
+        category_sales_values = [float(row['total'] or 0) for row in category_rows]
+
+    if can_collection or can_invoice:
+        month_points = []
+        for offset in range(11, -1, -1):
+            year = today.year
+            month = today.month - offset
+            while month <= 0:
+                month += 12
+                year -= 1
+            monthly_labels.append('{}-{:02d}'.format(year, month))
+            month_points.append((year, month))
+        start_year, start_month = month_points[0]
+        monthly_start = date(start_year, start_month, 1)
+        monthly_collection_values = [0.0] * len(monthly_labels)
+        monthly_invoice_values = [0.0] * len(monthly_labels)
+
+        if can_collection:
+            rows = models.Collection.objects.filter(
+                is_delete=False,
+                date__gte=monthly_start,
+                date__lt=next_month,
+            ).annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount'))
+            value_map = {
+                row['month'].strftime('%Y-%m'): float(row['total'] or 0)
+                for row in rows if row['month']
+            }
+            monthly_collection_values = [value_map.get(label, 0.0) for label in monthly_labels]
+
+        if can_invoice:
+            rows = models.Invoice.objects.filter(
+                date__gte=monthly_start,
+                date__lt=next_month,
+            ).annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount'))
+            value_map = {
+                row['month'].strftime('%Y-%m'): float(row['total'] or 0)
+                for row in rows if row['month']
+            }
+            monthly_invoice_values = [value_map.get(label, 0.0) for label in monthly_labels]
+
     context = {
         'today': today,
         'permissions': permissions,
         'can_contract': can_contract,
+        'can_quotation': can_quotation,
         'can_collection': can_collection,
         'can_invoice': can_invoice,
+        'can_delivery': can_delivery,
         'can_plan': can_plan,
         'can_customer': can_customer,
         'can_service': can_service,
@@ -250,19 +357,32 @@ def home(request):
         'quarter_collection_count': quarter_collection_count,
         'month_invoice_amount': month_invoice_amount,
         'month_invoice_count': month_invoice_count,
+        'month_delivery_count': month_delivery_count,
+        'month_delivery_qty': month_delivery_qty,
         'pending_plans': pending_plans,
         'recent_contracts': recent_contracts,
+        'recent_quotations': recent_quotations,
         'recent_collections': recent_collections,
         'recent_invoices': recent_invoices,
+        'recent_deliveries': recent_deliveries,
         'upcoming_plans': upcoming_plans,
         'recent_services': recent_services,
         'recent_servicedetails': recent_servicedetails,
         'recent_return_products': recent_return_products,
-        'quick_menus': quick_menus,
+        'menu_groups': menu_groups,
+        'menu_count': len(allowed_menus),
+        'show_finance_chart': can_collection or can_invoice,
         'year_chart_labels': json.dumps(year_labels, ensure_ascii=False),
         'year_chart_values': json.dumps(year_amounts),
         'pie_chart_labels': json.dumps(pie_labels, ensure_ascii=False),
         'pie_chart_values': json.dumps(pie_values),
+        'monthly_chart_labels': json.dumps(monthly_labels, ensure_ascii=False),
+        'monthly_collection_values': json.dumps(monthly_collection_values),
+        'monthly_invoice_values': json.dumps(monthly_invoice_values),
+        'plan_status_labels': json.dumps(plan_status_labels, ensure_ascii=False),
+        'plan_status_values': json.dumps(plan_status_values),
+        'category_sales_labels': json.dumps(category_sales_labels, ensure_ascii=False),
+        'category_sales_values': json.dumps(category_sales_values),
     }
     return render(request, 'index.html', context)
 

@@ -80,9 +80,147 @@
         margin-bottom: 6px;
     }
 
+    .home-anchor-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+    }
+
+    .home-anchor-nav a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border: 1px solid rgba(11, 129, 130, .14);
+        border-radius: 999px;
+        background: #ffffff;
+        color: #45616a;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 4px 12px rgba(14, 68, 76, .05);
+    }
+
+    .home-anchor-nav a:hover {
+        border-color: rgba(11, 129, 130, .34);
+        color: #0a6f74;
+        background: #f4fbfa;
+    }
+
+    .home-panel {
+        height: 100%;
+        overflow: hidden;
+        border: 1px solid rgba(11, 129, 130, .14);
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 10px 24px rgba(14, 68, 76, .07);
+    }
+
+    .home-panel-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 13px 16px;
+        border-bottom: 1px solid #edf3f4;
+        background: linear-gradient(135deg, #f8fcfc, #ffffff);
+    }
+
+    .home-panel-heading .glyphicon {
+        color: #0a8387;
+    }
+
+    .home-panel-heading h5 {
+        margin: 0;
+        color: #17363e;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .home-panel-hint {
+        margin-left: auto;
+        color: #8ba1a6;
+        font-size: 12px;
+    }
+
+    .home-panel-body {
+        padding: 6px 10px 10px;
+    }
+
+    .menu-group-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+    }
+
+    .menu-group-card {
+        height: 100%;
+        padding: 16px;
+        border: 1px solid rgba(11, 129, 130, .14);
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 8px 20px rgba(14, 68, 76, .06);
+    }
+
+    .menu-group-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #17363e;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .menu-group-head .glyphicon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: #eaf7f6;
+        color: #0a8387;
+        font-size: 13px;
+    }
+
+    .menu-group-count {
+        margin-left: auto;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: #f2f8f8;
+        color: #7b8e94;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .menu-group-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .menu-group-links a {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #f4fbfa;
+        color: #21464f;
+        font-size: 13px;
+        text-decoration: none;
+        transition: background .16s ease, color .16s ease;
+    }
+
+    .menu-group-links a:hover {
+        background: #e2f5f3;
+        color: #065c63;
+    }
+
     .metric-grid {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
         gap: 14px;
         margin-top: 16px;
     }
@@ -94,13 +232,23 @@
     }
 
     .home-card {
+        height: 100%;
         min-height: 118px;
         border: 1px solid rgba(11, 129, 130, .14);
+        border-top: 3px solid #0a8387;
         border-radius: 12px;
         padding: 16px;
         background: #ffffff;
         box-shadow: 0 10px 24px rgba(14, 68, 76, .08);
         transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+
+    .metric-grid > div:nth-child(3n + 2) .home-card {
+        border-top-color: #f0a35e;
+    }
+
+    .metric-grid > div:nth-child(3n + 3) .home-card {
+        border-top-color: #5b8ff9;
     }
 
     .home-card:hover {
@@ -112,14 +260,22 @@
     .home-card .metric-label {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         color: #517078;
         font-size: 13px;
         font-weight: 600;
     }
 
     .home-card .metric-label .glyphicon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: #eaf7f6;
         color: #0a8387;
+        font-size: 12px;
     }
 
     .home-card .metric-value {
@@ -174,46 +330,6 @@
 
     .section-title a:hover {
         color: #065c63;
-    }
-
-    .quick-menu-card {
-        display: flex;
-        align-items: center;
-        min-height: 74px;
-        margin-bottom: 12px;
-        border: 1px solid rgba(11, 129, 130, .13);
-        border-radius: 10px;
-        padding: 10px 14px;
-        color: #21464f;
-        background: #ffffff;
-        text-decoration: none;
-        box-shadow: 0 8px 18px rgba(14, 68, 76, .06);
-        transition: transform .16s ease, box-shadow .16s ease, color .16s ease;
-    }
-
-    .quick-menu-card:hover {
-        color: #065c63;
-        transform: translateY(-2px);
-        box-shadow: 0 12px 24px rgba(14, 68, 76, .1);
-    }
-
-    .quick-menu-card .menu-icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 34px;
-        width: 34px;
-        height: 34px;
-        margin-right: 10px;
-        border-radius: 9px;
-        background: #eaf7f6;
-        color: #0a8387;
-    }
-
-    .quick-menu-card .menu-name {
-        font-size: 14px;
-        font-weight: 700;
-        line-height: 1.4;
     }
 
     .home-table {
@@ -511,7 +627,7 @@
             <div class="home-hero">
                 <span class="hero-label"><span class="glyphicon glyphicon-flash" aria-hidden="true"></span>业务工作台</span>
                 <h3>欢迎回来，{{ request.info_dict_username }}</h3>
-                <p class="hero-sub">今天是 {{ today|date:"Y年m月d日" }}，合同、回款、发票和生产计划数据已为你汇总。</p>
+                <p class="hero-sub">今天是 {{ today|date:"Y年m月d日" }}，合同、报价、回款、发票、生产、发货与售后数据已为你汇总。</p>
                 <div class="hero-actions">
                     {% if 'contract_list' in permissions %}
                         <a class="btn btn-primary" href="/contract/list/"><span class="glyphicon glyphicon-file"></span>合同管理</a>
@@ -527,7 +643,16 @@
         </div>
     </div>
 
-    <div class="metric-grid">
+    <div class="home-anchor-nav">
+        <a href="#overview"><span class="glyphicon glyphicon-dashboard" aria-hidden="true"></span>经营概览</a>
+        {% if can_chart or can_plan %}
+            <a href="#analysis"><span class="glyphicon glyphicon-stats" aria-hidden="true"></span>趋势分析</a>
+        {% endif %}
+        <a href="#columns"><span class="glyphicon glyphicon-th" aria-hidden="true"></span>全站栏目</a>
+        <a href="#activity"><span class="glyphicon glyphicon-time" aria-hidden="true"></span>业务动态</a>
+    </div>
+
+    <div class="metric-grid" id="overview">
         {% if can_contract %}
         <div class="col-sm-3">
             <div class="home-card">
@@ -570,6 +695,15 @@
             </div>
         </div>
         {% endif %}
+        {% if can_delivery %}
+        <div class="col-sm-3">
+            <div class="home-card">
+                <div class="metric-label"><span class="glyphicon glyphicon-plane"></span>本月发货</div>
+                <div class="metric-value">{{ month_delivery_qty }}<span class="metric-unit">件</span></div>
+                <div class="metric-note">{{ month_delivery_count }} 笔发货</div>
+            </div>
+        </div>
+        {% endif %}
         {% if can_customer %}
         <div class="col-sm-3">
             <div class="home-card">
@@ -580,45 +714,114 @@
         {% endif %}
     </div>
 
+    {% if can_chart or can_plan %}
+    <div class="section-title" id="analysis">
+        <h4><span class="glyphicon glyphicon-stats"></span>经营分析</h4>
+        <span class="metric-note">数据随业务实时汇总</span>
+    </div>
     {% if can_chart %}
-    <div class="row" style="margin-top:18px;">
-        <div class="col-md-6">
-            <div class="panel panel-default">
-                <div class="panel-heading"><span class="glyphicon glyphicon-signal" aria-hidden="true"></span> 企业年度业绩</div>
-                <div class="panel-body">
+    <div class="row">
+        <div class="col-md-7">
+            <div class="home-panel">
+                <div class="home-panel-heading">
+                    <span class="glyphicon glyphicon-signal" aria-hidden="true"></span>
+                    <h5>企业年度业绩</h5>
+                    <span class="home-panel-hint">2013–{{ today|date:"Y" }}</span>
+                </div>
+                <div class="home-panel-body">
                     <div id="yearChart" style="height:320px;"></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="panel panel-default">
-                <div class="panel-heading"><span class="glyphicon glyphicon-stats" aria-hidden="true"></span> 销售业绩占比</div>
-                <div class="panel-body">
+        <div class="col-md-5">
+            <div class="home-panel">
+                <div class="home-panel-heading">
+                    <span class="glyphicon glyphicon-pie-chart" aria-hidden="true"></span>
+                    <h5>客户销售占比</h5>
+                    <span class="home-panel-hint">本年度 TOP5</span>
+                </div>
+                <div class="home-panel-body">
                     <div id="pieChart" style="height:320px;"></div>
                 </div>
             </div>
         </div>
     </div>
     {% endif %}
-
-    <div class="section-title">
-        <h4><span class="glyphicon glyphicon-th"></span>常用功能</h4>
+    <div class="row" style="margin-top:14px;">
+        {% if show_finance_chart %}
+        <div class="col-md-{% if can_plan %}7{% else %}12{% endif %}">
+            <div class="home-panel">
+                <div class="home-panel-heading">
+                    <span class="glyphicon glyphicon-transfer" aria-hidden="true"></span>
+                    <h5>近12个月回款与开票</h5>
+                    <span class="home-panel-hint">月度趋势</span>
+                </div>
+                <div class="home-panel-body">
+                    <div id="financeChart" style="height:300px;"></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% if can_plan %}
+        <div class="col-md-{% if show_finance_chart %}5{% else %}12{% endif %}">
+            <div class="home-panel">
+                <div class="home-panel-heading">
+                    <span class="glyphicon glyphicon-cog" aria-hidden="true"></span>
+                    <h5>生产计划状态</h5>
+                    <span class="home-panel-hint">全部计划</span>
+                </div>
+                <div class="home-panel-body">
+                    <div id="planChart" style="height:300px;"></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
-    <div class="row">
-        {% for item in quick_menus %}
-            <div class="col-sm-3">
-                <a class="quick-menu-card" href="{{ item.url }}">
-                    <span class="menu-icon"><span class="glyphicon {{ item.icon }}" aria-hidden="true"></span></span>
-                    <span class="menu-name">{{ item.title }}</span>
-                </a>
+    {% if can_chart %}
+    <div class="row" style="margin-top:14px;">
+        <div class="col-md-12">
+            <div class="home-panel">
+                <div class="home-panel-heading">
+                    <span class="glyphicon glyphicon-th-list" aria-hidden="true"></span>
+                    <h5>本年度产品分类销售</h5>
+                    <span class="home-panel-hint">TOP6</span>
+                </div>
+                <div class="home-panel-body">
+                    <div id="categoryChart" style="height:300px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <div class="section-title" id="columns">
+        <h4><span class="glyphicon glyphicon-th"></span>全站栏目</h4>
+        <span class="metric-note">共 {{ menu_count }} 个入口</span>
+    </div>
+    <div class="menu-group-grid">
+        {% for group in menu_groups %}
+            <div class="menu-group-card">
+                <div class="menu-group-head">
+                    <span class="glyphicon {{ group.icon }}" aria-hidden="true"></span>
+                    <span>{{ group.title }}</span>
+                    <span class="menu-group-count">{{ group.items|length }}</span>
+                </div>
+                <div class="menu-group-links">
+                    {% for item in group.items %}
+                        <a href="{{ item.url }}">{{ item.title }}</a>
+                    {% endfor %}
+                </div>
             </div>
         {% empty %}
-            <div class="col-xs-12">
-                <div class="home-card"><div class="metric-note">暂无可显示的功能入口。</div></div>
-            </div>
+            <div class="home-card"><div class="metric-note">暂无可显示的功能入口。</div></div>
         {% endfor %}
     </div>
 
+    <div class="section-title" id="activity">
+        <h4><span class="glyphicon glyphicon-time"></span>业务动态</h4>
+        <span class="metric-note">最新单据与售后记录</span>
+    </div>
     <div class="row">
         {% if can_contract %}
         <div class="col-lg-6">
@@ -687,6 +890,78 @@
                             </tr>
                         {% empty %}
                             <tr><td colspan="6" class="empty">暂无近期计划</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="row">
+        {% if can_quotation %}
+        <div class="col-lg-6">
+            <div class="section-title">
+                <h4><span class="glyphicon glyphicon-list-alt"></span>最新产品报价单</h4>
+                <a href="{{ new_app_url }}quotation" target="_blank" rel="noopener noreferrer">查看全部</a>
+            </div>
+            <div class="home-table">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th class="col-index" width="46">#</th>
+                            <th class="col-customer">客户</th>
+                            <th class="col-date">报价日期</th>
+                            <th class="col-amount text-right">报价金额</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in recent_quotations %}
+                            <tr>
+                                <td class="col-index" width="46">{{ forloop.counter }}</td>
+                                <td title="{{ row.customer.company_name }}">{{ row.customer.company_name }}</td>
+                                <td>{{ row.date|date:"Y-m-d" }}</td>
+                                <td class="text-right">{{ row.total_amount|floatformat:2 }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="empty">暂无产品报价单</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if can_delivery %}
+        <div class="col-lg-6">
+            <div class="section-title">
+                <h4><span class="glyphicon glyphicon-plane"></span>最新发货信息</h4>
+                {% if 'delivery_list' in permissions %}<a href="/delivery/list/">查看全部</a>{% endif %}
+            </div>
+            <div class="home-table">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th class="col-index" width="46">#</th>
+                            <th class="col-contract">合同/计划</th>
+                            <th class="col-customer">客户</th>
+                            <th class="col-code">产品型号</th>
+                            <th class="col-date">发货日期</th>
+                            <th class="col-amount text-right">数量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in recent_deliveries %}
+                            <tr>
+                                <td class="col-index" width="46">{{ forloop.counter }}</td>
+                                <td title="{{ row.contract.contract.contract_number|default:row.contract.contract_reserve|default:'备用计划' }}">{{ row.contract.contract.contract_number|default:row.contract.contract_reserve|default:"备用计划" }}</td>
+                                <td title="{{ row.contract.contract.customer.company_name|default:'' }}">{{ row.contract.contract.customer.company_name|default:"—" }}</td>
+                                <td title="{{ row.product|default:'' }}">{{ row.product|default:"—" }}</td>
+                                <td>{{ row.date|date:"Y-m-d" }}</td>
+                                <td class="text-right">{{ row.quantity|default:"—" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="6" class="empty">暂无发货信息</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -943,39 +1218,67 @@
         })();
     </script>
     <script src="{% static 'js/echarts.min.js' %}"></script>
+
     <script>
         (function () {
-            var yearEl = document.getElementById('yearChart');
-            var pieEl = document.getElementById('pieChart');
-            if (!yearEl || !pieEl) {
-                return;
+            var charts = [];
+
+            function money(value) {
+                return '¥' + Number(value || 0).toLocaleString('zh-CN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
             }
+
+            function emptyGraphic(message) {
+                return [{
+                    type: 'text',
+                    left: 'center',
+                    top: 'middle',
+                    style: {text: message, fill: '#8ba1a6', fontSize: 13}
+                }];
+            }
+
+            function initChart(id, option) {
+                var el = document.getElementById(id);
+                if (!el) return null;
+                var chart = echarts.init(el);
+                chart.setOption(option);
+                charts.push(chart);
+                return chart;
+            }
+
+            var axisLabel = {color: '#45616a', fontSize: 11};
+            var splitLine = {lineStyle: {color: '#edf3f4'}};
 
             var yearLabels = {{ year_chart_labels|safe }};
             var yearValues = {{ year_chart_values|safe }};
-            var pieLabels = {{ pie_chart_labels|safe }};
-            var pieValues = {{ pie_chart_values|safe }};
-
-            var yearChart = echarts.init(yearEl);
-            yearChart.setOption({
-                tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}},
+            initChart('yearChart', {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {type: 'shadow'},
+                    formatter: function (params) {
+                        var p = params[0];
+                        return p.axisValue + '<br/>合同金额：' + money(p.value);
+                    }
+                },
                 grid: {left: 18, right: 18, top: 34, bottom: 28, containLabel: true},
                 xAxis: {
                     type: 'category',
                     data: yearLabels,
                     axisLine: {lineStyle: {color: '#9bb4ba'}},
-                    axisLabel: {color: '#45616a'}
+                    axisLabel: axisLabel
                 },
                 yAxis: {
                     type: 'value',
-                    axisLabel: {color: '#45616a'},
-                    splitLine: {lineStyle: {color: '#edf3f4'}}
+                    axisLabel: axisLabel,
+                    splitLine: splitLine
                 },
                 series: [{
                     name: '合同金额',
                     type: 'bar',
                     data: yearValues,
-                    barMaxWidth: 52,
+                    barMaxWidth: 48,
                     itemStyle: {
                         color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                             {offset: 0, color: '#14a9a3'},
@@ -986,9 +1289,11 @@
                 }]
             });
 
-            var pieChart = echarts.init(pieEl);
-            pieChart.setOption({
+            var pieLabels = {{ pie_chart_labels|safe }};
+            var pieValues = {{ pie_chart_values|safe }};
+            initChart('pieChart', {
                 tooltip: {trigger: 'item', formatter: '{b}: {c} ({d}%)'},
+                graphic: pieLabels.length ? [] : emptyGraphic('暂无客户销售数据'),
                 legend: {
                     bottom: 0,
                     type: 'scroll',
@@ -1017,9 +1322,176 @@
                 }]
             });
 
+            var financeLabels = {{ monthly_chart_labels|safe }};
+            var collectionValues = {{ monthly_collection_values|safe }};
+            var invoiceValues = {{ monthly_invoice_values|safe }};
+            var financeSeries = [];
+            {% if can_collection %}
+            financeSeries.push({
+                name: '回款',
+                type: 'line',
+                smooth: true,
+                symbol: 'circle',
+                symbolSize: 6,
+                data: collectionValues,
+                lineStyle: {width: 2, color: '#0a8387'},
+                itemStyle: {color: '#0a8387'},
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        {offset: 0, color: 'rgba(10, 131, 135, .26)'},
+                        {offset: 1, color: 'rgba(10, 131, 135, .02)'}
+                    ])
+                }
+            });
+            {% endif %}
+            {% if can_invoice %}
+            financeSeries.push({
+                name: '开票',
+                type: 'line',
+                smooth: true,
+                symbol: 'circle',
+                symbolSize: 6,
+                data: invoiceValues,
+                lineStyle: {width: 2, color: '#f0a35e'},
+                itemStyle: {color: '#f0a35e'},
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        {offset: 0, color: 'rgba(240, 163, 94, .20)'},
+                        {offset: 1, color: 'rgba(240, 163, 94, .02)'}
+                    ])
+                }
+            });
+            {% endif %}
+            initChart('financeChart', {
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: function (params) {
+                        var lines = [params[0].axisValue];
+                        params.forEach(function (p) {
+                            lines.push(p.marker + p.seriesName + '：' + money(p.value));
+                        });
+                        return lines.join('<br/>');
+                    }
+                },
+                graphic: financeSeries.length ? [] : emptyGraphic('暂无回款/开票数据'),
+                legend: {
+                    top: 0,
+                    right: 8,
+                    textStyle: {color: '#45616a', fontSize: 12}
+                },
+                grid: {left: 18, right: 18, top: 42, bottom: 42, containLabel: true},
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: financeLabels,
+                    axisLine: {lineStyle: {color: '#9bb4ba'}},
+                    axisLabel: {color: '#45616a', fontSize: 11, rotate: 30}
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: axisLabel,
+                    splitLine: splitLine
+                },
+                series: financeSeries
+            });
+
+            var planLabels = {{ plan_status_labels|safe }};
+            var planValues = {{ plan_status_values|safe }};
+            var planTotal = planValues.reduce(function (sum, value) {
+                return sum + Number(value || 0);
+            }, 0);
+            initChart('planChart', {
+                tooltip: {trigger: 'item', formatter: '{b}: {c} 条 ({d}%)'},
+                graphic: planTotal ? [] : emptyGraphic('暂无生产计划'),
+                title: {
+                    text: planTotal ? String(planTotal) : '',
+                    subtext: '计划总数',
+                    left: 'center',
+                    top: '37%',
+                    textAlign: 'center',
+                    textStyle: {color: '#17363e', fontSize: 24, fontWeight: 700},
+                    subtextStyle: {color: '#8ba1a6', fontSize: 12}
+                },
+                legend: {
+                    bottom: 0,
+                    textStyle: {color: '#45616a', fontSize: 12},
+                    itemWidth: 14,
+                    itemHeight: 10
+                },
+                series: [{
+                    name: '生产计划',
+                    type: 'pie',
+                    radius: ['48%', '68%'],
+                    center: ['50%', '43%'],
+                    avoidLabelOverlap: true,
+                    label: {show: false},
+                    emphasis: {
+                        label: {show: true, fontSize: 13, fontWeight: 700, formatter: '{b}\n{c} 条'}
+                    },
+                    data: planLabels.map(function (name, i) {
+                        return {name: name, value: planValues[i]};
+                    }),
+                    itemStyle: {
+                        borderRadius: 6,
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        color: function (params) {
+                            return ['#f0a35e', '#5b8ff9', '#8e7cc3', '#12a5a1'][params.dataIndex % 4];
+                        }
+                    }
+                }]
+            });
+
+            var categoryLabels = {{ category_sales_labels|safe }};
+            var categoryValues = {{ category_sales_values|safe }};
+            if (categoryLabels.length) {
+                categoryLabels = categoryLabels.slice().reverse();
+                categoryValues = categoryValues.slice().reverse();
+            }
+            initChart('categoryChart', {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {type: 'shadow'},
+                    formatter: function (params) {
+                        var p = params[0];
+                        return p.name + '<br/>销售金额：' + money(p.value);
+                    }
+                },
+                graphic: categoryLabels.length ? [] : emptyGraphic('暂无产品分类销售数据'),
+                grid: {left: 18, right: 42, top: 20, bottom: 18, containLabel: true},
+                xAxis: {
+                    type: 'value',
+                    axisLabel: axisLabel,
+                    splitLine: splitLine
+                },
+                yAxis: {
+                    type: 'category',
+                    data: categoryLabels,
+                    axisLine: {lineStyle: {color: '#9bb4ba'}},
+                    axisLabel: {
+                        color: '#45616a',
+                        fontSize: 12,
+                        width: 150,
+                        overflow: 'truncate'
+                    }
+                },
+                series: [{
+                    name: '销售金额',
+                    type: 'bar',
+                    data: categoryValues,
+                    barMaxWidth: 22,
+                    itemStyle: {
+                        borderRadius: [0, 6, 6, 0],
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            {offset: 0, color: '#12a5a1'},
+                            {offset: 1, color: '#0a6f74'}
+                        ])
+                    }
+                }]
+            });
+
             window.addEventListener('resize', function () {
-                yearChart.resize();
-                pieChart.resize();
+                charts.forEach(function (chart) { chart.resize(); });
             });
         })();
     </script>
