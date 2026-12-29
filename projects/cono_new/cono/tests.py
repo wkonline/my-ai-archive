@@ -106,6 +106,14 @@ class HomeRecentCustomerTests(TestCase):
         new_app = settings.NEW_APP_URL.rstrip('/')
         self.assertContains(response, new_app + '/quotation')
         self.assertContains(response, new_app + '/api-management')
+        # 顶栏常驻新版入口和首页引导横幅
+        self.assertContains(response, '新版系统')
+        self.assertContains(response, '推荐')
+        self.assertContains(response, '新版系统已上线')
+        self.assertContains(response, '进入新版')
+        self.assertContains(response, '继续使用老版')
+        self.assertContains(response, '不再提示')
+        self.assertNotContains(response, '尝鲜版')
 
 
 class LegacyNewOnlyMenuTests(TestCase):

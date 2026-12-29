@@ -336,6 +336,74 @@
         color: #217c54;
     }
 
+    .new-app-banner {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        padding: 14px 18px;
+        border: 1px solid #bfe3e1;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f2fbfa, #e8f7f5);
+        box-shadow: 0 8px 20px rgba(14, 68, 76, .06);
+    }
+
+    .new-app-banner-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: #0d918d;
+        color: #ffffff;
+        font-size: 17px;
+    }
+
+    .new-app-banner-main {
+        flex: 1 1 360px;
+        min-width: 0;
+    }
+
+    .new-app-banner-title {
+        color: #0a5f66;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .new-app-banner-text {
+        margin-top: 3px;
+        color: #517078;
+        font-size: 13px;
+        line-height: 1.55;
+    }
+
+    .new-app-banner-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .new-app-banner-actions .btn {
+        margin: 0;
+    }
+
+    .new-app-banner-dismiss {
+        padding: 4px 2px;
+        border: 0;
+        background: transparent;
+        color: #6f8a90;
+        font-size: 13px;
+        text-decoration: underline;
+    }
+
+    .new-app-banner-dismiss:hover {
+        color: #0a6f74;
+    }
+
     @media (max-width: 991px) {
         .home-hero h3 {
             font-size: 22px;
@@ -359,6 +427,20 @@
 {% endblock %}
 {% block content %}
 <div class="home-page">
+    {% if new_app_url %}
+    <div class="new-app-banner" id="new-app-banner" style="display:none;">
+        <span class="new-app-banner-icon"><span class="glyphicon glyphicon-flash" aria-hidden="true"></span></span>
+        <div class="new-app-banner-main">
+            <div class="new-app-banner-title">新版系统已上线</div>
+            <div class="new-app-banner-text">合同、生产、发货、售后等常用功能已迁移，数据与老版实时同步。建议从新版进入，操作更集中、查询更快。</div>
+        </div>
+        <div class="new-app-banner-actions">
+            <a class="btn btn-primary btn-sm" href="{{ new_app_url }}" target="_blank" rel="noopener noreferrer">进入新版</a>
+            <button type="button" class="btn btn-default btn-sm" id="new-app-banner-later">继续使用老版</button>
+            <button type="button" class="new-app-banner-dismiss" id="new-app-banner-dismiss">不再提示</button>
+        </div>
+    </div>
+    {% endif %}
     <div class="row">
         <div class="col-xs-12">
             <div class="home-hero">
@@ -736,6 +818,36 @@
 {% endblock %}
 
 {% block js %}
+    <script>
+        (function () {
+            var banner = document.getElementById('new-app-banner');
+            if (!banner) return;
+            var DISMISS_KEY = 'cono_new_app_banner_dismissed_at';
+            var SESSION_KEY = 'cono_new_app_banner_later';
+            var THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+            var dismissedAt = 0;
+            try {
+                dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+                if (sessionStorage.getItem(SESSION_KEY)) return;
+            } catch (e) {}
+            if (dismissedAt && Date.now() - dismissedAt < THIRTY_DAYS) return;
+            banner.style.display = 'flex';
+            var later = document.getElementById('new-app-banner-later');
+            if (later) {
+                later.addEventListener('click', function () {
+                    banner.style.display = 'none';
+                    try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+                });
+            }
+            var dismiss = document.getElementById('new-app-banner-dismiss');
+            if (dismiss) {
+                dismiss.addEventListener('click', function () {
+                    banner.style.display = 'none';
+                    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+                });
+            }
+        })();
+    </script>
     <script src="{% static 'js/echarts.min.js' %}"></script>
     <script>
         (function () {
