@@ -440,6 +440,56 @@ class PlanBulkCreateTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn('project_number', response.json())
 
+    def test_project_copy_copies_all_plans_and_parameters(self):
+        first = self._source_plan_for_copy()
+        second = self._project_plan(self.product2, 1, '第二条')
+
+        response = self.client.post(
+            '/api/plan/project-copy/',
+            {'contract': self.contract.id, 'project_number': 'project-copy-01'},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['created'], 2)
+        copied = models.Plan.objects.filter(
+            reserve_batch__code='PROJECT-COPY-01', is_delete=False)
+        self.assertEqual(copied.count(), 2)
+        self.assertEqual(
+            {plan.product_id for plan in copied}, {first.product_id, second.product_id})
+        parameter = models.PlanProjectParameter.objects.get(
+            reserve_batch__code='PROJECT-COPY-01')
+        self.assertEqual(parameter.cabinet_color, 'RAL7045-灰')
+        self.assertEqual(parameter.cables.count(), 1)
+
+    def test_project_delete_soft_deletes_all_plans(self):
+        first = self._source_plan_for_copy()
+        second = self._project_plan(self.product2)
+
+        response = self.client.post(
+            '/api/plan/project-delete/',
+            {'contract': self.contract.id},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['removed'], 2)
+        self.assertFalse(models.Plan.objects.filter(
+            pk__in=[first.id, second.id], is_delete=False).exists())
+
+    def test_project_delete_rejects_plan_with_task(self):
+        plan = self._source_plan_for_copy()
+        models.ProductionTask.objects.create(
+            contract=plan, date=datetime.date(2026, 1, 2), quantity=1,
+            production_man=self.user)
+
+        response = self.client.post(
+            '/api/plan/project-delete/',
+            {'contract': self.contract.id},
+            content_type='application/json', **self.auth)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertTrue(models.Plan.objects.filter(
+            pk=plan.id, is_delete=False).exists())
+
     def _project_plan(self, product, quantity=1, configuration=''):
         return models.Plan.objects.create(
             contract=self.contract, productcategory=self.category,

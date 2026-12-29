@@ -87,8 +87,14 @@
               <el-button class="op-btn op-edit" size="small" @click="openProjectEdit(group)">
                 <el-icon><Edit /></el-icon>&nbsp;编辑项目
               </el-button>
+              <el-button class="op-btn op-copy" size="small" @click="openProjectCopy(group)">
+                <el-icon><CopyDocument /></el-icon>&nbsp;复制项目
+              </el-button>
               <el-button v-if="group.reserveBatch" class="op-btn op-link" size="small" @click="openLinkContract(group)">
                 <el-icon><Link /></el-icon>&nbsp;关联合同
+              </el-button>
+              <el-button class="op-btn op-delete" size="small" @click="handleProjectDelete(group)">
+                <el-icon><Delete /></el-icon>&nbsp;删除项目
               </el-button>
               <el-tag size="small" class="btn-tech-outline">{{ group.count }} 项产品</el-tag>
             </span>
@@ -137,15 +143,6 @@
           <el-table-column prop="effective_date" label="生效日期" width="105" align="center" />
           <el-table-column prop="delivery_date" label="交货日期" width="105" align="center" />
           <el-table-column prop="production_man_name" label="制单人" min-width="100" />
-          <el-table-column label="操作" class-name="op-cell" width="230" fixed="right" :show-overflow-tooltip="false">
-            <template #default="{ row }">
-              <template v-if="row._rowType === 'main'">
-                <el-button class="op-btn op-edit" size="small" @click="openRowEdit(row)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
-                <el-button class="op-btn op-copy" size="small" @click="openCopy(row)"><el-icon><CopyDocument /></el-icon>&nbsp;复制</el-button>
-                <el-button class="op-btn op-delete" size="small" @click="handleDelete(row)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
-              </template>
-            </template>
-          </el-table-column>
         </el-table>
       </el-card>
     </template>
@@ -170,13 +167,10 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="copyDialog.visible" title="复制生产计划" width="480px">
+    <el-dialog v-model="copyDialog.visible" title="复制项目生产计划" width="480px">
       <el-form label-width="100px">
         <el-form-item label="原项目编号">
           <el-input :model-value="copyDialog.sourceNumber" disabled />
-        </el-form-item>
-        <el-form-item label="产品">
-          <el-input :model-value="copyDialog.product" disabled />
         </el-form-item>
         <el-form-item label="新项目编号" required>
           <el-input v-model="copyDialog.projectNumber" maxlength="20" clearable
@@ -184,12 +178,12 @@
         </el-form-item>
       </el-form>
       <div class="link-tip">
-        输入已有合同编号会复制到该项目；输入新编号会创建无合同备用编号。
-        目标项目还没有项目参数时，会一并复制原项目的柜体、方向和线缆配置。
+        将复制该项目下的全部产品计划。输入已有合同编号会追加到该项目；
+        输入新编号会创建无合同备用编号。目标项目还没有项目参数时，会一并复制原项目的柜体、方向和线缆配置。
       </div>
       <template #footer>
         <el-button @click="copyDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="copyDialog.saving" @click="submitCopy">保存为新计划</el-button>
+        <el-button type="primary" :loading="copyDialog.saving" @click="submitCopy">保存为新项目</el-button>
       </template>
     </el-dialog>
 
@@ -440,41 +434,29 @@ const exportData = () => {
   return download('/plan/export/', params, 'plan_data.xlsx')
 }
 const openAdd = () => { if (!requirePerm(['plan_add'], '新增生产计划')) return; router.push('/plan/new') }
+const projectPayload = (group) => {
+  if (group.contractId) return { contract: group.contractId }
+  if (group.reserveBatch) return { reserve_batch: group.reserveBatch }
+  return { reserve: group.reserveCode }
+}
 const openProjectEdit = (group) => {
   if (!requirePerm(['plan_edit'], '编辑项目生产计划')) return
   if (!group.contractId && !group.reserveBatch && !group.reserveCode) {
     ElMessage.warning('该项目缺少项目编号，无法编辑')
     return
   }
-  const query = group.contractId
-    ? { contract: group.contractId }
-    : (group.reserveBatch ? { reserve_batch: group.reserveBatch } : { reserve: group.reserveCode })
-  router.push({ path: '/plan/edit-project', query })
-}
-
-const openRowEdit = (row) => {
-  if (!requirePerm(['plan_edit'], '编辑生产计划')) return
-  const query = row.contract
-    ? { contract: row.contract }
-    : (row.reserve_batch ? { reserve_batch: row.reserve_batch } : { reserve: row.reserve_code })
-  if (!query.contract && !query.reserve_batch && !query.reserve) {
-    ElMessage.warning('该产品缺少项目编号，无法编辑')
-    return
-  }
-  query.plan = row.id
-  router.push({ path: '/plan/edit-project', query })
+  router.push({ path: '/plan/edit-project', query: projectPayload(group) })
 }
 
 const copyDialog = reactive({
-  visible: false, row: null, sourceNumber: '', product: '',
+  visible: false, group: null, sourceNumber: '',
   projectNumber: '', saving: false,
 })
 
-const openCopy = (row) => {
-  if (!requirePerm(['plan_add'], '复制生产计划')) return
-  copyDialog.row = row
-  copyDialog.sourceNumber = row.plan_number || row.reserve_code || ''
-  copyDialog.product = [row.productcategory_name, row.product_model].filter(Boolean).join(' / ')
+const openProjectCopy = (group) => {
+  if (!requirePerm(['plan_add'], '复制项目生产计划')) return
+  copyDialog.group = group
+  copyDialog.sourceNumber = group.contract_number || ''
   copyDialog.projectNumber = ''
   copyDialog.visible = true
 }
@@ -482,10 +464,14 @@ const openCopy = (row) => {
 const submitCopy = async () => {
   const projectNumber = copyDialog.projectNumber.trim()
   if (!projectNumber) { ElMessage.warning('请填写新的项目编号'); return }
+  if (!copyDialog.group) return
   copyDialog.saving = true
   try {
-    await request.post(`/plan/${copyDialog.row.id}/copy/`, { project_number: projectNumber })
-    ElMessage.success(`已复制到项目 ${projectNumber}`)
+    const data = await request.post('/plan/project-copy/', {
+      ...projectPayload(copyDialog.group),
+      project_number: projectNumber,
+    })
+    ElMessage.success(`已复制 ${data.created} 条产品计划到项目 ${data.project_number || projectNumber}`)
     copyDialog.visible = false
     fetchList()
     fetchStats()
@@ -497,16 +483,18 @@ const submitCopy = async () => {
   }
 }
 
-const handleDelete = async (row) => {
-  if (!requirePerm(['plan_delete'], '删除生产计划')) return
+const handleProjectDelete = async (group) => {
+  if (!requirePerm(['plan_delete'], '删除项目生产计划')) return
   try {
-    await ElMessageBox.confirm(`确认删除该生产计划？`, '提示', { type: 'warning' })
-    await request.delete(`/plan/${row.id}/`)
-    ElMessage.success('删除成功')
+    await ElMessageBox.confirm(
+      `确认删除项目 ${group.contract_number} 下的全部 ${group.count} 条生产计划？`,
+      '提示', { type: 'warning' })
+    const data = await request.post('/plan/project-delete/', projectPayload(group))
+    ElMessage.success(`已删除 ${data.removed} 条生产计划`)
     fetchList()
     fetchStats()
   } catch (e) {
-    if (e !== 'cancel') ElMessage.error('删除失败')
+    if (e !== 'cancel') ElMessage.error(e?.response?.data?.detail || '删除失败')
   }
 }
 
@@ -539,12 +527,12 @@ const submitLinkContract = async () => {
 
 const spanMethod = ({ row, column }) => {
   if (row._rowType === 'project') {
-    if (column.label === '序号') return [1, 11]
+    if (column.label === '序号') return [1, 10]
     return [0, 0]
   }
   if (row._rowType === 'config') {
-    // 合并信息行从「产品名称」一直占到最后一列（操作列），整行铺满
-    if (column.label === '产品名称') return [1, 11]
+    // 合并信息行从「产品名称」一直占到最后一列，整行铺满
+    if (column.label === '产品名称') return [1, 10]
     return [0, 0]
   }
   if (column.label === '序号') return [2, 1]
@@ -574,7 +562,7 @@ onMounted(() => {
 .quick-label { color: #4a5a6a; font-size: 13px; }
 .insight-row { margin-bottom: 12px; }
 .group-card { margin-bottom: 14px; }
-.group-head { display: flex; align-items: center; justify-content: space-between; }
+.group-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .group-number { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #1a2533; }
 .pagination-row { margin-top: 12px; display: flex; justify-content: flex-end; }
 .group-card :deep(.project-row td) { background: #eef7ff !important; }
@@ -598,7 +586,7 @@ onMounted(() => {
 .config-label { color: #94a3b8; }
 .config-text { color: #5b8db8; }
 .config-sep { color: #cbd5e1; }
-.group-actions { display: inline-flex; align-items: center; gap: 8px; }
+.group-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .progress-cell { font-variant-numeric: tabular-nums; color: #4a5a6a; }
 .op-copy { color: #6366f1 !important; border-color: #a5b4fc !important; background: #eaf5ff !important; }
 .op-copy:hover { background: #6366f1 !important; color: #fff !important; border-color: #6366f1 !important; }

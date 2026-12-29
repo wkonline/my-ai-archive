@@ -200,6 +200,8 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         'copy': ['plan_add'],
         'project_detail': ['plan_edit', 'plan_list'],
         'project_bulk_update': ['plan_edit'],
+        'project_copy': ['plan_add'],
+        'project_delete': ['plan_delete'],
     }
 
     def perform_create(self, serializer):
@@ -750,18 +752,7 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
             'removed': len(removed_plans),
         })
 
-    @action(detail=True, methods=['post'], url_path='copy')
-    def copy(self, request, pk=None):
-        """复制一条生产计划到新的项目编号。"""
-        source = self.get_object()
-        project_number = str(request.data.get('project_number') or '').strip().upper()
-        if not project_number:
-            raise ValidationError({'project_number': '请填写新的项目编号'})
-        if project_number == (source.plan_number or '').upper():
-            raise ValidationError({'project_number': '新项目编号不能与原项目相同'})
-
-        contract = models.Contract.objects.filter(
-            contract_number__iexact=project_number, is_delete=False).first()
+    def _copy_plan_to_project(self, source, project_number, contract):
         data = {
             'contract': contract.pk if contract else None,
             'productcategory': source.productcategory_id,
@@ -779,23 +770,92 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
 
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        plan = serializer.instance
+        if get_project_parameter(plan) is None:
+            source_parameter = get_project_parameter(source)
+            if source_parameter is not None:
+                parameter_data = PlanProjectParameterSerializer(
+                    source_parameter).data
+                parameter_data['cables'] = [{
+                    'cable_type': cable.cable_type,
+                    'specification': cable.specification,
+                    'length': cable.length,
+                    'count': cable.count,
+                    'remark': cable.remark,
+                } for cable in source_parameter.cables.filter(is_delete=False)]
+                save_project_parameters(plan, parameter_data)
+        return plan
+
+    @action(detail=True, methods=['post'], url_path='copy')
+    def copy(self, request, pk=None):
+        """复制一条生产计划到新的项目编号。"""
+        source = self.get_object()
+        project_number = str(request.data.get('project_number') or '').strip().upper()
+        if not project_number:
+            raise ValidationError({'project_number': '请填写新的项目编号'})
+        if project_number == (source.plan_number or '').upper():
+            raise ValidationError({'project_number': '新项目编号不能与原项目相同'})
+
+        contract = models.Contract.objects.filter(
+            contract_number__iexact=project_number, is_delete=False).first()
         with transaction.atomic():
-            self.perform_create(serializer)
-            plan = serializer.instance
-            if get_project_parameter(plan) is None:
-                source_parameter = get_project_parameter(source)
-                if source_parameter is not None:
-                    parameter_data = PlanProjectParameterSerializer(
-                        source_parameter).data
-                    parameter_data['cables'] = [{
-                        'cable_type': cable.cable_type,
-                        'specification': cable.specification,
-                        'length': cable.length,
-                        'count': cable.count,
-                        'remark': cable.remark,
-                    } for cable in source_parameter.cables.filter(is_delete=False)]
-                    save_project_parameters(plan, parameter_data)
+            plan = self._copy_plan_to_project(source, project_number, contract)
         return Response(self.get_serializer(plan).data, status=201)
+
+    @action(detail=False, methods=['post'], url_path='project-copy')
+    def project_copy(self, request):
+        """复制整个项目下的产品计划和项目参数。"""
+        contract, batch = self._resolve_project(
+            request.data.get('contract'),
+            request.data.get('reserve_batch'),
+            (request.data.get('reserve') or '').strip().upper(),
+        )
+        source_plans = list(self._project_plans(contract, batch).order_by('id'))
+        if not source_plans:
+            raise ValidationError({'detail': '该项目暂无生产计划'})
+
+        project_number = str(request.data.get('project_number') or '').strip().upper()
+        if not project_number:
+            raise ValidationError({'project_number': '请填写新的项目编号'})
+        source_number = contract.contract_number if contract is not None else batch.code
+        if project_number == (source_number or '').upper():
+            raise ValidationError({'project_number': '新项目编号不能与原项目相同'})
+
+        target_contract = models.Contract.objects.filter(
+            contract_number__iexact=project_number, is_delete=False).first()
+        with transaction.atomic():
+            for source in source_plans:
+                self._copy_plan_to_project(source, project_number, target_contract)
+        return Response({
+            'created': len(source_plans),
+            'project_number': project_number,
+        }, status=201)
+
+    @action(detail=False, methods=['post'], url_path='project-delete')
+    def project_delete(self, request):
+        """删除整个项目下的生产计划。"""
+        contract, batch = self._resolve_project(
+            request.data.get('contract'),
+            request.data.get('reserve_batch'),
+            (request.data.get('reserve') or '').strip().upper(),
+        )
+        plans = list(self._project_plans(contract, batch))
+        for plan in plans:
+            tasked = models.ProductionTask.objects.filter(
+                contract=plan, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            delivered = models.ProductDelivery.objects.filter(
+                contract=plan, is_delete=False,
+            ).aggregate(total=Sum('quantity'))['total'] or 0
+            if tasked or delivered:
+                raise ValidationError({
+                    'detail': '产品 {} 已有派单或发货，不能删除项目'.format(
+                        plan.product.model if plan.product_id else plan.pk)})
+        with transaction.atomic():
+            for plan in plans:
+                self.perform_destroy(plan)
+        return Response({'removed': len(plans)})
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
