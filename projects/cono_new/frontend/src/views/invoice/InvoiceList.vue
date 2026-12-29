@@ -1,5 +1,46 @@
 <template>
   <div>
+
+    <!-- 业务洞察 -->
+    <el-row :gutter="12" class="insight-row">
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="年度开票趋势"
+          :value="totalWan"
+          unit="万"
+          :subtitle="`累计发票 ${stats.count || 0} 张 · 本年度开票额`"
+          :badge="`${new Date().getFullYear()} 年度`"
+          :icon="TrendCharts"
+        >
+          <BaseChart :option="monthChartOption" height="220px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="年度客户开票额 Top5"
+          :value="yearTopWan"
+          unit="万"
+          :subtitle="yearTopSubtitle"
+          badge="客户排名"
+          :icon="User"
+        >
+          <BaseChart :option="topCustomerChartOption" height="220px" />
+        </InsightCard>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <InsightCard
+          title="本月客户开票占比"
+          :value="monthTopShare"
+          unit="%"
+          :subtitle="monthTopSubtitle"
+          badge="本月 Top5"
+          :icon="PieChart"
+        >
+          <BaseChart :option="monthPieChartOption" height="220px" />
+        </InsightCard>
+      </el-col>
+    </el-row>
+
     <!-- 批量上传 -->
     <el-card shadow="never" class="upload-card">
       <template #header>
@@ -108,46 +149,6 @@
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增发票</el-button>
       </div>
     </el-card>
-
-    <!-- 业务洞察 -->
-    <el-row :gutter="12" class="insight-row">
-      <el-col :xs="24" :sm="24" :md="8">
-        <InsightCard
-          title="年度开票趋势"
-          :value="totalWan"
-          unit="万"
-          :subtitle="`累计发票 ${stats.count || 0} 张 · 本年度开票额`"
-          :badge="`${new Date().getFullYear()} 年度`"
-          :icon="TrendCharts"
-        >
-          <BaseChart :option="monthChartOption" height="220px" />
-        </InsightCard>
-      </el-col>
-      <el-col :xs="24" :sm="24" :md="8">
-        <InsightCard
-          title="年度客户开票额 Top5"
-          :value="yearTopWan"
-          unit="万"
-          :subtitle="yearTopSubtitle"
-          badge="客户排名"
-          :icon="User"
-        >
-          <BaseChart :option="topCustomerChartOption" height="220px" />
-        </InsightCard>
-      </el-col>
-      <el-col :xs="24" :sm="24" :md="8">
-        <InsightCard
-          title="本月客户开票占比"
-          :value="monthTopShare"
-          unit="%"
-          :subtitle="monthTopSubtitle"
-          badge="本月 Top5"
-          :icon="PieChart"
-        >
-          <BaseChart :option="monthPieChartOption" height="220px" />
-        </InsightCard>
-      </el-col>
-    </el-row>
 
     <!-- 检索条件 -->
     <FilterCard @reset="resetFilter">

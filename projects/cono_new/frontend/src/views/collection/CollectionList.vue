@@ -1,12 +1,5 @@
 <template>
   <div>
-    <!-- 工具栏 -->
-    <el-card shadow="never" class="toolbar-card">
-      <div class="toolbar-row">
-        <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增回款</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
-      </div>
-    </el-card>
 
     <!-- 业务洞察 -->
     <el-row :gutter="12" class="insight-row">
@@ -54,6 +47,14 @@
         </InsightCard>
       </el-col>
     </el-row>
+
+    <!-- 工具栏 -->
+    <el-card shadow="never" class="toolbar-card">
+      <div class="toolbar-row">
+        <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增回款</el-button>
+        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+      </div>
+    </el-card>
 
     <!-- 检索条件 -->
     <FilterCard @reset="resetFilter">

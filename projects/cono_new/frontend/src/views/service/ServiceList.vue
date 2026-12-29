@@ -1,35 +1,5 @@
 <template>
   <div>
-    <!-- 工具栏 -->
-    <el-card shadow="never" class="toolbar-card">
-      <div class="toolbar-row">
-        <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
-      </div>
-      <div class="selection-bar">
-        <div class="selection-info">
-          <span class="selected-count" :class="{ active: selectedRows.length }">已选 <strong>{{ selectedRows.length }}</strong> 条</span>
-          <span class="stat-text">共 {{ total }} 条记录</span>
-          <span class="selection-divider"></span>
-          <el-button link size="small" :disabled="!list.length" @click="toggleSelectAll">
-            {{ allSelected ? '取消全选' : '全选本页' }}
-          </el-button>
-          <el-button link size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
-          <el-button link size="small" type="primary" :disabled="!selectedRows.length" @click="clearSelection">清空选择</el-button>
-        </div>
-        <div class="selection-actions">
-          <el-button
-            class="btn-quotation"
-            type="primary"
-            :disabled="!selectedRows.length"
-            title="选中同一客户的多行，同型号会自动合并数量并转到产品报价单"
-            @click="goQuotation"
-          >
-            <el-icon><Document /></el-icon>&nbsp;转到报价单
-          </el-button>
-        </div>
-      </div>
-    </el-card>
 
     <!-- 业务洞察 -->
     <el-row :gutter="12" class="insight-row">
@@ -70,6 +40,37 @@
         </InsightCard>
       </el-col>
     </el-row>
+
+    <!-- 工具栏 -->
+    <el-card shadow="never" class="toolbar-card">
+      <div class="toolbar-row">
+        <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
+        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+      </div>
+      <div class="selection-bar">
+        <div class="selection-info">
+          <span class="selected-count" :class="{ active: selectedRows.length }">已选 <strong>{{ selectedRows.length }}</strong> 条</span>
+          <span class="stat-text">共 {{ total }} 条记录</span>
+          <span class="selection-divider"></span>
+          <el-button link size="small" :disabled="!list.length" @click="toggleSelectAll">
+            {{ allSelected ? '取消全选' : '全选本页' }}
+          </el-button>
+          <el-button link size="small" :disabled="!list.length" @click="invertSelection">反选</el-button>
+          <el-button link size="small" type="primary" :disabled="!selectedRows.length" @click="clearSelection">清空选择</el-button>
+        </div>
+        <div class="selection-actions">
+          <el-button
+            class="btn-quotation"
+            type="primary"
+            :disabled="!selectedRows.length"
+            title="选中同一客户的多行，同型号会自动合并数量并转到产品报价单"
+            @click="goQuotation"
+          >
+            <el-icon><Document /></el-icon>&nbsp;转到报价单
+          </el-button>
+        </div>
+      </div>
+    </el-card>
 
     <!-- 检索条件 -->
     <FilterCard @reset="resetFilter">

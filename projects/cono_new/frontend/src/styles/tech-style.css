@@ -420,3 +420,21 @@ html, body, #app {
   .el-pagination .el-pagination__jump,
   .el-pagination .el-pagination__sizes { display: none !important; }
 }
+
+/* 列表页「业务洞察」三张卡片作为一个整体靠右上排列。
+   桌面端限制单卡宽度并右对齐，避免三张卡横向铺满整个页面；
+   窄屏仍保持每卡独占一行。 */
+@media (min-width: 992px) {
+  .insight-row { justify-content: flex-end; }
+  .insight-row > .el-col {
+    flex: 0 1 420px;
+    max-width: 420px;
+    min-width: 0;
+  }
+}
+@media (max-width: 991px) {
+  .insight-row > .el-col {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
