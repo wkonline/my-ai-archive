@@ -59,7 +59,7 @@ configured_proxies() {
     git_ config --get http.proxy >/dev/null 2>&1 && names+=("http.proxy")
     git_ config --get https.proxy >/dev/null 2>&1 && names+=("https.proxy")
     git_ config --get remote.origin.proxy >/dev/null 2>&1 && names+=("remote.origin.proxy")
-    printf '%s' "${names[*]}"
+    printf '%s' "${names[*]-}"
 }
 
 proxy_url() {
