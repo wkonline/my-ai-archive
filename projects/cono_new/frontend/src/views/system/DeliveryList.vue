@@ -94,12 +94,6 @@
                 <el-table-column prop="product" label="产品型号" min-width="160" show-overflow-tooltip />
                 <el-table-column prop="quantity" label="数量" width="80" align="center" />
                 <el-table-column prop="unit" label="单位" width="70" align="center" />
-                <el-table-column label="操作" class-name="op-cell" width="150" :show-overflow-tooltip="false">
-                  <template #default="{ row: item }">
-                    <el-button class="op-btn op-edit" size="small" @click="openEdit(item)"><el-icon><Edit /></el-icon>&nbsp;编辑</el-button>
-                    <el-button class="op-btn op-delete" size="small" @click="handleDelete(item)"><el-icon><Delete /></el-icon>&nbsp;删除</el-button>
-                  </template>
-                </el-table-column>
               </el-table>
               <div v-else class="empty-detail">暂无发货产品</div>
             </div>
@@ -114,6 +108,16 @@
         <el-table-column prop="phone" label="收货人联系电话" width="130" show-overflow-tooltip />
         <el-table-column prop="address" label="收货地址" min-width="160" show-overflow-tooltip />
         <el-table-column prop="delivery_man_name" label="发货人" min-width="95" />
+        <el-table-column label="操作" class-name="op-cell" width="150" fixed="right" :show-overflow-tooltip="false">
+          <template #default="{ row }">
+            <el-button class="op-btn op-edit" size="small" @click="openBatchEdit(row)">
+              <el-icon><Edit /></el-icon>&nbsp;编辑
+            </el-button>
+            <el-button class="op-btn op-delete" size="small" @click="handleBatchDelete(row)">
+              <el-icon><Delete /></el-icon>&nbsp;删除
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="pagination-row">
         <el-pagination
@@ -125,11 +129,53 @@
         />
       </div>
     </el-card>
+
+    <el-dialog v-model="batchDialog.visible" title="编辑发货批次" width="760px">
+      <el-form label-width="90px">
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="发货日期" required>
+              <el-date-picker v-model="batchDialog.form.date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="收货人">
+              <el-input v-model="batchDialog.form.receiver" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="联系电话">
+              <el-input v-model="batchDialog.form.receiver_phone" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="收货地址">
+              <el-input v-model="batchDialog.form.receiver_address" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <el-table :data="batchDialog.items" border size="small">
+        <el-table-column type="index" label="序号" width="60" align="center" />
+        <el-table-column prop="productcategory" label="产品名称" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="product" label="产品型号" min-width="160" show-overflow-tooltip />
+        <el-table-column label="发货数量" width="150" align="center">
+          <template #default="{ row }">
+            <el-input-number v-model="row.send" :min="1" :max="row.max_quantity" size="small" controls-position="right" style="width:120px" />
+          </template>
+        </el-table-column>
+        <el-table-column prop="unit" label="单位" width="70" align="center" />
+      </el-table>
+      <template #footer>
+        <el-button @click="batchDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="batchDialog.saving" @click="submitBatchEdit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -276,17 +322,77 @@ const exportData = () => {
 }
 
 const openAdd = () => { if (!requirePerm(['delivery_add'], '新增发货单')) return; router.push('/delivery/new') }
-const openEdit = (row) => { if (!requirePerm(['delivery_edit'], '编辑发货单')) return; router.push(`/delivery/edit/${row.id}`) }
 
-const handleDelete = async (row) => {
-  if (!requirePerm(['delivery_delete'], '删除发货单')) return
+const batchDialog = reactive({
+  visible: false, saving: false, ids: [],
+  form: { date: '', receiver: '', receiver_phone: '', receiver_address: '' },
+  items: [],
+})
+
+const batchIds = (row) => (row.items || []).map(item => item.id)
+
+const openBatchEdit = async (row) => {
+  if (!requirePerm(['delivery_edit'], '编辑发货批次')) return
+  const ids = batchIds(row)
+  if (!ids.length) { ElMessage.warning('该批次暂无发货产品'); return }
   try {
-    await ElMessageBox.confirm(`确认删除该发货记录？`, '提示', { type: 'warning' })
-    await request.delete(`/delivery/${row.id}/`)
+    const data = await request.get('/delivery/batch-detail/', {
+      params: { ids: ids.join(',') },
+    })
+    batchDialog.ids = data.ids || ids
+    Object.assign(batchDialog.form, {
+      date: data.date || '',
+      receiver: data.receiver || '',
+      receiver_phone: data.receiver_phone || '',
+      receiver_address: data.receiver_address || '',
+    })
+    batchDialog.items = (data.items || []).map(item => ({
+      ...item, send: Number(item.quantity) || 0,
+    }))
+    batchDialog.visible = true
+  } catch {}
+}
+
+const submitBatchEdit = async () => {
+  if (!batchDialog.form.date) { ElMessage.warning('请选择发货日期'); return }
+  if (batchDialog.items.some(item => Number(item.send) <= 0)) {
+    ElMessage.warning('发货数量必须大于 0')
+    return
+  }
+  batchDialog.saving = true
+  try {
+    await request.post('/delivery/batch-update/', {
+      ids: batchDialog.ids,
+      ...batchDialog.form,
+      items: batchDialog.items.map(item => ({
+        id: item.id, quantity: item.send,
+      })),
+    })
+    ElMessage.success('保存成功')
+    batchDialog.visible = false
+    fetchList()
+    fetchStats()
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '保存失败')
+  } finally {
+    batchDialog.saving = false
+  }
+}
+
+const handleBatchDelete = async (row) => {
+  if (!requirePerm(['delivery_delete'], '删除发货批次')) return
+  const ids = batchIds(row)
+  if (!ids.length) { ElMessage.warning('该批次暂无发货产品'); return }
+  try {
+    await ElMessageBox.confirm(
+      `确认删除该发货批次的全部 ${ids.length} 条产品记录？`,
+      '提示', { type: 'warning' })
+    await request.post('/delivery/batch-delete/', { ids })
     ElMessage.success('删除成功')
     fetchList()
+    fetchStats()
   } catch (e) {
-    if (e !== 'cancel') ElMessage.error('删除失败')
+    if (e !== 'cancel') ElMessage.error(e?.response?.data?.detail || '删除失败')
   }
 }
 

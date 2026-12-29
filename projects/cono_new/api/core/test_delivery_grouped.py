@@ -69,6 +69,62 @@ class DeliveryGroupedApiTests(APITestCase):
         self.assertEqual(len(rows), 2)
         self.assertTrue(all('productcategory' in row for row in rows))
 
+    def _delivery_ids(self):
+        return list(models.ProductDelivery.objects.order_by('id').values_list('id', flat=True))
+
+    def test_batch_detail_returns_editable_items(self):
+        response = self.client.get(
+            '/api/delivery/batch-detail/',
+            {'ids': ','.join(str(value) for value in self._delivery_ids())})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['customer_name'], '发货分组测试客户')
+        self.assertEqual(data['receiver'], '张三')
+        self.assertEqual(len(data['items']), 2)
+        self.assertEqual([item['quantity'] for item in data['items']], [2, 3])
+        self.assertEqual([item['max_quantity'] for item in data['items']], [10, 5])
+
+    def test_batch_update_changes_common_fields_and_quantities(self):
+        ids = self._delivery_ids()
+        response = self.client.post('/api/delivery/batch-update/', {
+            'ids': ids,
+            'date': '2026-01-05',
+            'receiver': '李四',
+            'receiver_phone': '13700000000',
+            'receiver_address': '新收货地址',
+            'items': [
+                {'id': ids[0], 'quantity': 4},
+                {'id': ids[1], 'quantity': 2},
+            ],
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['updated'], 2)
+        deliveries = list(models.ProductDelivery.objects.filter(
+            pk__in=ids).order_by('id'))
+        self.assertEqual([delivery.quantity for delivery in deliveries], [4, 2])
+        self.assertEqual(deliveries[0].receiver, '李四')
+        self.assertEqual(deliveries[0].receiver_address, '新收货地址')
+        self.assertEqual(deliveries[0].date, datetime.date(2026, 1, 5))
+
+    def test_batch_update_rejects_quantity_over_remaining(self):
+        ids = self._delivery_ids()
+        response = self.client.post('/api/delivery/batch-update/', {
+            'ids': ids,
+            'items': [{'id': ids[0], 'quantity': 99}],
+        }, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            models.ProductDelivery.objects.get(pk=ids[0]).quantity, 2)
+
+    def test_batch_delete_soft_deletes_all_deliveries(self):
+        ids = self._delivery_ids()
+        response = self.client.post(
+            '/api/delivery/batch-delete/', {'ids': ids}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['removed'], 2)
+        self.assertFalse(models.ProductDelivery.objects.filter(
+            pk__in=ids, is_delete=False).exists())
+
     def test_pending_contracts_includes_remaining_products(self):
         response = self.client.get(
             '/api/delivery/pending-contracts/', {'customer': self.customer.id})

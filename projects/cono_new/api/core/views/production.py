@@ -1650,6 +1650,9 @@ class ProductDeliveryViewSet(BaseModelViewSet):
         'update': ['delivery_edit'],
         'partial_update': ['delivery_edit'],
         'destroy': ['delivery_delete'],
+        'batch_detail': ['delivery_list'],
+        'batch_update': ['delivery_edit'],
+        'batch_delete': ['delivery_delete'],
     }
 
     def perform_create(self, serializer):
@@ -1848,6 +1851,125 @@ class ProductDeliveryViewSet(BaseModelViewSet):
 
         page = self.paginate_queryset(list(groups.values()))
         return self.get_paginated_response(page)
+
+    def _batch_deliveries(self, ids):
+        if not isinstance(ids, list) or not ids:
+            raise ValidationError({'ids': '请选择发货记录'})
+        try:
+            ids = list(dict.fromkeys(int(value) for value in ids))
+        except (TypeError, ValueError):
+            raise ValidationError({'ids': '发货记录格式不正确'})
+        qs = models.ProductDelivery.objects.filter(
+            pk__in=ids, is_delete=False,
+        ).select_related('contract', 'contract__contract__customer')
+        delivery_map = {delivery.pk: delivery for delivery in qs}
+        if len(delivery_map) != len(ids):
+            raise ValidationError({'ids': '部分发货记录不存在或已删除'})
+        return [delivery_map[value] for value in ids]
+
+    @action(detail=False, methods=['get'], url_path='batch-detail')
+    def batch_detail(self, request):
+        raw_ids = (request.query_params.get('ids') or '').split(',')
+        deliveries = self._batch_deliveries(
+            [value.strip() for value in raw_ids if value.strip()])
+        first = deliveries[0]
+        plan_ids = {delivery.contract_id for delivery in deliveries}
+        delivered_map = {
+            row['contract_id']: row['total'] or 0
+            for row in models.ProductDelivery.objects.filter(
+                contract_id__in=plan_ids, is_delete=False,
+            ).values('contract_id').annotate(total=Sum('quantity'))
+        }
+        items = []
+        for delivery in deliveries:
+            plan = delivery.contract
+            total_delivered = delivered_map.get(plan.pk, 0) if plan else 0
+            max_quantity = max(
+                (plan.quantity if plan else 0) - (
+                    total_delivered - (delivery.quantity or 0)), 0)
+            items.append({
+                'id': delivery.id,
+                'plan': delivery.contract_id,
+                'productcategory': delivery.productcategory or (
+                    plan.productcategory.name
+                    if plan and plan.productcategory else ''),
+                'product': delivery.product or (
+                    plan.product.model if plan and plan.product else ''),
+                'quantity': delivery.quantity or 0,
+                'max_quantity': max_quantity,
+                'unit': plan.get_unit_display() if plan else '',
+            })
+        customer = first.contract.contract.customer if (
+            first.contract and first.contract.contract) else None
+        return Response({
+            'ids': [delivery.id for delivery in deliveries],
+            'customer': customer.id if customer else None,
+            'customer_name': customer.company_name if customer else '',
+            'date': first.date,
+            'receiver': first.receiver or '',
+            'receiver_phone': first.receiver_phone or '',
+            'receiver_address': first.receiver_address or '',
+            'items': items,
+        })
+
+    @action(detail=False, methods=['post'], url_path='batch-update')
+    def batch_update(self, request):
+        deliveries = self._batch_deliveries(request.data.get('ids'))
+        rows = request.data.get('items')
+        if not isinstance(rows, list) or not rows:
+            raise ValidationError({'items': '请至少保留一条发货产品'})
+        delivery_map = {delivery.pk: delivery for delivery in deliveries}
+        quantities = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValidationError({'items': '发货产品格式不正确'})
+            try:
+                delivery_id = int(row.get('id'))
+                quantity = int(row.get('quantity') or 0)
+            except (TypeError, ValueError):
+                raise ValidationError({'items': '发货产品格式不正确'})
+            if delivery_id not in delivery_map:
+                raise ValidationError({'items': '存在不属于该批次的发货产品'})
+            if quantity <= 0:
+                raise ValidationError({'items': '发货数量必须大于 0'})
+            quantities[delivery_id] = quantity
+
+        date = request.data.get('date')
+        if date:
+            try:
+                date = datetime.date.fromisoformat(str(date))
+            except ValueError:
+                raise ValidationError({'date': '发货日期格式不正确'})
+        receiver = request.data.get('receiver')
+        receiver_phone = request.data.get('receiver_phone')
+        receiver_address = request.data.get('receiver_address')
+
+        with transaction.atomic():
+            for delivery in deliveries:
+                if date:
+                    delivery.date = date
+                if receiver is not None:
+                    delivery.receiver = str(receiver).strip()
+                if receiver_phone is not None:
+                    delivery.receiver_phone = str(receiver_phone).strip()
+                if receiver_address is not None:
+                    delivery.receiver_address = str(receiver_address).strip()
+                if delivery.pk in quantities:
+                    self._check_quantity(
+                        delivery.contract, quantities[delivery.pk],
+                        exclude_id=delivery.pk)
+                    delivery.quantity = quantities[delivery.pk]
+                delivery.save()
+                _refresh_plan_delivery_status(delivery.contract)
+        return Response({'updated': len(deliveries)})
+
+    @action(detail=False, methods=['post'], url_path='batch-delete')
+    def batch_delete(self, request):
+        deliveries = self._batch_deliveries(request.data.get('ids'))
+        with transaction.atomic():
+            for delivery in deliveries:
+                self.perform_destroy(delivery)
+        return Response({'removed': len(deliveries)})
 
     @action(detail=False, methods=['get'], url_path='contract-items')
     def contract_items(self, request):
