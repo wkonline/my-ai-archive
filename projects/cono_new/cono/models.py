@@ -9,6 +9,9 @@ from decimal import Decimal
 # 无合同临时计划使用的备用合同编号
 TEMP_CONTRACT_NUMBER = 'No_Order_Stocking'
 
+# 售后返件待返件列表只处理 2025 年起的维修单，更早的未返件历史数据不再打扰日常操作
+RETURN_PRODUCT_START_DATE = datetime.date(2025, 1, 1)
+
 
 # 抽象模型基类
 class ModelBase(models.Model):
@@ -548,6 +551,14 @@ class Service(ModelBase):
         (2, "已发货"),
     )
     return_status = models.IntegerField(verbose_name="返件状态", choices=RETURN_CHOICES, default=1)
+
+    @classmethod
+    def pending_return_services(cls):
+        """维修完成、尚未返件，且属于 2025 年起的维修单。"""
+        return cls.objects.filter(
+            is_delete=False, warranty_end=2, return_status=1,
+            date__gte=RETURN_PRODUCT_START_DATE)
+
     #接收日期
     date = models.DateField(verbose_name="接收日期")
     #责任人

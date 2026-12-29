@@ -37,7 +37,7 @@
           <template #default="{ $index }"><el-button type="danger" link size="small" @click="batchServices.splice($index,1)">删除</el-button></template>
         </el-table-column>
       </el-table>
-      <div class="batch-hint">选择客户后自动带出可返件维修单，多行可单独删除。</div>
+      <div class="batch-hint">选择客户后自动带出 2025 年起的可返件维修单，多行可单独删除。</div>
       <div class="footer-actions">
         <el-button @click="goBack">取消</el-button>
         <el-button type="success" :loading="batchSaving" @click="handleBatchSave">保存批量返件</el-button>
@@ -58,7 +58,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="维修编号" required>
-              <el-select v-model="form.service" filterable style="width:100%" @change="onServiceChange">
+              <el-select v-model="form.service" filterable style="width:100%" placeholder="仅显示 2025 年起的待返件维修单" @change="onServiceChange">
                 <el-option v-for="s in services" :key="s.id" :label="serviceLabel(s)" :value="s.id" />
               </el-select>
             </el-form-item>

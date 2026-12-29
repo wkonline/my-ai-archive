@@ -34,8 +34,8 @@ def return_product_list(request):
 def get_return_product_services(request):
     if request.method == "GET":
         customer_id = request.GET.get('customer_id')
-        servers = models.Service.objects.filter(
-            Q(customer_id=customer_id) & Q(warranty_end=2) & Q(return_status=1)
+        servers = models.Service.pending_return_services().filter(
+            customer_id=customer_id
         ).values(
             'id',
             'service_number',
@@ -52,8 +52,8 @@ def return_product_add(request):
     if request.method == "GET":
         form = ReturnProductModelForm(initial={'date': datetime.date.today()})
         customers = models.Customer.objects.filter(
-            Exists(models.Service.objects.filter(
-                customer=OuterRef("pk"), warranty_end=2,return_status=1)))
+            Exists(models.Service.pending_return_services().filter(
+                customer=OuterRef("pk"))))
         title = "新增维修记录"
         context = {
             'form': form,
@@ -76,8 +76,8 @@ def return_product_add(request):
 def return_product_batch_add(request):
     title = "批量登记维修返件"
     customers = models.Customer.objects.filter(
-        Exists(models.Service.objects.filter(
-            customer=OuterRef("pk"), warranty_end=2, return_status=1)))
+        Exists(models.Service.pending_return_services().filter(
+            customer=OuterRef("pk"))))
     if request.method == "GET":
         return render(request, 'return_product/return_product_batch_add.html', {
             'title': title,

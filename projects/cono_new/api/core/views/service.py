@@ -532,11 +532,11 @@ class ReturnProductViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='customers')
     def customers(self, request):
-        """获取有已维修待返件的客户列表（warranty_end=2, return_status=1）"""
+        """获取有 2025 年起已维修待返件的客户列表"""
         query = request.query_params.get('q', '').strip()
         customers = models.Customer.objects.filter(
-            Exists(models.Service.objects.filter(
-                customer=OuterRef('pk'), is_delete=False, warranty_end=2, return_status=1)))
+            Exists(models.Service.pending_return_services().filter(
+                customer=OuterRef('pk'))))
         if query:
             customers = customers.filter(company_name__icontains=query)
         customers = customers.order_by('company_name')[:DROPDOWN_SEARCH_LIMIT]
@@ -544,12 +544,12 @@ class ReturnProductViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='services')
     def services(self, request):
-        """获取指定客户待返件的服务"""
+        """获取指定客户 2025 年起的待返件服务"""
         customer_id = request.query_params.get('customer_id')
         if not customer_id:
             return Response([])
-        services = models.Service.objects.filter(
-            Q(customer_id=customer_id) & Q(is_delete=False) & Q(warranty_end=2) & Q(return_status=1)
+        services = models.Service.pending_return_services().filter(
+            customer_id=customer_id
         ).values('id', 'service_number', 'productcategory__name', 'product__model')
         return Response(list(services))
 

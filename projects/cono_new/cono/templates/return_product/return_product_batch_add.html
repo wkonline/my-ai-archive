@@ -57,7 +57,7 @@
                                    value="{% firstof form_data.date date '' %}" required>
                         </div>
                     </div>
-                    <p style="margin-top:10px; color:#658088; font-size:13px;">选择客户后自动带出可返件维修单，多行可单独删除。</p>
+                    <p style="margin-top:10px; color:#658088; font-size:13px;">选择客户后自动带出 2025 年起的可返件维修单，多行可单独删除。</p>
                 </div>
             </div>
 
@@ -109,7 +109,7 @@
             var $body = $('#serviceItems');
             $body.empty();
             if (!services || !services.length) {
-                $body.append('<tr><td colspan="4" class="text-center" style="padding:22px;color:#8a9ca2;">该客户暂无可返件维修单</td></tr>');
+                $body.append('<tr><td colspan="4" class="text-center" style="padding:22px;color:#8a9ca2;">该客户暂无 2025 年起的可返件维修单</td></tr>');
                 return;
             }
             $.each(services, function (index, item) {

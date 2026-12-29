@@ -1,8 +1,10 @@
 import datetime
+from io import StringIO
 from pathlib import Path
 from unittest import mock
 from urllib.parse import unquote
 
+from django.core.management import call_command
 from django.utils import timezone
 from openpyxl import load_workbook
 from rest_framework.test import APITestCase
@@ -72,6 +74,65 @@ class ReturnProductFormTests(APITestCase):
         rows = payload.get('results', payload)
         self.assertNotIn(
             self.return_product.id, {item['id'] for item in rows})
+
+    def test_pending_return_lists_skip_services_before_2025(self):
+        old_customer = models.Customer.objects.create(
+            company_name='2024 未返件客户', phone='13800008881', address='测试地址')
+        new_customer = models.Customer.objects.create(
+            company_name='2025 待返件客户', phone='13800008882', address='测试地址')
+        models.Service.objects.create(
+            customer=old_customer, productcategory=self.category,
+            product=self.product, service_number='WX20241231001',
+            date=datetime.date(2024, 12, 31), warranty_end=2,
+            return_status=1, repairman=self.user)
+        models.Service.objects.create(
+            customer=new_customer, productcategory=self.category,
+            product=self.product, service_number='WX20250101001',
+            date=datetime.date(2025, 1, 1), warranty_end=2,
+            return_status=1, repairman=self.user)
+
+        response = self.client.get('/api/return-product/customers/')
+        self.assertEqual(response.status_code, 200, response.content)
+        names = {row['company_name'] for row in response.json()}
+        self.assertNotIn(old_customer.company_name, names)
+        self.assertIn(new_customer.company_name, names)
+
+        response = self.client.get(
+            '/api/return-product/services/', {'customer_id': old_customer.id})
+        self.assertEqual(response.json(), [])
+
+        response = self.client.get(
+            '/api/return-product/services/', {'customer_id': new_customer.id})
+        self.assertEqual(
+            [row['service_number'] for row in response.json()],
+            ['WX20250101001'])
+
+    def test_mark_legacy_unreturned_services_command(self):
+        old_service = models.Service.objects.create(
+            customer=self.customer, productcategory=self.category,
+            product=self.product, service_number='WX20240601001',
+            date=datetime.date(2024, 6, 1), warranty_end=2,
+            return_status=1, repairman=self.user)
+        new_service = models.Service.objects.create(
+            customer=self.customer, productcategory=self.category,
+            product=self.product, service_number='WX20250601001',
+            date=datetime.date(2025, 6, 1), warranty_end=2,
+            return_status=1, repairman=self.user)
+
+        call_command(
+            'mark_legacy_unreturned_services_returned', stdout=StringIO())
+        old_service.refresh_from_db()
+        self.assertEqual(old_service.return_status, 1)
+
+        call_command(
+            'mark_legacy_unreturned_services_returned', '--apply',
+            stdout=StringIO())
+        old_service.refresh_from_db()
+        new_service.refresh_from_db()
+        self.assertEqual(old_service.return_status, 2)
+        self.assertIn('2025-01-01 前未返件历史数据，标记已返',
+                      old_service.description)
+        self.assertEqual(new_service.return_status, 1)
 
     def test_group_repair_items_uses_service_received_date(self):
         items = group_repair_items([self.return_product, self.return_product_2])

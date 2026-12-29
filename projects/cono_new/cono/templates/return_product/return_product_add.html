@@ -55,7 +55,7 @@
                 success: function (data) {
                     var $service_select = $('#id_service');
                     $service_select.empty();
-                    $service_select.append('<option value="">请选择售后编号</option>');
+                    $service_select.append('<option value="">请选择售后编号（2025 年起）</option>');
                     $.each(data, function (index, service) {
                         $service_select.append($('<option>', {
                             value: service.id,

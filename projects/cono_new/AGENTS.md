@@ -1057,6 +1057,10 @@ def warehouse_delete(request):
   `return_product` 假记录。`db_repair_redundant_fields --only return_status` 默认只修
   “有返件记录但全部软删除”的工单；完全无返件记录的历史工单需显式
   `--include-legacy`，且必须先业务确认。
+- 售后返件待返件列表只展示 `Service.date >= 2025-01-01` 的维修单，统一走
+  `Service.pending_return_services()`，老系统和新 API 不要各写一份条件。
+  更早的未返件历史数据用 `mark_legacy_unreturned_services_returned` 标记为已返；
+  该命令默认 dry-run，`--apply` 才写库，且只改状态和备注，不补假返件记录。
 
 ## 数据库管理（2026-12）
 
