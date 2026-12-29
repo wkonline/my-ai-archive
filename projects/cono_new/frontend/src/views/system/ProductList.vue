@@ -29,13 +29,7 @@
           <span class="tab-label"><el-icon><Goods /></el-icon>&nbsp;产品型号</span>
         </template>
 
-        <el-card shadow="never" class="filter-card">
-          <template #header>
-            <div class="filter-head">
-              <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-              <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
-            </div>
-          </template>
+        <FilterCard @reset="resetFilter">
           <div class="filter-body">
             <el-form inline @submit.prevent="onSearch">
               <el-form-item label="产品名称">
@@ -56,7 +50,7 @@
               </el-form-item>
             </el-form>
           </div>
-        </el-card>
+        </FilterCard>
 
         <el-row :gutter="12" class="stats-row">
           <el-col :span="8"><el-card shadow="hover" class="stat-card"><div class="stat-value">{{ stats.total || 0 }}</div><div class="stat-label">产品总数</div></el-card></el-col>
@@ -138,6 +132,7 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Plus, Search, List, Edit, Delete, Refresh, ArrowLeft, ArrowRight, Goods, Files,

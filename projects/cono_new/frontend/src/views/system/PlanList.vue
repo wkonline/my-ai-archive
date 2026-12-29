@@ -49,13 +49,7 @@
       </el-col>
     </el-row>
 
-    <el-card shadow="never" class="filter-card">
-      <template #header>
-        <div class="filter-head">
-          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-          <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
-        </div>
-      </template>
+    <FilterCard @reset="resetFilter">
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
           <el-form-item label="日期范围">
@@ -79,7 +73,7 @@
           </el-radio-group>
         </div>
       </div>
-    </el-card>
+    </FilterCard>
 
     <template v-for="(group, gi) in groups" :key="gi">
       <el-card shadow="never" class="group-card">
@@ -207,6 +201,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, Histogram, List, Edit, Delete, Link, CopyDocument, MagicStick } from '@element-plus/icons-vue'

@@ -56,13 +56,7 @@
     </el-row>
 
     <!-- 检索条件 -->
-    <el-card shadow="never" class="filter-card">
-      <template #header>
-        <div class="filter-head">
-          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-          <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
-        </div>
-      </template>
+    <FilterCard @reset="resetFilter">
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
           <el-form-item label="日期范围">
@@ -76,7 +70,7 @@
           </el-form-item>
         </el-form>
       </div>
-    </el-card>
+    </FilterCard>
 
     <!-- 回款记录 -->
     <el-card shadow="never">
@@ -140,6 +134,7 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, Histogram, List, Edit, Delete } from '@element-plus/icons-vue'

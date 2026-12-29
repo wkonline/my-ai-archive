@@ -10,13 +10,7 @@
       </div>
     </el-card>
 
-    <el-card shadow="never" class="filter-card">
-      <template #header>
-        <div class="filter-head">
-          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-          <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
-        </div>
-      </template>
+    <FilterCard @reset="resetFilter">
       <div class="filter-body">
         <el-form inline @submit.prevent="onSearch">
           <el-form-item label="返回日期">
@@ -33,7 +27,7 @@
           </el-form-item>
         </el-form>
       </div>
-    </el-card>
+    </FilterCard>
 
     <el-card shadow="never">
       <template #header>
@@ -95,6 +89,7 @@
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { useRouter } from 'vue-router'
 import { Plus, Download, Search, Refresh, RefreshLeft, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

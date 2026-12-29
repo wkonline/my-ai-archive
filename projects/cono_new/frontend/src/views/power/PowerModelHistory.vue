@@ -9,13 +9,7 @@
       </div>
     </div>
 
-    <el-card shadow="never" class="filter-card">
-      <template #header>
-        <div class="filter-head">
-          <span class="filter-title"><el-icon><Search /></el-icon> 检索条件</span>
-          <el-link type="primary" :underline="false" @click="resetFilter"><el-icon><Refresh /></el-icon>&nbsp;清空条件</el-link>
-        </div>
-      </template>
+    <FilterCard @reset="resetFilter">
       <el-form inline @submit.prevent="onSearch">
         <el-form-item label="型号">
           <el-input v-model="keyword" placeholder="完整型号关键词" clearable style="width:220px" @keyup.enter="onSearch" @clear="onSearch" />
@@ -32,7 +26,7 @@
           <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon>&nbsp;查询</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
+    </FilterCard>
 
     <el-card shadow="never">
       <el-table :data="list" stripe border v-loading="loading">
@@ -78,6 +72,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import FilterCard from '../../components/FilterCard.vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Download, Search, Refresh, Upload } from '@element-plus/icons-vue'
 import request from '../../api/request'
