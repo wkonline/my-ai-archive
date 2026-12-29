@@ -1,4 +1,6 @@
 """售后维修返件单：按客户合并同型号返件，填充 Excel 模板并转成 PDF。"""
+from __future__ import annotations
+
 import datetime
 import os
 import tempfile
