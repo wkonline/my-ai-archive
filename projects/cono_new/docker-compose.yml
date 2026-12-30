@@ -23,6 +23,8 @@ services:
       DJANGO_DB_USER: ${DB_USER:-cono}
       DJANGO_DB_PASSWORD: ${DB_PASSWORD:-cono2024}
     volumes:
+      # 代码 bind mount：sync.sh 只覆盖文件，不重建镜像
+      - /volume1/docker/cono_app:/app
       - /volume1/docker/cono_media:/app/media
       - /volume1/docker/cono_backups:/app/backups
     ports:
