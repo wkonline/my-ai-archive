@@ -236,7 +236,13 @@ class ApiCredential(ModelBase):
     name = models.CharField(max_length=100, verbose_name='名称')
     app_key = models.CharField(
         max_length=64, unique=True, verbose_name='API Key')
-    app_secret = models.CharField(max_length=128, verbose_name='API Secret')
+    # 兼容历史明文：新数据写入后立即清空，只保留哈希和脱敏提示。
+    app_secret = models.CharField(
+        max_length=128, blank=True, default='', verbose_name='API Secret')
+    app_secret_hash = models.CharField(
+        max_length=128, blank=True, default='', verbose_name='API Secret 哈希')
+    app_secret_hint = models.CharField(
+        max_length=16, blank=True, default='', verbose_name='API Secret 脱敏提示')
     role = models.CharField(
         max_length=32, default='upkeeper', verbose_name='权限角色',
         help_text='调用时按该角色的权限校验，不继承创建人权限')
@@ -261,6 +267,19 @@ class ApiCredential(ModelBase):
         ordering = ['-id']
         verbose_name = 'API 凭证'
         verbose_name_plural = verbose_name
+
+    def save(self, *args, **kwargs):
+        from django.contrib.auth.hashers import make_password
+        if self.app_secret and not self.app_secret_hash:
+            self.app_secret_hash = make_password(self.app_secret)
+            self.app_secret_hint = '{}****{}'.format(
+                self.app_secret[:4], self.app_secret[-4:])
+            self.app_secret = ''
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None:
+                kwargs['update_fields'] = set(update_fields) | {
+                    'app_secret', 'app_secret_hash', 'app_secret_hint'}
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return '{} ({})'.format(self.name, self.app_key)

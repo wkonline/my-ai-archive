@@ -14,6 +14,7 @@ services:
     restart: unless-stopped
     environment:
       DJANGO_SECRET_KEY: nas-cono-deploy-key-2026
+      CONO_SECRET_KEY: nas-cono-secret-box-2026
       DJANGO_DEBUG: "false"
       DJANGO_ALLOWED_HOSTS: "192.168.1.202,localhost,127.0.0.1"
       DJANGO_DB_HOST: ${DB_HOST:-192.168.1.201}

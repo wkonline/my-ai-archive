@@ -176,7 +176,8 @@ class UserViewSet(BaseModelViewSet):
                     default_storage.delete('avatars/{}'.format(old_name))
                 except Exception:
                     pass
-        return Response({'avatar': url})
+        from api.core.media_access import sign_media_url
+        return Response({'avatar': sign_media_url(url)})
 
     @action(detail=True, methods=['get', 'post'], url_path='permission')
     def permission(self, request, pk=None):

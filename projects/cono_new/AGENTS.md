@@ -104,6 +104,51 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 - `所有候选盐都对不上` → 哈希由未知盐生成，把该盐加入 `candidate_salts()` 或重设密码。
 - `库里是明文密码` → 登录侧有明文兜底能登，但建议用修改密码功能重设为 md5。
 
+## 媒体访问控制（2026-12）
+
+- `/media/` 不再公开：Nginx 反代到 `/api/media/`，由 `api/core/views/media.py` 校验。
+  浏览器用登录时下发的 HttpOnly `cono_media` cookie；JWT / API Key 也可直接访问。
+- 移动端原生图片组件不会带 Authorization，`ProductImageSerializer`、用户头像接口和
+  登录响应里的头像都返回带 `?sig=` 的签名 URL。签名只授予单个文件、默认 24 小时有效，
+  不把 JWT 放进图片地址；`serve_media` 先验签再读盘。
+- 退出登录必须调用 `/api/auth/logout/` 清 cookie；前端 `request.js` 的 `clearTokens()`
+  已统一处理，新增退出入口不要只清 localStorage。
+- 只信任 Nginx 覆盖写入的 `X-Real-IP`，不要从 `X-Forwarded-For` 取客户端 IP，
+  否则 API 凭证 IP 白名单和限流可被伪造头绕过。
+
+## 密码与敏感字段
+
+- 登录成功会把旧盐 / 明文密码透明升级为 `hash_password()`（共享盐）；
+  不能再按“密码哈希本身”匹配登录，避免拿到库中哈希即可登录。
+- 改密码不强制其他设备下线（产品约定）；当前前端改密后保留会话。
+- `AccountVault.password` 落库前用 `cono/tools/secret_box.py` 的 Fernet 加密（`enc:v1:` 前缀），
+  读写走 `encrypt_secret` / `decrypt_secret`；密钥来自 `CONO_SECRET_KEY`，轮换前先解密回填。
+- `ApiCredential.app_secret` 只存 Django 哈希（`app_secret_hash`），明文只在创建/重置响应返回一次；
+  历史明文行由 `hash_api_secrets` 回填。
+
+## 索引迁移（从库演练）
+
+新增索引迁移 `cono/migrations/0086_collection_collection_ct_del_idx_and_more.py` 只做
+`CREATE INDEX`，不改列、不删数据。上线前按下面顺序演练，不要直接在实际从库上执行 DDL：
+
+```bash
+# 1. 用从库/备份恢复出一个临时库（示例，按实际账号替换）
+mysqldump -h 192.168.1.202 -P 3307 -u root -p --single-transaction cono \
+  | mysql -h 192.168.1.202 -P 3307 -u root -p cono_index_dryrun
+
+# 2. 对临时库生成并执行 SQL，确认没有锁表/重复索引报错
+DJANGO_DB_HOST=192.168.1.202 DJANGO_DB_PORT=3307 DJANGO_DB_NAME=cono_index_dryrun \
+  api/.venv/bin/python manage.py sqlmigrate cono 0086
+DJANGO_DB_HOST=192.168.1.202 DJANGO_DB_PORT=3307 DJANGO_DB_NAME=cono_index_dryrun \
+  api/.venv/bin/python manage.py migrate cono 0086
+
+# 3. 在临时库上 EXPLAIN 常用查询，确认命中新索引后再上主库
+```
+
+主库执行仍走 `./scripts/sync.sh nas migrate`；迁移前先 `migrate --plan` 确认只包含 0086。
+索引覆盖合同列表（`is_delete,date`）、回款/发票按合同汇总（`contract,is_delete`）、
+生产计划（`contract,is_delete`、`is_delete,delivery_date`）、报价单、任务单和操作日志。
+
 ## 本地验证环境
 
 - 前端 dev server：`cd frontend && npm run dev`（5173）
@@ -494,8 +539,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   （`related_name='images'`，级联删除）、`image`（ImageField，落盘
   `media/product_images/<产品ID>/<uuid>.<ext>`）、`sort`、`create_time`。
 - 接口：`GET /api/product/<id>/` 的 `ProductSerializer.images` 返回
-  `[{id, url, sort, create_time}]`，`url` 是 `/api/media/product_images/...`，由
-  `api/core/views/media.py` 的 `serve_media` 提供（路由 `/api/media/<path>`，公开只读），
+  `[{id, url, sort, create_time}]`，`url` 是带 `?sig=` 的 `/api/media/product_images/...`，
+  由 `api/core/views/media.py` 的 `serve_media` 提供（路由 `/api/media/<path>`，需登录或有效签名），
   不依赖 Nginx `/media/`；列表已 `prefetch_related('images')`，避免 N+1。
   `serve_media` 读取时会把 HEIC/TIFF/BMP/ICO/AVIF 转成 JPEG/PNG（透明转 PNG），
   历史 HEIC 图片无需重新上传即可显示。
@@ -506,8 +551,8 @@ Django 的 `AuthenticationMiddleware` 把 user 放成 `SimpleLazyObject`，
   `DELETE /api/product/<id>/images/<image_id>/`（需要 `product_edit`），同时删除磁盘文件。
 - Web：产品管理编辑页 `ProductForm.vue` 和列表弹窗 `ProductList.vue` 直接用
   `utils/media.js` 的 `mediaUrl()` 显示 `/api/media/...`；列表图片列只显示「查看」链接。
-- iOS / Android：直接使用接口返回的 `/api/media/...` 地址，iOS `absoluteURL`、Android
-  `serverUrl + url` 拼出完整地址；产品图片不再依赖 Nginx `/media/`。
+- iOS / Android：直接使用接口返回的带签名 `/api/media/...` 地址，iOS `absoluteURL`、Android
+  `serverUrl + url` 拼出完整地址；原生图片组件不会带 Authorization，签名 URL 解决鉴权。
 - iOS：产品编辑页和详情页都嵌入 `ProductImagesEditor`（详情页 `canEdit: module.canEdit`，
   上传按钮在「删除这条记录」上方）；点击缩略图全屏预览，`TabView` 左右滑动多张。
   上传用 `Task.detached { @MainActor in ... }`，避免关闭相册/相机 sheet 时任务被取消；

@@ -55,7 +55,7 @@
                 <div class="key-cell">
                   <span class="mono">{{ row.secret_masked }}</span>
                   <el-button
-                    v-if="canSecret"
+                    v-if="canSecret && !row.secret_hashed"
                     link
                     type="primary"
                     @click="viewSecret(row)"

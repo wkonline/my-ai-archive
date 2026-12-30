@@ -540,6 +540,18 @@ class UserAvatarTests(TestCase):
         self.assertEqual(self.user.role, old_role)
         self.assertEqual(self.user.create_date, old_date)
 
+    def test_update_profile_accepts_signed_avatar_url(self):
+        from api.core.media_access import sign_media_url
+        models.User.objects.filter(pk=self.user.pk).update(
+            avatar='/media/avatars/old.png')
+        signed = sign_media_url('/media/avatars/old.png')
+        response = self.client.post(
+            '/api/user/profile/', data={'avatar': signed},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar, '/media/avatars/old.png')
+
     def test_update_profile_rejects_external_avatar(self):
         response = self.client.post(
             '/api/user/profile/', data={'avatar': 'https://evil.example/x.png'},
@@ -554,10 +566,12 @@ class UserAvatarTests(TestCase):
             '/api/user/avatar/', data={'file': upload}, **self.auth)
         self.assertEqual(response.status_code, 200, response.content)
         avatar = response.json()['avatar']
-        self.assertTrue(avatar.startswith('/media/avatars/'))
+        self.assertTrue(avatar.startswith('/api/media/avatars/'))
         self.user.refresh_from_db()
-        self.assertEqual(self.user.avatar, avatar)
-        saved = os.path.join(self.tmp_media, 'avatars', os.path.basename(avatar))
+        self.assertTrue(self.user.avatar.startswith('/media/avatars/'))
+        saved = os.path.join(
+            self.tmp_media, 'avatars',
+            os.path.basename(avatar.split('?', 1)[0]))
         self.assertTrue(os.path.isfile(saved))
 
 
@@ -601,11 +615,14 @@ class ProductImageTests(TestCase):
         self.assertTrue(payload['url'].startswith('/api/media/product_images/'))
         saved = os.path.join(
             self.tmp_media, 'product_images', str(self.product.id),
-            os.path.basename(payload['url']))
+            os.path.basename(payload['url'].split('?', 1)[0]))
         self.assertTrue(os.path.isfile(saved))
 
+        anonymous = self.client.get(payload['url'].split('?', 1)[0])
+        self.assertEqual(anonymous.status_code, 401)
+
         media = self.client.get(payload['url'])
-        self.assertEqual(media.status_code, 200, media.content)
+        self.assertEqual(media.status_code, 200)
         self.assertEqual(media['Content-Type'], 'image/jpeg')
 
         detail = self.client.get(
@@ -651,7 +668,7 @@ class ProductImageTests(TestCase):
                 '/api/product/{}/images/'.format(self.product.id),
                 data={'file': self._image(fmt)}, **self.auth)
             self.assertEqual(response.status_code, 201, response.content)
-            self.assertTrue(response.json()['url'].endswith('.jpg'))
+            self.assertTrue(response.json()['url'].split('?', 1)[0].endswith('.jpg'))
 
     def test_accepts_heic_and_avif(self):
         for fmt in ('HEIF', 'AVIF'):
@@ -659,7 +676,7 @@ class ProductImageTests(TestCase):
                 '/api/product/{}/images/'.format(self.product.id),
                 data={'file': self._image(fmt)}, **self.auth)
             self.assertEqual(response.status_code, 201, response.content)
-            self.assertTrue(response.json()['url'].endswith('.jpg'))
+            self.assertTrue(response.json()['url'].split('?', 1)[0].endswith('.jpg'))
 
 
 class ReadOnlyModeTests(TestCase):

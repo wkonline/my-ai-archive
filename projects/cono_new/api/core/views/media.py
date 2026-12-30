@@ -1,12 +1,18 @@
-"""媒体文件视图：通过 Django 提供 media 文件。"""
+"""媒体文件视图：鉴权后通过 Django/Nginx 提供 media 文件。"""
 import io
 import os
+from urllib.parse import quote
 
 from django.conf import settings
-from django.http import HttpResponse, Http404
-from rest_framework.decorators import api_view, permission_classes
+from django.http import FileResponse, HttpResponse, Http404
+from rest_framework.decorators import (
+    api_view, authentication_classes, permission_classes,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
+from api.core.media_access import media_user, verify_media_signature
 
 # 浏览器普遍不能直接显示的格式，读取时转成 JPEG/PNG
 CONVERT_EXTS = {'.heic', '.heif', '.tif', '.tiff', '.bmp', '.ico', '.avif'}
@@ -59,9 +65,19 @@ def _read_for_browser(path, ext):
 
 
 @api_view(['GET'])
+@authentication_classes([CoreUserJWTAuthentication, ApiKeyAuthentication])
 @permission_classes([AllowAny])
 def serve_media(request, path):
-    """提供媒体文件；HEIC/TIFF/BMP 等读取时转成 JPEG/PNG。"""
+    """提供媒体文件；HEIC/TIFF/BMP 等读取时转成 JPEG/PNG。
+
+    浏览器用登录 cookie，移动端/外部集成用 API 返回的临时签名 URL。
+    未登录且签名无效时一律 401。生产环境普通文件走 Nginx
+    X-Accel-Redirect，只有需要转换的图片才经过 Django 读入内存。
+    """
+    signed = verify_media_signature(path, request.query_params.get('sig'))
+    if not signed and media_user(request) is None:
+        return Response({'detail': '请先登录'}, status=401)
+
     try:
         requested, _ = _resolve_path(path)
     except Http404:
@@ -71,7 +87,22 @@ def serve_media(request, path):
         return Response({'error': 'File not found'}, status=404)
 
     ext = os.path.splitext(requested)[1].lower()
-    data, mime = _read_for_browser(requested, ext)
-    response = HttpResponse(data, content_type=mime)
-    response['Content-Length'] = len(data)
+    if ext in CONVERT_EXTS:
+        data, mime = _read_for_browser(requested, ext)
+        response = HttpResponse(data, content_type=mime)
+        response['Content-Length'] = len(data)
+        response['Cache-Control'] = 'private, max-age=300'
+        return response
+
+    mime = _get_mime(ext)
+    accel_prefix = getattr(settings, 'MEDIA_X_ACCEL_PREFIX', '')
+    if accel_prefix:
+        response = HttpResponse(content_type=mime)
+        response['X-Accel-Redirect'] = accel_prefix + quote(path, safe='/')
+        response['Content-Length'] = os.path.getsize(requested)
+        response['Cache-Control'] = 'private, max-age=300'
+        return response
+
+    response = FileResponse(open(requested, 'rb'), content_type=mime)
+    response['Cache-Control'] = 'private, max-age=300'
     return response

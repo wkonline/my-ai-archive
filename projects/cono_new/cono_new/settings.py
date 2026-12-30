@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,12 +23,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-$_+6ouqgn0hxgt19h&!1yh@^=@@x4xnzxg!zb=vyeg513kv$(j')
+# 账号密码等敏感字段的加密密钥，必须与新版 API 一致；生产由 compose/db.env 注入。
+CONO_SECRET_KEY = os.environ.get('CONO_SECRET_KEY') or SECRET_KEY
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'  #开关调试模式
 
 # ALLOWED_HOSTS = []
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',')
+
+if not DEBUG:
+    if SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured(
+            '生产环境必须设置 DJANGO_SECRET_KEY，不能使用默认开发密钥')
+    if '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            '生产环境必须设置 DJANGO_ALLOWED_HOSTS，不能使用 *')
 
 # 新版前端首页地址：老版页面右上角“新版系统”入口的跳转目标。
 # 本地开发可设置为 http://127.0.0.1:5173/（Vite 开发服务器）。

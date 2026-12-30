@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from api.core.views.auth import (
-    LoginView, RegisterView, ChangePasswordView, UserContextView,
+    LoginView, RegisterView, ChangePasswordView, UserContextView, LogoutView,
 )
 from api.core.views.captcha_view import CreateCaptchaView
 from api.core.views.home import HomeView
@@ -96,6 +96,7 @@ router.register('power-model/records', PowerModelRecordViewSet)
 
 urlpatterns = [
     path('auth/login/', LoginView.as_view(), name='api_login'),
+    path('auth/logout/', LogoutView.as_view(), name='api_logout'),
     path('auth/register/', RegisterView.as_view(), name='api_register'),
     path('auth/captcha/', CreateCaptchaView.as_view(), name='api_captcha'),
     path('auth/menus/', UserContextView.as_view(), name='api_user_context'),

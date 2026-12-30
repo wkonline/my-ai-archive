@@ -349,6 +349,9 @@ class AccountVaultModelForm(BootStrapModelForm):
         self.fields['category'].choices = choices
         if not current:
             self.fields['category'].initial = models.AccountVault.DEFAULT_CATEGORY
+        if self.instance and self.instance.pk and self.instance.password:
+            from cono.tools.secret_box import decrypt_secret
+            self.initial['password'] = decrypt_secret(self.instance.password)
 
 
 # 修改密码表单

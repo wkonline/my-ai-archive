@@ -84,6 +84,8 @@ class UserSerializer(serializers.ModelSerializer):
             return ''
         if len(value) > 255:
             raise serializers.ValidationError('头像地址过长')
+        if value.startswith('/api/media/avatars/'):
+            value = '/media/' + value[len('/api/media/'):].split('?', 1)[0]
         system = value.startswith('/QQimage/') and '..' not in value
         uploaded = re.fullmatch(r'/media/avatars/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|gif)', value)
         if system or uploaded:
@@ -117,6 +119,14 @@ class UserSerializer(serializers.ModelSerializer):
             if self.instance is not None:
                 attrs.pop('password', None)
         return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        avatar = data.get('avatar') or ''
+        if avatar.startswith('/media/'):
+            from api.core.media_access import sign_media_url
+            data['avatar'] = sign_media_url(avatar)
+        return data
 
     def create(self, validated_data):
         from cono.tools.auth_profile import default_role_key, ensure_default_roles
@@ -240,8 +250,9 @@ class ProductImageSerializer(serializers.ModelSerializer):
     def get_url(self, obj):
         if not obj.image:
             return ''
-        # 统一走 Django 媒体接口，避免前端/手机依赖 Nginx /media/ 配置
-        return '/api/media/' + obj.image.name
+        # 统一走 Django 媒体接口；签名 URL 让手机原生图片组件无需额外带 JWT。
+        from api.core.media_access import sign_media_url
+        return sign_media_url(obj.image.name)
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -1328,10 +1339,18 @@ class AccountVaultSerializer(serializers.ModelSerializer):
         model = models.AccountVault
         fields = '__all__'
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get('password'):
+            from cono.tools.secret_box import decrypt_secret
+            data['password'] = decrypt_secret(data['password'])
+        return data
+
 
 class ApiCredentialSerializer(serializers.ModelSerializer):
-    """API 凭证。Secret 不在列表返回，只在创建/查看/重置时单独返回。"""
+    """API 凭证。Secret 只在创建/重置时返回一次，库中只保存哈希。"""
     secret_masked = serializers.SerializerMethodField()
+    secret_hashed = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     role_name = serializers.SerializerMethodField()
     expired = serializers.SerializerMethodField()
@@ -1339,14 +1358,15 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.ApiCredential
         fields = (
-            'id', 'name', 'app_key', 'secret_masked', 'role', 'role_name',
-            'rate_limit_per_minute', 'allowed_ips',
+            'id', 'name', 'app_key', 'secret_masked', 'secret_hashed',
+            'role', 'role_name', 'rate_limit_per_minute', 'allowed_ips',
             'remark', 'is_active', 'expires_at', 'last_used_at',
             'created_by_name', 'expired', 'create_time', 'update_time',
         )
         read_only_fields = (
-            'app_key', 'secret_masked', 'role_name', 'last_used_at',
-            'created_by_name', 'expired', 'create_time', 'update_time',
+            'app_key', 'secret_masked', 'secret_hashed', 'role_name',
+            'last_used_at', 'created_by_name', 'expired', 'create_time',
+            'update_time',
         )
 
     def validate_role(self, value):
@@ -1375,10 +1395,15 @@ class ApiCredentialSerializer(serializers.ModelSerializer):
         return value
 
     def get_secret_masked(self, obj):
+        if obj.app_secret_hint:
+            return obj.app_secret_hint
         secret = obj.app_secret or ''
         if len(secret) <= 8:
             return '********'
         return '{}****{}'.format(secret[:4], secret[-4:])
+
+    def get_secret_hashed(self, obj):
+        return bool(obj.app_secret_hash)
 
     def get_created_by_name(self, obj):
         return obj.created_by.username if obj.created_by_id else ''

@@ -80,7 +80,11 @@ def account_vault_delete(request):
 
 def account_vault_password(request, nid):
     """按需返回密码明文，便于页面上查看或复制。"""
+    from cono.tools.secret_box import decrypt_secret
     row_object = models.AccountVault.objects.filter(id=nid, is_delete=False).first()
     if row_object is None:
         return JsonResponse({'status': False, 'error': '记录不存在'})
-    return JsonResponse({'status': True, 'password': row_object.password or ''})
+    return JsonResponse({
+        'status': True,
+        'password': decrypt_secret(row_object.password) or '',
+    })

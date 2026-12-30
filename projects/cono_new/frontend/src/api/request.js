@@ -22,6 +22,8 @@ function tokenStorage() {
 }
 
 function clearTokens() {
+  // 同时清除媒体访问 cookie；失败不影响本地清理。
+  fetch('/api/auth/logout/', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
   for (const key of TOKEN_KEYS) {
     localStorage.removeItem(key)
     sessionStorage.removeItem(key)

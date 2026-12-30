@@ -31,10 +31,9 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, InfoFilled } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { useUserStore } from '../../stores/user'
+
 
 const router = useRouter()
-const userStore = useUserStore()
 const formRef = ref()
 const saving = ref(false)
 const form = reactive({ old_password: '', new_password: '', confirm_password: '' })
@@ -72,11 +71,11 @@ const handleSave = async () => {
       new_password: form.new_password,
       confirm_password: form.confirm_password,
     })
-    ElMessage.success('密码修改成功，请重新登录')
-    setTimeout(() => {
-      userStore.logout()
-      window.location.href = '/login'
-    }, 800)
+    ElMessage.success('密码修改成功')
+    form.old_password = ''
+    form.new_password = ''
+    form.confirm_password = ''
+    formRef.value?.resetFields()
   } catch (e) {
     ElMessage.error(e?.response?.data?.detail || '修改失败')
   } finally {
@@ -94,16 +93,16 @@ const handleSave = async () => {
   gap: 8px;
   padding: 10px 16px;
   margin: 0 10px 8px;
-  background: #eaf5ff;
-  border: 1px solid #d6ecff;
+  background: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-8);
   border-radius: 6px;
-  color: #0078e0;
+  color: var(--el-color-primary);
   font-size: 13px;
 }
 .footer-actions {
   margin-top: 10px;
   padding-top: 16px;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid var(--el-border-color-lighter);
   display: flex;
   justify-content: center;
   gap: 12px;

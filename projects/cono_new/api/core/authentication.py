@@ -100,7 +100,11 @@ class ApiKeyAuthentication(BaseAuthentication):
         now = timezone.now()
         if credential.expires_at and credential.expires_at <= now:
             raise AuthenticationFailed('API 凭证已过期')
-        if not compare_digest(credential.app_secret or '', app_secret):
+        if credential.app_secret_hash:
+            from django.contrib.auth.hashers import check_password
+            if not check_password(app_secret, credential.app_secret_hash):
+                raise AuthenticationFailed('API Secret 无效')
+        elif not compare_digest(credential.app_secret or '', app_secret):
             raise AuthenticationFailed('API Secret 无效')
         if not _ip_allowed(credential, request):
             raise PermissionDenied('IP 不在 API 凭证白名单内')

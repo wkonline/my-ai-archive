@@ -412,14 +412,22 @@ class ApiCredentialViewSet(BaseModelViewSet):
     @action(detail=True, methods=['get'], url_path='secret')
     def secret(self, request, pk=None):
         obj = self.get_object()
+        if obj.app_secret_hash:
+            return Response(
+                {'detail': 'Secret 已哈希保存，无法再次查看；如需新密钥请重置'},
+                status=status.HTTP_409_CONFLICT)
         return self._secret_response(obj.app_secret)
 
     @action(detail=True, methods=['post'], url_path='reset-secret')
     def reset_secret(self, request, pk=None):
         obj = self.get_object()
-        obj.app_secret = self._generate_credentials()[1]
-        obj.save(update_fields=['app_secret', 'update_time'])
-        return self._secret_response(obj.app_secret)
+        secret = self._generate_credentials()[1]
+        obj.app_secret = secret
+        obj.app_secret_hash = ''
+        obj.app_secret_hint = ''
+        obj.save(update_fields=[
+            'app_secret', 'app_secret_hash', 'app_secret_hint', 'update_time'])
+        return self._secret_response(secret)
 
 
 class AccountVaultViewSet(BaseModelViewSet):

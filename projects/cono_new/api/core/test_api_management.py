@@ -39,6 +39,7 @@ class ApiManagementTests(APITestCase):
         listed = self.client.get('/api/api-credential/').json()['results'][0]
         self.assertEqual(listed['app_key'], data['app_key'])
         self.assertNotIn('app_secret', listed)
+        self.assertTrue(listed['secret_hashed'])
         self.assertIn('****', listed['secret_masked'])
 
     def test_role_is_saved_and_validated(self):
@@ -70,8 +71,7 @@ class ApiManagementTests(APITestCase):
         credential_id = created['id']
 
         response = self.client.get(f'/api/api-credential/{credential_id}/secret/')
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()['app_secret'], created['app_secret'])
+        self.assertEqual(response.status_code, 409, response.content)
 
         response = self.client.post(
             f'/api/api-credential/{credential_id}/reset-secret/')
@@ -80,7 +80,11 @@ class ApiManagementTests(APITestCase):
         self.assertNotEqual(new_secret, created['app_secret'])
 
         row = models.ApiCredential.objects.get(pk=credential_id)
-        self.assertEqual(row.app_secret, new_secret)
+        self.assertEqual(row.app_secret, '')
+        self.assertTrue(row.app_secret_hash)
+        from django.contrib.auth.hashers import check_password
+        self.assertTrue(check_password(new_secret, row.app_secret_hash))
+        self.assertFalse(check_password(created['app_secret'], row.app_secret_hash))
 
     def test_update_keeps_generated_key_and_secret(self):
         created = self.client.post('/api/api-credential/', {
@@ -98,7 +102,9 @@ class ApiManagementTests(APITestCase):
         self.assertEqual(updated['name'], '新名称')
         self.assertEqual(updated['app_key'], created['app_key'])
         row = models.ApiCredential.objects.get(pk=credential_id)
-        self.assertEqual(row.app_secret, created['app_secret'])
+        self.assertEqual(row.app_secret, '')
+        from django.contrib.auth.hashers import check_password
+        self.assertTrue(check_password(created['app_secret'], row.app_secret_hash))
 
     def test_expired_credential_is_flagged(self):
         created = self.client.post('/api/api-credential/', {
@@ -256,6 +262,13 @@ class ApiKeyAuthenticationTests(APITestCase):
         response = self.client.get('/api/contract/')
         self.assertEqual(response.status_code, 401, response.content)
 
+    def test_legacy_plaintext_secret_still_works(self):
+        models.ApiCredential.objects.filter(pk=self.credential.pk).update(
+            app_secret='legacy_plain', app_secret_hash='')
+        self._use_key(secret='legacy_plain')
+        response = self.client.get('/api/contract/')
+        self.assertEqual(response.status_code, 200, response.content)
+
     def test_missing_secret_is_rejected(self):
         self.client.credentials(HTTP_X_API_KEY=self.credential.app_key)
         response = self.client.get('/api/contract/')
@@ -283,6 +296,18 @@ class ApiKeyAuthenticationTests(APITestCase):
         self._use_key()
         response = self.client.get('/api/contract/')
         self.assertEqual(response.status_code, 401, response.content)
+
+    def test_forwarded_for_header_cannot_spoof_ip_allowlist(self):
+        self.credential.allowed_ips = '10.0.0.5'
+        self.credential.save(update_fields=['allowed_ips'])
+        self._use_key()
+        response = self.client.get(
+            '/api/contract/', HTTP_X_FORWARDED_FOR='10.0.0.5')
+        self.assertEqual(response.status_code, 403, response.content)
+
+        response = self.client.get(
+            '/api/contract/', HTTP_X_REAL_IP='10.0.0.5')
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_rate_limit_is_enforced_per_credential(self):
         self.credential.rate_limit_per_minute = 2

@@ -46,3 +46,18 @@ class AccountVaultCategoryTests(TestCase):
         response = self.client.get('/account_vault/{}/edit/'.format(row.id))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'value="银行" selected')
+
+    def test_password_is_encrypted_at_rest_and_decrypted_on_read(self):
+        row = models.AccountVault.objects.create(
+            category='cono', name='加密平台', password='plain-secret')
+        row.refresh_from_db()
+        self.assertTrue(row.password.startswith('enc:v1:'))
+        self.assertNotIn('plain-secret', row.password)
+
+        response = self.client.get(
+            '/account_vault/{}/password/'.format(row.id))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['password'], 'plain-secret')
+
+        form = self.client.get('/account_vault/{}/edit/'.format(row.id))
+        self.assertContains(form, 'plain-secret')

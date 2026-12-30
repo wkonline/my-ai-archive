@@ -1,3 +1,5 @@
+import time
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -6,6 +8,7 @@ from datetime import timedelta
 from django.utils import timezone
 from django.db import transaction
 from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
+from api.core.media_access import clear_media_cookie, issue_media_cookie
 from api.core.models import User, Department, SystemSetting
 from api.core.views.captcha import verify_captcha
 from api.core.permissions import get_effective_permissions, get_effective_menus
@@ -46,6 +49,14 @@ class RefreshToken(BaseRefreshToken):
         return token
 
 
+def _avatar_url(user):
+    avatar = user.avatar or ''
+    if avatar.startswith('/media/'):
+        from api.core.media_access import sign_media_url
+        return sign_media_url(avatar)
+    return avatar
+
+
 def _hash_password(password: str) -> str:
     """统一密码哈希：md5(老系统 SECRET_KEY + password)，见 cono.tools.password。"""
     from cono.tools.password import hash_password
@@ -80,15 +91,17 @@ class LoginView(APIView):
         if not str(password).strip():
             return Response({'detail': '用户名或密码错误'}, status=401)
 
-        from django.db.models import Q
-        from cono.tools.password import candidate_salts, md5_hash
-        # 库中哈希可能由不同盐值生成（历史账号），逐个候选盐比对
-        candidates = [md5_hash(salt, password) for salt in candidate_salts()]
-        user = User.objects.filter(username=username).filter(
-            Q(password__in=candidates) | Q(password=password)
-        ).first()
-        if not user:
+        from cono.tools.password import hash_password, verify_password
+        # 按用户名取一条记录再校验，避免把“密码哈希本身”当密码传进来也能登录。
+        user = User.objects.filter(username=username).first()
+        if not user or not verify_password(user.password, password):
             return Response({'detail': '用户名或密码错误'}, status=401)
+
+        # 历史账号可能使用旧盐或明文；登录成功后透明升级到当前共享盐。
+        upgraded = hash_password(password)
+        if user.password != upgraded:
+            user.password = upgraded
+            user.save(update_fields=['password'])
         refresh = RefreshToken.for_user(user, lifetime=_remember_lifetime(remember_duration))
         perms = get_effective_permissions(user)
         menus = get_effective_menus(user)
@@ -97,7 +110,8 @@ class LoginView(APIView):
             maintenance_mode = bool(SystemSetting.load().maintenance_mode)
         except Exception:
             maintenance_mode = False
-        return Response({
+        max_age = max(1, int(refresh.payload['exp'] - time.time()))
+        response = Response({
             'access': str(refresh.access_token),
             'refresh': str(refresh),
             'remember_duration': remember_duration,
@@ -111,9 +125,10 @@ class LoginView(APIView):
                 'role_display': user.role_display,
                 'permissions': sorted(perms) if perms is not None else [],
                 'menus': menus,
-                'avatar': user.avatar or '',
+                'avatar': _avatar_url(user),
             }
         })
+        return issue_media_cookie(response, user, max_age)
 
 
 class RegisterView(APIView):
@@ -224,7 +239,8 @@ class RegisterView(APIView):
         menus = get_effective_menus(user)
         expires_at = int(refresh.payload['exp'] * 1000)
 
-        return Response({
+        max_age = max(1, int(refresh.payload['exp'] - time.time()))
+        response = Response({
             'access': str(refresh.access_token),
             'refresh': str(refresh),
             'remember_duration': remember_duration,
@@ -237,9 +253,10 @@ class RegisterView(APIView):
                 'role_display': user.role_display,
                 'permissions': sorted(perms) if perms is not None else [],
                 'menus': menus,
-                'avatar': user.avatar or '',
+                'avatar': _avatar_url(user),
             }
         })
+        return issue_media_cookie(response, user, max_age)
 
 
 class UserContextView(APIView):
@@ -266,13 +283,13 @@ class UserContextView(APIView):
                 'role_display': user.role_display,
                 'permissions': sorted(perms) if perms is not None else [],
                 'menus': menus,
-                'avatar': user.avatar or '',
+                'avatar': _avatar_url(user),
             },
         })
 
 
 class ChangePasswordView(APIView):
-    """修改密码：校验旧密码后更新，成功后需重新登录。"""
+    """修改密码：校验旧密码后更新；按产品约定不强制其他设备下线。"""
     # 改密码必须由真人登录操作，API Key 只能调用业务接口。
     authentication_classes = [CoreUserJWTAuthentication]
     permission_classes = [IsAuthenticated]
@@ -300,3 +317,15 @@ class ChangePasswordView(APIView):
         user.password = _hash_password(new_password)
         user.save()
         return Response({'message': '密码修改成功'})
+
+
+class LogoutView(APIView):
+    """退出登录：只清除媒体访问 cookie。
+
+    JWT 本身按产品约定不做服务端强制失效，避免影响其他已登录设备。
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        return clear_media_cookie(Response(status=204))

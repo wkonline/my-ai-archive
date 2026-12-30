@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from datetime import timedelta
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 本项目 core 复用老版 cono 应用（from cono.models import *），
@@ -23,6 +25,8 @@ LEGACY_SECRET_KEY = os.environ.get(
     'LEGACY_SECRET_KEY',
     'django-insecure-$_+6ouqgn0hxgt19h&!1yh@^=@@x4xnzxg!zb=vyeg513kv$(j',
 )
+# 账号密码等敏感字段的加密密钥，必须与老系统一致；生产由 compose/db.env 注入。
+CONO_SECRET_KEY = os.environ.get('CONO_SECRET_KEY') or LEGACY_SECRET_KEY
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
 # 云端只读站点：拦截所有写接口，操作日志/公告已读/下载计数不落库。
 CONO_READ_ONLY = os.environ.get('CONO_READ_ONLY', '') == '1'
@@ -32,6 +36,15 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
     if origin.strip()
 ]
+
+if not DEBUG:
+    if SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured(
+            '生产环境必须设置 DJANGO_SECRET_KEY，不能使用默认开发密钥')
+    if '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            '生产环境必须设置 DJANGO_ALLOWED_HOSTS，不能使用 *')
+
 if os.environ.get('DJANGO_BEHIND_HTTPS', '') == '1':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True
@@ -131,6 +144,9 @@ MEDIA_URL = '/media/'
 # cono_media）。新版 BASE_DIR 是 api/，若用 BASE_DIR/media 会落到 /app/api/media，
 # Nginx 的 /media/ alias 指向 cono_media，上传的附件会 404。
 MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT') or os.path.join(PROJECT_ROOT, 'media')
+# 生产环境由 Nginx 内部 location 读取媒体文件，Django 只做鉴权后返回
+# X-Accel-Redirect，避免大文件经过 Python 进程。本地为空时直接 FileResponse。
+MEDIA_X_ACCEL_PREFIX = os.environ.get('CONO_MEDIA_X_ACCEL_PREFIX', '')
 # 项目跟踪表共享目录（Synology Drive），另一套程序也在用；新版只读写，不改目录结构。
 # 容器里默认挂到 /app/media/project_tracking，可用 CONO_PROJECT_FILES_ROOT 覆盖。
 PROJECT_FILES_ROOT = os.environ.get('CONO_PROJECT_FILES_ROOT') or '/volume1/CompanyFiles/项目跟踪表'

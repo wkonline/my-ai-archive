@@ -98,6 +98,9 @@ class User(models.Model):
     class Meta:
         # 定义数据库表名为'user'
         db_table = 'user'
+        indexes = [
+            models.Index(fields=['username'], name='user_username_idx'),
+        ]
     @property
     def is_authenticated(self):
         return True
@@ -323,6 +326,10 @@ class Contract(ModelBase):
     class Meta:
         # 定义数据库表名为'contract'
         db_table = 'contract'
+        indexes = [
+            models.Index(fields=['is_delete', 'date'], name='contract_del_date_idx'),
+            models.Index(fields=['customer', 'is_delete'], name='contract_cust_del_idx'),
+        ]
 
     # 返回合同编号
     def __str__(self):
@@ -431,6 +438,9 @@ class Quotation(ModelBase):
     class Meta:
         db_table = 'quotation'
         ordering = ['-date', '-id']
+        indexes = [
+            models.Index(fields=['is_delete', 'date'], name='quotation_del_date_idx'),
+        ]
 
     def __str__(self):
         return f'报价单 {self.id}'
@@ -498,6 +508,10 @@ class Collection(ModelBase):
     class Meta:
         # 定义数据库表名为'collection'
         db_table = 'collection'
+        indexes = [
+            models.Index(fields=['contract', 'is_delete'], name='collection_ct_del_idx'),
+            models.Index(fields=['date'], name='collection_date_idx'),
+        ]
 
     # 更新合同状态
     def save(self, *args, **kwargs):
@@ -523,6 +537,11 @@ class Invoice(ModelBase):
     class Meta:
         # 定义数据库表名为'invoice'
         db_table = 'invoice'
+        indexes = [
+            models.Index(fields=['contract', 'is_delete'], name='invoice_ct_del_idx'),
+            models.Index(fields=['date'], name='invoice_date_idx'),
+            models.Index(fields=['invoice_number'], name='invoice_number_idx'),
+        ]
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -721,6 +740,11 @@ class Plan(ModelBase):
     class Meta:
         # 定义数据库表名为'plan'
         db_table = 'plan'
+        indexes = [
+            models.Index(fields=['contract', 'is_delete'], name='plan_ct_del_idx'),
+            models.Index(fields=['is_delete', 'delivery_date'], name='plan_del_date_idx'),
+            models.Index(fields=['completed_status'], name='plan_status_idx'),
+        ]
 
     @property
     def plan_number(self):
@@ -845,6 +869,9 @@ class ProductionTask(ModelBase):
     production_man = models.ForeignKey(verbose_name="负责人", to="User", on_delete=models.PROTECT,default=1)
     class Meta:
         db_table = 'production_task'
+        indexes = [
+            models.Index(fields=['contract', 'date'], name='ptask_ct_date_idx'),
+        ]
 
 # 合同文件路径
 def contract_file_path(instance, filename):
@@ -957,6 +984,12 @@ class UserLog(models.Model):
     ip = models.CharField(verbose_name="IP 地址", max_length=64, default="192.168.1.1")
     timestamp = models.DateTimeField(verbose_name="操作时间", auto_now_add=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['user', 'timestamp'], name='userlog_user_ts_idx'),
+            models.Index(fields=['timestamp'], name='userlog_ts_idx'),
+        ]
+
     def __str__(self):
         return f'{self.user.username} - {self.action}'
 
@@ -1020,6 +1053,12 @@ class AccountVault(ModelBase):
         # 定义数据库表名为'account_vault'
         db_table = 'account_vault'
         ordering = ['-id']
+
+    def save(self, *args, **kwargs):
+        from cono.tools.secret_box import encrypt_secret
+        if self.password:
+            self.password = encrypt_secret(self.password)
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

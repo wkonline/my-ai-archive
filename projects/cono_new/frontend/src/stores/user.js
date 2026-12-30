@@ -94,6 +94,8 @@ export const useUserStore = defineStore('user', {
       return data
     },
     logout() {
+      // 清除媒体访问 cookie；失败不影响本地退出。
+      fetch('/api/auth/logout/', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
       this.token = ''
       this.user = null
       this.permissions = []
