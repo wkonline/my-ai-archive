@@ -6,12 +6,14 @@
 """
 import base64
 import hashlib
+import logging
 import os
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 
 PREFIX = 'enc:v1:'
+logger = logging.getLogger(__name__)
 
 
 def _fernet():
@@ -46,4 +48,5 @@ def decrypt_secret(value):
     try:
         return _fernet().decrypt(text[len(PREFIX):].encode('ascii')).decode('utf-8')
     except (InvalidToken, ValueError):
-        return text
+        logger.warning('账号密码解密失败：密钥不一致或密文被截断')
+        return ''

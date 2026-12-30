@@ -1045,7 +1045,8 @@ class AccountVault(ModelBase):
     # 登录用户名
     account = models.CharField(verbose_name="登录账号", max_length=128, blank=True, null=True)
     # 登录密码
-    password = models.CharField(verbose_name="登录密码", max_length=128, blank=True, null=True)
+    # Fernet 密文比明文长，128 会截断较长密码，必须留足空间
+    password = models.CharField(verbose_name="登录密码", max_length=255, blank=True, null=True)
     # 其他备忘文本，如密保问题、绑定的手机邮箱等
     remark = models.TextField(verbose_name="备注", blank=True, null=True)
 
