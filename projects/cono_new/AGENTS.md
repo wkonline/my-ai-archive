@@ -184,6 +184,12 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 发货单等业务表不重复存单位，展示和导出时读 `product.unit`（生产计划原有的 `Plan.unit` 除外，
 它只用于生产环节；发货产品单位必须读 `product.unit`，否则非电源产品会显示成 `台`）。
 
+## 首页性能
+
+`/api/home/` 是单次聚合接口，查询次数要控制在 30 条以内（`test_home_query_count_is_bounded`）。
+年度合同、电源装配按年汇总必须用 `TruncYear` 一次分组，不要逐年循环查询；指标的数量和金额用
+同一次 `aggregate(Count, Sum)` 取回。新增首页最近列表时补齐 `select_related`，避免逐行触发关联查询。
+
 ## 数据导出
 
 导出接口需要鉴权，前端下载必须带 token；后端各 `export` action 需调用 `filter_queryset`。

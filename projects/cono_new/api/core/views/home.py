@@ -2,7 +2,7 @@
 import datetime
 
 from django.db.models import Sum, Count, Q
-from django.db.models.functions import TruncMonth
+from django.db.models.functions import TruncMonth, TruncYear
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -12,10 +12,6 @@ from api.core.permissions import get_effective_permissions
 from cono.tools.plan_categories import (
     production_plan_category_q, production_power_record_category_q,
 )
-
-
-def _amount(queryset, field='amount'):
-    return queryset.aggregate(total=Sum(field))['total'] or 0
 
 
 # 2013–2022 年度电源装配数量：早年数据未进生产计划系统，按历史台账硬编码。
@@ -115,11 +111,22 @@ class HomeView(APIView):
         ).filter(
             production_plan_category_q('productcategory'),
         ) if can_plan else models.Plan.objects.none()
-        pending_plans = pending_plan_qs.count()
-        overdue_plans = pending_plan_qs.filter(delivery_date__lt=today).count()
+        pending_plan_stats = pending_plan_qs.aggregate(
+            total=Count('id'),
+            overdue=Count('id', filter=Q(delivery_date__lt=today)),
+        )
         customer_count = models.Customer.objects.filter(
             is_delete=False,
         ).count() if can_customer else 0
+
+        month_collection_stats = month_collections.aggregate(
+            total=Sum('amount'), count=Count('id'))
+        quarter_collection_stats = quarter_collections.aggregate(
+            total=Sum('amount'), count=Count('id'))
+        month_invoice_stats = month_invoices.aggregate(
+            total=Sum('amount'), count=Count('id'))
+        month_delivery_stats = month_deliveries.aggregate(
+            total=Sum('quantity'), count=Count('id'))
 
         # 最近列表
         recent_contracts = models.Contract.objects.filter(
@@ -184,12 +191,14 @@ class HomeView(APIView):
         recent_flow_outs = models.FlowOut.objects.filter(
             is_delete=False,
         ).select_related(
-            'archive', 'archive__productcategory', 'customer',
+            'archive', 'archive__productcategory', 'archive__product',
+            'customer',
         ).order_by('-ship_date', '-id')[:6] if can_flow_out else []
         recent_flow_returns = models.FlowReturn.objects.filter(
             is_delete=False,
         ).select_related(
             'flow_out', 'flow_out__customer', 'flow_out__archive',
+            'flow_out__archive__productcategory',
         ).order_by('-actual_return_date', '-id')[:6] if can_flow_return else []
 
         monthly_labels = []
@@ -203,21 +212,31 @@ class HomeView(APIView):
         # 图表：年度合同业绩柱状图 + 客户销售占比饼图
         if can_chart:
             year_labels = [str(y) for y in range(2013, today.year + 1)]
-            year_amounts = []
-            for year_label in year_labels:
-                total = models.Contract.objects.filter(
-                    is_delete=False,
-                    date__year=int(year_label),
-                ).aggregate(total=Sum('total_price'))['total'] or 0
-                year_amounts.append(float(total))
+            year_rows = models.Contract.objects.filter(
+                is_delete=False,
+                date__gte=datetime.date(2013, 1, 1),
+                date__lt=next_year,
+            ).annotate(year=TruncYear('date')).values('year').annotate(
+                total=Sum('total_price'))
+            year_totals = {
+                row['year'].year: float(row['total'] or 0)
+                for row in year_rows if row['year']
+            }
+            year_amounts = [
+                year_totals.get(int(label), 0.0) for label in year_labels]
 
-            customer_sales = models.Contract.objects.filter(
+            year_contracts = models.Contract.objects.filter(
                 is_delete=False,
                 date__gte=year_start, date__lt=next_year,
-            ).values('customer__company_name').annotate(
+            )
+            customer_sales = year_contracts.values(
+                'customer__company_name').annotate(
                 total=Sum('total_price')).order_by('-total')
             top_sales = list(customer_sales[:5])
-            total_amount = sum(float(item['total'] or 0) for item in customer_sales)
+            total_amount = float(year_contract['total_amount'] or 0)
+            if not can_contract:
+                total_amount = float(year_contracts.aggregate(
+                    total=Sum('total_price'))['total'] or 0)
             top_amount = sum(float(item['total'] or 0) for item in top_sales)
             pie_labels = [item['customer__company_name'] for item in top_sales]
             pie_values = [float(item['total'] or 0) for item in top_sales]
@@ -225,13 +244,11 @@ class HomeView(APIView):
                 pie_labels.append('其他')
                 pie_values.append(round(total_amount - top_amount, 2))
 
-            saler_sales = models.Contract.objects.filter(
-                is_delete=False,
-                date__gte=year_start, date__lt=next_year,
-            ).values('customer__saler__username').annotate(
+            saler_sales = year_contracts.values(
+                'customer__saler__username').annotate(
                 total=Sum('total_price')).order_by('-total')
             top_salers = list(saler_sales[:5])
-            saler_total_amount = sum(float(item['total'] or 0) for item in saler_sales)
+            saler_total_amount = total_amount
             saler_top_amount = sum(float(item['total'] or 0) for item in top_salers)
             saler_pie_labels = [
                 item['customer__saler__username'] or '未指定' for item in top_salers
@@ -313,20 +330,30 @@ class HomeView(APIView):
         # 电源装配数量：早年取历史台账，2023 年起按生效日期从生产计划汇总。
         # 口径与生产计划列表的年度数量一致（Plan.quantity + effective_date + 未删除）。
         assembly_labels = [str(y) for y in range(2013, today.year + 1)]
-        assembly_values = []
-        for label in assembly_labels:
-            year = int(label)
-            if year < ASSEMBLY_PLAN_FROM_YEAR:
-                assembly_values.append(ASSEMBLY_HISTORY.get(year, 0))
-            else:
-                total = models.Plan.objects.filter(
-                    is_delete=False,
-                    effective_date__gte=datetime.date(year, 1, 1),
-                    effective_date__lt=datetime.date(year + 1, 1, 1),
-                ).filter(
-                    production_plan_category_q('productcategory'),
-                ).aggregate(total=Sum('quantity'))['total'] or 0
-                assembly_values.append(total)
+        assembly_values = [
+            ASSEMBLY_HISTORY.get(int(label), 0)
+            if int(label) < ASSEMBLY_PLAN_FROM_YEAR else 0
+            for label in assembly_labels
+        ]
+        if can_plan:
+            assembly_rows = models.Plan.objects.filter(
+                is_delete=False,
+                effective_date__gte=datetime.date(ASSEMBLY_PLAN_FROM_YEAR, 1, 1),
+                effective_date__lt=next_year,
+            ).filter(
+                production_plan_category_q('productcategory'),
+            ).annotate(year=TruncYear('effective_date')).values('year').annotate(
+                total=Sum('quantity'))
+            assembly_totals = {
+                row['year'].year: row['total'] or 0
+                for row in assembly_rows if row['year']
+            }
+            assembly_values = [
+                assembly_totals.get(int(label), 0)
+                if int(label) >= ASSEMBLY_PLAN_FROM_YEAR
+                else ASSEMBLY_HISTORY.get(int(label), 0)
+                for label in assembly_labels
+            ]
 
         def _fmt(d):
             return d.strftime('%Y-%m-%d') if d else ''
@@ -356,16 +383,16 @@ class HomeView(APIView):
             'metrics': {
                 'year_contract_count': year_contract['total_count'] or 0,
                 'year_contract_amount': float(year_contract['total_amount'] or 0),
-                'month_collection_amount': float(_amount(month_collections)),
-                'month_collection_count': month_collections.count(),
-                'quarter_collection_amount': float(_amount(quarter_collections)),
-                'quarter_collection_count': quarter_collections.count(),
-                'month_invoice_amount': float(_amount(month_invoices)),
-                'month_invoice_count': month_invoices.count(),
-                'month_delivery_count': month_deliveries.count(),
-                'month_delivery_qty': month_deliveries.aggregate(total=Sum('quantity'))['total'] or 0,
-                'pending_plans': pending_plans,
-                'overdue_plans': overdue_plans,
+                'month_collection_amount': float(month_collection_stats['total'] or 0),
+                'month_collection_count': month_collection_stats['count'] or 0,
+                'quarter_collection_amount': float(quarter_collection_stats['total'] or 0),
+                'quarter_collection_count': quarter_collection_stats['count'] or 0,
+                'month_invoice_amount': float(month_invoice_stats['total'] or 0),
+                'month_invoice_count': month_invoice_stats['count'] or 0,
+                'month_delivery_count': month_delivery_stats['count'] or 0,
+                'month_delivery_qty': month_delivery_stats['total'] or 0,
+                'pending_plans': pending_plan_stats['total'] or 0,
+                'overdue_plans': pending_plan_stats['overdue'] or 0,
                 'customer_count': customer_count,
             },
             'recent_contracts': [{

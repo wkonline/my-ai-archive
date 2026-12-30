@@ -67,6 +67,14 @@ class HomeNewBusinessSectionsTests(APITestCase):
     def setUp(self):
         self.client.force_authenticate(user=self.user)
 
+    def test_home_query_count_is_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get('/api/home/')
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(ctx), 30, [query['sql'] for query in ctx])
+
     def test_home_returns_latest_new_business_sections(self):
         response = self.client.get('/api/home/')
 
@@ -106,6 +114,12 @@ class HomeNewBusinessSectionsTests(APITestCase):
             20000.0)
         self.assertEqual(len(charts['plan_status_labels']), 4)
         self.assertEqual(sum(charts['plan_status_values']), 1)
+        year_index = charts['year_labels'].index('2026')
+        self.assertEqual(charts['year_values'][year_index], 20000.0)
+        assembly_index = charts['assembly_labels'].index('2026')
+        self.assertEqual(charts['assembly_values'][assembly_index], 2)
+        self.assertIn('首页测试客户', charts['pie_labels'])
+        self.assertIn('home_tester', charts['saler_pie_labels'])
 
     def test_home_month_delivery_includes_all_categories(self):
         category = models.ProductCategory.objects.create(name='普通配件')
