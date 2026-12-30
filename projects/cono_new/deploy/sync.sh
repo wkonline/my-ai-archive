@@ -315,6 +315,9 @@ sync_old() {
   # 老版代码以 bind mount 挂载进容器，无需重建镜像，上传后重启即可生效
   sync_repo
 
+  ensure_old_web_container
+
+  # 必须在容器重建后检查：重启中的旧容器 exec 会失败，容易误判为依赖齐全
   echo "==> [old] 检查容器内依赖 ..."
   local missing
   missing=$(dkr "exec cono_web python -c \"
@@ -328,8 +331,6 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
   else
     echo "==> [old] 依赖齐全"
   fi
-
-  ensure_old_web_container
 
   if [ "$SKIP_MIGRATE" = "1" ]; then
     echo "==> [old] 跳过数据库迁移（SKIP_MIGRATE=1）"
