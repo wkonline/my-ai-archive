@@ -283,22 +283,24 @@ prune_remote() {
 
 # 老版容器数据库地址变化时，仅 restart 不会更新环境变量，必须用 compose 重建。
 ensure_old_web_container() {
-  local host port secret hosts django_secret
+  local host port secret hosts django_secret cmd
   host=$(container_env cono_web DJANGO_DB_HOST)
   port=$(container_env cono_web DJANGO_DB_PORT)
   secret=$(container_env cono_web CONO_SECRET_KEY)
   hosts=$(container_env cono_web DJANGO_ALLOWED_HOSTS)
   django_secret=$(container_env cono_web DJANGO_SECRET_KEY)
+  cmd=$(dkr "inspect -f '{{join .Config.Cmd \" \"}}' cono_web 2>/dev/null" || true)
   if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ] \
       && [ "$secret" = "nas-cono-secret-box-2026" ] \
       && [ -n "$hosts" ] && [ "$hosts" != "*" ] \
-      && [ -n "$django_secret" ] && [ "${django_secret#django-insecure-}" = "$django_secret" ]; then
+      && [ -n "$django_secret" ] && [ "${django_secret#django-insecure-}" = "$django_secret" ] \
+      && [[ "$cmd" == *"gunicorn"* ]]; then
     dkr "restart cono_web"
     return
   fi
 
   if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
-    echo "==> [old] 生产环境变量缺失/无效，重建 cono_web ..."
+    echo "==> [old] 生产环境变量或启动命令无效，重建 cono_web ..."
   else
     echo "==> [old] 数据库地址变化（${host:-默认}:${port:-默认} → ${DB_HOST}:${DB_PORT}），重建 cono_web ..."
   fi
