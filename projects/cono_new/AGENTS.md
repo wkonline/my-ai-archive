@@ -67,7 +67,7 @@ all | db-status | db-promote`，默认 `old`。直接 `nas all` 默认被拒绝�
   看起来像卡死。
 - 基础镜像源可用环境变量覆盖：`BASE_IMAGE=... ./scripts/sync.sh nas new`（透传为
   `--build-arg BASE_IMAGE`，`api/Dockerfile` 用 `ARG BASE_IMAGE` 接收）。默认
-  `docker.1ms.run/library/python:3.11-slim`；该源拉不动时换成 NAS 能通的镜像站即可，
+  `docker.1ms.run/library/python:3.12-slim`；该源拉不动时换成 NAS 能通的镜像站即可，
   不用改代码。
 - API 镜像只在依赖变化时重建：`api/Dockerfile`/`api/.dockerignore`/`api/requirements.txt`/`BASE_IMAGE`
   的 hash 写进镜像 label `cono.deps`，一致就跳过 `docker build`。API 代码是 bind mount，

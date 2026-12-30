@@ -24,4 +24,7 @@ class ExcelSafetyTests(SimpleTestCase):
         result = safe_excel_frame(frame)
         self.assertEqual(result['name'].tolist(), ["'=cmd", '正常'])
         self.assertEqual(result['amount'].tolist(), [12.5, 3])
-        self.assertEqual(result['note'].tolist(), [None, "'+1"])
+        note = result['note'].tolist()
+        # pandas 3 会把 None 规范成 NaN；两者导出到 Excel 都是空单元格。
+        self.assertTrue(note[0] is None or pd.isna(note[0]))
+        self.assertEqual(note[1], "'+1")
