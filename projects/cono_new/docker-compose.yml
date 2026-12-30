@@ -12,6 +12,9 @@ services:
     image: cono_web:latest
     container_name: cono_web
     restart: unless-stopped
+    # 早期镜像的 CMD 是 sh -c 'cp /host_app/...'，这里显式覆盖，避免镜像旧命令继续生效
+    entrypoint: []
+    command: gunicorn cono_new.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 600
     environment:
       DJANGO_SECRET_KEY: nas-cono-deploy-key-2026
       CONO_SECRET_KEY: nas-cono-secret-box-2026
