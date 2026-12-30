@@ -91,6 +91,8 @@ def _fill_workbook(worksheet, quotation, items):
     total_row = _resize_data_rows(worksheet, len(items))
     customer_name = quotation.customer.company_name if quotation.customer else ''
     worksheet['A4'] = customer_name
+    worksheet['C7'] = '型号及规格（单位）'
+    worksheet['D7'] = '数量'
 
     for row in range(DATA_START_ROW, total_row):
         for column in range(1, COLUMN_COUNT + 1):
@@ -101,8 +103,10 @@ def _fill_workbook(worksheet, quotation, items):
         worksheet.cell(row=row, column=1).value = index
         worksheet.cell(row=row, column=2).value = (
             item.productcategory.name if item.productcategory_id else '')
+        model = item.product.model if item.product_id else ''
+        unit = item.product.unit if item.product_id else ''
         worksheet.cell(row=row, column=3).value = (
-            item.product.model if item.product_id else '')
+            f'{model}（{unit}）' if model and unit else model)
         worksheet.cell(row=row, column=4).value = item.quantity
         worksheet.cell(row=row, column=5).value = item.unit_price
         worksheet.cell(row=row, column=6).value = item.amount

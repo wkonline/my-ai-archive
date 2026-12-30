@@ -140,6 +140,10 @@ def _item_remark(item):
     return remark
 
 
+def _item_unit(item):
+    return item.product.unit if item.product_id else ''
+
+
 def _fill_items(table, items):
     _resize_table(table, len(items))
     total = Decimal('0.00')
@@ -149,7 +153,7 @@ def _fill_items(table, items):
         _set_cell_text(
             row.cells[1], item.productcategory.name if item.productcategory_id else '')
         _set_cell_text(row.cells[2], item.product.model if item.product_id else '')
-        _set_cell_text(row.cells[3], '台')
+        _set_cell_text(row.cells[3], _item_unit(item))
         _set_cell_text(row.cells[4], str(item.quantity))
         _set_cell_text(row.cells[5], _money(item.unit_price))
         _set_cell_text(row.cells[6], _money(item.amount))

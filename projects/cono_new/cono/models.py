@@ -228,6 +228,12 @@ class ProductCategory(models.Model):
 #产品型号
 class Product(models.Model):
     """ 产品型号 """
+    POWER_CATEGORY_UNITS = {
+        '感应加热电源': '台',
+        '感应斩波电源': '台',
+    }
+    DEFAULT_UNIT = 'Pic'
+
     # 产品名称
     productcategory = models.ForeignKey(verbose_name="产品名称", to="ProductCategory", on_delete=models.PROTECT)
     # 产品型号
@@ -236,12 +242,18 @@ class Product(models.Model):
     warehouse = models.ForeignKey(verbose_name="属于的仓库", to="Warehouse", on_delete=models.PROTECT)
     #详细信息
     description = models.CharField(verbose_name='产品描述', max_length=128, blank=True, null=True)
+    # 单位：电源类默认台，其他产品默认 Pic；留空时由 save() 按分类补齐
+    unit = models.CharField(verbose_name='单位', max_length=16, blank=True, default='')
 
     class Meta:
         # 定义数据库表名为'product'
         db_table = 'product'
 
-
+    def save(self, *args, **kwargs):
+        if not self.unit:
+            category_name = self.productcategory.name if self.productcategory_id else ''
+            self.unit = self.POWER_CATEGORY_UNITS.get(category_name, self.DEFAULT_UNIT)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.model

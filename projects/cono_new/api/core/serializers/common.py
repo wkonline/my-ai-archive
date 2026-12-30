@@ -257,6 +257,7 @@ class ProductSerializer(serializers.ModelSerializer):
 class ContractProductRowSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
+    unit = serializers.CharField(source='product.unit', read_only=True)
     contract_type_display = serializers.CharField(
         source='get_contract_type_display', read_only=True)
 
@@ -264,7 +265,7 @@ class ContractProductRowSerializer(serializers.ModelSerializer):
         model = models.Contract_Product
         fields = (
             'id', 'category', 'category_name', 'product', 'product_model',
-            'contract_type', 'contract_type_display', 'quantity', 'price',
+            'unit', 'contract_type', 'contract_type_display', 'quantity', 'price',
             'total_price', 'description',
         )
 
@@ -324,6 +325,7 @@ class ContractProductSerializer(serializers.ModelSerializer):
     customer = serializers.IntegerField(source='contract.customer_id', read_only=True)
     category_name = serializers.CharField(source='category.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
+    unit = serializers.CharField(source='product.unit', read_only=True)
     customer_name = serializers.CharField(source='contract.customer.company_name', read_only=True)
     contract_number = serializers.CharField(source='contract.contract_number', read_only=True)
     contract_date = serializers.DateField(source='contract.date', read_only=True)
@@ -339,6 +341,7 @@ class QuotationItemSerializer(serializers.ModelSerializer):
     productcategory_name = serializers.CharField(
         source='productcategory.name', read_only=True)
     product_model = serializers.CharField(source='product.model', read_only=True)
+    unit = serializers.CharField(source='product.unit', read_only=True)
     service_type_display = serializers.CharField(
         source='get_service_type_display', read_only=True)
 

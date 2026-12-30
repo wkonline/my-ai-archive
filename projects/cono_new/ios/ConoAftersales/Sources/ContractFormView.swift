@@ -231,6 +231,7 @@ struct ContractFormView: View {
                         products.append(Product(
                             id: item.product,
                             model: item.productModel ?? "型号 \(item.product)",
+                            unit: item.unit,
                             productcategory: item.category,
                             categoryName: item.categoryName
                         ))

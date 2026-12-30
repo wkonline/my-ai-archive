@@ -134,6 +134,7 @@ struct ContractProductRecord: Decodable, Identifiable {
     let description: String?
     let categoryName: String?
     let productModel: String?
+    let unit: String?
     let contractTypeDisplay: String?
 
     enum CodingKeys: String, CodingKey {
@@ -148,6 +149,7 @@ struct ContractProductRecord: Decodable, Identifiable {
         case description
         case categoryName = "category_name"
         case productModel = "product_model"
+        case unit
         case contractTypeDisplay = "contract_type_display"
     }
 
@@ -164,6 +166,7 @@ struct ContractProductRecord: Decodable, Identifiable {
         description = try? container.decode(String.self, forKey: .description)
         categoryName = try? container.decode(String.self, forKey: .categoryName)
         productModel = try? container.decode(String.self, forKey: .productModel)
+        unit = try? container.decode(String.self, forKey: .unit)
         contractTypeDisplay = try? container.decode(String.self, forKey: .contractTypeDisplay)
     }
 }

@@ -89,7 +89,7 @@ object ModuleCatalog {
             category = ModuleCategory.Business,
             endpoint = "contract-product/",
             permissionCodes = listOf("contract_product", "contract_list"),
-            columns = listOf(col("contract", "合同"), col("product", "产品"), col("quantity", "数量"), col("price", "单价")),
+            columns = listOf(col("contract", "合同"), col("product", "产品"), col("quantity", "数量"), col("unit", "单位"), col("price", "单价")),
             fields = listOf(
                 picker("contract", "合同", OptionSource.Contracts, required = true),
                 picker("product", "产品", OptionSource.Products, required = true),
@@ -399,10 +399,11 @@ object ModuleCatalog {
             category = ModuleCategory.Basic,
             endpoint = "product/",
             permissionCodes = listOf("product_list"),
-            columns = listOf(col("productcategory", "产品分类"), col("model", "产品型号"), col("warehouse", "仓库"), col("description", "描述")),
+            columns = listOf(col("productcategory", "产品分类"), col("model", "产品型号"), col("unit", "单位"), col("warehouse", "仓库"), col("description", "描述")),
             fields = listOf(
                 picker("productcategory", "产品分类", OptionSource.Categories, required = true),
                 text("model", "产品型号", required = true),
+                text("unit", "单位", placeholder = "如：台、Pic"),
                 picker("warehouse", "仓库", OptionSource.Warehouses, required = true),
                 multiline("description", "产品描述"),
             ),

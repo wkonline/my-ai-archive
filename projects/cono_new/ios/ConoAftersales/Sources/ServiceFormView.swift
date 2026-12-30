@@ -191,6 +191,7 @@ struct ServiceFormView: View {
                 products.append(Product(
                     id: productID,
                     model: service.productModel ?? "当前型号",
+                    unit: nil,
                     productcategory: service.productcategory,
                     categoryName: service.productcategoryName
                 ))

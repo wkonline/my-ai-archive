@@ -79,6 +79,7 @@ class QuotationTests(APITestCase):
         self.assertEqual(Decimal(data['total_amount']), Decimal('9000.00'))
         self.assertEqual(data['item_count'], 1)
         self.assertEqual(data['items'][0]['service_type_display'], '维修服务')
+        self.assertEqual(data['items'][0]['unit'], 'Pic')
         self.assertEqual(data['items'][0]['remark'], '测试备注')
 
     def test_update_quotation_replaces_items(self):
@@ -110,9 +111,11 @@ class QuotationTests(APITestCase):
             sheet = workbook[SHEET_NAME]
             _fill_workbook(sheet, self.quotation, [self.item_1, self.item_2])
             self.assertEqual(sheet['A4'].value, '报价单测试客户')
+            self.assertEqual(sheet['C7'].value, '型号及规格（单位）')
+            self.assertEqual(sheet['D7'].value, '数量')
             self.assertEqual(sheet['A8'].value, 1)
             self.assertEqual(sheet['B8'].value, '电源主控板')
-            self.assertEqual(sheet['C8'].value, 'CN-BLZK-V3.1.2')
+            self.assertEqual(sheet['C8'].value, 'CN-BLZK-V3.1.2（Pic）')
             self.assertEqual(sheet['D8'].value, 2)
             self.assertEqual(sheet['E8'].value, Decimal('5000.00'))
             self.assertEqual(sheet['F8'].value, Decimal('10000.00'))

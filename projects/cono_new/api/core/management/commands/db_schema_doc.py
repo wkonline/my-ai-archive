@@ -65,7 +65,7 @@ TABLE_NOTES = {
     'customer_contact': '客户联系人。同一客户可多行，is_primary 标记主联系人。',
     'warehouse': '仓库字典。只做物理删除。',
     'productcategory': '产品大类字典，例如感应加热电源、非电源配件。',
-    'product': '产品型号主表。model 全局唯一，productcategory 决定产品分类。',
+    'product': '产品型号主表。model 全局唯一，productcategory 决定产品分类；unit 保存产品单位。',
     'product_image': '产品图片附件，按产品 ID 分目录存文件。',
     'productlabel': '产品铭牌默认参数。项目铭牌只覆盖功率和频率，其余仍读本表。',
     'contract': '合同主表。quantity / total_price 是合同明细的汇总快照，payment_completed / invoice_completed / shipping_completed 是状态缓存。',

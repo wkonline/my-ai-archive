@@ -75,7 +75,7 @@
           </el-table-column>
           <el-table-column label="产品型号" min-width="150">
             <template #default="{ row }">
-              <el-select v-model="row.product" placeholder="请选择" filterable :disabled="!row.productcategory">
+              <el-select v-model="row.product" placeholder="请选择" filterable :disabled="!row.productcategory" @change="syncRowUnit(row)">
                 <el-option v-for="product in productsByCategory(row.productcategory)" :key="product.id" :label="product.model" :value="product.id" />
               </el-select>
             </template>
@@ -92,6 +92,9 @@
             <template #default="{ row }">
               <el-input-number v-model="row.quantity" :min="1" :controls="false" style="width:100%" @change="recalcRow(row)" />
             </template>
+          </el-table-column>
+          <el-table-column label="单位" width="70" align="center">
+            <template #default="{ row }">{{ unitForRow(row) }}</template>
           </el-table-column>
           <el-table-column label="单价" width="120">
             <template #default="{ row }">
@@ -170,6 +173,7 @@ const emptyProductRow = () => ({
   id: null,
   productcategory: null,
   product: null,
+  unit: '',
   service_type: 'sale',
   quantity: 1,
   unit_price: 0,
@@ -187,6 +191,15 @@ const summaryAmount = computed(() =>
 const productsByCategory = (categoryId) => {
   if (!categoryId) return []
   return categoryProducts.value[categoryId] || []
+}
+
+const unitForRow = (row) => {
+  const product = productsByCategory(row.productcategory).find(item => item.id === row.product)
+  return product?.unit || row.unit || ''
+}
+
+const syncRowUnit = (row) => {
+  row.unit = unitForRow(row)
 }
 
 const recalcRow = (row) => {
@@ -215,6 +228,7 @@ const onProductPicked = (row, product) => {
   }
   row.productcategory = product.productcategory
   row.product = product.id
+  row.unit = product.unit || ''
   loadProductsByCategory(product.productcategory)
 }
 
@@ -286,6 +300,7 @@ const loadData = async () => {
         ...emptyProductRow(),
         productcategory: item.productcategory,
         product: item.product,
+        unit: item.unit || '',
         service_type: item.service_type || 'repair',
         quantity: Number(item.quantity) || 1,
         unit_price: Number(item.unit_price) || 0,
@@ -312,6 +327,7 @@ const loadData = async () => {
       id: item.id,
       productcategory: item.productcategory,
       product: item.product,
+      unit: item.unit || '',
       service_type: item.service_type || 'sale',
       quantity: Number(item.quantity) || 1,
       unit_price: Number(item.unit_price) || 0,

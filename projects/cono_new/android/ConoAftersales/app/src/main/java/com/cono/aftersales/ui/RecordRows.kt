@@ -216,7 +216,7 @@ private fun ContractProductRow(record: AdminRecord, shape: Shape, showDivider: B
         )
         Meta(joinNonBlank(" · ", record.textOf("category_name"), record.textOf("product_model")))
         Meta(
-            "数量 ${record.int("quantity")} × ${money(record.double("price"))}",
+            "数量 ${record.int("quantity")} ${record.textOf("unit")} × ${money(record.double("price"))}",
             style = IOS.Caption2,
         )
     }

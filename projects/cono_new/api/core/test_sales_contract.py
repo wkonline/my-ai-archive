@@ -155,6 +155,7 @@ class SalesContractTests(APITestCase):
             for text in seen['paragraphs'][clause_4 + 1:clause_5]))
         self.assertEqual(seen['table'][1][1], '感应加热电源')
         self.assertEqual(seen['table'][1][2], 'CN-TEST-500')
+        self.assertEqual(seen['table'][1][3], '台')
         self.assertEqual(seen['table'][2][7], '维修服务；加急')
         self.assertIn('壹万叁仟元整', seen['table'][3][0])
         self.assertIn('￥:13000.00', seen['table'][3][6])

@@ -312,6 +312,7 @@ def contract_product_download_excel(request):
         '产品型号': contract.product,
         '服务类型':contract.get_contract_type_display(),
         '数量': contract.quantity,
+        '单位': contract.product.unit,
         '单价': contract.price,
         '金额': contract.total_price,
         '已开发票': contract.contract.total_invoice(),

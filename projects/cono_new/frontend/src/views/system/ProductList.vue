@@ -66,6 +66,7 @@
             <el-table-column prop="order_number" label="序号" width="60" align="center" fixed />
             <el-table-column prop="category_name" label="产品名称" min-width="140" show-overflow-tooltip />
             <el-table-column prop="model" label="产品型号" min-width="130" show-overflow-tooltip />
+            <el-table-column prop="unit" label="单位" width="80" align="center" />
             <el-table-column prop="warehouse_name" label="仓库" min-width="110" />
             <el-table-column prop="description" label="产品描述" min-width="180" show-overflow-tooltip />
             <el-table-column label="图片" width="96" align="center">

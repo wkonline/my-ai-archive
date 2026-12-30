@@ -177,6 +177,12 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
   匿名部门接口 `/api/auth/departments/` 已随注册页一起移除。原因：最低权限的 upkeeper 仍带
   `user_reset`，开放注册等于让局域网内任何人重置管理员密码。
 
+## 产品单位
+
+`Product.unit` 是产品级单位，电源类（感应加热电源、感应斩波电源）默认 `台`，其他默认 `Pic`。
+留空时由 `Product.save()` 按分类补齐，迁移 `0085_product_unit` 已回填历史数据。合同、报价单、
+生产计划等业务表不重复存单位，展示和导出时读 `product.unit`（生产计划原有的 `Plan.unit` 除外）。
+
 ## 数据导出
 
 导出接口需要鉴权，前端下载必须带 token；后端各 `export` action 需调用 `filter_queryset`。

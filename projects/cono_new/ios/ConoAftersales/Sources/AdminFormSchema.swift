@@ -105,6 +105,7 @@ extension AdminModule {
             return [
                 AdminField(key: "productcategory", label: "产品名称", kind: .picker, required: true, optionSource: .categories),
                 AdminField(key: "model", label: "产品型号", required: true, placeholder: "如：KLD-500"),
+                AdminField(key: "unit", label: "单位", placeholder: "如：台、Pic"),
                 AdminField(key: "warehouse", label: "仓库", kind: .picker, required: true, optionSource: .warehouses),
                 AdminField(key: "description", label: "产品描述", kind: .multiline, placeholder: "选填")
             ]

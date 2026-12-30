@@ -12,7 +12,7 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="产品名称" required>
-              <el-select v-model="form.productcategory" filterable style="width:100%">
+              <el-select v-model="form.productcategory" filterable style="width:100%" @change="applyDefaultUnit">
                 <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
               </el-select>
             </el-form-item>
@@ -27,6 +27,11 @@
               <el-select v-model="form.warehouse" filterable style="width:100%">
                 <el-option v-for="w in warehouses" :key="w.id" :label="w.name" :value="w.id" />
               </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="单位">
+              <el-input v-model="form.unit" maxlength="16" placeholder="如：台、Pic" />
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -91,11 +96,17 @@ const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
 const formRef = ref()
-const form = reactive({ id: null, productcategory: null, model: '', warehouse: null, description: '' })
+const form = reactive({ id: null, productcategory: null, model: '', warehouse: null, unit: 'Pic', description: '' })
 const categories = ref([])
 const warehouses = ref([])
 const images = ref([])
 const uploading = ref(false)
+const POWER_CATEGORIES = ['感应加热电源', '感应斩波电源']
+
+const applyDefaultUnit = (categoryId) => {
+  const category = categories.value.find(item => item.id === categoryId)
+  form.unit = POWER_CATEGORIES.includes(category?.name) ? '台' : 'Pic'
+}
 
 const loadData = async () => {
   try {
@@ -107,7 +118,8 @@ const loadData = async () => {
     const data = await request.get(`/product/${route.params.id}/`)
     Object.assign(form, {
       id: data.id, productcategory: data.productcategory || null, model: data.model || '',
-      warehouse: data.warehouse || null, description: data.description || '',
+      warehouse: data.warehouse || null, unit: data.unit || 'Pic',
+      description: data.description || '',
     })
     images.value = data.images || []
   } catch {}

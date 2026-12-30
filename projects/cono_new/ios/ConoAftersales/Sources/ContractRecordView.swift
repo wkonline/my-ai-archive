@@ -104,7 +104,7 @@ struct ContractRecordView: View {
                                 HStack {
                                     Text(item.productModel ?? "-")
                                     Spacer()
-                                    Text("\(item.quantity) × ¥\(Money.string(item.price, decimals: true))")
+                                    Text("\(item.quantity) \(item.unit ?? "") × ¥\(Money.string(item.price, decimals: true))")
                                 }
                                 .font(.caption)
                                 .foregroundColor(.secondary)

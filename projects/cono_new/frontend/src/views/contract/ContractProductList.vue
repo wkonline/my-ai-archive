@@ -59,6 +59,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="quantity" label="数量" width="70" align="right" />
+        <el-table-column prop="unit" label="单位" width="70" align="center" />
         <el-table-column prop="price" label="单价" width="110" align="right">
           <template #default="{ row }">¥{{ Number(row.price || 0).toLocaleString() }}</template>
         </el-table-column>

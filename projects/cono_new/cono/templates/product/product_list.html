@@ -36,6 +36,7 @@
                 <th>ID</th>
                 <th>产品名称</th>
                 <th>产品型号</th>
+                <th>单位</th>
             </tr>
             </thead>
             <tbody>
@@ -44,6 +45,7 @@
                     <td class="text-center">{{ forloop.counter }}</td>
                     <td>{{ obj.productcategory }}</td>
                     <td>{{ obj.model }}</td>
+                    <td>{{ obj.unit }}</td>
                     <td>
                         <a class="btn btn-primary btn-xs" href="/product/{{ obj.id }}/edit/"><span
                                 class="glyphicon glyphicon-wrench m-r-5" aria-hidden="true"></span>编辑</a>

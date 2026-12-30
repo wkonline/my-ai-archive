@@ -215,6 +215,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .product:
             return [.init(key: "category_name", title: "产品名称"),
                     .init(key: "model", title: "产品型号"),
+                    .init(key: "unit", title: "单位"),
                     .init(key: "warehouse_name", title: "仓库"),
                     .init(key: "description", title: "产品描述")]
         case .warehouse:
@@ -302,7 +303,7 @@ enum AdminModule: String, CaseIterable, Identifiable, Equatable {
         case .productCategory:
             return ["name", "description"]
         case .product:
-            return ["category_name", "model", "warehouse_name", "description"]
+            return ["category_name", "model", "unit", "warehouse_name", "description"]
         case .warehouse:
             return ["name", "address"]
         case .shippingDocs:
@@ -451,6 +452,7 @@ enum AdminFieldLabels {
         "productcategory_name": "产品名称",
         "model": "产品型号",
         "product_model": "产品型号",
+        "unit": "单位",
         "warehouse_name": "仓库",
         "title": "名称",
         "plan_number": "项目编号",

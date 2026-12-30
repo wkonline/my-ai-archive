@@ -59,6 +59,7 @@
                 <el-table-column prop="product_model" label="产品型号" min-width="150" show-overflow-tooltip />
                 <el-table-column prop="service_type_display" label="服务类型" width="100" align="center" />
                 <el-table-column prop="quantity" label="数量" width="80" align="right" />
+                <el-table-column prop="unit" label="单位" width="70" align="center" />
                 <el-table-column label="单价" width="110" align="right">
                   <template #default="{ row: item }">¥{{ money(item.unit_price) }}</template>
                 </el-table-column>

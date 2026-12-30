@@ -47,6 +47,7 @@ struct ProductCategory: Codable, Identifiable, Hashable {
 struct Product: Codable, Identifiable, Hashable {
     let id: Int
     let model: String
+    let unit: String?
     let productcategory: Int?
     let categoryName: String?
 }

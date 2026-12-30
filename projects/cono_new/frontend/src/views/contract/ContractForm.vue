@@ -73,7 +73,7 @@
           </el-table-column>
           <el-table-column label="产品型号" min-width="130">
             <template #default="{ row }">
-              <el-select v-model="row.product" placeholder="请选择产品型号" filterable :disabled="!row.category">
+              <el-select v-model="row.product" placeholder="请选择产品型号" filterable :disabled="!row.category" @change="syncRowUnit(row)">
                 <el-option v-for="p in productsByCategory(row.category)" :key="p.id" :label="p.model" :value="p.id" />
               </el-select>
             </template>
@@ -90,6 +90,9 @@
             <template #default="{ row }">
               <el-input-number v-model="row.quantity" :min="1" :controls="false" style="width:100%" @change="recalcRow(row)" />
             </template>
+          </el-table-column>
+          <el-table-column label="单位" width="70" align="center">
+            <template #default="{ row }">{{ unitForRow(row) }}</template>
           </el-table-column>
           <el-table-column label="单价" width="140">
             <template #default="{ row }">
@@ -206,7 +209,7 @@ const contractNumberStatus = ref('')
 const categoryProducts = ref({})
 
 const emptyProductRow = () => ({
-  id: null, category: null, product: null,
+  id: null, category: null, product: null, unit: '',
   contract_type: 'sale', quantity: 1, price: 0, amount: 0, description: ''
 })
 
@@ -223,6 +226,15 @@ const hasSelectedProduct = computed(() =>
 const productsByCategory = (categoryId) => {
   if (!categoryId) return []
   return categoryProducts.value[categoryId] || []
+}
+
+const unitForRow = (row) => {
+  const product = productsByCategory(row.category).find(item => item.id === row.product)
+  return product?.unit || row.unit || ''
+}
+
+const syncRowUnit = (row) => {
+  row.unit = unitForRow(row)
 }
 
 const recalcRow = (row) => {
@@ -251,6 +263,7 @@ const onProductPicked = (row, product) => {
   }
   row.category = product.productcategory
   row.product = product.id
+  row.unit = product.unit || ''
   loadProductsByCategory(product.productcategory)
 }
 
@@ -366,6 +379,7 @@ const prefillFromQuotation = async (quotationId) => {
         id: null,
         category: item.productcategory,
         product: item.product,
+        unit: item.unit || '',
         contract_type: item.service_type || 'sale',
         quantity,
         price,
@@ -394,7 +408,7 @@ const loadData = async () => {
       try {
         const data = await request.get(`/contract-product/?contract=${row.id}&page_size=200`, { silent: true })
         const items = (data.results || data || []).map(p => ({
-          id: p.id, category: p.category, product: p.product,
+          id: p.id, category: p.category, product: p.product, unit: p.unit || '',
           contract_type: p.contract_type, quantity: Number(p.quantity),
           price: Number(p.price), amount: Number(p.total_price),
           description: p.description || ''

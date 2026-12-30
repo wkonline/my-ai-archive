@@ -68,6 +68,7 @@ class ContractListTests(APITestCase):
         self.assertEqual(len(rows), 10)
         self.assertTrue(all(row['customer'] == self.customer.id for row in rows))
         self.assertTrue(all(row['customer_name'] == '合同列表客户' for row in rows))
+        self.assertTrue(all(row['unit'] == 'Pic' for row in rows))
 
     def test_contract_stats_aggregate_once(self):
         with CaptureQueriesContext(connection) as queries:

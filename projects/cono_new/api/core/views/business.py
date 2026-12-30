@@ -639,6 +639,7 @@ class ContractProductViewSet(BaseModelViewSet):
                 '产品型号': cp.product.model if cp.product else '',
                 '服务类型': cp.get_contract_type_display(),
                 '数量': cp.quantity,
+                '单位': cp.product.unit if cp.product else '',
                 '单价': cp.price,
                 '金额': cp.total_price,
                 '合同日期': contract.date,
@@ -646,7 +647,7 @@ class ContractProductViewSet(BaseModelViewSet):
                 '备注': cp.description or '',
             })
         columns = ['合同序号', '客户名称', '产品名称', '产品型号', '服务类型',
-                   '数量', '单价', '金额', '合同日期', '合同号', '备注']
+                   '数量', '单位', '单价', '金额', '合同日期', '合同号', '备注']
         # 无数据时 pandas 推断不出列名，显式给 columns 才能导出只有表头的表
         df = pd.DataFrame(data, columns=columns)
         output = BytesIO()

@@ -259,6 +259,7 @@ struct PlanFormView: View {
                     products.insert(Product(
                         id: productID,
                         model: record.productModel ?? "",
+                        unit: nil,
                         productcategory: record.productcategory,
                         categoryName: record.productcategoryName
                     ), at: 0)
