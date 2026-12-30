@@ -149,7 +149,7 @@ DJANGO_DB_HOST=192.168.1.202 DJANGO_DB_PORT=3307 DJANGO_DB_NAME=cono_index_dryru
 ```
 
 主库执行仍走 `./scripts/sync.sh nas migrate`；迁移前先 `migrate --plan` 确认只包含
-0086 索引迁移和 0087 的 `account_vault.password` 扩容（128 → 255，容纳 Fernet 密文）。
+0086 索引迁移和 0087/0088 的 `account_vault.password` 扩容（改为 TEXT，容纳 Fernet 密文）。
 索引覆盖合同列表（`is_delete,date`）、回款/发票按合同汇总（`contract,is_delete`）、
 生产计划（`contract,is_delete`、`is_delete,delivery_date`）、报价单、任务单和操作日志。
 
