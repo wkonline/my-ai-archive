@@ -45,7 +45,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
       <div class="selection-bar">
         <div class="selection-info">
@@ -149,7 +149,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, Histogram, PieChart, List, Edit, Delete, CopyDocument, Document } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { requirePerm } from '../../utils/perm'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
@@ -293,7 +293,10 @@ const resetFilter = () => {
   page.value = 1
   fetchList()
 }
+const canExport = computed(() => hasPerm('service_download_excel'))
+
 const exportData = () => {
+  if (!requirePerm(['service_download_excel'], '导出售后数据')) return
   const params = {}
   if (searchRange.value?.length === 2) {
     params.start_date = searchRange.value[0]

@@ -42,7 +42,7 @@
     </el-row>
 
     <!-- 批量上传 -->
-    <el-card shadow="never" class="upload-card">
+    <el-card v-if="canImport" shadow="never" class="upload-card">
       <template #header>
         <span class="card-title"><el-icon><Upload /></el-icon> 批量上传（支持金蝶销售发票序时簿导出文件）</span>
       </template>
@@ -147,7 +147,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增发票</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
     </el-card>
 
@@ -221,7 +221,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, User, List, Edit, Delete, Upload, UploadFilled, Check, Loading } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { download } from '../../utils/download'
-import { requirePerm } from '../../utils/perm'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
@@ -268,6 +268,7 @@ const removeErrorRows = () => {
 }
 
 const readFilePreview = async (file) => {
+  if (!requirePerm(['invoice_add', 'invoice_multi'], '导入发票')) return
   currentFile.value = file
   previewFileName.value = file.name
   previewLoading.value = true
@@ -303,6 +304,7 @@ const onDrop = (e) => {
 }
 
 const confirmImport = async () => {
+  if (!requirePerm(['invoice_add', 'invoice_multi'], '导入发票')) return
   if (!previewRows.value.length) { ElMessage.warning('没有数据可导入'); return }
   if (previewHasError.value) { ElMessage.warning('存在错误数据，请先修正后再上传'); return }
   importLoading.value = true
@@ -445,7 +447,11 @@ const resetFilter = () => {
   fetchList()
 }
 
+const canExport = computed(() => hasPerm('invoice_download_excel'))
+const canImport = computed(() => hasPerm(['invoice_add', 'invoice_multi']))
+
 const exportData = () => {
+  if (!requirePerm(['invoice_download_excel'], '导开发票')) return
   const params = {}
   if (dateRange.value?.length === 2) {
     params.date_from = dateRange.value[0]

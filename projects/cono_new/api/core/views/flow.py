@@ -17,6 +17,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from api.core import models
+from api.core.excel_safety import safe_excel_frame
 from api.core.flow_bridge import (
     create_service_for_return, sync_return_result, write_status_log,
 )
@@ -191,6 +192,7 @@ class ProductArchiveViewSet(BaseModelViewSet):
             '是否启用': '是' if a.is_active else '否',
         } for a in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -328,6 +330,7 @@ class FlowOutViewSet(BaseModelViewSet):
             '流转状态': f.get_status_display(),
         } for f in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -577,6 +580,7 @@ class FlowReturnViewSet(BaseModelViewSet):
             '返回后状态': r.get_result_status_display(),
         } for r in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)

@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.views import APIView
 from api.core import models
+from api.core.excel_safety import safe_excel_frame
 from api.core.serializers.common import (
     CompanySerializer, UserLogSerializer,
     AuthRoleSerializer, AccountVaultSerializer,
@@ -30,6 +31,7 @@ class CompanyViewSet(BaseModelViewSet):
         'create': ['company_edit'],
         'update': ['company_edit'],
         'partial_update': ['company_edit'],
+        'destroy': ['company_edit'],
     }
 
 
@@ -51,6 +53,7 @@ class SystemSettingViewSet(BaseModelViewSet):
         'update': ['systemsetting_edit'],
         'partial_update': ['systemsetting_edit'],
         'create': ['systemsetting_edit'],
+        'destroy': ['systemsetting_edit'],
     }
     catalog_disabled_actions = {'destroy'}
 
@@ -267,6 +270,7 @@ class UserLogViewSet(BaseModelViewSet):
             '记录IP': log.ip,
         } for log in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)

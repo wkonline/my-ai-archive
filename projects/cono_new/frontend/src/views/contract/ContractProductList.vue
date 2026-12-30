@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- 批量上传 -->
-    <el-card shadow="never" class="upload-card">
+    <el-card v-if="canImport" shadow="never" class="upload-card">
       <template #header>
         <span class="card-title"><el-icon><Upload /></el-icon> 批量上传</span>
       </template>
@@ -16,7 +16,7 @@
         >
           <el-button class="btn-import"><el-icon><Upload /></el-icon>&nbsp;选择文件</el-button>
         </el-upload>
-        <el-button class="btn-export" @click="downloadTemplate"><el-icon><Download /></el-icon>&nbsp;模板下载</el-button>
+        <el-button v-if="canTemplate" class="btn-export" @click="downloadTemplate"><el-icon><Download /></el-icon>&nbsp;模板下载</el-button>
       </div>
     </el-card>
 
@@ -24,7 +24,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-filter" @click="goContractList"><el-icon><Back /></el-icon>&nbsp;返回到合同列表</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
         <span class="spacer"></span>
         <el-input
           v-model="keyword"
@@ -92,6 +92,7 @@ import { ElMessage } from 'element-plus'
 import { Upload, Download, Back, Search, List } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { download } from '../../utils/download'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
 const router = useRouter()
@@ -110,7 +111,12 @@ const uploadAction = '/api/contract-product/import/'
 const uploadEndpoint = '/contract-product/import/'
 
 // 走 axios 而非 el-upload 自带 ajax：复用统一拦截器，access token 过期时可静默刷新后重放
+const canExport = computed(() => hasPerm('contract_product_download_excel'))
+const canTemplate = computed(() => hasPerm('contract_product'))
+const canImport = computed(() => hasPerm('contract_product_multi'))
+
 const uploadFile = ({ file }) => {
+  if (!requirePerm(['contract_product_multi'], '导入合同产品')) return
   const fd = new FormData()
   fd.append('file', file)
   return request.post(uploadEndpoint, fd)
@@ -136,11 +142,15 @@ const onSearch = () => {
 
 const goContractList = () => router.push('/contract')
 const exportData = () => {
+  if (!requirePerm(['contract_product_download_excel'], '导出合同产品')) return
   const params = {}
   if (keyword.value) params.keyword = keyword.value
   return download('/contract-product/export/', params, 'contract_product_data.xlsx')
 }
-const downloadTemplate = () => download('/contract-product/template/', {}, 'contract_product_list.xlsx')
+const downloadTemplate = () => {
+  if (!requirePerm(['contract_product'], '下载合同产品模板')) return
+  return download('/contract-product/template/', {}, 'contract_product_list.xlsx')
+}
 
 const onUploadSuccess = (res) => {
   ElMessage.success(res?.detail || '上传成功')

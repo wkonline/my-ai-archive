@@ -44,7 +44,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增合同</el-button>
-        <el-button class="btn-export" @click="exportContracts"><el-icon><Download /></el-icon>&nbsp;数据导出</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportContracts"><el-icon><Download /></el-icon>&nbsp;数据导出</el-button>
         <el-button class="btn-goods" @click="goContractProduct"><el-icon><Goods /></el-icon>&nbsp;合同产品展示</el-button>
         <span class="spacer"></span>
         <el-button size="small" class="btn-filter" @click="toggleFilter">{{ filterVisible ? '收起' : '展开' }} <el-icon><ArrowDown v-if="!filterVisible" /><ArrowUp v-else /></el-icon></el-button>
@@ -212,7 +212,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, List, Edit, ArrowDown, ArrowUp, Goods, Delete, Sort, Van, Calendar } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { requirePerm } from '../../utils/perm'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
@@ -407,7 +407,7 @@ const selectedContract = () => {
 const goDelivery = () => {
   const row = selectedContract()
   if (!row) return
-  if (!requirePerm(['delivery_add', 'delivery_create'], '新增发货单')) return
+  if (!requirePerm(['delivery_add'], '新增发货单')) return
   if (row.shipping_completed) {
     ElMessage.warning('该合同已发货完成，无需再生成发货单')
     return
@@ -441,7 +441,10 @@ const downloadAttachment = (row) => {
 
 const goContractProduct = () => router.push('/contract-product')
 
+const canExport = computed(() => hasPerm('contract_download_excel'))
+
 const exportContracts = async () => {
+  if (!requirePerm(['contract_download_excel'], '导出合同')) return
   const params = {}
   if (searchRange.value?.length === 2) {
     params.start_date = searchRange.value[0]

@@ -16,6 +16,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from api.core import models
+from api.core.excel_safety import safe_excel_frame
 from api.core.chart_utils import monthly_sums
 from api.core.serializers.common import (
     PlanSerializer, PlanProjectParameterSerializer, ProductionTaskSerializer,
@@ -213,6 +214,8 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
         'project_bulk_update': ['plan_edit'],
         'project_copy': ['plan_add'],
         'project_delete': ['plan_delete'],
+        'export': ['plan_download_excel'],
+        'stats': ['plan_list'],
     }
 
     def perform_create(self, serializer):
@@ -994,6 +997,7 @@ class PlanViewSet(PowerModelInfoListMixin, BaseModelViewSet):
                 '交货日期': item.delivery_date,
             })
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -1452,6 +1456,7 @@ class ProductionTaskViewSet(PowerModelInfoListMixin, BaseModelViewSet):
                 '负责人': t.production_man.username if t.production_man else '',
             })
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -1476,6 +1481,7 @@ class ContractFileViewSet(BaseModelViewSet):
         'update': ['edit_contract_file'],
         'partial_update': ['edit_contract_file'],
         'destroy': ['delete_contract_file'],
+        'upload': ['contract_file', 'edit_contract_file'],
     }
 
     def get_queryset(self):
@@ -1586,6 +1592,7 @@ class ProductLabelViewSet(BaseModelViewSet):
             '最小压力(MPa)': item.min_pressure,
         } for item in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -1682,13 +1689,20 @@ class ProductDeliveryViewSet(BaseModelViewSet):
     serializer_class = ProductDeliverySerializer
     permission_codes = 'delivery_list'
     action_permission_codes = {
-        'create': ['delivery_add', 'delivery_create'],
+        'create': ['delivery_add'],
         'update': ['delivery_edit'],
         'partial_update': ['delivery_edit'],
         'destroy': ['delivery_delete'],
         'batch_detail': ['delivery_list'],
         'batch_update': ['delivery_edit'],
         'batch_delete': ['delivery_delete'],
+        'batch_create': ['delivery_add', 'delivery_multi'],
+        'export': ['delivery_download_excel'],
+        'stats': ['delivery_list'],
+        'grouped': ['delivery_list'],
+        'contract_items': ['delivery_list'],
+        'pending_customers': ['delivery_list'],
+        'pending_contracts': ['delivery_list'],
     }
 
     def perform_create(self, serializer):
@@ -2262,6 +2276,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                 '发货人': d.delivery_man.username if d.delivery_man else '',
             })
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)

@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.core.authentication import ApiKeyAuthentication, CoreUserJWTAuthentication
+from api.core.excel_safety import safe_excel_frame
 from api.core.http_utils import client_ip
 from api.core.permissions import HasPermission
 from api.core.serializers.power_model import (
@@ -294,6 +295,7 @@ class PowerModelRecordViewSet(BaseModelViewSet):
                 '备注': record.remark or '',
             })
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)

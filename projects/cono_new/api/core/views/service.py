@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
+from api.core.excel_safety import safe_excel_frame
 from api.core.chart_utils import monthly_counts
 from api.core.flow_bridge import complete_archive_repair, reopen_archive_repair
 from cono.tools.numbering import NUMBER_RETRIES as SERVICE_NUMBER_RETRIES
@@ -29,6 +30,12 @@ class ServiceViewSet(BaseModelViewSet):
         'customer', 'productcategory', 'product', 'repairman').all()
     serializer_class = ServiceSerializer
     permission_codes = 'service_list'
+    action_permission_codes = {
+        'export': ['service_download_excel'],
+        'next_number': ['service_add', 'service_edit'],
+        'customers': ['service_list'],
+        'charts': ['service_list'],
+    }
     filter_backends = [filters.SearchFilter]
     search_fields = ['service_number', 'product_number']
 
@@ -99,6 +106,7 @@ class ServiceViewSet(BaseModelViewSet):
             '责任人': s.repairman.username if s.repairman else '',
         } for s in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -160,6 +168,14 @@ class ServiceDetailViewSet(BaseModelViewSet):
         'service__product', 'productcategory', 'product', 'repairman').all()
     serializer_class = ServiceDetailSerializer
     permission_codes = 'servicedetail_list'
+    action_permission_codes = {
+        'batch_create': ['servicedetail_batch_add'],
+        'export': ['servicedetail_download_excel'],
+        'knowledge': ['servicedetail_knowledge'],
+        'services': ['get_servicedetail_services'],
+        'customers': ['servicedetail_list'],
+        'charts': ['servicedetail_list'],
+    }
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -227,6 +243,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
             '维修方法': s.repair_method,
         } for s in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -394,36 +411,35 @@ class ServiceDetailViewSet(BaseModelViewSet):
         except Exception:
             user_id = None
 
-        created = 0
-        errors = []
+        validated = []
         for item in items:
             service_id = item.get('service')
             if not service_id:
                 continue
             if not item.get('fault_text') or not item.get('fault_reason') or not item.get('repair_method'):
-                errors.append('故障现象、故障原因、维修方法均不能为空')
-                break
+                return Response({'detail': '故障现象、故障原因、维修方法均不能为空'}, status=400)
             service = models.Service.objects.filter(
                 pk=service_id, customer_id=customer_id, is_delete=False, warranty_end=1).first()
             if service is None:
-                errors.append('该项目暂无待维修产品')
-                break
-            models.ServiceDetail.objects.create(
-                service_id=service_id,
-                productcategory_id=item.get('productcategory') or service.productcategory_id,
-                product_id=item.get('product') or service.product_id,
-                repairman_id=user_id,
-                fault_text=item.get('fault_text'),
-                fault_reason=item.get('fault_reason'),
-                repair_method=item.get('repair_method'),
-                repair_date=repair_date,
-            )
-            models.Service.objects.filter(pk=service_id).update(warranty_end=2)
-            created += 1
-        if errors:
-            return Response({'detail': errors[0]}, status=400)
-        return Response({'created': created})
+                return Response({'detail': '该项目暂无待维修产品'}, status=400)
+            validated.append((service, item))
 
+        with transaction.atomic():
+            for service, item in validated:
+                models.ServiceDetail.objects.create(
+                    service=service,
+                    productcategory_id=item.get('productcategory') or service.productcategory_id,
+                    product_id=item.get('product') or service.product_id,
+                    repairman_id=user_id,
+                    fault_text=item.get('fault_text'),
+                    fault_reason=item.get('fault_reason'),
+                    repair_method=item.get('repair_method'),
+                    repair_date=repair_date,
+                )
+                models.Service.objects.filter(pk=service.pk).update(warranty_end=2)
+        return Response({'created': len(validated)})
+
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         data = request.data
         try:
@@ -443,6 +459,7 @@ class ServiceDetailViewSet(BaseModelViewSet):
             serializer.validated_data['repairman'] = serializer.instance.repairman or self.request.user
         super().perform_update(serializer)
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         """删除维修记录后，维修单回到「正在维修」，否则售后服务列表会一直显示维修完成。"""
         instance = self.get_object()
@@ -460,6 +477,13 @@ class ReturnProductViewSet(BaseModelViewSet):
         'service', 'service__customer', 'service__productcategory', 'service__product', 'user').all()
     serializer_class = ReturnProductSerializer
     permission_codes = 'return_product_list'
+    action_permission_codes = {
+        'batch_create': ['return_product_batch_add'],
+        'repair_form': ['return_product_list'],
+        'export': ['return_product_download_excel'],
+        'services': ['get_return_product_services'],
+        'customers': ['return_product_list'],
+    }
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -491,6 +515,7 @@ class ReturnProductViewSet(BaseModelViewSet):
             '备注': r.remark or '',
         } for r in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -567,6 +592,10 @@ class ReturnProductViewSet(BaseModelViewSet):
             return Response({'detail': '该项目暂无可返件产品'}, status=400)
         if not return_date:
             return Response({'detail': '请选择返件日期'}, status=400)
+        try:
+            service_ids = [int(value) for value in service_ids]
+        except (TypeError, ValueError):
+            return Response({'detail': '返件记录参数不正确'}, status=400)
 
         try:
             user = request.user
@@ -574,26 +603,31 @@ class ReturnProductViewSet(BaseModelViewSet):
         except Exception:
             user_id = None
 
-        created = 0
-        for service_id in service_ids:
-            service = models.Service.objects.filter(id=service_id, is_delete=False).first()
-            if service is None:
-                continue
-            models.ReturnProduct.objects.create(
-                service=service,
-                date=return_date,
-                remark=remark or None,
-                user_id=user_id,
-            )
-            service.return_status = 2
-            service.save(update_fields=['return_status'])
-            # 从售后流转转来的板子，返件即代表维修结束
-            complete_archive_repair(service, getattr(request, 'user', None))
-            created += 1
-        if not created:
-            return Response({'detail': '未成功创建返件记录'}, status=400)
-        return Response({'created': created})
+        services = list(models.Service.objects.filter(
+            id__in=service_ids, customer_id=customer_id, is_delete=False))
+        found_ids = {service.id for service in services}
+        missing_ids = [str(value) for value in service_ids if value not in found_ids]
+        if missing_ids:
+            return Response(
+                {'detail': '部分返件记录不存在或不属于该客户：{}'.format(
+                    '、'.join(missing_ids))},
+                status=400)
 
+        with transaction.atomic():
+            for service in services:
+                models.ReturnProduct.objects.create(
+                    service=service,
+                    date=return_date,
+                    remark=remark or None,
+                    user_id=user_id,
+                )
+                service.return_status = 2
+                service.save(update_fields=['return_status'])
+                # 从售后流转转来的板子，返件即代表维修结束
+                complete_archive_repair(service, getattr(request, 'user', None))
+        return Response({'created': len(services)})
+
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         data = request.data
         try:
@@ -610,6 +644,7 @@ class ReturnProductViewSet(BaseModelViewSet):
                 complete_archive_repair(service, getattr(request, 'user', None))
         return instance
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         service_id = instance.service_id

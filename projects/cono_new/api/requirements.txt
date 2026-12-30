@@ -1,18 +1,18 @@
 # 新版 API 依赖：api/Dockerfile 与本地 start.sh 使用本文件。
 # 老版系统镜像依赖在根 requirements-linux.txt，两者版本不同，不要合并。
-Django==4.2.16
-djangorestframework==3.15.2
-djangorestframework-simplejwt==5.3.1
+Django==5.2.20
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.4.0
 pandas==2.2.3
 openpyxl==3.1.5
 xlrd==2.0.1
 PyMySQL==1.1.1
-cryptography==44.0.0
+cryptography==51.0.1
 django-filter==24.3
 gunicorn==23.0.0
 Pillow==13.0.0
-pypdf==5.1.0
+pypdf==7.4.2
 pillow-heif==1.9.0
 pillow-avif-plugin==1.6.0
 python-docx==1.2.0

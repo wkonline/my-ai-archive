@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import status
 from api.core import models
+from api.core.excel_safety import safe_excel_frame
 from api.core.chart_utils import monthly_sums
 from api.core.quotation_pdf import generate_quotation_pdf
 from api.core.sales_contract_pdf import (
@@ -59,6 +60,12 @@ class ContractViewSet(BaseModelViewSet):
         'partial_update': ['contract_edit'],
         'destroy': ['contract_delete'],
         'next_number': ['contract_add', 'contract_create', 'contract_edit'],
+        'check_number': ['contract_list'],
+        'upload': ['contract_add', 'contract_edit'],
+        'export': ['contract_download_excel'],
+        'stats': ['contract_list'],
+        'ar': ['contract_list'],
+        'charts': ['contract_list'],
     }
     filter_backends = [filters.SearchFilter]
     search_fields = ['contract_number', 'customer__company_name']
@@ -153,6 +160,7 @@ class ContractViewSet(BaseModelViewSet):
                    '开票金额', '回款比例', '开票比例', '尾款', '业务经理']
         # 无数据时 pandas 推断不出列名，显式给 columns 才能导出只有表头的表
         df = pd.DataFrame(data, columns=columns)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -595,6 +603,13 @@ class ContractProductViewSet(BaseModelViewSet):
     action_permission_codes = {
         'list': ['contract_product', 'contract_list'],
         'retrieve': ['contract_product', 'contract_list'],
+        'create': ['contract_product_multi'],
+        'update': ['contract_product_multi'],
+        'partial_update': ['contract_product_multi'],
+        'destroy': ['contract_product_multi'],
+        'export': ['contract_product_download_excel'],
+        'template': ['contract_product'],
+        'import_excel': ['contract_product_multi'],
     }
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['contract', 'category', 'product']
@@ -650,6 +665,7 @@ class ContractProductViewSet(BaseModelViewSet):
                    '数量', '单位', '单价', '金额', '合同日期', '合同号', '备注']
         # 无数据时 pandas 推断不出列名，显式给 columns 才能导出只有表头的表
         df = pd.DataFrame(data, columns=columns)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -736,7 +752,9 @@ class ContractProductViewSet(BaseModelViewSet):
                             total_price=amount,
                             description='',
                         )
-                        cp.save()
+                        # 单行保存点：某一行写库失败只回滚该行，不弄脏外层事务
+                        with transaction.atomic():
+                            cp.save()
                         contract_ids.add(contract.id)
                         success += 1
                     except Exception as e:
@@ -931,6 +949,12 @@ class CollectionViewSet(BaseModelViewSet):
         'contract', 'contract__customer', 'contract__customer__saler').all()
     serializer_class = CollectionSerializer
     permission_codes = 'collection_list'
+    action_permission_codes = {
+        'export': ['collection_download_excel'],
+        'stats': ['collection_list'],
+        'contracts': ['collection_list'],
+        'customers': ['collection_list'],
+    }
     filter_backends = [filters.SearchFilter]
     search_fields = ['contract__contract_number', 'contract__customer__company_name']
 
@@ -1095,6 +1119,7 @@ class CollectionViewSet(BaseModelViewSet):
                          if c.contract.customer.saler_id else ''),
         } for c in qs]
         df = pd.DataFrame(data)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -1111,6 +1136,14 @@ class InvoiceViewSet(BaseModelViewSet):
         'contract', 'contract__customer', 'invoice_man').all()
     serializer_class = InvoiceSerializer
     permission_codes = 'invoice_list'
+    action_permission_codes = {
+        'export': ['invoice_download_excel'],
+        'stats': ['invoice_list'],
+        'contracts': ['invoice_list'],
+        'customers': ['invoice_list'],
+        'preview_excel': ['invoice_add', 'invoice_multi'],
+        'import_excel': ['invoice_add', 'invoice_multi'],
+    }
     filter_backends = [filters.SearchFilter]
     search_fields = ['invoice_number', 'contract__contract_number',
                      'contract__customer__company_name']
@@ -1184,6 +1217,7 @@ class InvoiceViewSet(BaseModelViewSet):
         columns = ['序号', '客户名称', '合同号码', '开票金额',
                    '剩余未开发票', '开票日期', '发票号', '开票人']
         df = pd.DataFrame(data, columns=columns)
+        df = safe_excel_frame(df)
         output = BytesIO()
         df.to_excel(output, index=False, engine='openpyxl')
         output.seek(0)
@@ -1557,7 +1591,8 @@ class InvoiceViewSet(BaseModelViewSet):
                             date = datetime.datetime.strptime(date.strip(), '%Y-%m-%d').date()
 
                         try:
-                            amount_val = Decimal(str(round(float(record['amount']), 2)))
+                            amount_val = Decimal(str(record['amount'])).quantize(
+                                Decimal('0.01'))
                         except (InvalidOperation, ValueError, TypeError):
                             errors.append('第{}行：金额格式错误'.format(row_no))
                             continue
@@ -1569,7 +1604,9 @@ class InvoiceViewSet(BaseModelViewSet):
                             amount=amount_val,
                             invoice_man=request.user,
                         )
-                        inv.save()
+                        # 单行保存点：某一行写库失败只回滚该行，不弄脏外层事务
+                        with transaction.atomic():
+                            inv.save()
                         seen_invoice_numbers.add(number)
                         success += 1
                     except Exception as e:

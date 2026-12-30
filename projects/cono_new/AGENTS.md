@@ -1155,3 +1155,14 @@ def warehouse_delete(request):
 - `cono/test_performance.py` 覆盖列表页查询数、图表聚合和合同统计缓存。运行：
   `DJANGO_SETTINGS_MODULE=local_test_settings CONO_LOCAL_DB_PATH=/tmp/cono_old_test.sqlite3 api/.venv/bin/python manage.py test cono`
 - `/upload/` 旧 Excel 导入占位已废弃，重定向首页；如要恢复导入，另建管理命令，不要恢复注释块。
+
+## 测试与依赖审计（2026-12）
+
+- API 全量测试：`PYTHONPATH=. USE_SQLITE=1 CONO_LOCAL_DB_PATH=/tmp/cono_test.sqlite3 api/.venv/bin/python api/manage.py test core`
+  （当前 383 条；LibreOffice 缺失时的 `RuntimeError` 是测试 mock 的预期日志，不算失败）。
+- 老系统测试：同环境执行 `manage.py test cono`（26 条）。
+- 前端单测：`cd frontend && npm test`（Vitest + jsdom，`src/**/*.test.js`）。
+- 前端冒烟：`npm run test:e2e`（Playwright，先 `npx playwright install chromium`；用 `vite preview` 起 dist，API 请求在测试内 mock）。
+- `npm run build` 的 `postbuild` 会检查 JS gzip 体积上限 750 KB；新增依赖导致超限时先拆包，不要直接调高阈值。
+- CI：`.github/workflows/cono-frontend.yml` 在 frontend 变更时跑 `npm ci → npm test → npm run build → Playwright`。
+- 依赖审计：`uvx pip-audit -r api/requirements.txt`、`npm audit`。`api/requirements.txt` 已升到 Django 5.2.20 / DRF 3.18.3 / simplejwt 5.5.1 / cryptography 51.0.1 / pypdf 7.4.2；Pillow 13.0.0 的 CVE-2026-137940 暂无修复版本，升级前先确认上游。

@@ -52,7 +52,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增回款</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
     </el-card>
 
@@ -140,7 +140,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Download, Search, Refresh, TrendCharts, PieChart, Histogram, List, Edit, Delete } from '@element-plus/icons-vue'
 import request from '../../api/request'
-import { requirePerm } from '../../utils/perm'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
@@ -247,7 +247,10 @@ const resetFilter = () => {
   fetchList()
 }
 
+const canExport = computed(() => hasPerm('collection_download_excel'))
+
 const exportData = () => {
+  if (!requirePerm(['collection_download_excel'], '导出回款')) return
   const params = {}
   if (dateRange.value?.length === 2) {
     params.date_from = dateRange.value[0]

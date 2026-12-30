@@ -45,7 +45,7 @@
     <el-card shadow="never" class="toolbar-card">
       <div class="toolbar-row">
         <el-button class="btn-add" @click="openAdd"><el-icon><Plus /></el-icon>&nbsp;新增登记</el-button>
-        <el-button class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
+        <el-button v-if="canExport" class="btn-export" @click="exportData"><el-icon><Download /></el-icon>&nbsp;数据下载</el-button>
       </div>
     </el-card>
 
@@ -184,7 +184,7 @@ import BaseChart from '../../components/BaseChart.vue'
 import InsightCard from '../../components/InsightCard.vue'
 import { pickColors } from '../../components/chartColors'
 import request from '../../api/request'
-import { requirePerm } from '../../utils/perm'
+import { hasPerm, requirePerm } from '../../utils/perm'
 import { download } from '../../utils/download'
 import { useSystemSettingStore } from '../../stores/systemSetting'
 
@@ -310,7 +310,10 @@ const resetFilter = () => {
   powerOnly.value = 0
   onSearch()
 }
+const canExport = computed(() => hasPerm('delivery_download_excel'))
+
 const exportData = () => {
+  if (!requirePerm(['delivery_download_excel'], '导出发货数据')) return
   const params = {}
   if (dateRange.value?.length === 2) {
     params.start_date = dateRange.value[0]
