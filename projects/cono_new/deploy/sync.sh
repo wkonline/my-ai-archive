@@ -283,15 +283,21 @@ prune_remote() {
 
 # 老版容器数据库地址变化时，仅 restart 不会更新环境变量，必须用 compose 重建。
 ensure_old_web_container() {
-  local host port
+  local host port secret
   host=$(container_env cono_web DJANGO_DB_HOST)
   port=$(container_env cono_web DJANGO_DB_PORT)
-  if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+  secret=$(container_env cono_web CONO_SECRET_KEY)
+  if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ] \
+      && [ "$secret" = "nas-cono-secret-box-2026" ]; then
     dkr "restart cono_web"
     return
   fi
 
-  echo "==> [old] 数据库地址变化（${host:-默认}:${port:-默认} → ${DB_HOST}:${DB_PORT}），重建 cono_web ..."
+  if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+    echo "==> [old] CONO_SECRET_KEY 缺失或已变化，重建 cono_web ..."
+  else
+    echo "==> [old] 数据库地址变化（${host:-默认}:${port:-默认} → ${DB_HOST}:${DB_PORT}），重建 cono_web ..."
+  fi
   nas "cd '$DEST' && sudo -n $DOCKER compose \
       --env-file deploy/db.env -f docker-compose.yml up -d --force-recreate web"
   sleep 2
@@ -340,15 +346,17 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
 
 # 老版备份容器：每天 11:00 由 cono_backup 每 5 分钟检查一次，到点且当天未备份才执行
 ensure_old_backup_container() {
-  local host port
+  local host port hosts
   if nas "sudo -n $DOCKER ps -a --format '{{.Names}}' | grep -qx cono_backup"; then
     host=$(container_env cono_backup DJANGO_DB_HOST)
     port=$(container_env cono_backup DJANGO_DB_PORT)
-    if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ]; then
+    hosts=$(container_env cono_backup DJANGO_ALLOWED_HOSTS)
+    if [ "$host" = "$DB_HOST" ] && [ "$port" = "$DB_PORT" ] \
+        && [ -n "$hosts" ]; then
       echo "==> [old] cono_backup 已存在"
       return
     fi
-    echo "==> [old] cono_backup 数据库地址变化，重建 ..."
+    echo "==> [old] cono_backup 数据库地址或环境变量变化，重建 ..."
     dkr "rm -f cono_backup >/dev/null 2>&1 || true"
   fi
   echo "==> [old] 创建定时备份容器 cono_backup ..."
@@ -621,6 +629,9 @@ ensure_new_project_scan_container() {
       reason="容器未运行"
     elif [ -n "$latest_image" ] && [ "$image_id" != "$latest_image" ]; then
       reason="API 镜像已更新"
+    elif [ -z "$(container_env cono_project_scan CONO_SECRET_KEY)" ] \
+        || [ -z "$(container_env cono_project_scan DJANGO_ALLOWED_HOSTS)" ]; then
+      reason="环境变量缺失"
     fi
     if [ -z "$reason" ]; then
       echo "==> [new] cono_project_scan 已存在且运行中"
