@@ -319,7 +319,7 @@ sync_old() {
 import importlib.util as u
 need = ['xlrd', 'pandas', 'openpyxl', 'django']
 print(' '.join(m for m in need if u.find_spec(m) is None))
-\"")
+\"" 2>/dev/null || true)
   if [ -n "$missing" ]; then
     echo "==> [old] 容器缺少依赖: ${missing}，正在安装 ..."
     dkr "exec cono_web pip install --no-cache-dir $missing"
