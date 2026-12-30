@@ -11,7 +11,7 @@
 #   DRY_RUN=1   只打印将要从 NAS 删除的文件，不实际删除
 #   PRUNE=0     不同步删除，保留 NAS 上多余的文件
 #   SKIP_MIGRATE=1  同步/重启后不自动迁移；用于 8000/8002 分步升级后单独执行 migrate
-#   BASE_IMAGE=...  覆盖 API 镜像基础镜像源（默认 docker.1ms.run/library/python:3.11-slim）
+#   BASE_IMAGE=...  覆盖 API 镜像基础镜像源（默认 docker.1ms.run/library/python:3.12-slim）
 #
 # 线上架构：
 #   8000  cono_web      老版 Django（容器，代码 bind mount）
@@ -416,7 +416,7 @@ sync_new() {
   # COPY 内容；镜像只负责 Python 依赖与系统库。因此只有 Dockerfile / requirements /
   # 基础镜像变化时才重建，避免每次部署都重装 pandas/numpy 甚至重拉基础镜像。
   local deps_hash image_label build_arg base_image
-  base_image="${BASE_IMAGE:-docker.1ms.run/library/python:3.11-slim}"
+  base_image="${BASE_IMAGE:-docker.1ms.run/library/python:3.12-slim}"
   deps_hash=$( { cat "$ROOT/api/Dockerfile" "$ROOT/api/.dockerignore" "$ROOT/api/requirements.txt"; \
       printf '%s' "$base_image"; } | hash_stdin )
   image_label=$(dkr "inspect -f '{{index .Config.Labels \"cono.deps\"}}' cono_api:latest" 2>/dev/null || true)

@@ -59,12 +59,12 @@ port_pids() {
 
 # ── 环境准备 ──────────────────────────────────────────────
 python_supported() {
-    "$1" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1
+    "$1" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1
 }
 
 find_python() {
     local candidate
-    for candidate in "${PYTHON:-}" python3.11 python3.12 python3.13 python3; do
+    for candidate in "${PYTHON:-}" python3.12 python3.13 python3; do
         [ -n "$candidate" ] || continue
         command -v "$candidate" >/dev/null 2>&1 || continue
         if python_supported "$candidate"; then
@@ -92,7 +92,7 @@ prepare_venv() {
         else
             # 老机器可能已有 3.9 venv；requirements 里的 Pillow 13 等已不支持 3.9，
             # 不做全量升级，只补当前代码新增的 docx，避免把原本可用的环境弄坏。
-            echo "!! 当前 $("$PY" -V 2>&1) 低于推荐的 Python 3.11，跳过 requirements 全量更新"
+            echo "!! 当前 $("$PY" -V 2>&1) 低于推荐的 Python 3.12，跳过 requirements 全量更新"
             if ! "$PY" -c "import docx" >/dev/null 2>&1; then
                 echo "==> 补装 python-docx"
                 "$PY" -m pip install 'python-docx==1.2.0' || die "安装 python-docx 失败"
@@ -101,9 +101,9 @@ prepare_venv() {
         return 0
     fi
     local PY3
-    PY3="$(find_python)" || die "需要 Python 3.11+（当前 api/.venv 是 $("$PY" -V 2>&1 || echo '未知版本')）。请安装 Python 3.11+ 后重试，例如 brew install python@3.11。"
+    PY3="$(find_python)" || die "需要 Python 3.12+（当前 api/.venv 是 $("$PY" -V 2>&1 || echo '未知版本')）。请安装 Python 3.12+ 后重试，例如 brew install python@3.12。"
     if [ -x "$PY" ]; then
-        echo "==> 当前虚拟环境 Python 版本低于 3.11，使用 $PY3 重建"
+        echo "==> 当前虚拟环境 Python 版本低于 3.12，使用 $PY3 重建"
         rm -rf "$VENV"
     else
         echo "==> 初始化虚拟环境（首次运行，需要联网）"
