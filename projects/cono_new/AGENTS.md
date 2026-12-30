@@ -181,7 +181,8 @@ api/.venv/bin/python manage.py diagnose_login <用户名> <密码> --settings=lo
 
 `Product.unit` 是产品级单位，电源类（感应加热电源、感应斩波电源）默认 `台`，其他默认 `Pic`。
 留空时由 `Product.save()` 按分类补齐，迁移 `0085_product_unit` 已回填历史数据。合同、报价单、
-生产计划等业务表不重复存单位，展示和导出时读 `product.unit`（生产计划原有的 `Plan.unit` 除外）。
+发货单等业务表不重复存单位，展示和导出时读 `product.unit`（生产计划原有的 `Plan.unit` 除外，
+它只用于生产环节；发货产品单位必须读 `product.unit`，否则非电源产品会显示成 `台`）。
 
 ## 数据导出
 

@@ -62,6 +62,52 @@ class DeliveryGroupedApiTests(APITestCase):
         self.assertEqual(
             [item['quantity'] for item in row['items']], [2, 3])
 
+    def test_delivery_rows_use_product_unit(self):
+        models.Product.objects.filter(pk=self.product_2.pk).update(unit='Pic')
+
+        response = self.client.get('/api/delivery/grouped/')
+        self.assertEqual(response.status_code, 200, response.content)
+        items = response.json()['results'][0]['items']
+        self.assertEqual([item['unit'] for item in items], ['台', 'Pic'])
+
+        response = self.client.get(
+            '/api/delivery/batch-detail/',
+            {'ids': ','.join(str(value) for value in self._delivery_ids())})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            [item['unit'] for item in response.json()['items']], ['台', 'Pic'])
+
+        response = self.client.get(
+            '/api/delivery/contract-items/', {'contract': self.contract.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            [item['unit'] for item in response.json()['items']], ['台', 'Pic'])
+
+    def test_unplanned_contract_product_uses_product_unit(self):
+        models.Product.objects.filter(pk=self.product_2.pk).update(unit='Pic')
+        contract = models.Contract.objects.create(
+            date=datetime.date(2026, 1, 1), customer=self.customer,
+            contract_number='GROUP-UNIT-1', total_price=40)
+        product = models.Contract_Product.objects.create(
+            contract=contract,
+            category=self.product_2.productcategory, product=self.product_2,
+            quantity=4, price=10, total_price=40)
+
+        response = self.client.get(
+            '/api/delivery/contract-items/', {'contract': contract.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        items = response.json()['items']
+        self.assertEqual(items[0]['contract_product'], product.id)
+        self.assertEqual(items[0]['unit'], 'Pic')
+
+        response = self.client.get(
+            '/api/delivery/pending-contracts/', {'customer': self.customer.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(
+            item for item in response.json()
+            if item['contract_number'] == 'GROUP-UNIT-1')
+        self.assertEqual(row['products'][0]['unit'], 'Pic')
+
     def test_flat_list_remains_available_for_contract_detail(self):
         response = self.client.get('/api/delivery/')
         self.assertEqual(response.status_code, 200, response.content)

@@ -1600,6 +1600,11 @@ class ProductLabelViewSet(BaseModelViewSet):
     search_fields = ['product__model']
 
 
+def _delivery_unit(product, fallback=''):
+    """发货单位取产品单位，产品未维护时才回退到计划单位。"""
+    return (product.unit or fallback) if product else fallback
+
+
 def _plan_delivery_row(plan):
     quantity = plan.quantity or 0
     delivered = plan.delivered or 0
@@ -1612,7 +1617,7 @@ def _plan_delivery_row(plan):
         'quantity': quantity,
         'delivered': delivered,
         'remaining': max(quantity - delivered, 0),
-        'unit': plan.get_unit_display(),
+        'unit': _delivery_unit(plan.product, plan.get_unit_display()),
         'completed_status': plan.completed_status,
     }
 
@@ -1660,7 +1665,7 @@ def _delivery_product_rows(contract):
                 'quantity': unplanned,
                 'delivered': 0,
                 'remaining': unplanned,
-                'unit': dict(models.Plan.UNIT_CHOICES).get(1, '台'),
+                'unit': _delivery_unit(product.product),
                 'completed_status': models.Plan.STATUS_PENDING,
             })
     for plan in plans:
@@ -1875,7 +1880,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                 'product': delivery.product or (
                     plan.product.model if plan and plan.product else ''),
                 'quantity': quantity,
-                'unit': plan.get_unit_display() if plan else '',
+                'unit': _delivery_unit(plan.product, plan.get_unit_display()) if plan else '',
             })
             group['total_quantity'] += quantity
             group['item_count'] += 1
@@ -1892,7 +1897,9 @@ class ProductDeliveryViewSet(BaseModelViewSet):
             raise ValidationError({'ids': '发货记录格式不正确'})
         qs = models.ProductDelivery.objects.filter(
             pk__in=ids, is_delete=False,
-        ).select_related('contract', 'contract__contract__customer')
+        ).select_related(
+            'contract', 'contract__contract__customer',
+            'contract__productcategory', 'contract__product')
         delivery_map = {delivery.pk: delivery for delivery in qs}
         if len(delivery_map) != len(ids):
             raise ValidationError({'ids': '部分发货记录不存在或已删除'})
@@ -1928,7 +1935,7 @@ class ProductDeliveryViewSet(BaseModelViewSet):
                     plan.product.model if plan and plan.product else ''),
                 'quantity': delivery.quantity or 0,
                 'max_quantity': max_quantity,
-                'unit': plan.get_unit_display() if plan else '',
+                'unit': _delivery_unit(plan.product, plan.get_unit_display()) if plan else '',
             })
         customer = first.contract.contract.customer if (
             first.contract and first.contract.contract) else None
