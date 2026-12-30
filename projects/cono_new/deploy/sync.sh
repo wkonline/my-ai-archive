@@ -355,6 +355,8 @@ ensure_old_backup_container() {
   dkr "run -d --name cono_backup \
       --restart unless-stopped --network host \
       -e DJANGO_SECRET_KEY=nas-cono-deploy-key-2026 -e DJANGO_DEBUG=false \
+      -e CONO_SECRET_KEY=nas-cono-secret-box-2026 \
+      -e DJANGO_ALLOWED_HOSTS=192.168.1.202,localhost,127.0.0.1 \
       -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
       -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -v /volume1/docker/cono_app:/app \
@@ -465,7 +467,10 @@ sync_new() {
       -w /app/api \
       -e DJANGO_SECRET_KEY=nas-cono-new-api-key-2026 \
       -e LEGACY_SECRET_KEY=nas-cono-deploy-key-2026 \
+      -e CONO_SECRET_KEY=nas-cono-secret-box-2026 \
       -e DJANGO_DEBUG=false -e USE_MYSQL=1 \
+      -e DJANGO_ALLOWED_HOSTS=192.168.1.202,localhost,127.0.0.1 \
+      -e CONO_MEDIA_X_ACCEL_PREFIX=/_protected_media/ \
       -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
       -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -e CONO_PROJECT_FILES_ROOT=/app/media/project_tracking \
@@ -630,7 +635,9 @@ ensure_new_project_scan_container() {
   echo "==> [new] 创建项目资料定时扫描容器 cono_project_scan ..."
   dkr "run -d --name cono_project_scan --restart unless-stopped --network host \
       -e DJANGO_SECRET_KEY=nas-cono-new-api-key-2026 \
+      -e CONO_SECRET_KEY=nas-cono-secret-box-2026 \
       -e DJANGO_DEBUG=false -e USE_MYSQL=1 \
+      -e DJANGO_ALLOWED_HOSTS=192.168.1.202,localhost,127.0.0.1 \
       -e DJANGO_DB_NAME='$DB_NAME' -e DJANGO_DB_USER='$DB_USER' -e DJANGO_DB_PASSWORD='$DB_PASSWORD' \
       -e DJANGO_DB_HOST='$DB_HOST' -e DJANGO_DB_PORT='$DB_PORT' \
       -e CONO_PROJECT_FILES_ROOT=/app/media/project_tracking \
