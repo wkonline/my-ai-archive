@@ -322,7 +322,7 @@ sync_old() {
   local missing
   missing=$(dkr "exec cono_web python -c \"
 import importlib.util as u
-need = ['xlrd', 'pandas', 'openpyxl', 'django']
+need = ['xlrd', 'pandas', 'openpyxl', 'django', 'cryptography']
 print(' '.join(m for m in need if u.find_spec(m) is None))
 \"" 2>/dev/null || true)
   if [ -n "$missing" ]; then
