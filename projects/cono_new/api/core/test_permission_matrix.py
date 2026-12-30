@@ -66,6 +66,17 @@ class PermissionMatrixTests(APITestCase):
         response = self.client.post('/api/delivery/batch-create/', {}, format='json')
         self.assertEqual(response.status_code, 400, response.content)
 
+    def test_contract_file_create_requires_edit_permission(self):
+        reader = self._user('contract_file_reader', ['contract_file_list'])
+        self.client.force_authenticate(reader)
+        response = self.client.post('/api/contract-file/', {}, format='json')
+        self.assertEqual(response.status_code, 403, response.content)
+
+        editor = self._user('contract_file_editor', ['contract_file'])
+        self.client.force_authenticate(editor)
+        response = self.client.post('/api/contract-file/', {}, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+
     def test_contract_product_writes_require_batch_permission(self):
         reader = self._user('contract_product_reader', ['contract_product'])
         self.client.force_authenticate(reader)

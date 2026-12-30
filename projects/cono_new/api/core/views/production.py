@@ -1477,7 +1477,7 @@ class ContractFileViewSet(BaseModelViewSet):
     serializer_class = ContractFileSerializer
     permission_codes = 'contract_file_list'
     action_permission_codes = {
-        'create': ['contract_file', 'contract_file_list'],
+        'create': ['contract_file', 'edit_contract_file'],
         'update': ['edit_contract_file'],
         'partial_update': ['edit_contract_file'],
         'destroy': ['delete_contract_file'],
