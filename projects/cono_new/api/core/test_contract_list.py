@@ -55,6 +55,7 @@ class ContractListTests(APITestCase):
         self.assertEqual(row['payment_ratio'], 30)
         self.assertEqual(row['invoice_ratio'], 30)
         self.assertEqual(row['outstanding_balance'], 700.0)
+        self.assertEqual(row['products'][0]['unit'], 'Pic')
         self.assertLessEqual(
             len(queries), 10,
             [query['sql'] for query in queries])
