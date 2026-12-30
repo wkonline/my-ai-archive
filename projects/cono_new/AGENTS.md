@@ -43,8 +43,11 @@ all | db-status | db-promote`，默认 `old`。直接 `nas all` 默认被拒绝�
 菜单 7 拉取/推送后部署 old、new 并执行数据库迁移。
 
 底层部署细节：
-- 老系统：`deploy/sync.sh old`（tar 上传；数据库地址不变时 `docker restart cono_web`，
-  地址变化时用 `docker compose` 重建容器；不重建镜像）
+- 老系统：`deploy/sync.sh old`（tar 上传；数据库地址、生产环境变量或启动命令变化时
+  用 `docker compose` 重建容器，否则 `docker restart cono_web`；不重建镜像）。代码通过
+  `/volume1/docker/cono_app:/app` bind mount 生效，compose 显式指定 `gunicorn` 启动命令，
+  避免旧镜像的 `cp /host_app/...` CMD 继续生效；重建后自动检查并补装
+  `xlrd/pandas/openpyxl/django/cryptography`。
 - 新系统：`deploy/sync.sh new`（重建 API 镜像与容器 + 重载 Nginx；迁移由 wrapper
   默认跳过，需单独执行 `./scripts/sync.sh nas migrate`）
 - 只同步前端产物：`deploy/sync.sh vue [文件]`
@@ -145,7 +148,8 @@ DJANGO_DB_HOST=192.168.1.202 DJANGO_DB_PORT=3307 DJANGO_DB_NAME=cono_index_dryru
 # 3. 在临时库上 EXPLAIN 常用查询，确认命中新索引后再上主库
 ```
 
-主库执行仍走 `./scripts/sync.sh nas migrate`；迁移前先 `migrate --plan` 确认只包含 0086。
+主库执行仍走 `./scripts/sync.sh nas migrate`；迁移前先 `migrate --plan` 确认只包含
+0086 索引迁移和 0087 的 `account_vault.password` 扩容（128 → 255，容纳 Fernet 密文）。
 索引覆盖合同列表（`is_delete,date`）、回款/发票按合同汇总（`contract,is_delete`）、
 生产计划（`contract,is_delete`、`is_delete,delivery_date`）、报价单、任务单和操作日志。
 
