@@ -178,45 +178,52 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(probe.adapt_placeholders(sql, "pyodbc"), sql)
 
 
-class ConnectionStringTest(unittest.TestCase):
+class ConnectKwargsTest(unittest.TestCase):
+    """用关键字参数传值，避免密码里的 ; { } 破坏连接串。"""
+
+    def build(self, driver="ODBC Driver 18 for SQL Server", password="pw", port=1433):
+        return probe.build_connect_kwargs("192.168.1.201", "AIS1", "ro", password,
+                                          driver, 15, port=port)
 
     def test_new_driver_disables_encryption_for_old_servers(self):
         # 微软新驱动默认加密，对着 SQL Server 2008 自签证书会连不上
-        conn, _timeout = probe.build_connection_string(
-            "192.168.1.201", "AIS1", "ro", "pw", "ODBC Driver 18 for SQL Server", 15)
-        self.assertIn("Encrypt=no", conn)
-        self.assertIn("TrustServerCertificate=yes", conn)
+        kwargs = self.build()
+        self.assertEqual(kwargs["Encrypt"], "no")
+        self.assertEqual(kwargs["TrustServerCertificate"], "yes")
 
     def test_legacy_sql_server_driver_gets_no_extra_keywords(self):
         # Windows 自带的旧版 "SQL Server" 驱动不认 TrustServerCertificate
-        conn, _timeout = probe.build_connection_string(
-            "192.168.1.201", "AIS1", "ro", "pw", "SQL Server", 15)
-        self.assertNotIn("Encrypt=", conn)
-        self.assertNotIn("TrustServerCertificate", conn)
-        self.assertNotIn("TDS_Version", conn)
+        kwargs = self.build(driver="SQL Server")
+        self.assertNotIn("Encrypt", kwargs)
+        self.assertNotIn("TrustServerCertificate", kwargs)
+        self.assertNotIn("TDS_Version", kwargs)
 
     def test_legacy_native_client_gets_no_extra_keywords(self):
-        conn, _timeout = probe.build_connection_string(
-            "192.168.1.201", "AIS1", "ro", "pw", "SQL Server Native Client 10.0", 15)
-        self.assertNotIn("Encrypt=", conn)
-        self.assertNotIn("TrustServerCertificate", conn)
+        kwargs = self.build(driver="SQL Server Native Client 10.0")
+        self.assertNotIn("Encrypt", kwargs)
+        self.assertNotIn("TrustServerCertificate", kwargs)
 
-    def test_connection_string_carries_port(self):
-        conn, _timeout = probe.build_connection_string(
-            "192.168.1.201", "AIS1", "ro", "pw", "ODBC Driver 18 for SQL Server", 15)
-        self.assertIn("SERVER={192.168.1.201,1433}", conn)
+    def test_server_carries_port(self):
+        self.assertEqual(self.build()["server"], "192.168.1.201,1433")
+        self.assertEqual(self.build(port=14330)["server"], "192.168.1.201,14330")
 
     def test_freetds_gets_tds_version_and_port(self):
-        conn, _timeout = probe.build_connection_string(
-            "192.168.1.201", "AIS1", "ro", "pw", "FreeTDS", 15)
-        self.assertIn("TDS_Version=7.2", conn)
-        self.assertIn("PORT=1433", conn)
-        self.assertNotIn("Encrypt=", conn)
+        kwargs = self.build(driver="FreeTDS")
+        self.assertEqual(kwargs["TDS_Version"], "7.2")
+        self.assertEqual(kwargs["PORT"], "1433")
+        self.assertNotIn("Encrypt", kwargs)
 
-    def test_password_is_braced(self):
-        conn, _timeout = probe.build_connection_string(
-            "h", "d", "u", "p;w}d", "ODBC Driver 18 for SQL Server", 15)
-        self.assertIn("PWD={p;w}}d}", conn)
+    def test_password_with_special_chars_passed_verbatim(self):
+        # 这正是报「没有提供任何 DSN 或 SERVER 关键字」的场景
+        password = "p;w}d{x"
+        kwargs = self.build(password=password)
+        self.assertEqual(kwargs["pwd"], password)
+        self.assertEqual(kwargs["server"], "192.168.1.201,1433")
+
+    def test_required_keys_present(self):
+        kwargs = self.build()
+        for key in ("driver", "server", "database", "uid", "pwd", "timeout"):
+            self.assertIn(key, kwargs)
 
 
 class AnalyseTest(unittest.TestCase):

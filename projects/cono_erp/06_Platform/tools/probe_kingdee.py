@@ -456,22 +456,26 @@ def resolve_driver(preferred=None, platform=None, available=None):
     return default_driver(platform)
 
 
-def build_connection_string(server, database, user, password, driver, timeout,
-                            encrypt=False, port=1433):
-    def odbc_value(value):
-        return "{" + str(value).replace("}", "}}") + "}"
+def build_connect_kwargs(server, database, user, password, driver, timeout,
+                         encrypt=False, port=1433):
+    """构造 pyodbc 连接参数。
 
-    parts = [
-        "DRIVER=" + odbc_value(driver),
-        "SERVER=" + odbc_value("%s,%d" % (server, port)),
-        "DATABASE=" + odbc_value(database),
-        "UID=" + odbc_value(user),
-        "PWD=" + odbc_value(password),
-        "APP=cono-erp-probe",
-    ]
+    不拼连接串：密码里出现 ; { } 等字符时，旧版 ODBC 驱动会把连接串解析坏，
+    报「没有提供任何 DSN 或 SERVER 关键字」。用关键字参数传值可以完全避开转义。
+    """
+    kwargs = {
+        "driver": driver,
+        "server": "%s,%d" % (server, port),
+        "database": database,
+        "uid": user,
+        "pwd": password,
+        "timeout": timeout,
+        "APP": "cono-erp-probe",
+    }
     for keyword in driver_keywords(driver, encrypt, port):
-        parts.append(keyword)
-    return ";".join(parts) + ";", timeout
+        name, _, value = keyword.partition("=")
+        kwargs[name] = value
+    return kwargs
 
 
 def driver_keywords(driver, encrypt=False, port=1433):
@@ -572,13 +576,17 @@ def connect(args, password):
         if not installed:
             sys.stderr.write("系统里没有可用的 ODBC 驱动。\n%s\n" % driver_hint())
             raise SystemExit(3)
-        conn_str, timeout = build_connection_string(
+        kwargs = build_connect_kwargs(
             args.server, args.database, args.user, password, driver, args.timeout,
-            encrypt=args.encrypt)
+            encrypt=args.encrypt, port=args.port)
+        timeout = kwargs.pop("timeout")
         try:
-            raw = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+            raw = pyodbc.connect(timeout=timeout, autocommit=True, **kwargs)
         except Exception as exc:
-            sys.stderr.write("连接失败：%s\n驱动：%s\n" % (exc, driver))
+            sys.stderr.write("连接失败：%s\n" % exc)
+            sys.stderr.write("目标：%s:%d 数据库 %s 账号 %s\n"
+                             % (args.server, args.port, args.database, args.user))
+            sys.stderr.write("驱动：%s\n" % driver)
             sys.stderr.write("已安装的驱动：%s\n" % (", ".join(installed) or "无"))
             sys.stderr.write("%s\n" % driver_hint())
             sys.stderr.write("提示：装不了驱动时改用 pymssql：pip install pymssql，"
@@ -698,7 +706,7 @@ def supports_offset_fetch(product_version, compatibility_level):
 
 # ---------------------------------------------------------------- 元数据降级
 
-PROBE_VERSION = "2026-12-31.4"
+PROBE_VERSION = "2026-12-31.5"
 
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
