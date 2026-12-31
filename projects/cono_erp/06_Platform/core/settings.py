@@ -177,6 +177,15 @@ class Settings:
         return cls(source=source, target=target, api=api, logging=log, config_path=path)
 
 
+PLACEHOLDER_HINTS = ("change_me", "change-me", "changeme", "占位", "example")
+
+
+def looks_like_placeholder(value):
+    """密钥是否还是 env.example.bat 里的示例占位值。"""
+    lowered = (value or "").strip().lower()
+    return bool(lowered) and any(hint in lowered for hint in PLACEHOLDER_HINTS)
+
+
 def _base_dir(path):
     """配置文件所在目录；如果它在 config/ 下，就用上一级（项目根）。
 

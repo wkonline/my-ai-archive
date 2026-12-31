@@ -28,7 +28,7 @@ from connector.source import SourceDatabase  # noqa: E402
 from core.logging_setup import setup_logging
 from core.netinfo import access_urls, is_loopback_host, port_in_use  # noqa: E402
 from core.scheduler import Scheduler  # noqa: E402
-from core.settings import ConfigError, Settings  # noqa: E402
+from core.settings import ConfigError, Settings, looks_like_placeholder  # noqa: E402
 from core.store import TargetStore  # noqa: E402
 from core.sync import RetryPolicy, SyncEngine  # noqa: E402
 
@@ -196,6 +196,10 @@ def cmd_api(settings, args):
         logger.warning("未设置 %s，管理界面无法登录", settings.api.admin_key_env)
     for name in (settings.api.api_key_env, settings.api.admin_key_env):
         value = os.environ.get(name) or ""
+        if looks_like_placeholder(value):
+            logger.warning("%s 还是示例占位值（%s），登录和接口调用都会失败；"
+                           "在 config\\env.bat 里换成自己编的随机串",
+                           name, value[:12] + "...")
         if value and not value.isascii():
             logger.warning("%s 含非 ASCII 字符，浏览器能登录，但脚本调用接口要 URL 编码；"
                            "建议换成随机 ASCII 串", name)

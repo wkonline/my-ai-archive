@@ -33,8 +33,9 @@
 - 局域网访问：默认监听 `0.0.0.0`，启动日志给出可访问地址，网段白名单，
   可选 CORS，附 Windows 脚本：`fix_lan.bat`（一键改配置并重启）、
   `open_firewall.bat`（放行端口）、`check_lan.bat`（诊断）、
-  `start_api.bat` / `restart_api.bat` / `start_sync.bat`（启停）
-- 326 个单元测试
+  `start_api.bat` / `restart_api.bat` / `start_sync.bat`（启停）、
+  `check_key.py`（密钥自查）
+- 334 个单元测试
 
 ## 使用
 
@@ -173,7 +174,7 @@ python manage.py api --port 8080     # 临时改端口
 │   ├── config.example.ini
 │   ├── config.local.example.ini  # 本地演示：sqlite 当平台库
 │   └── mappings/*.yaml      # 自动生成，勿手改
-├── tests/                   # 326 个单元测试，不需要数据库
+├── tests/                   # 334 个单元测试，不需要数据库
 └── requirements.txt         # 已按 Windows 7 + Python 3.8 锁定
 ```
 
