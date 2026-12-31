@@ -11,7 +11,7 @@
 | 项 | 要求 |
 |---|---|
 | 操作系统 | Windows 7 SP1 及以上（Win7 只能用 Python 3.8） |
-| Python | 3.8，装的时候勾上 "Add Python to PATH" |
+| Python | 3.8（Win7 的上限）；Windows 10 / Server 2016+ 用 3.9–3.11 也可以，依赖已验证能装上。装的时候勾上 "Add Python to PATH" |
 | 金蝶侧 | 只读账号 `cono_erp_reader` 已按 `05_Platform_Design/06_只读账号创建脚本.sql` 建好 |
 | 平台库 | 独立 SQL Server 实例上的空库 `ConoErp`，**不要放在金蝶实例上** |
 | 驱动 | 源库用 `SQL Server Native Client 10.0`（金蝶机器上一般已有）；平台库用 `ODBC Driver 17 for SQL Server` |
@@ -96,6 +96,17 @@ setx CONO_ERP_ADMIN_KEY "管理界面密钥" /M
 ```
 
 `/M` 表示机器级，需要管理员权限。设完**要重新打开命令行**才生效。
+
+**引号里是占位符，要换成真实的值。** 直接照抄会把"平台库密码"这四个字
+当成密码存进去，后面连库会报"登录失败"。
+
+顺手确认一下设进去的是什么（新开的窗口里执行）：
+
+```cmd
+echo %CONO_ERP_TARGET_PASSWORD%
+```
+
+输出还是中文占位符，就说明没换。
 
 生成随机密钥：
 
@@ -379,6 +390,7 @@ curl http://127.0.0.1:8001/health/deep
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
+| `pip install` 报 `UnicodeDecodeError: 'gbk' codec can't decode byte` | `requirements.txt` 里有中文注释，pip 用系统编码（GBK）解码 | 已在仓库里改成纯 ASCII；自己改这个文件时不要加中文 |
 | `平台库配置不完整：环境变量 X 未设置` | 环境变量没设，或设完没重开命令行 | 设变量、重开窗口、重启服务 |
 | `平台库连接失败：No module named 'pyodbc'` | 没装依赖 | `pip install -r requirements.txt` |
 | `平台库连接失败：... [08001]` | 平台库连不上 | 查 server 写法、SQL Server TCP/IP、防火墙 1433 |

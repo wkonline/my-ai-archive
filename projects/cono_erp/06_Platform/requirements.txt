@@ -1,6 +1,13 @@
-# 目标运行环境：Windows 7 + Python 3.8（版本已按 3.8 锁定）
-# 若部署到 Windows Server 2016+ / Windows 10+，可整体升级到 Python 3.11，
-# 届时把 fastapi/pydantic 换成 2.x 版本即可，代码不依赖具体版本。
+# CONO ERP platform dependencies.
+#
+# Target environment: Windows 7 + Python 3.8 (pins chosen for 3.8).
+# Also verified to resolve on Python 3.11: every pin has a cp311 win_amd64 wheel.
+# Windows 7 caps at Python 3.8; on Windows 10 / Server 2016+ newer Python is fine.
+# On 3.11+ you may move to FastAPI 2.x, but it is not required.
+#
+# KEEP THIS FILE ASCII-ONLY. pip decodes requirements files with the local code
+# page; on a Chinese Windows that is GBK, and one UTF-8 Chinese comment aborts
+# the whole install with UnicodeDecodeError: 'gbk' codec can't decode byte ...
 
 fastapi==0.99.1
 uvicorn[standard]==0.23.2
