@@ -1,0 +1,1 @@
+CSV-only partial repair. Database metadata behavior remains unchanged from v2. Not a complete v3 deployment package.

@@ -1,0 +1,431 @@
+﻿type,table,detail,evidence
+资料关联候选,dbo.Access_t_Account,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_AccountR,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_Currency,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_gr_framework,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_Item,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_ItemDefine,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.Access_t_VoucherGroup,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.cbCostItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.cbCostObj,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.cbCostObjGroup,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.cbExpense,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.cbService,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.EISNInventory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.EISNInventory,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.IC_PLMPSDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLMPSHistoryDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLMPSITEM,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLMRPDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLMRPHistoryDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLMrpItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_PLTEMPMRPFROMMPS,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_TPBOC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IC_TPBOCEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICABC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICAbnormalBalance,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICAbnormalBalance,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICApportionFeeEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICApportionFeeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICBaseRight,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICBatchNoRule,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICBOM,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICBOMChild,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICBOMChild,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICChangeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICChangeEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICCreditInstant,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICCreditInstantEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICCreditInstantEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICCreditObject,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICCreditObjectEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICCreditObjectEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICCustBOMChild,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICCustBOMChild,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICDisPassCtrl,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICDisPlyEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICDisPlyEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.IcECN,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.IcECNEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.IcECNEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.IcECNEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICECNREQ,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICErrStockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICExpensesEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICExpensesEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICHookRelations,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICInvBackup,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInvBackup,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInvBackupTemp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInvBackupTemp,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInvBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInvBal,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInventory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInventory,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInventoryToDate,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInventoryToDate,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInvInitial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICInvInitial,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICInvLog,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICInvLogBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICItemATP,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICItemAuxProp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICItemMapping,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICItemPicture,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICItemReplace,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICItemReplaceEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICItemReplaceEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICItemScrapEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICItemScrapEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMO,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMOChangeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMOConvertBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICMOEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICMOEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICMOEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICMORptEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICMORptEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpInitStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMRPNeedOrderInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpResult,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpRunData,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpStockQty,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpSumData,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICMrpWillQty,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICOperShift,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICOrderBatchTrace,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICOutExpenseEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICOutExpenseEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICOutMO,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICOutMOEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICOutMOEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICOutMOEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICPeriodATP,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICPlanAdjPrice,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICPlanAdjPriEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICPlanAdjPriEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICPlanHistory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICPlanProjectEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.ICPrcPlyEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICPrcPlyEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICPrcPlyEntrySpec,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICPriceDownClass,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICPriceDownPrepare,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICPrintCountEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.ICPurchaseEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICPurchaseEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICQCBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICQCBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.ICQCSchemeEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICQueue,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICQueueHistory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICQueueInitial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICRptSchemeEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICRptSchemeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICSaleEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICSaleEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICSaleQCBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICSaleQCBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICSEOrderToWWSC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICSerial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICSerial,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICSerial_F1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICSerialBak,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICSerialBak,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICSerialFlow,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICST,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICSTEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICSTEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICSTEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+仓库关联候选,dbo.ICSTJGBill,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICSTJGBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICSTJGBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICSTJGBillEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+仓库关联候选,dbo.ICStockBill,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ICStockBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICStockBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICStockBillEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICStorageSet,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ICStorageSet,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.ICTaskDispBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICTaskDispBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.ICVoucherTplEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICWork,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICWWOrderEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICWWOrderEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICWWOrderToOutMO,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.ICWWOrderToWWRK,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.ICZanGuEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ICZanGuEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.k3CaculateUpdatePrice,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PLMPS,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PLMpsPlan,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PLMPSReq,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PLMRP,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POInStock,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.POInStockEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.POInStockEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POInStockEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.POInvBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POInvBal,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.POInventory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POInventory,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.POOrderEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.POOrderEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.PORequestEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.PORequestEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.PORFQEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.PORFQEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POStockBill,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.POStockBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.POStockBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.POStockBillEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.PPBOM,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PPBomChangeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.PPBomChangeEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.PPBOMEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.PPBOMEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.PPBOMEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.PPOrderEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.PPOrderEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.PurchasePlanEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.PurchasePlanEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.PurchasePlanOrder,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.QMSaleCkRequest,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.QMSaleCkRequestEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.QMSaleCkRequestEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.QMSaleCkRequestEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.Rtl_VIPShemeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.SEOrderEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.SEOrderEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.SEOutStock,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.SEOutStockEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.SEOutStockEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.SEOutStockEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.SHProcRpt,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.SHProcRptMain,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.SHWBChangeEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.SHWIPCheckEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.SHWorkBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.SHWorkBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.SHWorkBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Accessory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_AcctItemAccumTmp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_AlertInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_AP_EQQAccount,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_AuxItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Barcode,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_BaseProperty,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_BOMRule,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.t_BOMRuleEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.t_CashFlowBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_CashFlowBalTemplate,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_CheckProject,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ComInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Contact,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_CP_ICOutCost,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_CsRptItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Cust,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_CustEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Department,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Discount,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_EIItemLine,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Emp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Exp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FABalDept,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FADept,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FADeptMulAlter,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FAExpenseDetailMulAlter,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FAPurchaseDetailMulAlter,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_FARptSheetSchemeItems,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Fee,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_GLfilterBalItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_GLFilterItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_GLSumBalItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_GR_FrameworkItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICInCurrent,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemBase,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.t_ICItemCommonProp,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.t_ICItemCore,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemCustom,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemDesign,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemMaterial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemPlan,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemQuality,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICItemStandard,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICOutBalance,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICOutCurrent,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICPPrice,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICProduction,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ICTaxCategoryItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_initCashFlowBal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Item,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_item_3001,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_item_3003,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemAttachment,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemDeny,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemDetailV,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemOnSale,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemRight,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_ItemUsedRight,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_LatestPrice,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_LockStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.t_LockStock,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.t_LowestBomCode,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_MeasureUnit,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.t_Oem_ICVoucherTplEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.t_Organization,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_BankName,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_Department,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_FundFieldDesc,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_FundSet,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_Item,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_ItemClsV,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_Personal,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.T_PA_personPChs,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_taxinit,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PA_taxPAItemRef,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAData,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PADisGaEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PADistribute,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFilterItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_Balance,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_CalcChange,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_CalcScheme,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_CalcSchemeDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_CalcSet,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_Data,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFund_InOut,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAFundTypeFilterItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.T_PAItemCls,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PaItemRight,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PaPayDesignItemTypeFlds,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAProductInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAWorkingProInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_PAWorkingTypeInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_pm_task,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Price,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Routing,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_RoutingOper,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.t_rp_AdjustRateEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.t_rp_ARBillOfSH,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.t_rp_BegDataEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.t_rp_CheckEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.t_rp_CheckEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.T_RP_CheckInfoEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.T_RP_CheckInfoEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_RP_CompanyInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_rp_Initial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_rp_PayApplyBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.t_RP_PBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+主从表候选,dbo.t_RP_RBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.t_RP_SystemEnum,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Rpt_PrintSchemeDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_SetDL,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Settle,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.T_SN,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_SonCompany,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Stock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_subsItem,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Supplier,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_Supply,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_SupplyEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.T_UploadPictures,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhContentType,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhImageUrls,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhItemInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhJoinInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhOrderEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhReceivingAddress,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WdhShoppingCart,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_wo_Item,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_wo_Item_Aux,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_wo_ItemExt_Aux,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WorkCenter,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_WOSchedule,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_XTPADetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.t_YZJClerk,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.TempInit,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.TempInitAdj,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.TempInitByAdj,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.tq_PrintSet,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_DeptEmp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_EmpDepart,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_InBlue_ALLStockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_InBlue_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_InBR_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_InRed_ALLStockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_InRed_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_LastICOutBalance,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_OutBlue_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_OutRed_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_PAPersonalDepartment,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_SCBlue_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_SCRed_StockBill,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.v_WorkInfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_arap_Check1002,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_arap_Check1004,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_arap_Check75,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_arap_Check80,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_fa_baldept,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_fa_dept,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_fa_deptMulAlter,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ic_cbcostobj,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_CtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_CtoIT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_CTtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_CTtoIT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_EtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_EtoIT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ETtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ETtoIT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ItoC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ItoCT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ItoE,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ItoET,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ItoV,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ITtoC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ITtoCT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ITtoE,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ITtoET,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_ITtoV,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_VtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICDisPly_VtoIT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_CGtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_CtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_CTtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_EtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_ETtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_ItoC,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_ItoCT,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_ItoE,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_ItoET,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ICPrcPly_VtoI,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+主从表候选,dbo.vw_ICSaleEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.vw_ICSaleEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_ItemDetail,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_rp_companyinfo,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_rp_region,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vw_rp_trade,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwAssigneeStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwAssignStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwClientForBase,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwICInvInitial,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.vwICInvInitial,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.vwICItemForBase,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwInstStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwInventory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwItemAuxProp,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwKeepStock,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwPlanPriceHistory,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwStockForBase,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+资料关联候选,dbo.vwStockQuery,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.vwStockQuery,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+资料关联候选,dbo.vwUnitGroup,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ZPStockBill,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认
+主从表候选,dbo.ZPStockBillEntry,存在 FInterID；需与对应单据主表按 FInterID 验证,报告候选；未确认
+资料关联候选,dbo.ZPStockBillEntry,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告候选；未确认
+仓库关联候选,dbo.ZPStockBillEntry,存在仓库编号字段；需结合单据类型判断方向,报告候选；未确认

@@ -1,0 +1,2 @@
+﻿from_schema,from_table,from_column,to_schema,to_table,to_column,constraint,evidence
+dbo,t_StockPlace,FSPGroupID,dbo,t_StockPlaceGroup,FSPGroupID,FK_t_StockPlace_t_StockPlaceGroup,报告声明外键

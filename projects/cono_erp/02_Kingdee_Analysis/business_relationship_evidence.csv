@@ -1,0 +1,44 @@
+﻿对象,范围候选,声明出向关系,声明入向约束,报告候选条数,候选说明,证据边界
+dbo.ICBOM,生产,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.ICBOMChild,生产,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICBOMGroup,生产,,,0,,报告未见声明外键；业务关系未确认
+dbo.ICInvBackup,库存,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICInvBal,库存,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICInvInitial,库存,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICInventory,库存,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICInventoryToDate,库存,,,2,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICMO,生产,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.ICMOEntry,生产,,,3,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICStockBill,库存,,,1,存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.ICStockBillEntry,库存,,,3,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.POInStock,采购,,,1,存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.POInStockEntry,采购,,,3,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.POOrder,采购,,,0,,报告未见声明外键；业务关系未确认
+dbo.POOrderEntry,采购,,,2,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.PORequest,采购,,,0,,报告未见声明外键；业务关系未确认
+dbo.PORequestEntry,采购,,,2,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.PPBOM,生产,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.PPBOMEntry,生产,,,3,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证; 存在仓库编号字段；需结合单据类型判断方向,报告未见声明外键；业务关系未确认
+dbo.PPOrder,生产,,,0,,报告未见声明外键；业务关系未确认
+dbo.PPOrderEntry,生产,,,2,存在 FInterID；需与对应单据主表按 FInterID 验证; 存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_Cust,客户与往来单位,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_CustEntry,客户与往来单位,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_CustomerFollowUp,客户与往来单位,,,0,,报告未见声明外键；业务关系未确认
+dbo.t_ICCustItemInfo,客户与往来单位,,,0,,报告未见声明外键；业务关系未确认
+dbo.t_ICItem,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemBase,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemCore,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemCustom,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemDesign,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemMaterial,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemPlan,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemQuality,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_ICItemStandard,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_MeasureUnit,物料,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_Organization,客户与往来单位,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_Stock,仓库,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_StockPlace,仓库,FSPGroupID -> dbo.t_StockPlaceGroup.FSPGroupID [FK_t_StockPlace_t_StockPlaceGroup],,0,,仅确认报告中声明的结构；业务语义待确认
+dbo.t_StockPlaceGroup,仓库,,dbo.t_StockPlace.FSPGroupID -> FSPGroupID [FK_t_StockPlace_t_StockPlaceGroup],0,,仅确认报告中声明的结构；业务语义待确认
+dbo.t_Supplier,供应商,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_Supply,供应商,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认
+dbo.t_SupplyEntry,供应商,,,1,存在 FItemID；可能关联物料或其他资料表，需按字段语义验证,报告未见声明外键；业务关系未确认

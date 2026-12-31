@@ -1,0 +1,8 @@
+﻿来源,来源字段,目标假设,目标字段,来源样本数,目标样本数,可比较来源数,命中数,结论
+dbo.ICMOEntry,FInterID,dbo.ICMO,FInterID,20,20,20,20,待验证；样本交集不能证明业务关系
+dbo.ICStockBillEntry,FInterID,dbo.ICStockBill,FInterID,20,20,20,20,待验证；样本交集不能证明业务关系
+dbo.POOrderEntry,"FBrNo,FInterID",dbo.POOrder,"FBrNo,FInterID",20,20,20,11,待验证；样本交集不能证明业务关系
+dbo.ICInventory,FItemID,dbo.t_ICItem,FItemID,20,20,20,20,待验证；样本交集不能证明业务关系
+dbo.ICInventory,FStockID,dbo.t_Stock,FItemID,20,7,20,20,待验证；样本交集不能证明业务关系
+dbo.POOrderEntry,FItemID,dbo.t_ICItem,FItemID,20,20,20,0,待验证；样本交集不能证明业务关系
+dbo.POOrder,FSupplyID,dbo.t_Organization,FItemID,20,20,20,0,待验证；样本交集不能证明业务关系
