@@ -204,7 +204,25 @@ copy config\env.example.bat config\env.bat
 notepad config\env.bat
 ```
 
-里面四个值换成真实密码和随机串。以后启动都自动读这个文件，不用每次手敲 `set`。
+四个值分别是：
+
+| 变量 | 填什么 | 从哪来 |
+|---|---|---|
+| `CONO_ERP_SOURCE_PASSWORD` | 金蝶只读账号 `cono_erp_reader` 的密码 | DBA 建账号时给的，只有跑同步才用得到 |
+| `CONO_ERP_TARGET_PASSWORD` | 平台库账号 `cono_erp_app` 的密码 | 我们自己建库时定的 |
+| `CONO_ERP_API_KEY` | 随机串，网站调用接口时放在 `X-API-Key` 头 | 自己生成 |
+| `CONO_ERP_ADMIN_KEY` | 随机串，管理界面登录用 | 自己生成 |
+
+两个随机串这样生成（PowerShell）：
+
+```powershell
+-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | % {[char]$_})
+```
+
+或者用 Python：`python -c "import secrets; print(secrets.token_urlsafe(24))"`。
+**只用字母和数字最稳**，别用中文、`%`、`"`——批处理里这些字符有特殊含义。
+
+只想先把管理界面在局域网打开，前两个密码可以先留占位不填，只有跑同步才需要。
 
 **一键修好局域网并重启**（改 `[api] host`、补网段、重启，四步一起做）：
 
