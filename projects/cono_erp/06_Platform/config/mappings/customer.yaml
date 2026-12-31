@@ -1,0 +1,87 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: customer
+source_system: kingdee_k3
+mode: incremental
+keys: [FItemID]
+watermark: {table: t_Organization, column: FModifyTime}
+fields:
+  - source_table: t_Organization
+    source_column: FItemID
+    target_field: source_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: "往来资料内码候选，关联需验证"
+  - source_table: t_Organization
+    source_column: FNumber
+    target_field: code
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: "编码"
+  - source_table: t_Organization
+    source_column: FName
+    target_field: name
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: "名称"
+  - source_table: t_Organization
+    source_column: FShortName
+    target_field: short_name
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Organization
+    source_column: FContact
+    target_field: contact
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Organization
+    source_column: FPhone
+    target_field: phone
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Organization
+    source_column: FAddress
+    target_field: address
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Organization
+    source_column: FTaxNum
+    target_field: tax_number
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Organization
+    source_column: FDeleted
+    target_field: is_deleted
+    sql_type: "smallint"
+    nullable: false
+    transform: flag_to_bool
+    status: confirmed
+    note: "删除标志"
+  - source_table: t_Organization
+    source_column: FModifyTime
+    target_field: source_rowversion
+    sql_type: "timestamp"
+    nullable: false
+    transform: rowversion_hex
+    status: confirmed
+    note: "修改标记或时间（按类型）"

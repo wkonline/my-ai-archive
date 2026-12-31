@@ -1,0 +1,135 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: product
+source_system: kingdee_k3
+mode: incremental
+keys: [FItemID]
+watermark: {table: t_ICItemCore, column: FModifyTime}
+fields:
+  - source_table: t_ICItemCore
+    source_column: FItemID
+    target_field: source_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: "物料内码候选，关联需验证"
+  - source_table: t_ICItemCore
+    source_column: FNumber
+    target_field: code
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: "编码"
+  - source_table: t_ICItemCore
+    source_column: FName
+    target_field: name
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: "名称"
+  - source_table: t_ICItemCore
+    source_column: FModel
+    target_field: model
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_ICItemCore
+    source_column: FParentID
+    target_field: item_class_code
+    sql_type: "int"
+    nullable: true
+    transform: zero_to_null
+    status: pending
+    note: "父级标识（目标待核验）"
+  - source_table: t_ICItemCore
+    source_column: FDeleted
+    target_field: is_deleted
+    sql_type: "smallint"
+    nullable: true
+    transform: flag_to_bool
+    status: confirmed
+    note: "删除标志"
+  - source_table: t_ICItemCore
+    source_column: FModifyTime
+    target_field: source_rowversion
+    sql_type: "timestamp"
+    nullable: true
+    transform: rowversion_hex
+    status: confirmed
+    note: "修改标记或时间（按类型）"
+  - source_table: t_ICItemBase
+    source_column: FItemID
+    target_field: source_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: "物料内码候选，关联需验证"
+  - source_table: t_ICItemBase
+    source_column: FUnitID
+    target_field: unit_code
+    sql_type: "int"
+    nullable: true
+    transform: zero_to_null
+    status: pending
+    note: "单位标识（目标待核验），关联需验证"
+  - source_table: t_ICItemBase
+    source_column: FFullName
+    target_field: full_name
+    sql_type: "varchar"
+    nullable: true
+    transform: trim
+    status: confirmed
+    note: "全名"
+  - source_table: t_ICItemPlan
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"
+  - source_table: t_ICItemMaterial
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"
+  - source_table: t_ICItemDesign
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"
+  - source_table: t_ICItemQuality
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"
+  - source_table: t_ICItemStandard
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"
+  - source_table: t_ICItemCustom
+    source_column: FItemID
+    target_field: null
+    sql_type: "int"
+    nullable: false
+    transform: none
+    status: unmapped
+    note: "物料标识候选，关联需验证"

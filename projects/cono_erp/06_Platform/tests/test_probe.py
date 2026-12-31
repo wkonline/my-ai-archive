@@ -1,0 +1,219 @@
+# -*- coding: utf-8 -*-
+"""探测脚本的单元测试。不连接数据库，不需要 pyodbc。"""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tools import probe_kingdee as probe  # noqa: E402
+
+REPORT_COLUMNS_CSV = os.path.join(
+    ROOT, "..", "03_Data_Mapping", "all_columns.csv")
+
+PERMS_OK = {
+    "is_db_owner": 0, "is_sysadmin": 0, "is_datareader": 1, "is_datawriter": 0,
+    "can_select": 1, "can_insert": 0, "can_update": 0, "can_delete": 0,
+    "can_alter": 0, "can_create_table": 0,
+}
+
+
+def full_dataset():
+    """探测脚本自带的自检数据集，结构与本机报告一致。"""
+    return probe.synthetic_dataset()
+
+
+class ReadOnlyGuardTest(unittest.TestCase):
+
+    def test_all_statements_are_read_only(self):
+        for label, sql, _params in probe.collect_statements():
+            self.assertTrue(probe.assert_read_only(sql), label)
+
+    def test_rejects_update(self):
+        with self.assertRaises(probe.ReadOnlyViolation):
+            probe.assert_read_only("UPDATE dbo.t_Stock SET FName = 'x'")
+
+    def test_rejects_delete(self):
+        with self.assertRaises(probe.ReadOnlyViolation):
+            probe.assert_read_only("DELETE FROM dbo.t_Stock")
+
+    def test_rejects_merge(self):
+        with self.assertRaises(probe.ReadOnlyViolation):
+            probe.assert_read_only("MERGE dbo.t_Stock AS t USING x AS s ON 1=1")
+
+    def test_rejects_stacked_statement(self):
+        with self.assertRaises(probe.ReadOnlyViolation):
+            probe.assert_read_only("SELECT 1; DROP TABLE dbo.t_Stock")
+
+    def test_rejects_cte_hiding_delete(self):
+        with self.assertRaises(probe.ReadOnlyViolation):
+            probe.assert_read_only("WITH x AS (SELECT 1 AS a) DELETE FROM dbo.t_Stock")
+
+    def test_allows_permission_literals(self):
+        # 回归：'INSERT' / 'CREATE TABLE' 出现在字面量里不是写操作
+        self.assertTrue(probe.assert_read_only(probe.sql_permissions()))
+
+    def test_allows_cte_select(self):
+        self.assertTrue(probe.assert_read_only(
+            "WITH c AS (SELECT FItemID FROM dbo.t_Stock) SELECT * FROM c"))
+
+    def test_exact_count_is_select(self):
+        self.assertTrue(probe.assert_read_only(probe.sql_exact_count("dbo", "t_Stock")))
+
+
+class VersionTest(unittest.TestCase):
+
+    def test_parse_version(self):
+        self.assertEqual(probe.parse_version("10.50.6000.34"), (10, 50))
+        self.assertEqual(probe.parse_version("15.0.2000.5"), (15, 0))
+        self.assertEqual(probe.parse_version(None), (0, 0))
+        self.assertEqual(probe.parse_version("garbage"), (0, 0))
+
+    def test_sql_2008_needs_row_number(self):
+        self.assertFalse(probe.supports_offset_fetch("10.50.6000.34", 100))
+
+    def test_sql_2012_supports_offset_fetch(self):
+        self.assertTrue(probe.supports_offset_fetch("11.0.2100.60", 110))
+
+    def test_high_version_but_old_compat_level(self):
+        # 兼容级别 100 时 OFFSET/FETCH 不可用
+        self.assertFalse(probe.supports_offset_fetch("15.0.2000.5", 100))
+
+
+class AnalyseTest(unittest.TestCase):
+
+    def test_clean_dataset_passes(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        self.assertTrue(result["read_only_ok"])
+        self.assertEqual(result["missing_objects"], [])
+        self.assertEqual(result["missing_columns"], [])
+        self.assertEqual(result["rowcount_drift"], [])
+        self.assertFalse(result["supports_offset_fetch"])
+
+    def test_detects_missing_column(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        columns = [row for row in columns
+                   if not (row["object_name"] == "t_ICItemCore"
+                           and row["column_name"] == "FModel")]
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        missing = {(row["table"], row["column"]) for row in result["missing_columns"]}
+        self.assertIn(("t_ICItemCore", "FModel"), missing)
+
+    def test_detects_missing_object(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        objects = [row for row in objects if row["object_name"] != "SEOrder"]
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        self.assertIn("SEOrder", result["missing_objects"])
+
+    def test_watermark_type_reported(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        marks = {row["entity"]: row for row in result["watermarks"]}
+        self.assertEqual(marks["product"]["type_name"], "timestamp")
+        self.assertEqual(marks["sales_order"]["column"], "FOperDate")
+
+    def test_inventory_balance_has_no_watermark(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        entities = {row["entity"] for row in result["watermarks"]}
+        self.assertNotIn("inventory_balance", entities)
+
+    def test_primary_key_of_line_table_has_three_columns(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        entry = {row["entity"]: row for row in result["primary_keys"]}["sales_order_line"]
+        self.assertEqual(entry["primary_key"], ["FBrNO", "FInterID", "FEntryID"])
+
+    def test_detects_rowcount_drift(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        rowcounts = [{"object_name": "t_Organization", "row_count": 210}]
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        drift = {row["table"]: row for row in result["rowcount_drift"]}
+        self.assertEqual(drift["t_Organization"]["delta"], 3)
+
+    def test_write_permission_flagged(self):
+        env, _perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        perms = dict(PERMS_OK, can_update=1)
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        self.assertFalse(result["read_only_ok"])
+
+    def test_db_owner_flagged(self):
+        env, _perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        perms = dict(PERMS_OK, is_db_owner=1)
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        self.assertFalse(result["read_only_ok"])
+
+    def test_exact_counts_override_partition_estimate(self):
+        env, perms, compat, objects, _rowcounts, pks, columns = full_dataset()
+        rowcounts = [{"object_name": "t_Stock", "row_count": 6}]
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns,
+                               {"t_Stock": 7})
+        self.assertEqual(result["rowcount_drift"], [])
+
+
+class RenderTest(unittest.TestCase):
+
+    class Args(object):
+        server = "192.168.1.201"
+        database = "AIS20240315112719"
+
+    def test_markdown_sections_and_cell_sanitising(self):
+        env, perms, compat, objects, rowcounts, pks, columns = full_dataset()
+        env["version"] = "Microsoft SQL Server 2008 R2\r\n(C) Microsoft"
+        result = probe.analyse(env, perms, compat, objects, rowcounts, pks, columns, {})
+        markdown = probe.render_markdown(result, env, perms, "2026-12-31 02:00:00",
+                                        self.Args())
+        for heading in ("## 一、结论", "## 二、环境", "## 三、账号权限",
+                        "## 四、对象与字段", "## 五、主键与水位列",
+                        "## 六、行数漂移", "## 七、下一步"):
+            self.assertIn(heading, markdown)
+        # 版本号里的换行不能打断表格
+        self.assertNotIn("2008 R2\r\n", markdown)
+        self.assertIn("B3/T8 `t_ICItem` 类型", markdown)
+
+
+@unittest.skipUnless(os.path.exists(REPORT_COLUMNS_CSV),
+                     "缺少 03_Data_Mapping/all_columns.csv")
+class ScopeMatchesReportTest(unittest.TestCase):
+    """探测脚本里的必需字段必须真实存在于 2026-12-30 报告，防止字段名写错。"""
+
+    @classmethod
+    def setUpClass(cls):
+        import csv
+        cls.available = {}
+        with open(REPORT_COLUMNS_CSV, encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                table = row["对象"].split(".")[-1]
+                cls.available.setdefault(table, set()).add(row["字段"])
+
+    def test_required_columns_exist(self):
+        problems = []
+        for group in probe.SCOPE:
+            for _schema, table, required in group["tables"]:
+                known = self.available.get(table, set())
+                for column in required:
+                    if column not in known:
+                        problems.append("%s.%s" % (table, column))
+        self.assertEqual(problems, [], "以下字段在报告中不存在：%s" % problems)
+
+    def test_rowcount_baseline_matches_report(self):
+        import csv
+        report = os.path.join(ROOT, "..", "01_Kingdee_Reports",
+                              "CONO_Kingdee_Tables_20261230_141004.csv")
+        if not os.path.exists(report):
+            self.skipTest("缺少表清单报告")
+        counts = {}
+        with open(report, encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                counts[row["table"]] = int(row["exact_rows"] or 0)
+        mismatched = {table: (expected, counts.get(table))
+                      for table, expected in probe.REPORT_ROWCOUNTS.items()
+                      if counts.get(table) != expected}
+        self.assertEqual(mismatched, {})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,103 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: sales_order_line
+source_system: kingdee_k3
+mode: snapshot
+keys: [FBrNO, FInterID, FEntryID]
+watermark: null
+fields:
+  - source_table: SEOrderEntry
+    source_column: FBrNO
+    target_field: org_code
+    sql_type: ""
+    nullable: false
+    transform: trim
+    status: pending
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FInterID
+    target_field: order_source_key
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FEntryID
+    target_field: line_no
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FItemID
+    target_field: product_key
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FQty
+    target_field: qty
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FPrice
+    target_field: price
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FAmount
+    target_field: amount
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FTaxRate
+    target_field: tax_rate
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FTaxAmount
+    target_field: tax_amount
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FUnitID
+    target_field: unit_key
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FBatchNo
+    target_field: batch_no
+    sql_type: ""
+    nullable: false
+    transform: blank_to_null
+    status: confirmed
+    note: ""
+  - source_table: SEOrderEntry
+    source_column: FAdviceConsignDate
+    target_field: delivery_date
+    sql_type: ""
+    nullable: false
+    transform: to_date
+    status: pending
+    note: ""

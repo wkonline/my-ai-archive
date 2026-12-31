@@ -1,0 +1,103 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: sales_order
+source_system: kingdee_k3
+mode: incremental
+keys: [FInterID]
+watermark: {table: SEOrder, column: FOperDate}
+fields:
+  - source_table: SEOrder
+    source_column: FInterID
+    target_field: source_key
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrder
+    source_column: FBillNo
+    target_field: bill_no
+    sql_type: ""
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: SEOrder
+    source_column: FDate
+    target_field: bill_date
+    sql_type: ""
+    nullable: false
+    transform: to_date
+    status: confirmed
+    note: ""
+  - source_table: SEOrder
+    source_column: FCustID
+    target_field: customer_key
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: pending
+    note: ""
+  - source_table: SEOrder
+    source_column: FDeptID
+    target_field: department_key
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: pending
+    note: ""
+  - source_table: SEOrder
+    source_column: FEmpID
+    target_field: employee_key
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: pending
+    note: ""
+  - source_table: SEOrder
+    source_column: FCurrencyID
+    target_field: currency_key
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: pending
+    note: ""
+  - source_table: SEOrder
+    source_column: FExchangeRate
+    target_field: exchange_rate
+    sql_type: ""
+    nullable: false
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: SEOrder
+    source_column: FStatus
+    target_field: status_raw
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: raw
+    note: ""
+  - source_table: SEOrder
+    source_column: FClosed
+    target_field: closed
+    sql_type: ""
+    nullable: false
+    transform: flag_to_bool
+    status: raw
+    note: ""
+  - source_table: SEOrder
+    source_column: FCancellation
+    target_field: cancelled
+    sql_type: ""
+    nullable: false
+    transform: flag_to_bool
+    status: raw
+    note: ""
+  - source_table: SEOrder
+    source_column: FOperDate
+    target_field: source_rowversion
+    sql_type: ""
+    nullable: false
+    transform: rowversion_hex
+    status: confirmed
+    note: ""

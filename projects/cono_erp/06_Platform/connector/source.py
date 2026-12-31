@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+"""金蝶源库只读连接。
+
+三道防线：
+  1. 账号层面：拒绝 sa；连接后检查 db_owner / sysadmin，命中即断开。
+  2. 会话层面：READ UNCOMMITTED + NOLOCK，避免锁住金蝶业务表。
+  3. 语句层面：connector.query.assert_read_only 拦截非 SELECT。
+"""
+from __future__ import annotations
+
+import logging
+
+from connector import query
+from connector.objects import is_allowed_table
+
+logger = logging.getLogger(__name__)
+
+
+class SourceUnavailable(Exception):
+    """源库连不上或查询失败。"""
+
+
+class ReadOnlyLoginError(Exception):
+    """账号不满足只读要求。"""
+
+
+def _odbc_value(value):
+    return "{" + str(value).replace("}", "}}") + "}"
+
+
+def build_connection_string(settings, app_name="cono-erp"):
+    return ";".join([
+        "DRIVER=" + _odbc_value(settings.driver),
+        "SERVER=" + _odbc_value(settings.server),
+        "DATABASE=" + _odbc_value(settings.database),
+        "UID=" + _odbc_value(settings.user),
+        "PWD=" + _odbc_value(settings.password),
+        "APP=" + app_name,
+    ]) + ";"
+
+
+PERMISSION_SQL = """
+SELECT IS_MEMBER('db_owner') AS is_db_owner,
+       IS_MEMBER('sysadmin') AS is_sysadmin,
+       IS_MEMBER('db_datawriter') AS is_datawriter,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT') AS can_insert,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'UPDATE') AS can_update,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'DELETE') AS can_delete,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER') AS can_alter
+""".strip()
+
+ENVIRONMENT_SQL = """
+SELECT @@VERSION AS version,
+       DB_NAME() AS database_name,
+       SUSER_SNAME() AS login_name,
+       SERVERPROPERTY('ProductVersion') AS product_version,
+       SERVERPROPERTY('Edition') AS edition
+""".strip()
+
+
+class SourceDatabase:
+    def __init__(self, settings):
+        self.settings = settings
+        self._connection = None
+
+    # ------------------------------------------------------------ 连接
+
+    def connect(self):
+        if self._connection is not None:
+            return self._connection
+        try:
+            import pyodbc
+        except ImportError:
+            raise SourceUnavailable("缺少 pyodbc，请先 pip install pyodbc")
+
+        try:
+            connection = pyodbc.connect(
+                build_connection_string(self.settings),
+                timeout=self.settings.timeout_seconds, autocommit=True)
+        except Exception as exc:
+            raise SourceUnavailable("连接源库失败：%s" % exc)
+
+        connection.timeout = self.settings.timeout_seconds
+        try:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED")
+            finally:
+                cursor.close()
+        except Exception:
+            connection.close()
+            raise
+
+        self._connection = connection
+        return connection
+
+    def close(self):
+        if self._connection is not None:
+            try:
+                self._connection.close()
+            finally:
+                self._connection = None
+
+    def __enter__(self):
+        self.connect()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
+    # ------------------------------------------------------------ 查询
+
+    def fetch(self, sql, params=()):
+        query.assert_read_only(sql)
+        connection = self.connect()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(sql, *params)
+            names = [d[0] for d in cursor.description]
+            return [dict(zip(names, row)) for row in cursor.fetchall()]
+        except Exception as exc:
+            raise SourceUnavailable("查询失败：%s" % exc)
+        finally:
+            cursor.close()
+
+    def fetch_one(self, sql, params=()):
+        rows = self.fetch(sql, params)
+        return rows[0] if rows else None
+
+    # ------------------------------------------------------------ 自检
+
+    def environment(self):
+        return self.fetch_one(ENVIRONMENT_SQL) or {}
+
+    def permission_snapshot(self):
+        return self.fetch_one(PERMISSION_SQL) or {}
+
+    def assert_read_only_login(self):
+        """启动自检：账号必须不是管理员且无写权限。"""
+        perms = self.permission_snapshot()
+        problems = []
+        for key, label in (("is_db_owner", "db_owner"), ("is_sysadmin", "sysadmin"),
+                           ("is_datawriter", "db_datawriter"), ("can_insert", "INSERT"),
+                           ("can_update", "UPDATE"), ("can_delete", "DELETE"),
+                           ("can_alter", "ALTER")):
+            if perms.get(key):
+                problems.append(label)
+        if problems:
+            raise ReadOnlyLoginError(
+                "源库账号具备写权限（%s），不符合只读要求，拒绝启动" % "、".join(problems))
+        return perms
+
+    # ------------------------------------------------------------ 分页
+
+    def paginate(self, schema, table, columns, order_by, where=None, params=()):
+        """逐页产出源行。每页独立执行，不保持长事务。"""
+        if not is_allowed_table(schema, table):
+            raise query.QueryError("表不在白名单内：%s.%s" % (schema, table))
+
+        sql, extra = query.build_page_query(schema, table, columns, order_by,
+                                            where=where, params=params)
+        page_size = self.settings.page_size
+        start = 1
+        while True:
+            end = start + page_size - 1
+            rows = self.fetch(sql, tuple(extra) + (start, end))
+            if not rows:
+                return
+            for row in rows:
+                row.pop("rn", None)
+            yield rows
+            if len(rows) < page_size:
+                return
+            start = end + 1
+
+    def read_entity(self, entity):
+        """按实体全量读取，产出 (表名, 行)。全量/reconcile 用，同步编排在 core 层。"""
+        for table in entity.tables:
+            columns = list(table.columns)
+            order_by = [key for key in entity.keys if key in columns] or columns
+            for page in self.paginate(table.schema, table.name, columns, order_by):
+                for row in page:
+                    yield table.name, row

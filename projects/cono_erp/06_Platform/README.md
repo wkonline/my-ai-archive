@@ -1,0 +1,121 @@
+# CONO ERP 集成平台（代码）
+
+金蝶 K3 只读集成：Connector 采集 → Core 标准化 → API 对外。
+设计文档在 `../05_Platform_Design/`，本目录是可运行代码。
+
+## 当前进度
+
+| 里程碑 | 内容 | 状态 |
+|---|---|---|
+| M1 | 骨架：配置、日志、只读连接自检、健康检查、只读探测脚本、字段映射 | **已完成** |
+| M2 | 主数据全量同步 + 幂等写入 + 管理界面 v1 | 未开始 |
+| M3 | 增量与重比对、库存、销售订单 | 未开始 |
+| M4 | 数据 API（`/api/v1/*`）+ 鉴权 | 未开始 |
+| M5 | 服务化部署（双 Windows 服务、自启、备份） | 未开始 |
+
+已实现的能力：
+
+- 只读探测脚本（可单文件发给 DBA，不读业务数据）
+- 配置加载（密码只从环境变量取，拒绝 `sa`）
+- 日志（按天轮转，带 run_id）
+- 源库连接 + 三道只读防线
+- `ROW_NUMBER` 分页查询构造（兼容 SQL Server 2008）
+- 15 个实体的源对象白名单（表、主键、水位列）
+- 字段映射 YAML 自动生成（`config/mappings/`）
+- 健康检查 `/health`、`/health/deep`
+- 74 个单元测试
+
+## 目录
+
+```
+06_Platform/
+├── tools/
+│   ├── probe_kingdee.py     # 只读探测：版本、权限、对象、主键、水位、行数漂移
+│   ├── probe.bat            # Windows 启动脚本
+│   └── gen_mapping.py       # 从 03_Data_Mapping 生成字段映射 YAML
+├── connector/               # ① 采集层
+│   ├── objects.py           # 源对象白名单（表 / 主键 / 水位列 / 模式）
+│   ├── query.py             # ROW_NUMBER 分页 + 只读校验 + 标识符白名单
+│   └── source.py            # 只读连接、自检、分页读取
+├── core/                    # ② 标准化与同步层
+│   ├── settings.py          # 配置
+│   └── logging_setup.py     # 日志
+├── api/                     # ③ API 层
+│   └── main.py              # FastAPI，目前只有健康检查
+├── config/
+│   ├── config.example.ini
+│   └── mappings/*.yaml      # 自动生成，勿手改
+├── tests/                   # 74 个单元测试，不需要数据库
+└── requirements.txt         # 已按 Python 3.8 锁定
+```
+
+## 快速开始
+
+### 1. 只读探测（先做这一步）
+
+发给 DBA，在能连到金蝶库的机器上执行：
+
+```bat
+cd tools
+probe.bat --dry-run        :: 只打印 SQL，送审用
+probe.bat                  :: 执行，提示输入只读账号密码
+probe.bat --exact-counts   :: 额外做精确计数（会扫表，耗时更长）
+```
+
+输出 `tools/probe_reports/probe_<时间>.md`，直接回答方案里的 B1/B3/T7/T8。
+
+不需要连库也能看报告格式：
+
+```bash
+python tools/probe_kingdee.py --self-test
+```
+
+### 2. 生成字段映射
+
+```bash
+python tools/gen_mapping.py
+```
+
+读取 `../03_Data_Mapping/business_field_mapping.csv`，按 15 个实体输出 YAML。
+`status` 取值：`confirmed` 语义明确、`pending` 待业务确认、`raw` 原样透传、`unmapped` 未映射。
+`pending` 的项与 `05_待确认事项确认单.md` 的 A1–A5 一一对应。
+
+### 3. 跑 API
+
+```bash
+cp config/config.example.ini config/config.ini   # 按需修改
+python -m uvicorn api.main:app --port 8001
+curl localhost:8001/health
+curl localhost:8001/health/deep
+```
+
+`/health/deep` 在未配置或连不上时会返回 `degraded` 而不是 500，便于监控直接判断。
+
+### 4. 跑测试
+
+```bash
+pip install -r requirements-dev.txt
+python -m unittest discover -s tests -t .
+```
+
+测试全部离线运行：不连金蝶库、不需要 SQL Server。
+
+## 只读保障（三道防线）
+
+| 层 | 措施 | 代码位置 |
+|---|---|---|
+| 账号 | 拒绝 `sa`；连接后检查 `db_owner`/`sysadmin`/`db_datawriter`/`INSERT`/`UPDATE`/`DELETE`/`ALTER`，命中即断开 | `source.assert_read_only_login` |
+| 会话 | `READ UNCOMMITTED` + 查询带 `WITH (NOLOCK)`，不锁金蝶业务表 | `source.connect`、`query.build_page_query` |
+| 语句 | 每条 SQL 执行前校验：必须以 `SELECT`/`WITH` 开头，且不含写关键字（字符串字面量已剥离，避免权限名误判） | `query.assert_read_only` |
+
+## 两个容易踩的坑（已在代码里处理）
+
+1. **SQL Server 2008 没有 `OFFSET/FETCH`**，分页统一用 `ROW_NUMBER()`，`tests/test_query.py` 有断言防止被改回去。
+2. **`timestamp` 是 rowversion 不是日期**，一律转十六进制字符串保存，`tests/test_mapping.py` 断言 `timestamp` 列的转换器必须是 `rowversion_hex`。
+
+## 待办（按里程碑）
+
+- M2：`core/upsert.py`（幂等写入 + 行哈希）、`core/sync.py`（全量）、目标库建表与 Alembic 迁移、管理界面
+- M3：增量水位、回退检测、重比对、库存与销售订单实体
+- M4：`/api/v1/*` 端点、API Key 鉴权、OpenAPI 文档
+- M5：NSSM 双服务、开机自启、备份与监控脚本

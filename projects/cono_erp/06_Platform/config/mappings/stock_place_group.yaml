@@ -1,0 +1,31 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: stock_place_group
+source_system: kingdee_k3
+mode: snapshot
+keys: [FSPGroupID]
+watermark: null
+fields:
+  - source_table: t_StockPlaceGroup
+    source_column: FSPGroupID
+    target_field: group_id
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: t_StockPlaceGroup
+    source_column: FNumber
+    target_field: group_code
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: "编码"
+  - source_table: t_StockPlaceGroup
+    source_column: FName
+    target_field: group_name
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: "名称"

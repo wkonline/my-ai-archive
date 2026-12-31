@@ -1,0 +1,55 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: department
+source_system: kingdee_k3
+mode: incremental
+keys: [FItemID]
+watermark: {table: t_Department, column: FModifyTime}
+fields:
+  - source_table: t_Department
+    source_column: FItemID
+    target_field: source_key
+    sql_type: ""
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: t_Department
+    source_column: FNumber
+    target_field: code
+    sql_type: ""
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Department
+    source_column: FName
+    target_field: name
+    sql_type: ""
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: ""
+  - source_table: t_Department
+    source_column: FParentID
+    target_field: parent_code
+    sql_type: ""
+    nullable: false
+    transform: zero_to_null
+    status: pending
+    note: ""
+  - source_table: t_Department
+    source_column: FDeleted
+    target_field: is_deleted
+    sql_type: ""
+    nullable: false
+    transform: flag_to_bool
+    status: confirmed
+    note: ""
+  - source_table: t_Department
+    source_column: FModifyTime
+    target_field: source_rowversion
+    sql_type: ""
+    nullable: false
+    transform: rowversion_hex
+    status: confirmed
+    note: ""

@@ -1,0 +1,55 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: unit
+source_system: kingdee_k3
+mode: incremental
+keys: [FMeasureUnitID]
+watermark: {table: t_MeasureUnit, column: FModifyTime}
+fields:
+  - source_table: t_MeasureUnit
+    source_column: FMeasureUnitID
+    target_field: source_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: t_MeasureUnit
+    source_column: FNumber
+    target_field: code
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: "编码"
+  - source_table: t_MeasureUnit
+    source_column: FName
+    target_field: name
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: confirmed
+    note: "名称"
+  - source_table: t_MeasureUnit
+    source_column: FCoefficient
+    target_field: coefficient
+    sql_type: "decimal"
+    nullable: true
+    transform: decimal_str
+    status: confirmed
+    note: ""
+  - source_table: t_MeasureUnit
+    source_column: FDeleted
+    target_field: is_deleted
+    sql_type: "smallint"
+    nullable: false
+    transform: flag_to_bool
+    status: confirmed
+    note: "删除标志"
+  - source_table: t_MeasureUnit
+    source_column: FModifyTime
+    target_field: source_rowversion
+    sql_type: "timestamp"
+    nullable: false
+    transform: rowversion_hex
+    status: confirmed
+    note: "修改标记或时间（按类型）"

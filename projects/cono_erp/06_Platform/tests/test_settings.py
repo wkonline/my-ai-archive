@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""配置加载测试。"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from core.settings import ConfigError, Settings  # noqa: E402
+
+CONFIG = """
+[source]
+server = 192.168.1.201
+database = AIS20240315112719
+driver = SQL Server Native Client 10.0
+user = %(user)s
+password_env = CONO_ERP_TEST_SOURCE_PWD
+timeout_seconds = 5
+page_size = 500
+
+[target]
+server = 127.0.0.1\\CONOERP
+database = ConoErp
+driver = ODBC Driver 17 for SQL Server
+user = cono_erp_app
+password_env = CONO_ERP_TEST_TARGET_PWD
+
+[api]
+port = 8002
+
+[logging]
+directory = logs
+level = debug
+keep_days = 30
+"""
+
+
+class SettingsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.path = os.path.join(self.tmp, "config.ini")
+
+    def write(self, user="cono_erp_ro"):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(CONFIG % {"user": user})
+
+    def test_loads_all_sections(self):
+        self.write()
+        settings = Settings.load(self.path)
+        self.assertEqual(settings.source.database, "AIS20240315112719")
+        self.assertEqual(settings.source.page_size, 500)
+        self.assertEqual(settings.source.timeout_seconds, 5)
+        self.assertEqual(settings.api.port, 8002)
+        self.assertEqual(settings.api.host, "0.0.0.0")
+        self.assertEqual(settings.logging.level, "DEBUG")
+        self.assertEqual(settings.logging.keep_days, 30)
+        self.assertTrue(settings.logging.directory.endswith("logs"))
+
+    def test_password_comes_from_environment(self):
+        self.write()
+        settings = Settings.load(self.path)
+        os.environ["CONO_ERP_TEST_SOURCE_PWD"] = "secret"
+        try:
+            self.assertEqual(settings.source.password, "secret")
+        finally:
+            del os.environ["CONO_ERP_TEST_SOURCE_PWD"]
+
+    def test_missing_password_env_raises(self):
+        self.write()
+        settings = Settings.load(self.path)
+        os.environ.pop("CONO_ERP_TEST_SOURCE_PWD", None)
+        with self.assertRaises(ConfigError):
+            _ = settings.source.password
+
+    def test_sa_account_rejected(self):
+        self.write(user="sa")
+        with self.assertRaises(ConfigError) as ctx:
+            Settings.load(self.path)
+        self.assertIn("sa", str(ctx.exception))
+
+    def test_missing_file_raises(self):
+        with self.assertRaises(ConfigError):
+            Settings.load(os.path.join(self.tmp, "nope.ini"))
+
+    def test_missing_required_option_raises(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write("[source]\nserver = x\n")
+        with self.assertRaises(ConfigError):
+            Settings.load(self.path)
+
+
+if __name__ == "__main__":
+    unittest.main()

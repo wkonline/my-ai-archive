@@ -1,0 +1,79 @@
+# 自动生成，请勿手改。重新生成：python tools/gen_mapping.py
+entity: inventory_current
+source_system: kingdee_k3
+mode: snapshot
+keys: [FBrNo, FItemID, FAuxPropID, FBatchNo, FStockID, FStockPlaceID, FKFPeriod, FKFDate]
+watermark: null
+fields:
+  - source_table: ICInventory
+    source_column: FBrNo
+    target_field: org_code
+    sql_type: "varchar"
+    nullable: false
+    transform: trim
+    status: pending
+    note: "核算组织标识，关联需验证"
+  - source_table: ICInventory
+    source_column: FItemID
+    target_field: product_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: "物料标识候选，关联需验证"
+  - source_table: ICInventory
+    source_column: FStockID
+    target_field: warehouse_key
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: "仓库标识（目标待核验），关联需验证"
+  - source_table: ICInventory
+    source_column: FQty
+    target_field: qty
+    sql_type: "decimal"
+    nullable: true
+    transform: decimal_str
+    status: confirmed
+    note: "数量"
+  - source_table: ICInventory
+    source_column: FBatchNo
+    target_field: batch_no
+    sql_type: "varchar"
+    nullable: false
+    transform: blank_to_null
+    status: confirmed
+    note: "批次"
+  - source_table: ICInventory
+    source_column: FAuxPropID
+    target_field: aux_prop_id
+    sql_type: "int"
+    nullable: false
+    transform: zero_to_null
+    status: confirmed
+    note: "辅助属性标识"
+  - source_table: ICInventory
+    source_column: FStockPlaceID
+    target_field: stock_place_key
+    sql_type: "int"
+    nullable: false
+    transform: zero_to_null
+    status: confirmed
+    note: ""
+  - source_table: ICInventory
+    source_column: FKFPeriod
+    target_field: kf_period
+    sql_type: "int"
+    nullable: false
+    transform: int_to_str
+    status: confirmed
+    note: ""
+  - source_table: ICInventory
+    source_column: FKFDate
+    target_field: kf_date
+    sql_type: "varchar"
+    nullable: false
+    transform: keep_raw
+    status: confirmed
+    note: ""

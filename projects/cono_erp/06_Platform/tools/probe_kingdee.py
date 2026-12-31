@@ -1,0 +1,797 @@
+# -*- coding: utf-8 -*-
+"""金蝶账套只读探测。
+
+用途：一次性回答第一阶段方案里的技术待确认项。
+    B1 数据库版本（决定分页写法）
+    B3 t_ICItem 是表还是视图
+    T7 兼容级别 / 是否支持 OFFSET-FETCH
+    T8 对象类型
+    以及：账号是否真只读、主键、水位列、行数漂移、必需字段是否缺失
+
+安全性：
+    * 全部语句以 SELECT 开头，脚本内置白名单校验，出现写关键字直接拒绝执行。
+    * 不读取任何业务数据行，只读元数据（sys.*）与行数。
+    * 发现账号是 db_owner / sysadmin 时拒绝连接。
+    * --dry-run 只打印 SQL，不连数据库，便于先送审。
+
+兼容：Windows 7 + Python 3.8 + SQL Server 2008/2008 R2（不使用 OFFSET/FETCH）。
+
+用法：
+    python probe_kingdee.py --server 192.168.1.201 --database AIS20240315112719 --user cono_erp_ro
+    python probe_kingdee.py --dry-run
+    python probe_kingdee.py ... --exact-counts
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import re
+import sys
+
+# ---------------------------------------------------------------- 范围定义
+
+# 每张表的必需字段。缺任何一个都说明结构与 2026-12-30 报告不一致。
+SCOPE = [
+    {
+        "entity": "product",
+        "tables": [
+            ("dbo", "t_ICItemCore", ["FItemID", "FNumber", "FName", "FModel", "FParentID",
+                                     "FDeleted", "FModifyTime"]),
+            ("dbo", "t_ICItemBase", ["FItemID", "FUnitID", "FFullName"]),
+            ("dbo", "t_ICItemPlan", ["FItemID"]),
+            ("dbo", "t_ICItemMaterial", ["FItemID"]),
+            ("dbo", "t_ICItemDesign", ["FItemID"]),
+            ("dbo", "t_ICItemQuality", ["FItemID"]),
+            ("dbo", "t_ICItemStandard", ["FItemID"]),
+            ("dbo", "t_ICItemCustom", ["FItemID"]),
+        ],
+        "watermark": ("t_ICItemCore", "FModifyTime"),
+    },
+    {
+        "entity": "customer",
+        "tables": [("dbo", "t_Organization",
+                    ["FItemID", "FNumber", "FName", "FShortName", "FContact", "FPhone",
+                     "FAddress", "FTaxNum", "FDeleted", "FModifyTime"])],
+        "watermark": ("t_Organization", "FModifyTime"),
+    },
+    {
+        "entity": "supplier",
+        "tables": [("dbo", "t_Supplier",
+                    ["FItemID", "FNumber", "FName", "FShortName", "FContact", "FPhone",
+                     "FAddress", "FTaxNum", "FDeleted", "FModifyTime"])],
+        "watermark": ("t_Supplier", "FModifyTime"),
+    },
+    {
+        "entity": "warehouse",
+        "tables": [("dbo", "t_Stock",
+                    ["FItemID", "FNumber", "FName", "FAddress", "FSPGroupID", "FDeleted",
+                     "FModifyTime"])],
+        "watermark": ("t_Stock", "FModifyTime"),
+    },
+    {
+        "entity": "stock_place",
+        "tables": [("dbo", "t_StockPlace",
+                    ["FSPID", "FSPGroupID", "FNumber", "FName", "FDeleted", "FModifyTime"])],
+        "watermark": ("t_StockPlace", "FModifyTime"),
+    },
+    {
+        "entity": "stock_place_group",
+        "tables": [("dbo", "t_StockPlaceGroup", ["FSPGroupID", "FNumber", "FName"])],
+        "watermark": None,
+    },
+    {
+        "entity": "unit",
+        "tables": [("dbo", "t_MeasureUnit",
+                    ["FMeasureUnitID", "FNumber", "FName", "FCoefficient", "FDeleted",
+                     "FModifyTime"])],
+        "watermark": ("t_MeasureUnit", "FModifyTime"),
+    },
+    {
+        "entity": "item_class",
+        "tables": [("dbo", "t_ItemClass",
+                    ["FItemClassID", "FNumber", "FName", "FType", "FModifyTime"])],
+        "watermark": ("t_ItemClass", "FModifyTime"),
+    },
+    {
+        "entity": "department",
+        "tables": [("dbo", "t_Department",
+                    ["FItemID", "FNumber", "FName", "FParentID", "FDeleted", "FModifyTime"])],
+        "watermark": ("t_Department", "FModifyTime"),
+    },
+    {
+        "entity": "employee",
+        "tables": [("dbo", "t_Emp",
+                    ["FItemID", "FNumber", "FName", "FDepartmentID", "FDeleted",
+                     "FModifyTime"])],
+        "watermark": ("t_Emp", "FModifyTime"),
+    },
+    {
+        "entity": "currency",
+        "tables": [("dbo", "t_Currency",
+                    ["FCurrencyID", "FNumber", "FName", "FExchangeRate", "FModifyTime"])],
+        "watermark": ("t_Currency", "FModifyTime"),
+    },
+    {
+        "entity": "inventory_current",
+        "tables": [("dbo", "ICInventory",
+                    ["FBrNo", "FItemID", "FStockID", "FQty", "FBatchNo", "FAuxPropID",
+                     "FStockPlaceID", "FKFPeriod", "FKFDate"])],
+        "watermark": None,
+    },
+    {
+        "entity": "inventory_balance",
+        "tables": [("dbo", "ICInvBal",
+                    ["FYear", "FPeriod", "FStockID", "FItemID", "FBatchNo", "FEndQty",
+                     "FEndBal", "FBillInterID", "FStockPlaceID", "FKFPeriod", "FKFDate",
+                     "FAuxPropID", "FStockInDate"])],
+        "watermark": None,
+    },
+    {
+        "entity": "sales_order",
+        "tables": [("dbo", "SEOrder",
+                    ["FInterID", "FBillNo", "FDate", "FCustID", "FDeptID", "FEmpID",
+                     "FCurrencyID", "FExchangeRate", "FStatus", "FClosed", "FCancellation",
+                     "FOperDate"])],
+        "watermark": ("SEOrder", "FOperDate"),
+    },
+    {
+        "entity": "sales_order_line",
+        "tables": [("dbo", "SEOrderEntry",
+                    ["FBrNO", "FInterID", "FEntryID", "FItemID", "FQty", "FPrice",
+                     "FAmount", "FTaxRate", "FTaxAmount", "FUnitID", "FBatchNo",
+                     "FAdviceConsignDate"])],
+        "watermark": None,
+    },
+]
+
+# 报告声明的主键，用于自检与演示输出
+PRIMARY_KEY_KEYS = {
+    "t_ICItemCore": ["FItemID"],
+    "t_Organization": ["FItemID"],
+    "t_Supplier": ["FItemID"],
+    "t_Stock": ["FItemID"],
+    "t_StockPlace": ["FSPID"],
+    "t_StockPlaceGroup": ["FSPGroupID"],
+    "t_MeasureUnit": ["FMeasureUnitID"],
+    "t_ItemClass": ["FItemClassID"],
+    "t_Department": ["FItemID"],
+    "t_Emp": ["FItemID"],
+    "t_Currency": ["FCurrencyID"],
+    "ICInventory": ["FBrNo", "FItemID", "FAuxPropID", "FBatchNo", "FStockID",
+                    "FStockPlaceID", "FKFPeriod", "FKFDate"],
+    "ICInvBal": ["FYear", "FPeriod", "FStockID", "FItemID", "FBatchNo", "FBillInterID",
+                 "FStockPlaceID", "FKFPeriod", "FKFDate", "FAuxPropID", "FStockInDate"],
+    "SEOrder": ["FInterID"],
+    "SEOrderEntry": ["FBrNO", "FInterID", "FEntryID"],
+}
+
+# 对象类型待核实的对象（B3 / T8）
+TYPE_CHECK_OBJECTS = ["t_ICItem", "t_ICItemCore", "t_Organization", "ICInvBal", "SEOrder"]
+
+# 2026-12-30 报告中的行数，用于检测漂移
+REPORT_ROWCOUNTS = {
+    "t_ICItemCore": 2127, "t_ICItemBase": 2127, "t_Organization": 207, "t_Supplier": 611,
+    "t_Stock": 7, "t_StockPlace": 1, "t_StockPlaceGroup": 1, "t_MeasureUnit": 5,
+    "t_ItemClass": 23, "t_Department": 7, "t_Emp": 43, "t_Currency": 3,
+    "ICInventory": 1156, "ICInvBal": 150568, "SEOrder": 1111, "SEOrderEntry": 2220,
+}
+
+FORBIDDEN = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|"
+    r"GRANT|DENY|REVOKE|BACKUP|RESTORE|DBCC|SHUTDOWN|RECONFIGURE)\b",
+    re.IGNORECASE,
+)
+
+# 字符串字面量里的权限名（如 'INSERT'、'CREATE TABLE'）不是写操作
+STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
+
+
+# ---------------------------------------------------------------- SQL 定义
+# 每条 SQL 都是模块级常量，执行前统一过白名单校验。
+
+def _names():
+    names = []
+    for group in SCOPE:
+        for schema, table, _cols in group["tables"]:
+            names.append(table)
+    for extra in TYPE_CHECK_OBJECTS:
+        if extra not in names:
+            names.append(extra)
+    return names
+
+
+def _placeholders(count):
+    return ",".join(["?"] * count)
+
+
+def sql_environment():
+    return """
+SELECT @@VERSION AS version,
+       DB_NAME() AS database_name,
+       SUSER_SNAME() AS login_name,
+       ORIGINAL_LOGIN() AS original_login,
+       SERVERPROPERTY('ProductVersion') AS product_version,
+       SERVERPROPERTY('ProductLevel') AS product_level,
+       SERVERPROPERTY('Edition') AS edition,
+       SERVERPROPERTY('MachineName') AS machine_name,
+       SERVERPROPERTY('Collation') AS collation
+""".strip()
+
+
+def sql_permissions():
+    return """
+SELECT IS_MEMBER('db_owner') AS is_db_owner,
+       IS_MEMBER('sysadmin') AS is_sysadmin,
+       IS_MEMBER('db_datareader') AS is_datareader,
+       IS_MEMBER('db_datawriter') AS is_datawriter,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SELECT') AS can_select,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT') AS can_insert,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'UPDATE') AS can_update,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'DELETE') AS can_delete,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER') AS can_alter,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CREATE TABLE') AS can_create_table
+""".strip()
+
+
+def sql_compat():
+    return """
+SELECT compatibility_level
+FROM sys.databases
+WHERE name = DB_NAME()
+""".strip()
+
+
+def sql_objects():
+    names = _names()
+    return """
+SELECT s.name AS schema_name,
+       o.name AS object_name,
+       o.type AS type_code,
+       o.type_desc,
+       o.is_ms_shipped AS is_system
+FROM sys.objects o
+JOIN sys.schemas s ON o.schema_id = s.schema_id
+WHERE o.name IN (%s)
+ORDER BY o.name
+""" % _placeholders(len(names)), names
+
+
+def sql_rowcounts():
+    names = _names()
+    return """
+SELECT OBJECT_SCHEMA_NAME(p.object_id) AS schema_name,
+       OBJECT_NAME(p.object_id) AS object_name,
+       SUM(p.rows) AS row_count
+FROM sys.partitions p
+WHERE p.index_id IN (0, 1)
+  AND OBJECT_NAME(p.object_id) IN (%s)
+GROUP BY p.object_id
+ORDER BY OBJECT_NAME(p.object_id)
+""" % _placeholders(len(names)), names
+
+
+def sql_primary_keys():
+    names = _names()
+    return """
+SELECT OBJECT_SCHEMA_NAME(i.object_id) AS schema_name,
+       OBJECT_NAME(i.object_id) AS object_name,
+       i.name AS index_name,
+       c.name AS column_name,
+       ic.key_ordinal
+FROM sys.indexes i
+JOIN sys.index_columns ic
+  ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+JOIN sys.columns c
+  ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+WHERE i.is_primary_key = 1
+  AND OBJECT_NAME(i.object_id) IN (%s)
+ORDER BY object_name, ic.key_ordinal
+""" % _placeholders(len(names)), names
+
+
+def sql_columns():
+    names = _names()
+    return """
+SELECT OBJECT_SCHEMA_NAME(c.object_id) AS schema_name,
+       OBJECT_NAME(c.object_id) AS object_name,
+       c.name AS column_name,
+       t.name AS type_name,
+       c.max_length,
+       c.precision,
+       c.scale,
+       c.is_nullable
+FROM sys.columns c
+JOIN sys.types t ON c.user_type_id = t.user_type_id
+WHERE OBJECT_NAME(c.object_id) IN (%s)
+ORDER BY object_name, c.column_id
+""" % _placeholders(len(names)), names
+
+
+def sql_exact_count(schema, table):
+    # 表名来自 SCOPE 常量，不接受外部输入
+    return 'SELECT COUNT_BIG(*) AS row_count FROM [%s].[%s] WITH (NOLOCK)' % (schema, table)
+
+
+def collect_statements():
+    """返回 [(标签, sql, params)]，用于 --dry-run 展示与白名单校验。"""
+    statements = [
+        ("environment", sql_environment(), ()),
+        ("permissions", sql_permissions(), ()),
+        ("compat", sql_compat(), ()),
+    ]
+    for label, (sql, params) in (("objects", sql_objects()),
+                                 ("rowcounts", sql_rowcounts()),
+                                 ("primary_keys", sql_primary_keys()),
+                                 ("columns", sql_columns())):
+        statements.append((label, sql, tuple(params)))
+    return statements
+
+
+# ---------------------------------------------------------------- 只读校验
+
+class ReadOnlyViolation(Exception):
+    pass
+
+
+def assert_read_only(sql):
+    """拒绝任何非 SELECT 语句。字符串字面量先剥离，避免权限名被误判。"""
+    stripped = sql.strip()
+    first = stripped.split(None, 1)[0].upper() if stripped else ""
+    if first not in ("SELECT", "WITH"):
+        raise ReadOnlyViolation("语句不以 SELECT/WITH 开头: %s" % stripped[:60])
+    match = FORBIDDEN.search(STRING_LITERAL.sub("''", stripped))
+    if match:
+        raise ReadOnlyViolation("语句含写关键字 %s: %s" % (match.group(1), stripped[:60]))
+    return True
+
+
+# ---------------------------------------------------------------- 连接
+
+def build_connection_string(server, database, user, password, driver, timeout):
+    def odbc_value(value):
+        return "{" + str(value).replace("}", "}}") + "}"
+
+    parts = [
+        "DRIVER=" + odbc_value(driver),
+        "SERVER=" + odbc_value(server),
+        "DATABASE=" + odbc_value(database),
+        "UID=" + odbc_value(user),
+        "PWD=" + odbc_value(password),
+        "APP=cono-erp-probe",
+    ]
+    return ";".join(parts) + ";", timeout
+
+
+def connect(args, password):
+    try:
+        import pyodbc
+    except ImportError:
+        sys.stderr.write(
+            "缺少 pyodbc。请先执行：pip install pyodbc\n"
+            "Windows 上还需安装 SQL Server ODBC 驱动（Native Client 10.0 或 ODBC Driver 17）。\n")
+        raise SystemExit(3)
+
+    conn_str, timeout = build_connection_string(
+        args.server, args.database, args.user, password, args.driver, args.timeout)
+    conn = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+    conn.timeout = timeout
+    return conn
+
+
+def fetch(conn, sql, params=()):
+    cursor = conn.cursor()
+    try:
+        cursor.execute(sql, *params)
+        names = [d[0] for d in cursor.description]
+        return [dict(zip(names, row)) for row in cursor.fetchall()]
+    finally:
+        cursor.close()
+
+
+# ---------------------------------------------------------------- 分析
+
+def parse_version(product_version):
+    """'10.50.6000.34' -> (10, 50)"""
+    parts = str(product_version or "").split(".")
+    try:
+        return int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+    except (ValueError, IndexError):
+        return 0, 0
+
+
+def supports_offset_fetch(product_version, compatibility_level):
+    major, _minor = parse_version(product_version)
+    try:
+        level = int(compatibility_level)
+    except (TypeError, ValueError):
+        level = 0
+    return major >= 11 and level >= 110
+
+
+def index_by_object(rows, key="object_name"):
+    result = {}
+    for row in rows:
+        result.setdefault(row[key], []).append(row)
+    return result
+
+
+def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns, exact_counts):
+    version = env.get("product_version")
+    level = compat[0]["compatibility_level"] if compat else None
+    object_types = {row["object_name"]: row["type_desc"] for row in objects}
+
+    col_map = index_by_object(columns)
+    pk_map = index_by_object(primary_keys)
+    rc_map = {row["object_name"]: int(row["row_count"] or 0) for row in rowcounts}
+
+    missing_objects = []
+    missing_columns = []
+    watermarks = []
+    pk_report = []
+
+    for group in SCOPE:
+        for schema, table, required in group["tables"]:
+            if table not in object_types:
+                missing_objects.append(table)
+                continue
+            have = {row["column_name"]: row for row in col_map.get(table, [])}
+            for column in required:
+                if column not in have:
+                    missing_columns.append({"table": table, "column": column,
+                                            "entity": group["entity"]})
+            if group["watermark"] and group["watermark"][0] == table:
+                column = group["watermark"][1]
+                info = have.get(column)
+                watermarks.append({
+                    "entity": group["entity"],
+                    "table": table,
+                    "column": column,
+                    "present": info is not None,
+                    "type_name": info["type_name"] if info else None,
+                })
+        main_table = group["tables"][0][1]
+        keys = [row["column_name"] for row in pk_map.get(main_table, [])]
+        pk_report.append({"entity": group["entity"], "table": main_table,
+                          "primary_key": keys, "has_pk": bool(keys)})
+
+    drift = []
+    for table, expected in sorted(REPORT_ROWCOUNTS.items()):
+        actual = rc_map.get(table)
+        if actual is None:
+            continue
+        if exact_counts and table in exact_counts:
+            actual = exact_counts[table]
+        if actual != expected:
+            drift.append({"table": table, "report": expected, "actual": actual,
+                          "delta": actual - expected})
+
+    read_only_ok = (not perms.get("is_db_owner")
+                    and not perms.get("is_sysadmin")
+                    and not perms.get("can_insert")
+                    and not perms.get("can_update")
+                    and not perms.get("can_delete")
+                    and not perms.get("can_alter"))
+
+    return {
+        "product_version": version,
+        "compatibility_level": level,
+        "supports_offset_fetch": supports_offset_fetch(version, level),
+        "object_types": object_types,
+        "t_icitem_type": object_types.get("t_ICItem", "未找到"),
+        "read_only_ok": read_only_ok,
+        "missing_objects": missing_objects,
+        "missing_columns": missing_columns,
+        "watermarks": watermarks,
+        "primary_keys": pk_report,
+        "rowcount_drift": drift,
+    }
+
+
+# ---------------------------------------------------------------- 报告
+
+def cell(value):
+    """表格单元格：去换行、转义竖线，避免破坏 markdown 表格。"""
+    text = "" if value is None else str(value)
+    return text.replace("\r", " ").replace("\n", " ").replace("|", "\\|").strip()
+
+
+def render_markdown(result, env, perms, generated_at, args):
+    lines = []
+    add = lines.append
+    add("# 金蝶账套只读探测报告")
+    add("")
+    add("- 生成时间：%s" % generated_at)
+    add("- 服务器：`%s`  数据库：`%s`" % (args.server, args.database))
+    add("- 登录名：`%s`" % cell(env.get("login_name")))
+    add("- 数据来源：`sys.*` 元数据 + 行数统计，未读取任何业务数据行")
+    add("")
+
+    add("## 一、结论（对应方案待确认项）")
+    add("")
+    add("| 待确认项 | 结论 |")
+    add("|---|---|")
+    add("| B1 数据库版本 | `%s`（%s，%s） |" % (
+        cell(result["product_version"]), cell(env.get("product_level")),
+        cell(env.get("edition"))))
+    add("| T7 分页写法 | %s |" % (
+        "支持 `OFFSET/FETCH`（2012+）" if result["supports_offset_fetch"]
+        else "**不支持** `OFFSET/FETCH`，必须用 `ROW_NUMBER()`"))
+    add("| B3/T8 `t_ICItem` 类型 | %s |" % result["t_icitem_type"])
+    add("| 账号是否真只读 | %s |" % ("是，符合要求" if result["read_only_ok"]
+                                     else "**否，存在写权限，需调整**"))
+    add("| 必需对象是否齐全 | %s |" % (
+        "全部存在" if not result["missing_objects"]
+        else "缺失 %d 个：%s" % (len(result["missing_objects"]),
+                                 "、".join(result["missing_objects"]))))
+    add("| 必需字段是否齐全 | %s |" % (
+        "全部存在" if not result["missing_columns"]
+        else "缺失 %d 个（见第四节）" % len(result["missing_columns"])))
+    add("")
+
+    add("## 二、环境")
+    add("")
+    add("| 项 | 值 |")
+    add("|---|---|")
+    for key, label in (("version", "@@VERSION"), ("database_name", "数据库"),
+                       ("machine_name", "机器名"), ("collation", "排序规则"),
+                       ("original_login", "原始登录名")):
+        add("| %s | %s |" % (label, cell(env.get(key))))
+    add("| 兼容级别 | %s |" % result["compatibility_level"])
+    add("")
+
+    add("## 三、账号权限")
+    add("")
+    add("| 检查项 | 值 | 期望 |")
+    add("|---|---|---|")
+    for key, label, expect in (
+            ("is_db_owner", "db_owner", "0"),
+            ("is_sysadmin", "sysadmin", "0"),
+            ("is_datareader", "db_datareader", "1"),
+            ("is_datawriter", "db_datawriter", "0"),
+            ("can_select", "SELECT", "1"),
+            ("can_insert", "INSERT", "0"),
+            ("can_update", "UPDATE", "0"),
+            ("can_delete", "DELETE", "0"),
+            ("can_alter", "ALTER", "0"),
+            ("can_create_table", "CREATE TABLE", "0")):
+        add("| %s | %s | %s |" % (label, perms.get(key), expect))
+    add("")
+
+    add("## 四、对象与字段")
+    add("")
+    add("### 4.1 对象类型")
+    add("")
+    add("| 对象 | 类型 |")
+    add("|---|---|")
+    for name in sorted(result["object_types"]):
+        add("| %s | %s |" % (name, result["object_types"][name]))
+    add("")
+
+    if result["missing_objects"]:
+        add("### 4.2 缺失对象")
+        add("")
+        for name in result["missing_objects"]:
+            add("- `%s`" % name)
+        add("")
+
+    if result["missing_columns"]:
+        add("### 4.3 缺失字段")
+        add("")
+        add("| 实体 | 表 | 字段 |")
+        add("|---|---|---|")
+        for row in result["missing_columns"]:
+            add("| %s | %s | `%s` |" % (row["entity"], row["table"], row["column"]))
+        add("")
+
+    add("## 五、主键与水位列")
+    add("")
+    add("| 实体 | 表 | 声明主键 | 水位列 | 水位列类型 |")
+    add("|---|---|---|---|---|")
+    wm_map = {row["table"]: row for row in result["watermarks"]}
+    for row in result["primary_keys"]:
+        wm = wm_map.get(row["table"])
+        add("| %s | %s | %s | %s | %s |" % (
+            cell(row["entity"]), cell(row["table"]),
+            ", ".join(row["primary_key"]) if row["primary_key"] else "**无声明主键**",
+            cell(wm["column"] if wm else "无（需重比对）"),
+            cell(wm["type_name"] if wm and wm["present"] else "-")))
+    add("")
+
+    add("## 六、行数漂移（对比 2026-12-30 报告）")
+    add("")
+    if result["rowcount_drift"]:
+        add("| 表 | 报告值 | 当前值 | 差值 |")
+        add("|---|---|---|---|")
+        for row in result["rowcount_drift"]:
+            add("| %s | %s | %s | %+d |" % (row["table"], row["report"],
+                                            row["actual"], row["delta"]))
+    else:
+        add("无漂移，或行数与报告一致。")
+    add("")
+
+    add("## 七、下一步")
+    add("")
+    if not result["read_only_ok"]:
+        add("1. **先解决账号权限**：当前账号存在写权限或管理员角色，方案要求只读账号，否则不能开工。")
+    if result["missing_objects"] or result["missing_columns"]:
+        add("2. **结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
+    if not result["supports_offset_fetch"]:
+        add("3. 分页必须用 `ROW_NUMBER()`，代码已按此实现，无需额外动作。")
+    if result["read_only_ok"] and not result["missing_objects"] and not result["missing_columns"]:
+        add("1. 环境检查全部通过，可以进入 M1（骨架与连通性）。")
+    add("")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- 自检数据集
+
+def synthetic_dataset():
+    """构造一份与报告结构一致的数据，用于 --self-test 演示报告格式。"""
+    objects, columns, seen = [], [], set()
+    for group in SCOPE:
+        for _schema, table, required in group["tables"]:
+            if table not in seen:
+                objects.append({"object_name": table, "type_desc": "USER_TABLE"})
+                seen.add(table)
+            for column in required:
+                columns.append({
+                    "object_name": table,
+                    "column_name": column,
+                    "type_name": "timestamp" if column in ("FModifyTime", "FOperDate") else "int",
+                    "max_length": 4, "precision": 10, "scale": 0, "is_nullable": False,
+                })
+    for name in TYPE_CHECK_OBJECTS:
+        if name not in seen:
+            objects.append({"object_name": name,
+                            "type_desc": "VIEW" if name == "t_ICItem" else "USER_TABLE"})
+            seen.add(name)
+
+    primary_keys = []
+    for table, keys in PRIMARY_KEY_KEYS.items():
+        for ordinal, key in enumerate(keys, start=1):
+            primary_keys.append({"object_name": table, "column_name": key,
+                                 "key_ordinal": ordinal})
+
+    rowcounts = [{"object_name": name, "row_count": count}
+                 for name, count in REPORT_ROWCOUNTS.items()]
+    env = {
+        "version": "Microsoft SQL Server 2008 R2 (SP3) - 10.50.6000.34 (X64)",
+        "database_name": "AIS20240315112719",
+        "login_name": "cono_erp_ro",
+        "original_login": "cono_erp_ro",
+        "product_version": "10.50.6000.34",
+        "product_level": "SP3",
+        "edition": "Standard Edition",
+        "machine_name": "K3SRV",
+        "collation": "Chinese_PRC_CI_AS",
+    }
+    perms = {"is_db_owner": 0, "is_sysadmin": 0, "is_datareader": 1, "is_datawriter": 0,
+             "can_select": 1, "can_insert": 0, "can_update": 0, "can_delete": 0,
+             "can_alter": 0, "can_create_table": 0}
+    compat = [{"compatibility_level": 100}]
+    return env, perms, compat, objects, rowcounts, primary_keys, columns
+
+
+# ---------------------------------------------------------------- 入口
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="金蝶账套只读探测（不写库、不读业务数据）")
+    parser.add_argument("--server", default="192.168.1.201")
+    parser.add_argument("--database", default="AIS20240315112719")
+    parser.add_argument("--user", default="cono_erp_ro")
+    parser.add_argument("--driver", default="SQL Server Native Client 10.0")
+    parser.add_argument("--timeout", type=int, default=15)
+    parser.add_argument("--password-env", default=None,
+                        help="从该环境变量读取密码；不给则交互输入")
+    parser.add_argument("--output-dir", default="probe_reports")
+    parser.add_argument("--exact-counts", action="store_true",
+                        help="对范围内表执行 COUNT_BIG（更准，但会扫表）")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="只打印将执行的 SQL，不连接数据库")
+    parser.add_argument("--self-test", action="store_true",
+                        help="用合成数据生成示例报告，不连接数据库")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv if argv is not None else sys.argv[1:])
+    statements = collect_statements()
+
+    # 先校验全部语句，任何一条不合规都不连库
+    for label, sql, _params in statements:
+        try:
+            assert_read_only(sql)
+        except ReadOnlyViolation as exc:
+            sys.stderr.write("只读校验失败（%s）：%s\n" % (label, exc))
+            return 1
+
+    if args.dry_run:
+        print("# 只读校验通过，共 %d 条语句。以下为将执行的 SQL：" % len(statements))
+        for label, sql, params in statements:
+            print("\n-- [%s] 参数：%s" % (label, params))
+            print(sql)
+        print("\n# 未连接数据库。去掉 --dry-run 即可执行。")
+        return 0
+
+    if args.self_test:
+        env, perms, compat, objects, rowcounts, primary_keys, columns = synthetic_dataset()
+        result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns, {})
+        generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        markdown = render_markdown(result, env, perms, generated_at, args)
+        print("# 自检模式：以下为示例报告（合成数据，未连接数据库）\n")
+        print(markdown)
+        return 0
+
+    password = None
+    if args.password_env:
+        password = os.environ.get(args.password_env)
+        if password is None:
+            sys.stderr.write("环境变量 %s 未设置\n" % args.password_env)
+            return 2
+    else:
+        password = getpass.getpass("SQL 只读账号密码: ")
+
+    conn = connect(args, password)
+    try:
+        env = fetch(conn, sql_environment())[0]
+        if str(env.get("database_name", "")).lower() != args.database.lower():
+            sys.stderr.write("连接的数据库不是 %s，终止。\n" % args.database)
+            return 2
+
+        perms = fetch(conn, sql_permissions())[0]
+        if perms.get("is_db_owner") or perms.get("is_sysadmin"):
+            sys.stderr.write(
+                "当前账号是 db_owner 或 sysadmin，不符合只读要求，拒绝继续。\n"
+                "请使用只有 db_datareader 的账号。\n")
+            return 1
+
+        compat = fetch(conn, sql_compat())
+        objects_sql, objects_params = sql_objects()
+        objects = fetch(conn, objects_sql, objects_params)
+        rc_sql, rc_params = sql_rowcounts()
+        rowcounts = fetch(conn, rc_sql, rc_params)
+        pk_sql, pk_params = sql_primary_keys()
+        primary_keys = fetch(conn, pk_sql, pk_params)
+        col_sql, col_params = sql_columns()
+        columns = fetch(conn, col_sql, col_params)
+
+        exact_counts = {}
+        if args.exact_counts:
+            for group in SCOPE:
+                for schema, table, _cols in group["tables"]:
+                    sql = sql_exact_count(schema, table)
+                    assert_read_only(sql)
+                    rows = fetch(conn, sql)
+                    exact_counts[table] = int(rows[0]["row_count"])
+    finally:
+        conn.close()
+
+    result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
+                     exact_counts)
+
+    generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    markdown = render_markdown(result, env, perms, generated_at, args)
+
+    if not os.path.isdir(args.output_dir):
+        os.makedirs(args.output_dir)
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    md_path = os.path.join(args.output_dir, "probe_%s.md" % stamp)
+    json_path = os.path.join(args.output_dir, "probe_%s.json" % stamp)
+    with open(md_path, "w", encoding="utf-8") as handle:
+        handle.write(markdown)
+    with open(json_path, "w", encoding="utf-8") as handle:
+        json.dump({"generated_at": generated_at, "environment": env,
+                   "permissions": perms, "analysis": result,
+                   "exact_counts": exact_counts},
+                  handle, ensure_ascii=False, indent=2, default=str)
+
+    print(markdown)
+    print("\n报告已保存：\n  %s\n  %s" % (md_path, json_path))
+    return 0 if result["read_only_ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
