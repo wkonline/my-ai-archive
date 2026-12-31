@@ -291,6 +291,122 @@ class AnalyseTest(unittest.TestCase):
         self.assertEqual(result["rowcount_drift"], [])
 
 
+class CompatibilityLevelTest(unittest.TestCase):
+    """兼容级别 80 = SQL Server 2000 语义，ROW_NUMBER 不可用。"""
+
+    def setUp(self):
+        (self.env, self.perms, self.compat, self.objects, self.rowcounts,
+         self.primary_keys, self.columns) = full_dataset()
+        self.args = probe.parse_args([])
+
+    def analyse_with(self, level):
+        compat = [{"compatibility_level": level}]
+        return probe.analyse(self.env, self.perms, compat, self.objects,
+                             self.rowcounts, self.primary_keys, self.columns, {})
+
+    def test_row_number_requires_level_90(self):
+        self.assertFalse(probe.supports_row_number(80))
+        self.assertTrue(probe.supports_row_number(90))
+        self.assertTrue(probe.supports_row_number(100))
+        self.assertFalse(probe.supports_row_number(None))
+
+    def test_level_80_needs_keyset_pagination(self):
+        result = self.analyse_with(80)
+        self.assertFalse(result["supports_row_number"])
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 11:43:10", self.args)
+        self.assertIn("键集分页", markdown)
+        self.assertIn("SQL Server 2000 语义", markdown)
+
+    def test_level_100_uses_row_number(self):
+        result = self.analyse_with(100)
+        self.assertTrue(result["supports_row_number"])
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 11:43:10", self.args)
+        self.assertIn("ROW_NUMBER", markdown)
+        self.assertNotIn("键集分页", markdown)
+
+
+class DataAccessTest(unittest.TestCase):
+    """元数据读不到 ≠ 数据读不到，两件事分开验证。"""
+
+    def setUp(self):
+        (self.env, self.perms, self.compat, self.objects, self.rowcounts,
+         self.primary_keys, self.columns) = full_dataset()
+        self.args = probe.parse_args([])
+
+    def render(self, data_access):
+        result = probe.analyse(self.env, self.perms, self.compat, self.objects,
+                               self.rowcounts, self.primary_keys, self.columns, {},
+                               data_access=data_access)
+        return result, probe.render_markdown(result, self.env, self.perms,
+                                             "2026-12-31 11:43:10", self.args)
+
+    def test_readable_tables_reported(self):
+        rows = [{"table": "t_ICItemCore", "ok": True, "error": None, "has_rows": True}]
+        result, markdown = self.render(rows)
+        self.assertTrue(result["data_access_ok"])
+        self.assertIn("能否读取业务数据 | 是", markdown)
+        self.assertIn("### 3.1 数据读取实测", markdown)
+
+    def test_denied_tables_named_in_conclusion(self):
+        rows = [
+            {"table": "t_ICItemCore", "ok": False, "error": "229 拒绝", "has_rows": False},
+            {"table": "SEOrder", "ok": True, "error": None, "has_rows": True},
+        ]
+        result, markdown = self.render(rows)
+        self.assertFalse(result["data_access_ok"])
+        self.assertIn("**否**：t_ICItemCore 读取失败", markdown)
+
+    def test_untested_when_no_probe_run(self):
+        result, markdown = self.render([])
+        self.assertIsNone(result["data_access_ok"])
+        self.assertIn("未测试", markdown)
+
+
+class MetadataFallbackTest(unittest.TestCase):
+    """sys.* 无权限时退回 INFORMATION_SCHEMA。"""
+
+    def test_objects_fallback_uses_information_schema(self):
+        sql, params = probe.sql_objects_information_schema()
+        self.assertIn("INFORMATION_SCHEMA.TABLES", sql)
+        self.assertEqual(sql.count("?"), len(params))
+
+    def test_columns_fallback_maps_standard_columns(self):
+        sql, params = probe.sql_columns_information_schema()
+        self.assertIn("INFORMATION_SCHEMA.COLUMNS", sql)
+        for alias in ("object_name", "column_name", "type_name", "is_nullable"):
+            self.assertIn(alias, sql)
+        self.assertEqual(sql.count("?"), len(params))
+
+    def test_primary_key_fallback_joins_constraints(self):
+        sql, params = probe.sql_primary_keys_information_schema()
+        self.assertIn("KEY_COLUMN_USAGE", sql)
+        self.assertIn("PRIMARY KEY", sql)
+        self.assertEqual(sql.count("?"), len(params))
+
+    def test_try_queries_reports_all_failures(self):
+        class FailingConnection:
+            backend = "pyodbc"
+
+            def cursor(self):
+                raise RuntimeError("boom")
+
+        rows, label, error = probe.try_queries(FailingConnection(), [
+            ("first", "SELECT 1", ()),
+            ("second", "SELECT 2", ()),
+        ])
+        self.assertEqual(rows, [])
+        self.assertIsNone(label)
+        self.assertIn("first", error)
+        self.assertIn("second", error)
+
+    def test_bracket_rejects_injection(self):
+        self.assertEqual(probe.bracket("FItemID"), "[FItemID]")
+        with self.assertRaises(ValueError):
+            probe.bracket("FItemID] DROP TABLE x --")
+
+
 class PermissionDegradedTest(unittest.TestCase):
     """账号没有元数据权限时，报告要说明"读不到"，而不是谎报"缺失"。"""
 

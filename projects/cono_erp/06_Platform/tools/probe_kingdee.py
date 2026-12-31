@@ -647,6 +647,155 @@ def supports_offset_fetch(product_version, compatibility_level):
     return major >= 11 and level >= 110
 
 
+# ---------------------------------------------------------------- 元数据降级
+
+IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def bracket(name):
+    """标识符加方括号，先校验，杜绝注入。"""
+    if not IDENT.match(name or ""):
+        raise ValueError("非法标识符：%r" % (name,))
+    return "[%s]" % name
+
+
+def sql_objects_information_schema():
+    """sys.objects 无权限时的备选：SQL-92 标准视图。"""
+    names = sorted(set(TYPE_CHECK_OBJECTS) | {t for g in SCOPE for _s, t, _c in g["tables"]})
+    placeholders = ",".join("?" for _ in names)
+    sql = (
+        "SELECT TABLE_NAME AS object_name,\n"
+        "       CASE TABLE_TYPE WHEN 'VIEW' THEN 'VIEW' ELSE 'USER_TABLE' END AS type_desc\n"
+        "FROM INFORMATION_SCHEMA.TABLES\n"
+        "WHERE TABLE_NAME IN (%s)\n"
+        "ORDER BY TABLE_NAME" % placeholders
+    )
+    return sql, tuple(names)
+
+
+def sql_columns_information_schema():
+    names = sorted({t for g in SCOPE for _s, t, _c in g["tables"]})
+    placeholders = ",".join("?" for _ in names)
+    sql = (
+        "SELECT TABLE_NAME AS object_name,\n"
+        "       COLUMN_NAME AS column_name,\n"
+        "       DATA_TYPE AS type_name,\n"
+        "       CHARACTER_MAXIMUM_LENGTH AS max_length,\n"
+        "       NUMERIC_PRECISION AS [precision],\n"
+        "       NUMERIC_SCALE AS scale,\n"
+        "       CASE IS_NULLABLE WHEN 'YES' THEN 1 ELSE 0 END AS is_nullable\n"
+        "FROM INFORMATION_SCHEMA.COLUMNS\n"
+        "WHERE TABLE_NAME IN (%s)\n"
+        "ORDER BY TABLE_NAME, ORDINAL_POSITION" % placeholders
+    )
+    return sql, tuple(names)
+
+
+def sql_primary_keys_information_schema():
+    names = sorted({t for g in SCOPE for _s, t, _c in g["tables"]})
+    placeholders = ",".join("?" for _ in names)
+    sql = (
+        "SELECT kcu.TABLE_NAME AS object_name,\n"
+        "       kcu.COLUMN_NAME AS column_name,\n"
+        "       kcu.ORDINAL_POSITION AS key_ordinal\n"
+        "FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu\n"
+        "JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc\n"
+        "  ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME\n"
+        " AND tc.TABLE_NAME = kcu.TABLE_NAME\n"
+        "WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'\n"
+        "  AND kcu.TABLE_NAME IN (%s)\n"
+        "ORDER BY kcu.TABLE_NAME, kcu.ORDINAL_POSITION" % placeholders
+    )
+    return sql, tuple(names)
+
+
+def sql_rowcounts_sysindexes():
+    """sys.partitions 无权限时的备选：SQL 2000 时代的 sysindexes。"""
+    names = sorted({t for g in SCOPE for _s, t, _c in g["tables"]})
+    placeholders = ",".join("?" for _ in names)
+    sql = (
+        "SELECT OBJECT_NAME(id) AS object_name, MAX(rows) AS row_count\n"
+        "FROM sysindexes\n"
+        "WHERE indid IN (0, 1) AND OBJECT_NAME(id) IN (%s)\n"
+        "GROUP BY id" % placeholders
+    )
+    return sql, tuple(names)
+
+
+# 数据读取实测：元数据读不到不代表读不了数据，这两件事必须分开验证
+DATA_ACCESS_SAMPLES = (
+    ("t_ICItemCore", "FItemID"),
+    ("t_Organization", "FItemID"),
+    ("t_Stock", "FItemID"),
+    ("SEOrder", "FInterID"),
+)
+
+
+def sql_data_access(schema, table, column):
+    return "SELECT TOP 1 %s AS probe FROM %s.%s WITH (NOLOCK)" % (
+        bracket(column), bracket(schema), bracket(table))
+
+
+def check_data_access(conn):
+    """逐表试读一行，证明账号能读业务数据。"""
+    results = []
+    for table, column in DATA_ACCESS_SAMPLES:
+        sql = sql_data_access("dbo", table, column)
+        assert_read_only(sql)
+        rows, error = safe_fetch(conn, "data:%s" % table, sql)
+        results.append({
+            "table": table,
+            "ok": error is None,
+            "error": error,
+            "has_rows": bool(rows),
+        })
+    return results
+
+
+def try_queries(conn, attempts):
+    """按顺序尝试多个查询，返回 (行, 成功用的标签, 错误)。"""
+    messages = []
+    for label, sql, params in attempts:
+        rows, error = safe_fetch(conn, label, sql, params)
+        if error is None:
+            return rows, label, None
+        messages.append("%s: %s" % (label, error))
+    return [], None, " | ".join(messages)
+
+
+def collect_objects(conn):
+    return try_queries(conn, [
+        ("objects",) + sql_objects(),
+        ("objects:information_schema",) + sql_objects_information_schema(),
+    ])
+
+
+def collect_columns(conn):
+    return try_queries(conn, [
+        ("columns",) + sql_columns(),
+        ("columns:information_schema",) + sql_columns_information_schema(),
+    ])
+
+
+def collect_primary_keys(conn):
+    return try_queries(conn, [
+        ("primary_keys",) + sql_primary_keys(),
+        ("primary_keys:information_schema",) + sql_primary_keys_information_schema(),
+    ])
+
+
+def collect_rowcounts(conn):
+    return try_queries(conn, [
+        ("rowcounts",) + sql_rowcounts(),
+        ("rowcounts:sysindexes",) + sql_rowcounts_sysindexes(),
+    ])
+
+
+def supports_row_number(level):
+    """ROW_NUMBER() 要求兼容级别 90 以上；80 是 SQL Server 2000 语义。"""
+    return level is not None and int(level) >= 90
+
+
 def index_by_object(rows, key="object_name"):
     result = {}
     for row in rows:
@@ -655,7 +804,8 @@ def index_by_object(rows, key="object_name"):
 
 
 def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
-            exact_counts, admin_override=False, errors=None):
+            exact_counts, admin_override=False, errors=None, data_access=None,
+            metadata_sources=None):
     errors = errors or {}
     version = env.get("product_version")
     level = compat[0]["compatibility_level"] if compat else None
@@ -713,6 +863,10 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
             drift.append({"table": table, "report": expected, "actual": actual,
                           "delta": actual - expected})
 
+    data_access = data_access or []
+    metadata_sources = metadata_sources or {}
+    level_int = int(level) if level is not None else None
+
     read_only_ok = (not perms.get("is_db_owner")
                     and not perms.get("is_sysadmin")
                     and not perms.get("can_insert")
@@ -724,6 +878,10 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
         "product_version": version,
         "compatibility_level": level,
         "supports_offset_fetch": supports_offset_fetch(version, level),
+        "supports_row_number": supports_row_number(level_int),
+        "data_access": data_access,
+        "data_access_ok": all(row["ok"] for row in data_access) if data_access else None,
+        "metadata_sources": metadata_sources,
         "object_types": object_types,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
@@ -771,9 +929,18 @@ def render_markdown(result, env, perms, generated_at, args):
     add("| B1 数据库版本 | `%s`（%s，%s） |" % (
         cell(result["product_version"]), cell(env.get("product_level")),
         cell(env.get("edition"))))
-    add("| T7 分页写法 | %s |" % (
-        "支持 `OFFSET/FETCH`（2012+）" if result["supports_offset_fetch"]
-        else "**不支持** `OFFSET/FETCH`，必须用 `ROW_NUMBER()`"))
+    level = result["compatibility_level"]
+    if level is not None and int(level) < 90:
+        add("| 兼容级别 | **%s**（SQL Server 2000 语义）：`ROW_NUMBER()`、CTE、`PIVOT` "
+            "均不可用 |" % level)
+    if result["supports_offset_fetch"]:
+        paging = "支持 `OFFSET/FETCH`（2012+）"
+    elif result["supports_row_number"]:
+        paging = "**不支持** `OFFSET/FETCH`，用 `ROW_NUMBER()`"
+    else:
+        paging = ("**都不支持**：兼容级别 %s，`ROW_NUMBER()` 也不可用，"
+                  "必须用 `TOP` + 键集分页（`WHERE 键 > 上一页末值`）" % level)
+    add("| T7 分页写法 | %s |" % paging)
     add("| B3/T8 `t_ICItem` 类型 | %s |" % result["t_icitem_type"])
     if result["read_only_ok"]:
         account_line = "是，符合要求"
@@ -782,6 +949,13 @@ def render_markdown(result, env, perms, generated_at, args):
     else:
         account_line = "**否，存在写权限，需调整**"
     add("| 账号是否真只读 | %s |" % account_line)
+    if result.get("data_access_ok") is None:
+        add("| 能否读取业务数据 | 未测试 |")
+    elif result["data_access_ok"]:
+        add("| 能否读取业务数据 | 是，关键表均可读 |")
+    else:
+        failed = [row["table"] for row in result["data_access"] if not row["ok"]]
+        add("| 能否读取业务数据 | **否**：%s 读取失败 |" % "、".join(failed))
     if not result["objects_available"]:
         add("| 必需对象是否齐全 | **无法判断**（无权限读取 `sys.objects`） |")
     else:
@@ -817,19 +991,42 @@ def render_markdown(result, env, perms, generated_at, args):
             ("is_sysadmin", "sysadmin", "0"),
             ("is_datareader", "db_datareader", "1"),
             ("is_datawriter", "db_datawriter", "0"),
-            ("can_select", "SELECT", "1"),
+            ("can_select", "SELECT（库级）", "—"),
             ("can_insert", "INSERT", "0"),
             ("can_update", "UPDATE", "0"),
             ("can_delete", "DELETE", "0"),
             ("can_alter", "ALTER", "0"),
             ("can_create_table", "CREATE TABLE", "0")):
-        add("| %s | %s | %s |" % (label, perms.get(key), expect))
+        value = perms.get(key)
+        add("| %s | %s | %s |" % (label, "NULL" if value is None else value, expect))
     add("")
+    add("说明：`db_datareader` 是对象级授权，库级 `SELECT` 显示 0 属正常；"
+        "兼容级别 80 下 `IS_MEMBER('sysadmin')` 可能返回 NULL，不代表异常。")
+    add("")
+
+    if result.get("data_access"):
+        add("### 3.1 数据读取实测")
+        add("")
+        add("元数据读不到不代表数据读不到，这里逐表试读一行：")
+        add("")
+        add("| 表 | 结果 | 说明 |")
+        add("|---|---|---|")
+        for row in result["data_access"]:
+            if row["ok"]:
+                add("| `%s` | 可读 | %s |" % (
+                    row["table"], "有数据" if row["has_rows"] else "表为空"))
+            else:
+                add("| `%s` | **拒绝** | %s |" % (row["table"], cell(row["error"])))
+        add("")
 
     add("## 四、对象与字段")
     add("")
     add("### 4.1 对象类型")
     add("")
+    source = result.get("metadata_sources", {}).get("objects")
+    if source:
+        add("数据来源：`%s`" % source)
+        add("")
     if not result["objects_available"]:
         add("（无权限读取 `sys.objects`，本节为空。见第七节需要的授权。）")
         add("")
@@ -1112,22 +1309,32 @@ def main(argv=None):
                 "但该账号不能用于日常同步，报告会标注账号不合规。\n")
 
         errors = {}
+        sources = {}
 
         compat, errors["compat"] = safe_fetch(conn, "compat", sql_compat())
 
-        objects_sql, objects_params = sql_objects()
-        objects, errors["objects"] = safe_fetch(conn, "objects", objects_sql, objects_params)
+        objects, source, error = collect_objects(conn)
+        sources["objects"] = source
+        if error:
+            errors["objects"] = error
 
-        rc_sql, rc_params = sql_rowcounts()
-        rowcounts, errors["rowcounts"] = safe_fetch(conn, "rowcounts", rc_sql, rc_params)
+        rowcounts, source, error = collect_rowcounts(conn)
+        sources["rowcounts"] = source
+        if error:
+            errors["rowcounts"] = error
 
-        pk_sql, pk_params = sql_primary_keys()
-        primary_keys, errors["primary_keys"] = safe_fetch(conn, "primary_keys",
-                                                          pk_sql, pk_params)
+        primary_keys, source, error = collect_primary_keys(conn)
+        sources["primary_keys"] = source
+        if error:
+            errors["primary_keys"] = error
 
-        col_sql, col_params = sql_columns()
-        columns, errors["columns"] = safe_fetch(conn, "columns", col_sql, col_params)
-        errors = {key: value for key, value in errors.items() if value}
+        columns, source, error = collect_columns(conn)
+        sources["columns"] = source
+        if error:
+            errors["columns"] = error
+
+        # 元数据读不到不代表数据读不到，单独验证
+        data_access = check_data_access(conn)
 
         exact_counts = {}
         if args.exact_counts:
@@ -1143,7 +1350,8 @@ def main(argv=None):
         conn.close()
 
     result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
-                     exact_counts, admin_override=args.allow_admin, errors=errors)
+                     exact_counts, admin_override=args.allow_admin, errors=errors,
+                     data_access=data_access, metadata_sources=sources)
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     markdown = render_markdown(result, env, perms, generated_at, args)

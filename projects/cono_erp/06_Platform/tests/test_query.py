@@ -60,6 +60,53 @@ class PageQueryTest(unittest.TestCase):
             self.build(order_by=["FItemID"])
 
 
+class KeysetPaginationTest(unittest.TestCase):
+    """兼容级别 80 下 ROW_NUMBER 不可用，必须用 TOP + 键集分页。"""
+
+    def build(self, keys=("FInterID",), first_page=True, limit=2000):
+        return query.build_keyset_query("dbo", "SEOrder",
+                                        ["FInterID", "FBillNo", "FDate"],
+                                        list(keys), limit=limit, first_page=first_page)
+
+    def test_first_page_has_no_where(self):
+        sql = self.build()
+        self.assertIn("SELECT TOP 2000", sql)
+        self.assertNotIn("WHERE", sql)
+        self.assertIn("ORDER BY [FInterID]", sql)
+
+    def test_next_page_uses_keyset_predicate(self):
+        sql = self.build(first_page=False)
+        self.assertIn("WHERE ([FInterID] > ?)", sql)
+
+    def test_composite_key_predicate_shape(self):
+        sql = self.build(keys=("FInterID", "FEntryID"), first_page=False)
+        self.assertIn("([FInterID] > ?) OR ([FInterID] = ? AND [FEntryID] > ?)", sql)
+
+    def test_never_uses_row_number(self):
+        for first_page in (True, False):
+            sql = self.build(keys=("FInterID", "FEntryID"), first_page=first_page)
+            self.assertNotIn("ROW_NUMBER", sql)
+
+    def test_param_count_matches_predicate(self):
+        keys = ["a", "b", "c"]
+        self.assertEqual(query.keyset_param_count(keys), 6)
+        params = query.keyset_params(keys, [1, 2, 3])
+        self.assertEqual(params, (1, 1, 2, 1, 2, 3))
+
+    def test_rejects_bad_limit(self):
+        for limit in (0, -1, "2000", 2000000):
+            with self.assertRaises(query.QueryError):
+                self.build(limit=limit)
+
+    def test_rejects_injection_in_key(self):
+        with self.assertRaises(query.QueryError):
+            self.build(keys=("FInterID; DROP TABLE x",))
+
+    def test_rejects_mismatched_last_values(self):
+        with self.assertRaises(query.QueryError):
+            query.keyset_params(["a", "b"], [1])
+
+
 class WatermarkQueryTest(unittest.TestCase):
 
     def test_uses_binary_comparison(self):

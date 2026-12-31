@@ -153,32 +153,39 @@ class SourceDatabase:
 
     # ------------------------------------------------------------ 分页
 
-    def paginate(self, schema, table, columns, order_by, where=None, params=()):
-        """逐页产出源行。每页独立执行，不保持长事务。"""
+    def paginate(self, schema, table, columns, keys):
+        """键集分页：TOP + WHERE 键 > 上一页末值。
+
+        金蝶账套兼容级别为 80（SQL Server 2000 语义），ROW_NUMBER() 不可用，
+        所以这里不用 ROW_NUMBER，也不需要 OFFSET/FETCH。
+        键集分页还有个好处：深分页不会越翻越慢。
+        """
         if not is_allowed_table(schema, table):
             raise query.QueryError("表不在白名单内：%s.%s" % (schema, table))
 
-        sql, extra = query.build_page_query(schema, table, columns, order_by,
-                                            where=where, params=params)
         page_size = self.settings.page_size
-        start = 1
+        last_values = None
         while True:
-            end = start + page_size - 1
-            rows = self.fetch(sql, tuple(extra) + (start, end))
+            sql = query.build_keyset_query(
+                schema, table, columns, keys, limit=page_size,
+                first_page=last_values is None)
+            page_params = ()
+            if last_values is not None:
+                page_params = query.keyset_params(keys, last_values)
+
+            rows = self.fetch(sql, page_params)
             if not rows:
                 return
-            for row in rows:
-                row.pop("rn", None)
             yield rows
             if len(rows) < page_size:
                 return
-            start = end + 1
+            last_values = [rows[-1][key] for key in keys]
 
     def read_entity(self, entity):
         """按实体全量读取，产出 (表名, 行)。全量/reconcile 用，同步编排在 core 层。"""
         for table in entity.tables:
             columns = list(table.columns)
-            order_by = [key for key in entity.keys if key in columns] or columns
-            for page in self.paginate(table.schema, table.name, columns, order_by):
+            keys = [key for key in entity.keys if key in columns] or columns
+            for page in self.paginate(table.schema, table.name, columns, keys):
                 for row in page:
                     yield table.name, row

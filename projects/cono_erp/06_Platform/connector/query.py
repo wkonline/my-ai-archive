@@ -77,6 +77,63 @@ def build_page_query(schema, table, columns, order_by, where=None, params=()):
     return sql, tuple(params)
 
 
+def keyset_predicate(keys):
+    """键集分页的 WHERE 片段。
+
+    (k1 > ?) OR (k1 = ? AND k2 > ?) OR (k1 = ? AND k2 = ? AND k3 > ?) ...
+    参数按行优先顺序排列：k1 | k1,k2 | k1,k2,k3 ...
+    """
+    if not keys:
+        raise QueryError("keyset 分页需要至少一个键列")
+    clauses = []
+    for index in range(1, len(keys) + 1):
+        equal_part = " AND ".join("%s = ?" % quote(k) for k in keys[:index - 1])
+        greater_part = "%s > ?" % quote(keys[index - 1])
+        clause = "(%s AND %s)" % (equal_part, greater_part) if equal_part \
+            else "(%s)" % greater_part
+        clauses.append(clause)
+    return " OR ".join(clauses)
+
+
+def keyset_param_count(keys):
+    return sum(range(1, len(keys) + 1))
+
+
+def keyset_params(keys, last_values):
+    """把上一页末行的键值展开成 WHERE 需要的参数序列。"""
+    if len(last_values) != len(keys):
+        raise QueryError("键值个数与键列不一致")
+    params = []
+    for index in range(1, len(keys) + 1):
+        params.extend(last_values[:index])
+    return tuple(params)
+
+
+def build_keyset_query(schema, table, columns, keys, limit=2000, first_page=True):
+    """TOP + 键集分页。
+
+    兼容级别 80（SQL Server 2000 语义）下 ROW_NUMBER() 不可用，
+    而 TOP (字面量) 一直可用，所以这是这台账套唯一可行的分页方式。
+    TOP 必须用字面量：TOP (@变量) 也要兼容级别 90 以上。
+    """
+    if not columns:
+        raise QueryError("columns 不能为空")
+    if not keys:
+        raise QueryError("keys 不能为空")
+    if not isinstance(limit, int) or limit <= 0 or limit > 1000000:
+        raise QueryError("limit 必须是 1..1000000 的整数")
+
+    column_sql = ", ".join(quote(c) for c in columns)
+    order_sql = ", ".join(quote(k) for k in keys)
+    sql = "SELECT TOP %d %s\nFROM %s.%s WITH (NOLOCK)" % (
+        limit, column_sql, quote(schema), quote(table))
+    if not first_page:
+        sql += "\nWHERE " + keyset_predicate(keys)
+    sql += "\nORDER BY " + order_sql
+    assert_read_only(sql)
+    return sql
+
+
 def build_watermark_query(schema, table, columns, watermark_column, order_by,
                           extra_where=None):
     """按 rowversion 水位取增量。水位用 binary(8) 比较，避免字符串转换歧义。"""
