@@ -112,7 +112,8 @@ tools\probe_kingdee.py
 tools\probe.bat
 ```
 
-1. 装 Python 3.8+，安装时勾选 `Add Python to PATH`，装完重开命令行窗口
+1. 装 Python 3.8+，安装时勾选 `Add Python to PATH`，装完重开命令行窗口。
+   验证：`python --version` 能打印版本号才算装好
 2. 依次执行：
 
 ```bat
@@ -134,6 +135,9 @@ probe.bat --server . --user cono_erp_ro
 ```bat
 python -m pip install pyodbc -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
+
+`probe.bat` 内部是纯 ASCII、不带 `chcp`。批处理里写中文或切换代码页会让
+cmd.exe 的解析位置错乱，把注释当成命令执行——这个坑已经踩过，别再往里加中文。
 
 完全离线的机器，先在能上网的机器下载 wheel 再拷过去：
 
