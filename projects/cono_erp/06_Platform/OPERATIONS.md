@@ -206,6 +206,24 @@ notepad config\env.bat
 
 里面四个值换成真实密码和随机串。以后启动都自动读这个文件，不用每次手敲 `set`。
 
+**一键修好局域网并重启**（改 `[api] host`、补网段、重启，四步一起做）：
+
+```cmd
+tools\fix_lan.bat
+```
+
+它做四件事：检查 `config.ini`（没有就从示例复制）→ 把 `[api] host` 改成 `0.0.0.0`
+并给空的 `allowed_networks` 补上本机网段（原文件备份成 `config.ini.bak`）→ 检查
+`config\env.bat` → 结束占用端口的进程再启动。
+
+只想改配置不重启，用底层脚本，默认只预览：
+
+```cmd
+python tools\set_lan.py                              :: 看会改什么
+python tools\set_lan.py --apply                      :: 真改
+python tools\set_lan.py --apply --port 8100 --networks 192.168.1.0/24
+```
+
 **启动**（窗口别关，关了服务就停）：
 
 ```cmd
@@ -720,6 +738,8 @@ python3 tools/deploy_push.py --host 192.168.1.158 \
 确认网段白名单。
 
 ### 1. 配置
+
+最省事是直接跑 `tools\fix_lan.bat`，它会把下面这段配好再重启服务。手工改也可以：
 
 `config/config.ini`：
 
