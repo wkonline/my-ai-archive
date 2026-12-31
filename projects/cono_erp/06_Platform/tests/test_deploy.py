@@ -148,6 +148,13 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("复制失败", output)
 
+    def test_plan_shows_script_version(self):
+        self.assertTrue(deploy_push.SCRIPT_VERSION)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            deploy_push.print_plan("/src", "/dst", False, "smb")
+        self.assertIn("脚本版本 %s" % deploy_push.SCRIPT_VERSION, buffer.getvalue())
+
     def test_default_transport_follows_platform(self):
         self.assertEqual(deploy_push.default_transport(),
                          "robocopy" if os.name == "nt" else "smb")

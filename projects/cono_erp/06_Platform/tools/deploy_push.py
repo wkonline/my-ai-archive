@@ -25,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 
+SCRIPT_VERSION = "2"
+
 SOURCE_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 目标机自己维护、不能被覆盖的：配置、日志、本地库、缓存
@@ -181,6 +183,7 @@ def resolve_destination(args):
 
 
 def print_plan(source, dest, mirror, transport):
+    print("脚本版本 %s（支持 robocopy 和 smb）" % SCRIPT_VERSION)
     print("源目录   %s" % source)
     print("目标     %s" % dest)
     print("传输     %s" % transport)
