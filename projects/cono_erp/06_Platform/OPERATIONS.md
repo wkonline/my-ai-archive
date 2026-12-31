@@ -554,6 +554,10 @@ python3 -m unittest discover -s tests -t .
 
 ## 八、推送到另一台 Windows
 
+也可以从 MyAI 同步工具里推：双击 `Sync.command`，选 **8**，再选 1 预览 / 2 真推。
+菜单里同样走这个脚本，目标机默认 `192.168.1.158`，可用 `ERP_HOST` / `ERP_USER` /
+`ERP_PATH` / `ERP_MOUNTPOINT` 覆盖，或直接用命令行 `./scripts/sync.sh erp --dry-run`。
+
 开发机改完代码，推到目标机的管理共享。目标机不用装 SSH，也不用装额外软件。
 
 传输方式按系统自动选：Windows 用 robocopy，macOS / Linux 用 mount_smbfs + rsync。

@@ -8,6 +8,7 @@
 #   ./scripts/sync.sh sync-all    依次 pull → push → old → new → migrate（完整同步）
 #   ./scripts/sync.sh status      查看本地 / 远程状态
 #   ./scripts/sync.sh dev [参数]  本地开发服务（start | restart | stop | status | log）
+#   ./scripts/sync.sh erp [参数]  cono_erp → 另一台 Windows（参数透传 deploy_push.py，默认先预览）
 #
 # 不带参数运行时进入交互菜单，供 Sync.command 双击使用；执行完一项后返回菜单，选 0 退出。
 # 完整说明见 ./scripts/sync.sh help
@@ -15,6 +16,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NAS_SYNC="$ROOT/projects/cono_new/deploy/sync.sh"
+ERP_PLATFORM="$ROOT/projects/cono_erp/06_Platform"
+ERP_PUSH="$ERP_PLATFORM/tools/deploy_push.py"
+ERP_HOST="${ERP_HOST:-192.168.1.158}"
+ERP_USER="${ERP_USER:-Administrator}"
+ERP_PATH="${ERP_PATH:-D$/cono_erp/06_Platform}"
 
 die() { echo "错误：$*" >&2; exit 1; }
 
@@ -387,6 +393,53 @@ do_dev() {
     "$script" "$@"
 }
 
+# ── cono_erp 推送到 Windows ──────────────────────────────────
+# 默认只预览。真推会把程序文件同步到目标机的管理共享，不含 config.ini、
+# 日志和数据库；推完要重启目标机的服务，否则跑的还是旧代码。
+do_erp() {
+    local python="${PYTHON:-python3}" extra=() rc=0
+    [ -f "$ERP_PUSH" ] || die "找不到 $ERP_PUSH"
+    command -v "$python" >/dev/null 2>&1 \
+        || die "找不到 $python（macOS 上只有 python3，没有 python）"
+
+    # 预览不需要账号；真推才带 --user，密码由脚本自己提示输入
+    case " $* " in
+        *" --dry-run "*|*" --print-only "*) ;;
+        *)
+            if [ -n "${ERP_MOUNTPOINT:-}" ]; then
+                extra=(--mountpoint "$ERP_MOUNTPOINT")
+            else
+                extra=(--user "$ERP_USER")
+            fi
+            ;;
+    esac
+
+    echo "源   $ERP_PLATFORM"
+    echo "目标 //$ERP_HOST/$ERP_PATH"
+    echo ""
+    # bash 3.2（macOS 自带）在 set -u 下展开空数组会报错，用 ${a[@]+...} 兜住
+    "$python" "$ERP_PUSH" --host "$ERP_HOST" --path "$ERP_PATH" \
+        ${extra[@]+"${extra[@]}"} "$@"
+    rc=$?
+    return $rc
+}
+
+do_erp_prompt() {
+    local choice
+    echo "推送 cono_erp 到 Windows："
+    echo "  1) 预览（只列命令和要传的文件，不动目标机）"
+    echo "  2) 真推（会提示输密码）"
+    printf "请选择 [1-2，默认 1]: "
+    if ! read -r choice; then
+        return 1
+    fi
+    case "$choice" in
+        1|"") do_erp --dry-run ;;
+        2) do_erp ;;
+        *) die "无效选择：$choice" ;;
+    esac
+}
+
 # ── 全套 ─────────────────────────────────────────────────────
 do_all() {
     local target="${1:-old}"
@@ -426,6 +479,9 @@ usage() {
   status          查看本地 / 远程状态
   dev [参数]      本地开发服务，透传给 projects/cono_new/start.sh
                   （start | restart | stop | status | log）
+  erp [参数]      cono_erp → 另一台 Windows，参数透传给
+                  projects/cono_erp/06_Platform/tools/deploy_push.py
+                  常用：erp --dry-run（预览，默认）；erp（真推，会提示输密码）
 
   不带参数进入交互菜单（执行完一项后返回菜单，选 0 退出）。
 
@@ -442,6 +498,11 @@ usage() {
                   （默认 docker.1ms.run/library/python:3.11-slim）
   DB_HOST/DB_PORT 临时覆盖数据库地址（默认读取 projects/cono_new/deploy/db.env）
   DB_ROOT_PASSWORD  db-status / db-promote 需要的 NAS MySQL root 密码
+  ERP_HOST         erp 推送的目标机（默认 192.168.1.158）
+  ERP_USER         目标机管理员账号（默认 Administrator）
+  ERP_PATH         目标路径（默认 D$/cono_erp/06_Platform）
+  ERP_MOUNTPOINT   已挂载的共享目录，给了就不自己挂载、也不读密码
+  PYTHON           erp 用的解释器（默认 python3）
 EOF
 }
 
@@ -455,6 +516,7 @@ run_choice() {
         5) do_status ;;
         6) do_dev start ;;
         7) do_sync_all ;;
+        8) do_erp_prompt ;;
     esac
 }
 
@@ -472,9 +534,10 @@ menu() {
         echo "  5) 查看状态"
         echo "  6) 启动本地开发服务"
         echo "  7) 同步全部（拉取 → 推送 → old → new → 数据库迁移）"
+        echo "  8) 推送 cono_erp 到 Windows（金蝶集成平台）"
         echo "  0) 退出"
         echo ""
-        printf "请选择 [0-7]: "
+        printf "请选择 [0-8]: "
         if ! read -r choice; then
             echo ""
             exit 0
@@ -482,7 +545,7 @@ menu() {
         echo ""
         case "$choice" in
             0) exit 0 ;;
-            1|2|3|4|5|6|7)
+            1|2|3|4|5|6|7|8)
                 # 子 shell 内重新开启 set -e，保留动作内部「失败即停」的语义；
                 # 外层临时关闭 set -e，动作失败只回到菜单，不退出脚本。
                 set +e
@@ -498,7 +561,7 @@ menu() {
                 echo ""
                 ;;
             *)
-                echo "无效选择：${choice}（请输入 0-7）" >&2
+                echo "无效选择：${choice}（请输入 0-8）" >&2
                 echo ""
                 ;;
         esac
@@ -513,6 +576,7 @@ case "${1:-}" in
     sync-all|syncall) do_sync_all ;;
     status) do_status ;;
     dev)    shift; do_dev "$@" ;;
+    erp)    shift; do_erp "$@" ;;
     help|-h|--help) usage ;;
     "")     menu ;;
     *)      usage; exit 1 ;;
