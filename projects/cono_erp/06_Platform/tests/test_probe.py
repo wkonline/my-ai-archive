@@ -106,6 +106,15 @@ class DriverDefaultTest(unittest.TestCase):
         self.assertEqual(probe.resolve_driver("FreeTDS", available=["ODBC Driver 17 for SQL Server"]),
                          "FreeTDS")
 
+    def test_legacy_sql_server_driver_is_used_when_only_option(self):
+        # 这台 Windows 上只有系统自带的旧驱动，必须能被选中
+        self.assertEqual(probe.resolve_driver(available=["SQL Server"]), "SQL Server")
+
+    def test_odbc_driver_wins_over_legacy_sql_server(self):
+        installed = ["SQL Server", "ODBC Driver 17 for SQL Server"]
+        self.assertEqual(probe.resolve_driver(available=installed),
+                         "ODBC Driver 17 for SQL Server")
+
     def test_unknown_drivers_fall_back_to_platform_default(self):
         self.assertEqual(probe.resolve_driver(available=["MySQL"], platform="darwin"),
                          "ODBC Driver 17 for SQL Server")
@@ -177,6 +186,14 @@ class ConnectionStringTest(unittest.TestCase):
             "192.168.1.201", "AIS1", "ro", "pw", "ODBC Driver 18 for SQL Server", 15)
         self.assertIn("Encrypt=no", conn)
         self.assertIn("TrustServerCertificate=yes", conn)
+
+    def test_legacy_sql_server_driver_gets_no_extra_keywords(self):
+        # Windows 自带的旧版 "SQL Server" 驱动不认 TrustServerCertificate
+        conn, _timeout = probe.build_connection_string(
+            "192.168.1.201", "AIS1", "ro", "pw", "SQL Server", 15)
+        self.assertNotIn("Encrypt=", conn)
+        self.assertNotIn("TrustServerCertificate", conn)
+        self.assertNotIn("TDS_Version", conn)
 
     def test_legacy_native_client_gets_no_extra_keywords(self):
         conn, _timeout = probe.build_connection_string(

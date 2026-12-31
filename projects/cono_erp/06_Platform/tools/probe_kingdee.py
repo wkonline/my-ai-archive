@@ -420,17 +420,25 @@ def build_connection_string(server, database, user, password, driver, timeout,
         "PWD=" + odbc_value(password),
         "APP=cono-erp-probe",
     ]
+    for keyword in driver_keywords(driver, encrypt, port):
+        parts.append(keyword)
+    return ";".join(parts) + ";", timeout
+
+
+def driver_keywords(driver, encrypt=False, port=1433):
+    """按驱动类型追加关键字。
+
+    只有微软新版 ODBC Driver（13/17/18）默认 Encrypt=yes，
+    对着 SQL Server 2008 的自签证书会直接连不上，必须显式关掉。
+    Native Client、Windows 自带的旧版 SQL Server 驱动不认这些关键字，
+    加了反而报「无效的连接字符串属性」。
+    """
     lowered = driver.lower()
     if "freetds" in lowered:
-        # FreeTDS 不认 Encrypt/TrustServerCertificate，但需要显式 TDS 版本与端口
-        parts.append("PORT=%d" % port)
-        parts.append("TDS_Version=7.2")
-    elif "native client" not in lowered:
-        # 微软新驱动默认 Encrypt=yes，对着 SQL Server 2008 的自签证书会直接连不上。
-        # Native Client 不认识这些关键字，所以只对新驱动追加。
-        parts.append("Encrypt=" + ("yes" if encrypt else "no"))
-        parts.append("TrustServerCertificate=yes")
-    return ";".join(parts) + ";", timeout
+        return ["PORT=%d" % port, "TDS_Version=7.2"]
+    if "odbc driver" in lowered:
+        return ["Encrypt=" + ("yes" if encrypt else "no"), "TrustServerCertificate=yes"]
+    return []
 
 
 class Connection(object):
@@ -720,6 +728,10 @@ def render_markdown(result, env, perms, generated_at, args):
     add("# 金蝶账套只读探测报告")
     add("")
     add("- 生成时间：%s" % generated_at)
+    driver = getattr(args, "driver", None)
+    backend = getattr(args, "backend", None)
+    if driver or backend:
+        add("- 连接方式：%s%s" % (backend or "自动", ("／" + driver) if driver else ""))
     add("- 服务器：`%s`  数据库：`%s`" % (args.server, args.database))
     add("- 登录名：`%s`" % cell(env.get("login_name")))
     add("- 数据来源：`sys.*` 元数据 + 行数统计，未读取任何业务数据行")
@@ -940,8 +952,6 @@ def parse_args(argv):
 
 def main(argv=None):
     args = parse_args(argv if argv is not None else sys.argv[1:])
-    if not args.driver:
-        args.driver = default_driver()
     statements = collect_statements()
 
     # 先校验全部语句，任何一条不合规都不连库
@@ -998,6 +1008,7 @@ def main(argv=None):
         return 0
 
     if args.self_test:
+        args.backend = "自检（未连库）"
         env, perms, compat, objects, rowcounts, primary_keys, columns = synthetic_dataset()
         result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns, {})
         generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
