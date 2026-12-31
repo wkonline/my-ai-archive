@@ -82,6 +82,18 @@ class VersionTest(unittest.TestCase):
         self.assertFalse(probe.supports_offset_fetch("15.0.2000.5", 100))
 
 
+class DriverDefaultTest(unittest.TestCase):
+
+    def test_windows_keeps_legacy_driver(self):
+        self.assertEqual(probe.default_driver("win32"), "SQL Server Native Client 10.0")
+
+    def test_macos_uses_odbc_driver_17(self):
+        self.assertEqual(probe.default_driver("darwin"), "ODBC Driver 17 for SQL Server")
+
+    def test_hint_mentions_brew_on_macos(self):
+        self.assertIn("brew", probe.driver_hint("darwin"))
+
+
 class AnalyseTest(unittest.TestCase):
 
     def test_clean_dataset_passes(self):

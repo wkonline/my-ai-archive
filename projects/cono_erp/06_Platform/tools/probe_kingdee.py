@@ -179,6 +179,26 @@ REPORT_ROWCOUNTS = {
     "ICInventory": 1156, "ICInvBal": 150568, "SEOrder": 1111, "SEOrderEntry": 2220,
 }
 
+# 驱动默认值按平台选：Windows 沿用金蝶服务器上已有的旧驱动，
+# macOS/Linux 用微软 ODBC Driver 17（brew / apt 安装）
+DEFAULT_DRIVERS = {
+    "win32": "SQL Server Native Client 10.0",
+    "darwin": "ODBC Driver 17 for SQL Server",
+    "linux": "ODBC Driver 17 for SQL Server",
+}
+
+DRIVER_HINTS = {
+    "darwin": (
+        "macOS 安装驱动：\n"
+        "  brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release\n"
+        "  brew install microsoft/mssql-release/msodbcsql17 unixodbc\n"
+        "  python3 -m pip install pyodbc\n"
+        "Apple Silicon 装不上时可改用 FreeTDS：brew install freetds，\n"
+        "  然后 --driver FreeTDS"),
+    "linux": "Ubuntu/Debian: 安装 msodbcsql17 与 unixodbc-dev，然后 pip install pyodbc",
+    "win32": "Windows: 安装 SQL Server ODBC 驱动（Native Client 10.0 或 ODBC Driver 17）",
+}
+
 FORBIDDEN = re.compile(
     r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|"
     r"GRANT|DENY|REVOKE|BACKUP|RESTORE|DBCC|SHUTDOWN|RECONFIGURE)\b",
@@ -350,6 +370,15 @@ def assert_read_only(sql):
 
 # ---------------------------------------------------------------- 连接
 
+def default_driver(platform=None):
+    platform = platform or sys.platform
+    return DEFAULT_DRIVERS.get(platform, "ODBC Driver 17 for SQL Server")
+
+
+def driver_hint(platform=None):
+    return DRIVER_HINTS.get(platform or sys.platform, "")
+
+
 def build_connection_string(server, database, user, password, driver, timeout):
     def odbc_value(value):
         return "{" + str(value).replace("}", "}}") + "}"
@@ -375,8 +404,12 @@ def connect(args, password):
         raise SystemExit(3)
 
     conn_str, timeout = build_connection_string(
-        args.server, args.database, args.user, password, args.driver, args.timeout)
-    conn = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+        args.server, args.database, args.user, args.driver, args.timeout)
+    try:
+        conn = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+    except Exception as exc:
+        sys.stderr.write("连接失败：%s\n驱动：%s\n%s\n" % (exc, args.driver, driver_hint()))
+        raise SystemExit(2)
     conn.timeout = timeout
     return conn
 
@@ -682,7 +715,9 @@ def parse_args(argv):
     parser.add_argument("--server", default="192.168.1.201")
     parser.add_argument("--database", default="AIS20240315112719")
     parser.add_argument("--user", default="cono_erp_ro")
-    parser.add_argument("--driver", default="SQL Server Native Client 10.0")
+    parser.add_argument("--driver", default=None,
+                        help="ODBC 驱动名；默认按平台选（Windows 用 Native Client 10.0，"
+                             "macOS/Linux 用 ODBC Driver 17）")
     parser.add_argument("--timeout", type=int, default=15)
     parser.add_argument("--password-env", default=None,
                         help="从该环境变量读取密码；不给则交互输入")
@@ -698,6 +733,8 @@ def parse_args(argv):
 
 def main(argv=None):
     args = parse_args(argv if argv is not None else sys.argv[1:])
+    if not args.driver:
+        args.driver = default_driver()
     statements = collect_statements()
 
     # 先校验全部语句，任何一条不合规都不连库

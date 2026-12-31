@@ -32,6 +32,7 @@
 ├── tools/
 │   ├── probe_kingdee.py     # 只读探测：版本、权限、对象、主键、水位、行数漂移
 │   ├── probe.bat            # Windows 启动脚本
+│   ├── probe.sh             # macOS / Linux 启动脚本
 │   └── gen_mapping.py       # 从 03_Data_Mapping 生成字段映射 YAML
 ├── connector/               # ① 采集层
 │   ├── objects.py           # 源对象白名单（表 / 主键 / 水位列 / 模式）
@@ -53,22 +54,47 @@
 
 ### 1. 只读探测（先做这一步）
 
-发给 DBA，在能连到金蝶库的机器上执行：
+前提：这台机器能访问 `192.168.1.201:1433`。先花 5 秒确认：
+
+```bash
+nc -z -v 192.168.1.201 1433     # macOS/Linux；能连会显示 succeeded
+```
+
+连不上就别往下走，说明机器不在金蝶那个网段，改用有权限的机器。
+
+#### macOS / Linux
+
+```bash
+cd tools
+./probe.sh --dry-run        # 只打印 SQL，不连库，送审用（不需要任何依赖）
+./probe.sh --self-test      # 用合成数据看报告长什么样（不需要任何依赖）
+./probe.sh                  # 真跑，提示输入只读账号密码
+```
+
+真跑前要先装驱动（一次性）：
+
+```bash
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+brew install microsoft/mssql-release/msodbcsql17 unixodbc
+python3 -m pip install pyodbc
+```
+
+Apple Silicon 装不上 msodbcsql17 时，改用 FreeTDS：`brew install freetds`，
+然后 `./probe.sh --driver FreeTDS`。
+
+#### Windows
 
 ```bat
 cd tools
 probe.bat --dry-run        :: 只打印 SQL，送审用
-probe.bat                  :: 执行，提示输入只读账号密码
+probe.bat                  :: 真跑，提示输入密码
 probe.bat --exact-counts   :: 额外做精确计数（会扫表，耗时更长）
 ```
 
+驱动默认按平台选：Windows 用 `SQL Server Native Client 10.0`，
+macOS/Linux 用 `ODBC Driver 17 for SQL Server`，可用 `--driver` 覆盖。
+
 输出 `tools/probe_reports/probe_<时间>.md`，直接回答方案里的 B1/B3/T7/T8。
-
-不需要连库也能看报告格式：
-
-```bash
-python tools/probe_kingdee.py --self-test
-```
 
 ### 2. 生成字段映射
 
