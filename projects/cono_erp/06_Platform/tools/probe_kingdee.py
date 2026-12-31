@@ -1142,6 +1142,23 @@ def render_markdown(result, env, perms, generated_at, args):
             add("```")
             add("")
 
+    if result.get("denied_read") or result.get("denied_write"):
+        add("### 3.4 必须移除的拒绝角色")
+        add("")
+        add("`db_denydatareader` / `db_denydatawriter` 是固定角色，拒绝规则写死在引擎里，"
+            "**不会出现在 `sys.database_permissions` 中**，所以查 DENY 是空的也正常。"
+            "只要账号在这两个角色里，授多少 GRANT 都读/写不了。")
+        add("")
+        add("```sql")
+        add("USE %s;" % args.database)
+        db_user = env.get("db_user_name") or args.user
+        if result.get("denied_read"):
+            add("EXEC sp_droprolemember 'db_denydatareader', '%s';" % db_user)
+        if result.get("denied_write"):
+            add("EXEC sp_droprolemember 'db_denydatawriter', '%s';" % db_user)
+        add("```")
+        add("")
+
     add("## 四、对象与字段")
     add("")
     add("### 4.1 对象类型")
@@ -1206,23 +1223,6 @@ def render_markdown(result, env, perms, generated_at, args):
         add("无漂移，或行数与报告一致。")
     add("")
 
-    if result.get("denied_read") or result.get("denied_write"):
-        add("### 3.4 必须移除的拒绝角色")
-        add("")
-        add("`db_denydatareader` / `db_denydatawriter` 是固定角色，拒绝规则写死在引擎里，"
-            "**不会出现在 `sys.database_permissions` 中**，所以查 DENY 是空的也正常。"
-            "只要账号在这两个角色里，授多少 GRANT 都读/写不了。")
-        add("")
-        add("```sql")
-        add("USE %s;" % args.database)
-        db_user = env.get("db_user_name") or args.user
-        if result.get("denied_read"):
-            add("EXEC sp_droprolemember 'db_denydatareader', '%s';" % db_user)
-        if result.get("denied_write"):
-            add("EXEC sp_droprolemember 'db_denydatawriter', '%s';" % db_user)
-        add("```")
-        add("")
-
     if result["errors"]:
         add("## 七、权限不足的查询")
         add("")
@@ -1238,8 +1238,16 @@ def render_markdown(result, env, perms, generated_at, args):
         db_user = env.get("db_user_name") or args.user
         add("```sql")
         add("USE %s;" % args.database)
-        add("ALTER ROLE db_datareader ADD MEMBER %s;   -- 读业务表" % db_user)
-        add("GRANT VIEW DEFINITION TO %s;              -- 读元数据 sys.*" % db_user)
+        if result.get("denied_read"):
+            add("-- 1. 先移除拒绝读角色，否则后面授什么都无效")
+            add("EXEC sp_droprolemember 'db_denydatareader', '%s';" % db_user)
+            add("")
+        add("-- 2. 读元数据（库级，该兼容级别下有效）")
+        add("GRANT VIEW DEFINITION TO %s;" % db_user)
+        add("")
+        add("-- 3. 读数据：兼容级别 80 下必须逐表授权，")
+        add("--    库级 GRANT SELECT 与 db_datareader 角色都不生效")
+        add("GRANT SELECT ON dbo.t_ICItemCore TO %s;   -- 其余表同样逐表" % db_user)
         add("```")
         if db_user != args.user:
             add("")
