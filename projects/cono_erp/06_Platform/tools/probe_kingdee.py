@@ -296,10 +296,12 @@ def sql_grants():
         "SELECT dp.name AS principal,\n"
         "       p.permission_name,\n"
         "       p.state_desc,\n"
-        "       p.class_desc\n"
+        "       p.class_desc,\n"
+        "       COUNT(*) AS perm_count\n"
         "FROM sys.database_permissions p\n"
         "JOIN sys.database_principals dp ON dp.principal_id = p.grantee_principal_id\n"
-        "WHERE dp.name IN ('db_datareader', 'db_datawriter', USER_NAME(), 'public')\n"
+        "WHERE dp.name IN ('db_datareader', 'db_datawriter', USER_NAME())\n"
+        "GROUP BY dp.name, p.permission_name, p.state_desc, p.class_desc\n"
         "ORDER BY dp.name, p.permission_name"
     )
     return sql
@@ -706,7 +708,7 @@ def supports_offset_fetch(product_version, compatibility_level):
 
 # ---------------------------------------------------------------- 元数据降级
 
-PROBE_VERSION = "2026-12-31.5"
+PROBE_VERSION = "2026-12-31.6"
 
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -1121,27 +1123,14 @@ def render_markdown(result, env, perms, generated_at, args):
     if result.get("grants"):
         add("### 3.3 实际持有的权限")
         add("")
-        add("| 主体 | 权限 | 状态 | 范围 |")
-        add("|---|---|---|---|")
+        add("| 主体 | 权限 | 状态 | 范围 | 条数 |")
+        add("|---|---|---|---|---|")
         for row in result["grants"]:
-            add("| %s | %s | %s | %s |" % (
+            add("| %s | %s | %s | %s | %s |" % (
                 cell(row.get("principal")), cell(row.get("permission_name")),
-                cell(row.get("state_desc")), cell(row.get("class_desc"))))
+                cell(row.get("state_desc")), cell(row.get("class_desc")),
+                cell(row.get("perm_count"))))
         add("")
-        if not any(row.get("principal") == "db_datareader"
-                   and row.get("permission_name") == "SELECT"
-                   and row.get("state_desc") == "GRANT"
-                   for row in result["grants"]):
-            add("**`db_datareader` 没有生效的 SELECT 授权**：成员身份还在，"
-                "但角色权限被撤销过，所以成员读不到数据。")
-            add("")
-            add("```sql")
-            add("USE %s;" % args.database)
-            add("GRANT SELECT TO %s;   -- 直接给用户数据库级 SELECT"
-                % (env.get("db_user_name") or args.user))
-            add("```")
-            add("")
-
     if result.get("denied_read") or result.get("denied_write"):
         add("### 3.4 必须移除的拒绝角色")
         add("")
