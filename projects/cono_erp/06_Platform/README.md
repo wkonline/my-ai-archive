@@ -30,7 +30,7 @@
 - 数据 API：产品、客户、供应商、仓库、库存、销售订单（含明细）
 - 标准化层：金蝶列名 → 对外字段名，映射来自 `config/mappings/*.yaml`
 - 管理界面：仪表盘、同步任务、数据浏览、运行历史、错误、字段映射、日志、设置 + 审计
-- 236 个单元测试
+- 254 个单元测试
 
 ## 使用
 
@@ -145,7 +145,9 @@ python manage.py api --port 8080     # 临时改端口
 │   ├── probe.sh             # macOS / Linux 启动脚本
 │   ├── gen_mapping.py       # 从 03_Data_Mapping 生成字段映射 YAML
 │   ├── seed_demo.py         # 往本地 sqlite 灌演示数据（只肯写 sqlite）
-│   └── check_conn.py        # 连通性自检：驱动、配置、源库、平台库
+│   ├── check_conn.py        # 连通性自检：驱动、配置、源库、平台库
+│   ├── deploy_push.py       # 推送到另一台 Windows（robocopy + 管理共享）
+│   └── deploy.bat           # 上面那个脚本的 Windows 包装
 ├── connector/               # ① 采集层
 │   ├── objects.py           # 源对象白名单（表 / 主键 / 水位列 / 模式）
 │   ├── query.py             # ROW_NUMBER 分页 + 只读校验 + 标识符白名单
@@ -167,7 +169,7 @@ python manage.py api --port 8080     # 临时改端口
 │   ├── config.example.ini
 │   ├── config.local.example.ini  # 本地演示：sqlite 当平台库
 │   └── mappings/*.yaml      # 自动生成，勿手改
-├── tests/                   # 236 个单元测试，不需要数据库
+├── tests/                   # 254 个单元测试，不需要数据库
 └── requirements.txt         # 已按 Windows 7 + Python 3.8 锁定
 ```
 

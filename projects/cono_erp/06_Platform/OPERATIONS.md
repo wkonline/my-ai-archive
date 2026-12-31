@@ -552,9 +552,71 @@ python3 -m unittest discover -s tests -t .
 反过来要注意：**别把 Mac 上装出来的新版本号抄回 `requirements.txt`**，
 那会破坏 Windows 7 上的部署。
 
-## 八、现在还没做的（M5 范围）
+## 八、推送到另一台 Windows
+
+开发机改完代码，用 robocopy 推到目标机的管理共享。目标机不用装 SSH，也不用装额外软件。
+
+### 一次性准备（在目标机上做）
+
+1. 确认管理共享是开的：目标机上执行 `net share`，能看到 `D$`（默认就开着）。
+2. 装 Python 3.8 以上，勾上 "Add Python to PATH"。
+3. 装依赖：把 `requirements.txt` 拷过去，执行 `python -m pip install -r requirements.txt`。
+4. 建自己的配置：`copy config\config.example.ini config\config.ini`，填好平台库地址。
+5. 设环境变量（两个密码、两个密钥），然后关掉命令行重开。
+6. `python manage.py init-db`。
+
+配置、密码、日志都留在目标机上，推送不会碰它们。
+
+### 每次更新（在开发机上做）
+
+```cmd
+:: 1. 先看清单，不写任何文件
+python tools\deploy_push.py --host 192.168.1.50 --path "D$\cono_erp\06_Platform" --dry-run
+
+:: 2. 确认无误后真推
+python tools\deploy_push.py --host 192.168.1.50 --path "D$\cono_erp\06_Platform"
+
+:: 3. 到目标机重启服务（只有代码变了才需要）
+```
+
+目标机账号跟当前登录账号不同时，加 `--user`，密码走环境变量：
+
+```cmd
+set CONO_ERP_DEPLOY_USER=192.168.1.50\Administrator
+set CONO_ERP_DEPLOY_PASSWORD=目标机密码
+python tools\deploy_push.py --host 192.168.1.50 --path "D$\cono_erp\06_Platform" --user %CONO_ERP_DEPLOY_USER%
+```
+
+密码只从环境变量读，不接受命令行参数——命令行会留在历史和日志里。
+
+想先看命令长什么样又不执行，加 `--print-only`，它连密码都不用。
+
+### 不会推的东西
+
+| 排除 | 原因 |
+|---|---|
+| `config\config.ini`、`config.local.ini` | 目标机自己的库地址和账号，覆盖了就出事 |
+| `*.db` | 本地演示用的 sqlite |
+| `logs\` | 目标机的运行日志 |
+| `__pycache__`、`.venv`、`.git` | 缓存和虚拟环境，推过去没用还容易出错 |
+
+`--mirror` 会删掉目标机上源端没有的文件，包括上面这些。默认关闭，必须再加 `--yes` 才执行。
+
+### 出问题
+
+| 现象 | 原因与处理 |
+|---|---|
+| `net use` 报 1326 | 账号或密码错。写成 `目标机IP\账号` 或 `目标机名\账号` |
+| `net use` 报 53 或 67 | 主机名解析不了，或者共享名写错——是 `D$` 不是 `D:` |
+| `net use` 报 5 | 账号不是管理员。管理共享只给管理员用 |
+| 连不上，445 端口超时 | 防火墙拦了 SMB，目标机放行 445 |
+| robocopy 退出码 8 | 有文件被占用，先在目标机停服务再推 |
+| 推完行为没变 | 忘了重启服务。Python 代码不会热加载 |
+
+## 九、现在还没做的（M5 范围）
 
 - NSSM 双服务的一键安装/卸载脚本（现在按第二节手敲）
+- 推送脚本的自动回滚（现在推坏了只能重推）
 - 开机自启的自动校验
 - 备份与监控脚本
 - 同步服务与 API 服务的心跳互检
