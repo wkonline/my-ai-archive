@@ -19,7 +19,7 @@ COPY fonts/ /usr/share/fonts/truetype/simsun/
 RUN fc-cache -f
 WORKDIR /app
 COPY requirements.txt .
-ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_INDEX_URL=https://pypi.mirrors.ustc.edu.cn/simple/
 RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url "$PIP_INDEX_URL" -r requirements.txt
 COPY . .
 EXPOSE 8002

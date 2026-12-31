@@ -70,7 +70,7 @@ all | db-status | db-promote`，默认 `old`。直接 `nas all` 默认被拒绝�
   `docker.1ms.run/library/python:3.12-slim`；该源拉不动时换成 NAS 能通的镜像站即可，
   不用改代码。
 - pip 源可用 `PIP_INDEX_URL=... ./scripts/sync.sh nas new` 覆盖（透传为
-  `--build-arg PIP_INDEX_URL`）。默认阿里云；下载慢时换清华/中科大/腾讯等镜像。
+  `--build-arg PIP_INDEX_URL`）。默认中科大；下载慢时换腾讯/华为/阿里云等镜像。
 - API 镜像只在依赖变化时重建：`api/Dockerfile`/`api/.dockerignore`/`api/requirements.txt`/`BASE_IMAGE`
   的 hash 写进镜像 label `cono.deps`，一致就跳过 `docker build`。API 代码是 bind mount，
   改代码不需要重建镜像，这样普通部署不会再重装 pandas/numpy 或重拉基础镜像。
