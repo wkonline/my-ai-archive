@@ -32,6 +32,17 @@ python -c "import pyodbc; print(pyodbc.drivers())"
 输出里要能看到 `SQL Server Native Client 10.0` 和 `ODBC Driver 17 for SQL Server`。
 缺哪个就去装哪个，驱动没装好，后面连库一定失败。
 
+### 2.5 装完先自检
+
+```cmd
+python tools\check_conn.py
+```
+
+它一次告诉你：Python 位数、装了哪些 ODBC 驱动、配置读到什么、源库通不通、
+平台库通不通、库里有几张表。哪一步不对会直接指出来，比等到同步失败再去猜快得多。
+
+输出里"源库不可用"是正常的——第 3 步还没填配置。
+
 ### 3. 写配置文件
 
 ```cmd
