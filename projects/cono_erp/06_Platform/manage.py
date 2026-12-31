@@ -26,7 +26,7 @@ from sqlalchemy import text  # noqa: E402
 from connector.objects import ENTITIES, get_entity  # noqa: E402
 from connector.source import SourceDatabase  # noqa: E402
 from core.logging_setup import setup_logging
-from core.netinfo import access_urls  # noqa: E402
+from core.netinfo import access_urls, port_in_use  # noqa: E402
 from core.scheduler import Scheduler  # noqa: E402
 from core.settings import ConfigError, Settings  # noqa: E402
 from core.store import TargetStore  # noqa: E402
@@ -199,6 +199,15 @@ def cmd_api(settings, args):
         if value and not value.isascii():
             logger.warning("%s 含非 ASCII 字符，浏览器能登录，但脚本调用接口要 URL 编码；"
                            "建议换成随机 ASCII 串", name)
+    if port_in_use(host, port):
+        logger.error("端口 %d 已被占用，服务起不来（浏览器会报「拒绝连接」）", port)
+        logger.error("查占用进程：netstat -ano | findstr :%d，"
+                     "或在 config.ini 里换个端口（如 8100）", port)
+        return 1
+    if port in (8000, 8001, 8002):
+        logger.warning("端口 %d 和网站用的端口重叠（8000 老版 / 8001 前端 / "
+                       "8002 新版 API）；同机部署请改用 8100", port)
+
     urls = access_urls(host, port)
     logger.info("管理界面：%s", urls[0])
     for url in urls[1:]:

@@ -711,12 +711,45 @@ curl http://192.168.1.158:8001/health
 
 再打开浏览器 `http://192.168.1.158:8001/admin` 用管理密钥登录。
 
+**拒绝连接**（`ERR_CONNECTION_REFUSED`）和超时不是一回事：超时是包被防火墙
+丢了，拒绝是包到了但端口上没有进程在听。先看服务是否在跑，再看防火墙。
+
+目标机上跑这个脚本，一次把该看的都打出来：
+
+```cmd
+tools\check_lan.bat 8001
+```
+
 | 现象 | 原因 |
 |---|---|
+| 拒绝连接（ERR_CONNECTION_REFUSED） | 服务没启动、启动就退出、或端口不对。`netstat -ano \| findstr :8001` 没有任何 LISTENING 就是这个 |
 | 连接超时 / 无响应 | 防火墙没放行，或服务只监听了 127.0.0.1 |
 | 403 来源地址不在允许网段 | 对方网段不在 `allowed_networks` 里 |
 | 401 API Key 无效 | 请求头少了 `X-API-Key`，或值和环境变量不一致 |
 | 能 ping 通但打不开 | ping 走 ICMP，和 TCP 端口是两回事，按上一条查 |
+
+### 3.1 服务得先跑起来
+
+M5（Windows 服务）还没做，所以**重启机器后服务不会自己起来**，这时的报错就是
+「拒绝连接」。手动起一次看它是否正常：
+
+```cmd
+cd D:\cono_erp\06_Platform
+set CONO_ERP_SOURCE_PASSWORD=...
+set CONO_ERP_TARGET_PASSWORD=...
+set CONO_ERP_API_KEY=...
+set CONO_ERP_ADMIN_KEY=...
+python manage.py api
+```
+
+看到这行才算真的在听：
+
+```
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+```
+
+窗口一关服务就停，所以调试期间别关窗口。端口被占用时程序会直接告诉你
+占用了哪个端口，用 `netstat -ano | findstr :8001` 找进程。
 
 ### 4. 前端在浏览器里直接调接口
 

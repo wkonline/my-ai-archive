@@ -32,7 +32,7 @@
 - 管理界面：仪表盘、同步任务、数据浏览、运行历史、错误、字段映射、日志、设置 + 审计
 - 局域网访问：默认监听 `0.0.0.0`，启动日志给出可访问地址，网段白名单，
   可选 CORS，附 Windows 防火墙脚本（`tools/open_firewall.bat`）
-- 290 个单元测试
+- 292 个单元测试
 
 ## 使用
 
@@ -171,7 +171,7 @@ python manage.py api --port 8080     # 临时改端口
 │   ├── config.example.ini
 │   ├── config.local.example.ini  # 本地演示：sqlite 当平台库
 │   └── mappings/*.yaml      # 自动生成，勿手改
-├── tests/                   # 290 个单元测试，不需要数据库
+├── tests/                   # 292 个单元测试，不需要数据库
 └── requirements.txt         # 已按 Windows 7 + Python 3.8 锁定
 ```
 

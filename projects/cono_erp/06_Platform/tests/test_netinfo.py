@@ -42,6 +42,28 @@ class AccessUrlsTest(unittest.TestCase):
                          ["http://127.0.0.1:8001/api/v1"])
 
 
+class PortInUseTest(unittest.TestCase):
+
+    def test_detects_listening_port(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        port = sock.getsockname()[1]
+        try:
+            self.assertTrue(netinfo.port_in_use("127.0.0.1", port))
+        finally:
+            sock.close()
+
+    def test_free_port_is_not_in_use(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        self.assertFalse(netinfo.port_in_use("127.0.0.1", port))
+
+
 class LanAddressesTest(unittest.TestCase):
 
     def test_skips_loopback_and_duplicates(self):

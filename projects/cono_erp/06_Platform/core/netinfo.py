@@ -42,6 +42,20 @@ def lan_addresses():
     return result
 
 
+def port_in_use(host, port):
+    """端口是否已被占用。监听 0.0.0.0 时按「任意地址」探测。"""
+    probe_host = "" if host in ("0.0.0.0", "::", "") else host
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((probe_host, int(port)))
+        return False
+    except OSError:
+        return True
+    finally:
+        sock.close()
+
+
 def access_urls(host, port, path="/admin"):
     """按监听地址列出访问地址：0.0.0.0 展开成本机 + 各局域网地址。"""
     port = int(port)
