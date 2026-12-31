@@ -428,6 +428,9 @@ sync_new() {
     if [ -n "${BASE_IMAGE:-}" ]; then
       build_arg="$build_arg --build-arg BASE_IMAGE=$BASE_IMAGE"
     fi
+    if [ -n "${PIP_INDEX_URL:-}" ]; then
+      build_arg="$build_arg --build-arg PIP_INDEX_URL=$PIP_INDEX_URL"
+    fi
     # 直接流式输出构建进度，长时间构建时不再看起来像卡死。
     if nas "cd $DEST/api && sudo -n $DOCKER build $build_arg -t cono_api:latest ."; then
       echo "    镜像已更新"

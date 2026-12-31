@@ -19,7 +19,8 @@ COPY fonts/ /usr/share/fonts/truetype/simsun/
 RUN fc-cache -f
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+RUN pip install --no-cache-dir --retries 5 --timeout 120 --index-url "$PIP_INDEX_URL" -r requirements.txt
 COPY . .
 EXPOSE 8002
 CMD ["gunicorn", "cono_api.wsgi:application", "--bind", "0.0.0.0:8002", "--workers", "2", "--timeout", "600"]
