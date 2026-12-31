@@ -2,6 +2,7 @@
 
 金蝶 K3 只读集成：Connector 采集 → Core 标准化 → API 对外。
 设计文档在 `../05_Platform_Design/`，本目录是可运行代码。
+**部署与日常操作看 [`OPERATIONS.md`](OPERATIONS.md)**（装环境、配服务、用界面、排错）。
 
 ## 当前进度
 

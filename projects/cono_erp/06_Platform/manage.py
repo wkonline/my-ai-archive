@@ -21,6 +21,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from sqlalchemy import text  # noqa: E402
+
 from connector.objects import ENTITIES, get_entity  # noqa: E402
 from connector.source import SourceDatabase  # noqa: E402
 from core.logging_setup import setup_logging  # noqa: E402
@@ -84,6 +86,23 @@ def load_settings(args):
         raise SystemExit(2)
 
 
+def open_store(settings):
+    """连平台库并试一条 SELECT 1，连不上就给一句人话，不要抛堆栈。"""
+    try:
+        store = TargetStore(settings.target.url())
+        with store.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return store
+    except ConfigError as exc:
+        sys.stderr.write("平台库配置不完整：%s\n" % exc)
+        raise SystemExit(2)
+    except Exception as exc:
+        sys.stderr.write("平台库连接失败：%s\n" % exc)
+        sys.stderr.write("请检查配置文件 [target] 段的 server / database / driver，"
+                         "以及环境变量 %s 是否已设置。\n" % settings.target.password_env)
+        raise SystemExit(2)
+
+
 def build_engine(settings, store, retry=None):
     source = SourceDatabase(settings.source)
     source.assert_read_only_login()
@@ -91,14 +110,14 @@ def build_engine(settings, store, retry=None):
 
 
 def cmd_init_db(settings):
-    store = TargetStore(settings.target.url())
+    store = open_store(settings)
     store.create_schema()
     print("平台库已就绪：%s / %s" % (settings.target.server, settings.target.database))
     return 0
 
 
 def cmd_sync(settings, args):
-    store = TargetStore(settings.target.url())
+    store = open_store(settings)
     engine = build_engine(settings, store)
     entities = list(ENTITIES) if args.all else [get_entity(args.entity)]
     failed = 0
@@ -144,12 +163,12 @@ def format_status(store):
 
 
 def cmd_status(settings):
-    print(format_status(TargetStore(settings.target.url())))
+    print(format_status(open_store(settings)))
     return 0
 
 
 def cmd_serve(settings, args):
-    store = TargetStore(settings.target.url())
+    store = open_store(settings)
     engine = build_engine(settings, store, retry=RetryPolicy(attempts=3, base_delay=5))
     scheduler = Scheduler(engine, ENTITIES, DEFAULT_INTERVALS)
     if args.once:

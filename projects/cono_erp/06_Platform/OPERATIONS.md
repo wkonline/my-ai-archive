@@ -1,0 +1,427 @@
+# 运行手册
+
+从零到跑起来，以及日常怎么用。所有命令都在 `06_Platform` 目录下执行。
+
+---
+
+## 一、第一次部署
+
+### 1. 准备环境
+
+| 项 | 要求 |
+|---|---|
+| 操作系统 | Windows 7 SP1 及以上（Win7 只能用 Python 3.8） |
+| Python | 3.8，装的时候勾上 "Add Python to PATH" |
+| 金蝶侧 | 只读账号 `cono_erp_reader` 已按 `05_Platform_Design/06_只读账号创建脚本.sql` 建好 |
+| 平台库 | 独立 SQL Server 实例上的空库 `ConoErp`，**不要放在金蝶实例上** |
+| 驱动 | 源库用 `SQL Server Native Client 10.0`（金蝶机器上一般已有）；平台库用 `ODBC Driver 17 for SQL Server` |
+
+### 2. 装依赖
+
+```cmd
+cd 06_Platform
+python -m pip install -r requirements.txt
+```
+
+验证装对了：
+
+```cmd
+python -c "import pyodbc; print(pyodbc.drivers())"
+```
+
+输出里要能看到 `SQL Server Native Client 10.0` 和 `ODBC Driver 17 for SQL Server`。
+缺哪个就去装哪个，驱动没装好，后面连库一定失败。
+
+### 3. 写配置文件
+
+```cmd
+copy config\config.example.ini config\config.ini
+```
+
+然后编辑 `config\config.ini`，重点改这几处：
+
+```ini
+[source]
+server = 192.168.1.201
+database = AIS20240315112719
+driver = SQL Server Native Client 10.0
+user = cono_erp_reader
+password_env = CONO_ERP_SOURCE_PASSWORD
+
+[target]
+server = 192.168.1.50\CONOERP     ; 平台库所在机器，不是金蝶那台
+database = ConoErp
+driver = ODBC Driver 17 for SQL Server
+user = cono_erp_app
+password_env = CONO_ERP_TARGET_PASSWORD
+
+[api]
+host = 0.0.0.0
+port = 8001
+api_key_env = CONO_ERP_API_KEY
+admin_key_env = CONO_ERP_ADMIN_KEY
+allowed_networks = 192.168.1.0/24
+```
+
+**密码不写进配置文件**，只写环境变量名。配置文件可以进版本库、可以发给别人看，
+密码不行。
+
+### 4. 设环境变量
+
+四个变量，缺一个都有明确报错：
+
+| 变量 | 用途 | 谁需要 |
+|---|---|---|
+| `CONO_ERP_SOURCE_PASSWORD` | 金蝶只读账号密码 | 同步服务 |
+| `CONO_ERP_TARGET_PASSWORD` | 平台库账号密码 | 同步服务 + API |
+| `CONO_ERP_API_KEY` | 网站调用数据接口的密钥 | API |
+| `CONO_ERP_ADMIN_KEY` | 管理界面登录密钥 | API |
+
+临时会话（关窗口就没了，适合先试跑）：
+
+```cmd
+set CONO_ERP_SOURCE_PASSWORD=只读账号密码
+set CONO_ERP_TARGET_PASSWORD=平台库密码
+set CONO_ERP_API_KEY=随便一串长随机串
+set CONO_ERP_ADMIN_KEY=另一串长随机串
+```
+
+做成系统环境变量（服务启动时能读到，正式部署用这个）：
+
+```cmd
+setx CONO_ERP_SOURCE_PASSWORD "只读账号密码" /M
+setx CONO_ERP_TARGET_PASSWORD "平台库密码" /M
+setx CONO_ERP_API_KEY "网站用的密钥" /M
+setx CONO_ERP_ADMIN_KEY "管理界面密钥" /M
+```
+
+`/M` 表示机器级，需要管理员权限。设完**要重新打开命令行**才生效。
+
+生成随机密钥：
+
+```cmd
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+### 5. 建表
+
+```cmd
+python manage.py init-db
+```
+
+期望输出：`平台库已就绪：... / ConoErp`
+
+这一步是幂等的，`create_all` 只补缺的表，已有数据不动。**每次升级代码后都跑一次。**
+
+如果报“平台库连接失败”，先查这三样：`[target]` 的 server 写对没有、
+SQL Server 有没有开 TCP/IP 和 1433、`CONO_ERP_TARGET_PASSWORD` 设了没有。
+
+### 6. 试跑一次同步
+
+先只跑产品，别一上来就全量：
+
+```cmd
+python manage.py sync --entity product --mode full
+```
+
+期望输出：
+
+```
+完成  product              读取 2326，新增 2326，更新 0，未变 0，删除 0
+```
+
+再跑一次，应该全是“未变”，新增 0——这就是幂等：
+
+```cmd
+python manage.py sync --entity product --mode full
+```
+
+看到“新增 0，未变 2326”就说明重复执行不会产生重复记录。
+
+### 7. 看状态
+
+```cmd
+python manage.py status
+```
+
+输出 15 个实体的模式、状态、水位、最近成功时间、记录数。
+
+---
+
+## 二、启动服务
+
+正式运行要**两个常驻进程**：一个负责同步，一个负责 API 和管理界面。
+
+### 方式一：先手工跑起来看效果
+
+开两个命令行窗口：
+
+```cmd
+:: 窗口 1：调度器，按间隔自动同步
+python manage.py serve
+
+:: 窗口 2：API + 管理界面
+python manage.py api
+```
+
+然后浏览器打开 `http://服务器IP:8001/admin`，输入 `CONO_ERP_ADMIN_KEY` 的值登录。
+
+### 方式二：做成 Windows 服务（M5 会用 NSSM 固化，先按这个手动配）
+
+用 [NSSM](https://nssm.cc/) 注册两个服务：
+
+```cmd
+nssm install ConoErpSync "C:\Python38\python.exe" "C:\cono_erp\06_Platform\manage.py serve"
+nssm set ConoErpSync AppDirectory "C:\cono_erp\06_Platform"
+nssm set ConoErpSync AppEnvironmentExtra CONO_ERP_SOURCE_PASSWORD=... CONO_ERP_TARGET_PASSWORD=...
+nssm set ConoErpSync Start SERVICE_AUTO_START
+
+nssm install ConoErpApi "C:\Python38\python.exe" "C:\cono_erp\06_Platform\manage.py api"
+nssm set ConoErpApi AppDirectory "C:\cono_erp\06_Platform"
+nssm set ConoErpApi AppEnvironmentExtra CONO_ERP_TARGET_PASSWORD=... CONO_ERP_API_KEY=... CONO_ERP_ADMIN_KEY=...
+nssm set ConoErpApi Start SERVICE_AUTO_START
+
+nssm start ConoErpSync
+nssm start ConoErpApi
+```
+
+`SERVICE_AUTO_START` 就是验收标准“Windows 重启后服务能够自动启动”。
+
+两个服务都配 `AppEnvironmentExtra`，因为系统环境变量改动要重启机器才生效，
+写在服务配置里更可控。M5 会把这些整理成脚本，现在先手敲。
+
+### 两个容易忽略的点
+
+**反向代理**：如果 API 前面挂了 IIS / nginx，`allowed_networks` 看到的是代理的 IP，
+不是真实客户端 IP，白名单会误拦。这种部署下把 `allowed_networks` 留空，
+把访问控制交给代理层做。
+
+**配置文件位置**：默认读 `config\config.ini`。想放别处就用
+`python manage.py --config D:\cfg\cono.ini api`，或设环境变量 `CONO_ERP_CONFIG`
+指向配置文件。服务里配这个变量比改命令行方便。
+
+### 同步频率
+
+`manage.py serve` 内置间隔（秒），改 `manage.py` 里的 `DEFAULT_INTERVALS`：
+
+| 实体 | 间隔 | 说明 |
+|---|---|---|
+| 即时库存、销售订单、订单明细 | 900（15 分钟） | 变得快 |
+| 产品、客户、供应商、仓库、货位 | 3600（1 小时） | 基础资料 |
+| 计量单位、存货类别、部门、职员、币别、期间库存 | 86400（1 天） | 很少变 |
+
+---
+
+## 三、日常怎么用管理界面
+
+地址 `http://服务器IP:8001/admin`，八个页面。
+
+### 仪表盘 `/admin`
+
+先看这里。五个数字里 **失败** 和 **未同步** 是最需要关注的：
+
+- 失败 > 0 → 去“错误”页看具体原因
+- 未同步 = 15 → 服务没跑起来，或者从来没同步过
+
+下面两块是最近 5 次运行和最近 5 条错误。
+
+### 同步任务 `/admin/sync`
+
+想看某个实体现在什么状态、想手动推一次，都在这。
+
+每行最右边是模式下拉 + 同步按钮：
+
+| 模式 | 什么时候用 |
+|---|---|
+| 自动 | 日常手动补一次。有水位列走增量，没有就全量重比对 |
+| 全量 | 怀疑数据不一致时。整表重读、逐行比对，慢但最稳 |
+| 增量 | 只拉水位之后的变化。快，但依赖 rowversion 可靠 |
+
+点完按钮页面立刻返回，顶部绿条提示“已提交同步任务：产品资料”。
+任务在后台跑，结果去“运行历史”看。
+
+**不要连着点。** 同一实体重复触发不会产生重复记录，但会白占资源。
+
+### 数据浏览 `/admin/data`
+
+选实体、输关键词、查。看到的是标准化后的字段（`code`、`name`、`qty`、`bill_no`），
+不是金蝶的 `FNumber`、`FName`。
+
+这个页面最大的用处是**核对映射对不对**：如果网站拿到的数据不对，先来这里看
+平台库里存的到底是什么，一眼就能判断是同步问题还是网站问题。
+
+### 运行历史 `/admin/runs`
+
+最近 100 次运行。每次跑完记一行：读取多少、新增多少、更新多少、未变多少、
+删除多少、什么时候开始结束、有没有报错。
+
+看到“读取 2326，新增 0，更新 0，未变 2326”是正常的——说明金蝶那边没变。
+看到“读取 0”就不正常，去“错误”页。
+
+### 错误 `/admin/errors`
+
+按实体 + 表 + 主键 + 阶段去重，只留最新一条，不会每分钟刷一条把表撑大。
+
+目前只有一种阶段值 `sync`，代表整次同步失败。常见原因：
+
+| 消息里出现 | 原因 | 处理 |
+|---|---|---|
+| `源库连接失败` / `08001` | 金蝶库连不上 | 查网络、驱动、账号 |
+| `只读校验失败` | 账号权限过大 | 重建只读账号 |
+| `重试 3 次后仍失败` | 读取阶段反复出错 | 看日志里的原始 SQL 报错 |
+| `Invalid column name` | 源表列名和映射不一致 | “字段映射”页核对，重新生成映射 |
+| `String or binary data would be truncated` | 平台库字段长度不够 | 改平台库表结构或缩短源数据 |
+
+**已知限制**：一行数据有问题会让整次同步失败，日志里不会直接指出是哪一行。
+遇到这种情况，用“全量”模式重跑一次，对照日志里的批次范围人工定位。
+行级隔离（记录坏行、其余照常入库）还没做，在 M5 之后补。
+
+### 字段映射 `/admin/mappings`
+
+看某个实体的每个源列映射到哪个对外字段，标了“已确认 / 待确认”。
+
+待确认的字段照常输出，但名字可能随业务确认调整——网站对接前先来这里确认一遍
+字段名，比看文档准。
+
+### 日志 `/admin/logs`
+
+`logs\erp.log` 的尾部。同步失败要堆栈的时候来这里看，比错误页详细。
+
+日志按天轮转，保留 90 天（`config.ini` 的 `keep_days`）。
+
+### 系统设置 `/admin/settings`
+
+四组生效配置 + 最近 20 条审计。
+
+密码只显示“已设置 / 未设置”。如果这里显示“未设置”，说明服务启动时那个环境变量
+没读到——这是排查“为什么连不上库”的第一站。
+
+页面只读，改配置要改 `config.ini` 然后重启服务。
+
+---
+
+## 四、网站怎么对接
+
+网站只调 API，不认识金蝶表结构。除 `/health` 外都要带 `X-API-Key` 头。
+
+### 健康检查（不需要密钥）
+
+```bash
+curl http://192.168.1.50:8001/health
+curl http://192.168.1.50:8001/health/deep
+```
+
+`/health/deep` 会实际连金蝶和平台库，返回 `ok` 或 `degraded`。适合做监控探针。
+
+### 取数据
+
+```bash
+# 产品，按关键词搜
+curl -H "X-API-Key: 你的密钥" \
+  "http://192.168.1.50:8001/api/v1/products?search=螺母&page=1&page_size=20"
+
+# 客户
+curl -H "X-API-Key: 你的密钥" \
+  "http://192.168.1.50:8001/api/v1/customers?code=C001"
+
+# 某仓库某产品的库存
+curl -H "X-API-Key: 你的密钥" \
+  "http://192.168.1.50:8001/api/v1/inventory?warehouse=01&item=P001"
+
+# 销售订单（含明细）
+curl -H "X-API-Key: 你的密钥" \
+  "http://192.168.1.50:8001/api/v1/sales-orders?date_from=2026-01-01&date_to=2026-03-31"
+```
+
+返回结构统一：
+
+```json
+{
+  "items": [{"source_key": "1", "code": "P001", "name": "螺母", "...": "..."}],
+  "total": 2326,
+  "page": 1,
+  "page_size": 20
+}
+```
+
+在线文档：`http://192.168.1.50:8001/docs`
+
+### 网站那边的注意点
+
+1. **加超时和重试**。平台库在维护时接口会慢，网站不能因此卡死。
+2. **不要缓存太久**。库存 15 分钟同步一次，网站缓存超过这个时间就可能显示旧数。
+3. **金额数量是字符串**。精度不能丢，别直接 `parseFloat` 就四舍五入。
+4. **`source_key` 是金蝶内码**，稳定不变，适合做网站侧的关联键。
+
+---
+
+## 五、出问题怎么查
+
+按这个顺序，基本三步定位：
+
+### 第一步：服务活着吗
+
+```cmd
+curl http://127.0.0.1:8001/health/deep
+```
+
+看 `checks` 里 `source` 和 `target` 的状态。
+
+### 第二步：管理界面说了什么
+
+登录 `/admin`，看“失败”数字和最近错误。点进“错误”页看具体消息。
+
+### 第三步：日志
+
+`/admin/logs` 或直接看 `logs\erp.log`，找带 `ERROR` 的行和 `run_id`。
+
+### 常见问题对照
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `平台库配置不完整：环境变量 X 未设置` | 环境变量没设，或设完没重开命令行 | 设变量、重开窗口、重启服务 |
+| `平台库连接失败：No module named 'pyodbc'` | 没装依赖 | `pip install -r requirements.txt` |
+| `平台库连接失败：... [08001]` | 平台库连不上 | 查 server 写法、SQL Server TCP/IP、防火墙 1433 |
+| `源库连接失败` | 金蝶库连不上 | 查 192.168.1.201 通不通、`SQL Server Native Client 10.0` 装没装 |
+| `只读校验失败` | 账号权限太大 | 按 `06_只读账号创建脚本.sql` 重建账号，不能是 `sa` 或 `db_owner` |
+| 同步成功但“读取 0” | 源表为空，或映射的表名不对 | 去“字段映射”页核对源表名 |
+| 网站报 401 | API Key 不匹配 | 比对网站配置和 `CONO_ERP_API_KEY` |
+| 网站报 503 | 服务端没配 `CONO_ERP_API_KEY` | 设变量后重启 API 服务 |
+| 网站报 403 | 来源 IP 不在 `allowed_networks` | 改配置或去掉限制（仅内网时） |
+| 管理界面进不去，报 503 | 服务端没配 `CONO_ERP_ADMIN_KEY` | 设变量后重启 API 服务 |
+| 管理界面登录后立刻退回登录页 | Cookie 没带上 | 确认浏览器没禁 Cookie；用 IP 访问别用 localhost 混着访问 |
+| 某个实体一直失败，别的正常 | 该实体的映射或源表有问题 | “字段映射”页核对，日志看 SQL 报错 |
+| 数据比金蝶少 | 增量水位卡住了 | 用“全量”模式跑一次，再回增量 |
+
+### 需要立刻停下来的信号
+
+- 金蝶那边反馈“系统变慢” → 立刻停同步服务（`nssm stop ConoErpSync`），
+  查是不是某个查询没走索引。只读也会占资源。
+- 平台库磁盘快满 → 停同步，先清 `sync_run`、`sync_error` 历史（保留最近 30 天够用）。
+
+---
+
+## 六、备份
+
+平台库是**可以重建的**——数据全部来自金蝶，重跑全量就回来了。所以备份策略可以简单：
+
+| 对象 | 要不要备份 | 理由 |
+|---|---|---|
+| 平台库数据 | 不必每天备份 | 全量重同步即可恢复 |
+| `config\config.ini` | 要 | 改过的配置丢了要重配 |
+| `config\mappings\*.yaml` | 要 | 业务确认过的字段名，丢了要重新对 |
+| 环境变量 | 要，记在密码管理器里 | 丢了连不上库 |
+| `logs\` | 保留 90 天即可 | 排查历史问题用 |
+
+配置和映射文件都在版本库里，改之前先提交，就不用单独备份了。
+
+---
+
+## 七、现在还没做的（M5 范围）
+
+- NSSM 双服务的一键安装/卸载脚本（现在按第二节手敲）
+- 开机自启的自动校验
+- 备份与监控脚本
+- 同步服务与 API 服务的心跳互检
+
+在这些补齐之前，第二节的 NSSM 手动配置就是当前的正式做法。
