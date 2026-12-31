@@ -130,6 +130,7 @@ FIELD_MAP = {
     ("ICInvBal", "FAuxPropID"): ("aux_prop_id", "zero_to_null", "confirmed"),
     ("ICInvBal", "FStockInDate"): ("stock_in_date", "keep_raw", "confirmed"),
     # ---------------- sales order
+    ("SEOrder", "FBrNo"): ("org_code", "trim", "pending"),
     ("SEOrder", "FInterID"): ("source_key", "int_to_str", "confirmed"),
     ("SEOrder", "FBillNo"): ("bill_no", "trim", "confirmed"),
     ("SEOrder", "FDate"): ("bill_date", "to_date", "confirmed"),

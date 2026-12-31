@@ -132,9 +132,9 @@ SCOPE = [
     {
         "entity": "sales_order",
         "tables": [("dbo", "SEOrder",
-                    ["FInterID", "FBillNo", "FDate", "FCustID", "FDeptID", "FEmpID",
-                     "FCurrencyID", "FExchangeRate", "FStatus", "FClosed", "FCancellation",
-                     "FOperDate"])],
+                    ["FBrNo", "FInterID", "FBillNo", "FDate", "FCustID", "FDeptID",
+                     "FEmpID", "FCurrencyID", "FExchangeRate", "FStatus", "FClosed",
+                     "FCancellation", "FOperDate"])],
         "watermark": ("SEOrder", "FOperDate"),
     },
     {
@@ -164,7 +164,7 @@ PRIMARY_KEY_KEYS = {
                     "FStockPlaceID", "FKFPeriod", "FKFDate"],
     "ICInvBal": ["FYear", "FPeriod", "FStockID", "FItemID", "FBatchNo", "FBillInterID",
                  "FStockPlaceID", "FKFPeriod", "FKFDate", "FAuxPropID", "FStockInDate"],
-    "SEOrder": ["FInterID"],
+    "SEOrder": ["FBrNo", "FInterID"],
     "SEOrderEntry": ["FBrNO", "FInterID", "FEntryID"],
 }
 
@@ -232,6 +232,7 @@ def sql_environment():
 SELECT @@VERSION AS version,
        DB_NAME() AS database_name,
        SUSER_SNAME() AS login_name,
+       USER_NAME() AS db_user_name,
        ORIGINAL_LOGIN() AS original_login,
        SERVERPROPERTY('ProductVersion') AS product_version,
        SERVERPROPERTY('ProductLevel') AS product_level,
@@ -254,6 +255,29 @@ SELECT IS_MEMBER('db_owner') AS is_db_owner,
        HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER') AS can_alter,
        HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CREATE TABLE') AS can_create_table
 """.strip()
+
+
+def sql_denies():
+    """找出该库里所有显式 DENY。db_datareader 有权限却读不到数据时，元凶通常在这里。"""
+    sql = (
+        "SELECT dp.name AS grantee,\n"
+        "       p.permission_name,\n"
+        "       p.state_desc,\n"
+        "       p.class_desc,\n"
+        "       CASE p.class_desc\n"
+        "            WHEN 'SCHEMA' THEN SCHEMA_NAME(p.major_id)\n"
+        "            WHEN 'OBJECT_OR_COLUMN' THEN\n"
+        "                 ISNULL(OBJECT_SCHEMA_NAME(p.major_id), '') + '.' +\n"
+        "                 ISNULL(OBJECT_NAME(p.major_id), '')\n"
+        "            WHEN 'DATABASE' THEN DB_NAME()\n"
+        "            ELSE CONVERT(varchar(30), p.major_id)\n"
+        "       END AS target_name\n"
+        "FROM sys.database_permissions p\n"
+        "JOIN sys.database_principals dp ON dp.principal_id = p.grantee_principal_id\n"
+        "WHERE p.state_desc = 'DENY'\n"
+        "ORDER BY dp.name, p.permission_name"
+    )
+    return sql
 
 
 def sql_compat():
@@ -805,7 +829,7 @@ def index_by_object(rows, key="object_name"):
 
 def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
             exact_counts, admin_override=False, errors=None, data_access=None,
-            metadata_sources=None):
+            metadata_sources=None, denies=None):
     errors = errors or {}
     version = env.get("product_version")
     level = compat[0]["compatibility_level"] if compat else None
@@ -864,6 +888,7 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
                           "delta": actual - expected})
 
     data_access = data_access or []
+    denies = denies or []
     metadata_sources = metadata_sources or {}
     level_int = int(level) if level is not None else None
 
@@ -882,6 +907,7 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
         "data_access": data_access,
         "data_access_ok": all(row["ok"] for row in data_access) if data_access else None,
         "metadata_sources": metadata_sources,
+        "denies": denies,
         "object_types": object_types,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
@@ -1019,6 +1045,27 @@ def render_markdown(result, env, perms, generated_at, args):
                 add("| `%s` | **拒绝** | %s |" % (row["table"], cell(row["error"])))
         add("")
 
+    if result.get("denies"):
+        add("### 3.2 显式拒绝（DENY）")
+        add("")
+        add("DENY 的优先级高于 GRANT。`db_datareader` 给了权限、数据却读不到，"
+            "原因通常在这里：")
+        add("")
+        add("| 被拒绝者 | 权限 | 范围 | 对象 |")
+        add("|---|---|---|---|")
+        for row in result["denies"]:
+            add("| %s | %s | %s | %s |" % (
+                cell(row.get("grantee")), cell(row.get("permission_name")),
+                cell(row.get("class_desc")), cell(row.get("target_name"))))
+        add("")
+        add("移除方式（REVOKE 会同时撤销 GRANT 和 DENY）：")
+        add("")
+        add("```sql")
+        add("USE %s;" % args.database)
+        add("REVOKE SELECT ON SCHEMA::dbo TO <上表中的被拒绝者>;")
+        add("```")
+        add("")
+
     add("## 四、对象与字段")
     add("")
     add("### 4.1 对象类型")
@@ -1095,11 +1142,16 @@ def render_markdown(result, env, perms, generated_at, args):
         add("")
         add("请 DBA 执行以下授权（只给读权限，不给任何写权限）：")
         add("")
+        db_user = env.get("db_user_name") or args.user
         add("```sql")
         add("USE %s;" % args.database)
-        add("ALTER ROLE db_datareader ADD MEMBER %s;   -- 读业务表" % args.user)
-        add("GRANT VIEW DEFINITION TO %s;              -- 读元数据 sys.*" % args.user)
+        add("ALTER ROLE db_datareader ADD MEMBER %s;   -- 读业务表" % db_user)
+        add("GRANT VIEW DEFINITION TO %s;              -- 读元数据 sys.*" % db_user)
         add("```")
+        if db_user != args.user:
+            add("")
+            add("注意：登录名是 `%s`，数据库用户名是 `%s`，授权必须写后者。"
+                % (args.user, db_user))
         add("")
         add("`VIEW DEFINITION` 只能看到对象定义，不能读写数据，属于最小权限。")
         add("")
@@ -1119,8 +1171,11 @@ def render_markdown(result, env, perms, generated_at, args):
         steps.append("**结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
     if not steps:
         steps.append("环境检查全部通过，可以进入 M1（骨架与连通性）。")
-    if not result["supports_offset_fetch"]:
+    if not result["supports_offset_fetch"] and result["supports_row_number"]:
         steps.append("分页统一用 `ROW_NUMBER()`，代码已按此实现，无需额外动作。")
+    elif not result["supports_row_number"]:
+        steps.append("兼容级别 80 下 `ROW_NUMBER()` 不可用，分页已改为 `TOP` + 键集分页，"
+                     "代码已按此实现。")
     for index, step in enumerate(steps, start=1):
         add("%d. %s" % (index, step))
     add("")
@@ -1333,6 +1388,9 @@ def main(argv=None):
         if error:
             errors["columns"] = error
 
+        denies, errors["denies"] = safe_fetch(conn, "denies", sql_denies())
+        errors = {key: value for key, value in errors.items() if value}
+
         # 元数据读不到不代表数据读不到，单独验证
         data_access = check_data_access(conn)
 
@@ -1351,7 +1409,8 @@ def main(argv=None):
 
     result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
                      exact_counts, admin_override=args.allow_admin, errors=errors,
-                     data_access=data_access, metadata_sources=sources)
+                     data_access=data_access, metadata_sources=sources,
+                     denies=denies)
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     markdown = render_markdown(result, env, perms, generated_at, args)

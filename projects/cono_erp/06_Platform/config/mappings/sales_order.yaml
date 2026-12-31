@@ -2,9 +2,17 @@
 entity: sales_order
 source_system: kingdee_k3
 mode: incremental
-keys: [FInterID]
+keys: [FBrNo, FInterID]
 watermark: {table: SEOrder, column: FOperDate}
 fields:
+  - source_table: SEOrder
+    source_column: FBrNo
+    target_field: org_code
+    sql_type: ""
+    nullable: false
+    transform: trim
+    status: pending
+    note: ""
   - source_table: SEOrder
     source_column: FInterID
     target_field: source_key

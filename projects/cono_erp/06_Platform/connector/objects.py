@@ -173,11 +173,11 @@ ENTITIES = (
     Entity(
         name="sales_order",
         tables=(
-            SourceTable("dbo", "SEOrder", ("FInterID", "FBillNo", "FDate", "FCustID", "FDeptID",
-                                           "FEmpID", "FCurrencyID", "FExchangeRate", "FStatus",
-                                           "FClosed", "FCancellation", "FOperDate")),
+            SourceTable("dbo", "SEOrder", ("FBrNo", "FInterID", "FBillNo", "FDate", "FCustID",
+                                           "FDeptID", "FEmpID", "FCurrencyID", "FExchangeRate",
+                                           "FStatus", "FClosed", "FCancellation", "FOperDate")),
         ),
-        keys=("FInterID",),
+        keys=("FBrNo", "FInterID"),
         watermark=("SEOrder", "FOperDate"),
     ),
     Entity(
