@@ -8,8 +8,8 @@
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
 | M1 | 骨架：配置、日志、只读连接自检、健康检查、只读探测脚本、字段映射 | **已完成** |
-| M2 | 主数据全量同步 + 幂等写入 + 管理界面 v1 | 未开始 |
-| M3 | 增量与重比对、库存、销售订单 | 未开始 |
+| M2 | 同步核心：全量 / 增量 / 重比对 / 幂等 / 重试 | **已完成** |
+| M3 | 调度与命令行入口（`manage.py`） | **已完成** |
 | M4 | 数据 API（`/api/v1/*`）+ 鉴权 | 未开始 |
 | M5 | 服务化部署（双 Windows 服务、自启、备份） | 未开始 |
 
@@ -23,7 +23,39 @@
 - 15 个实体的源对象白名单（表、主键、水位列）
 - 字段映射 YAML 自动生成（`config/mappings/`）
 - 健康检查 `/health`、`/health/deep`
-- 74 个单元测试
+- 同步核心：全量、增量（rowversion 水位）、无水位实体自动全量重比对、
+  幂等 upsert、软删除、失败重试（指数退避）、运行与错误记录
+- 命令行：`init-db` / `sync` / `status` / `serve`
+- 173 个单元测试
+
+## 使用
+
+```bash
+# 1. 准备配置（密码只放环境变量）
+cp config/config.example.ini config/config.ini
+export CONO_ERP_SOURCE_PASSWORD=...
+export CONO_ERP_TARGET_PASSWORD=...
+
+# 2. 在平台库建表
+python manage.py init-db
+
+# 3. 同步
+python manage.py sync --entity product --mode full
+python manage.py sync --all
+
+# 4. 查看状态
+python manage.py status
+
+# 5. 常驻调度（Windows Service 的入口就是这条）
+python manage.py serve
+```
+
+同步语义：
+
+- `--mode auto`（默认）：实体有 rowversion 水位列走增量，没有则全量重比对
+- 重复执行不产生重复记录，内容未变计为 `unchanged`
+- 源端删除的行做软删除，不物理删除，可追溯
+- 失败自动重试，耗尽后运行标记 `failed` 并写入 `sync_error`
 
 ## 目录
 

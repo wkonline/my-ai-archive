@@ -24,19 +24,20 @@ class ReadOnlyLoginError(Exception):
     """账号不满足只读要求。"""
 
 
-def _odbc_value(value):
-    return "{" + str(value).replace("}", "}}") + "}"
+def build_connect_kwargs(settings, app_name="cono-erp"):
+    """用关键字参数连接，不拼连接串。
 
-
-def build_connection_string(settings, app_name="cono-erp"):
-    return ";".join([
-        "DRIVER=" + _odbc_value(settings.driver),
-        "SERVER=" + _odbc_value(settings.server),
-        "DATABASE=" + _odbc_value(settings.database),
-        "UID=" + _odbc_value(settings.user),
-        "PWD=" + _odbc_value(settings.password),
-        "APP=" + app_name,
-    ]) + ";"
+    密码含 ; { } 时拼接的连接串会被 ODBC 驱动解析坏，
+    报「没有提供任何 DSN 或 SERVER 关键字」——这类问题在探测脚本里已经踩过。
+    """
+    return {
+        "driver": settings.driver,
+        "server": settings.server,
+        "database": settings.database,
+        "uid": settings.user,
+        "pwd": settings.password,
+        "APP": app_name,
+    }
 
 
 PERMISSION_SQL = """
@@ -75,8 +76,8 @@ class SourceDatabase:
 
         try:
             connection = pyodbc.connect(
-                build_connection_string(self.settings),
-                timeout=self.settings.timeout_seconds, autocommit=True)
+                timeout=self.settings.timeout_seconds, autocommit=True,
+                **build_connect_kwargs(self.settings))
         except Exception as exc:
             raise SourceUnavailable("连接源库失败：%s" % exc)
 

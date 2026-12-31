@@ -78,6 +78,19 @@ class SettingsTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             _ = settings.source.password
 
+    def test_target_url_escapes_special_characters(self):
+        self.write()
+        settings = Settings.load(self.path)
+        url = settings.target.url(password="p@ss:word;1")
+        # 密码不参与字符串比较，只校验结构字段
+        self.assertEqual(url.drivername, "mssql+pyodbc")
+        self.assertEqual(url.database, settings.target.database)
+        self.assertEqual(url.username, settings.target.user)
+        self.assertEqual(url.password, "p@ss:word;1")
+        self.assertEqual(url.query["driver"], settings.target.driver)
+        # str() 必须隐藏密码，避免写进日志
+        self.assertNotIn("p@ss:word;1", str(url))
+
     def test_sa_account_rejected(self):
         self.write(user="sa")
         with self.assertRaises(ConfigError) as ctx:

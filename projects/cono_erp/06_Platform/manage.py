@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+"""命令行入口：建库、同步、查看状态。
+
+用法：
+  python manage.py init-db
+  python manage.py sync --entity product
+  python manage.py sync --all --mode full
+  python manage.py status
+  python manage.py serve            # 常驻，按间隔调度
+
+配置来自 config/config.ini，密码只从环境变量读。
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from connector.objects import ENTITIES, get_entity  # noqa: E402
+from connector.source import SourceDatabase  # noqa: E402
+from core.logging_setup import setup_logging  # noqa: E402
+from core.scheduler import Scheduler  # noqa: E402
+from core.settings import ConfigError, Settings  # noqa: E402
+from core.store import TargetStore  # noqa: E402
+from core.sync import RetryPolicy, SyncEngine  # noqa: E402
+
+logger = logging.getLogger("cono_erp.manage")
+
+DEFAULT_INTERVALS = {
+    "product": 3600,
+    "customer": 3600,
+    "supplier": 3600,
+    "warehouse": 3600,
+    "stock_place": 3600,
+    "stock_place_group": 86400,
+    "unit": 86400,
+    "item_class": 86400,
+    "department": 86400,
+    "employee": 86400,
+    "currency": 86400,
+    "inventory_current": 900,
+    "inventory_balance": 86400,
+    "sales_order": 900,
+    "sales_order_line": 900,
+}
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="manage.py", description="CONO ERP 集成平台")
+    parser.add_argument("--config", help="配置文件路径，默认 config/config.ini")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("init-db", help="在平台库建表")
+
+    sync = sub.add_parser("sync", help="执行一次同步")
+    target = sync.add_mutually_exclusive_group(required=True)
+    target.add_argument("--entity", help="实体名，如 product")
+    target.add_argument("--all", action="store_true", help="同步全部实体")
+    sync.add_argument("--mode", default="auto",
+                      choices=("auto", "full", "incremental"),
+                      help="auto：有水位列走增量，否则全量重比对")
+
+    sub.add_parser("status", help="查看同步状态与最近运行")
+
+    serve = sub.add_parser("serve", help="常驻调度")
+    serve.add_argument("--once", action="store_true", help="只跑一轮后退出")
+    return parser
+
+
+def load_settings(args):
+    try:
+        return Settings.load(args.config)
+    except ConfigError as exc:
+        sys.stderr.write("配置错误：%s\n" % exc)
+        raise SystemExit(2)
+
+
+def build_engine(settings, store, retry=None):
+    source = SourceDatabase(settings.source)
+    source.assert_read_only_login()
+    return SyncEngine(source, store, retry=retry)
+
+
+def cmd_init_db(settings):
+    store = TargetStore(settings.target.url())
+    store.create_schema()
+    print("平台库已就绪：%s / %s" % (settings.target.server, settings.target.database))
+    return 0
+
+
+def cmd_sync(settings, args):
+    store = TargetStore(settings.target.url())
+    engine = build_engine(settings, store)
+    entities = list(ENTITIES) if args.all else [get_entity(args.entity)]
+    failed = 0
+    for entity in entities:
+        try:
+            stats = engine.sync(entity, mode=args.mode)
+        except Exception as exc:
+            failed += 1
+            print("失败  %-20s %s" % (entity.name, exc))
+        else:
+            print("完成  %-20s 读取 %d，新增 %d，更新 %d，未变 %d，删除 %d" % (
+                entity.name, stats["read"], stats["inserted"], stats["updated"],
+                stats["unchanged"], stats["deleted"]))
+    return 1 if failed else 0
+
+
+def format_status(store):
+    """把同步状态渲染成文本，便于人工核对与测试。"""
+    rows = []
+    for entity in ENTITIES:
+        state = store.get_state(entity.name) or {}
+        rows.append((entity.name,
+                     state.get("last_mode") or "-",
+                     state.get("last_status") or "未同步",
+                     state.get("last_watermark") or "-",
+                     state.get("last_success_at") or "-",
+                     store.count_records(entity.name)))
+    lines = ["%-20s %-12s %-8s %-20s %-20s %s" % (
+        "实体", "模式", "状态", "水位", "最近成功", "记录数")]
+    for row in rows:
+        lines.append("%-20s %-12s %-8s %-20s %-20s %d" % row)
+
+    runs = store.recent_runs(limit=10)
+    if runs:
+        lines.append("")
+        lines.append("最近运行：")
+        for run in runs:
+            lines.append("  #%s %-20s %-12s %-8s 读 %s 增 %s 更 %s 删 %s %s" % (
+                run["id"], run["entity"], run["mode"], run["status"],
+                run["rows_read"], run["rows_inserted"], run["rows_updated"],
+                run["rows_deleted"], run.get("error_message") or ""))
+    return "\n".join(lines)
+
+
+def cmd_status(settings):
+    print(format_status(TargetStore(settings.target.url())))
+    return 0
+
+
+def cmd_serve(settings, args):
+    store = TargetStore(settings.target.url())
+    engine = build_engine(settings, store, retry=RetryPolicy(attempts=3, base_delay=5))
+    scheduler = Scheduler(engine, ENTITIES, DEFAULT_INTERVALS)
+    if args.once:
+        results = scheduler.run_once()
+        return 0 if all(item["ok"] for item in results) else 1
+    logger.info("调度启动，共 %d 个实体", len(ENTITIES))
+    scheduler.run_forever()
+    return 0
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    settings = load_settings(args)
+    setup_logging(settings.logging.directory, settings.logging.level,
+                  settings.logging.keep_days)
+
+    if args.command == "init-db":
+        return cmd_init_db(settings)
+    if args.command == "sync":
+        return cmd_sync(settings, args)
+    if args.command == "status":
+        return cmd_status(settings)
+    if args.command == "serve":
+        return cmd_serve(settings, args)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

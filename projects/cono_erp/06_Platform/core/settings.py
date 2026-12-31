@@ -62,6 +62,22 @@ class TargetSettings:
             raise ConfigError("环境变量 %s 未设置（平台库密码）" % self.password_env)
         return value
 
+    def url(self, password=None):
+        """SQLAlchemy 连接串。
+
+        用 URL.create 而不是手拼字符串：密码里的 @ / : / ; 等字符
+        会破坏连接串，这类问题在 ODBC 上已经踩过一次。
+        """
+        from sqlalchemy.engine import URL
+        return URL.create(
+            "mssql+pyodbc",
+            username=self.user,
+            password=password if password is not None else self.password,
+            host=self.server,
+            database=self.database,
+            query={"driver": self.driver, "TrustServerCertificate": "yes"},
+        )
+
 
 @dataclass(frozen=True)
 class ApiSettings:
