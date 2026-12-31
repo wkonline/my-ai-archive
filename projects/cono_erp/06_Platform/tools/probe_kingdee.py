@@ -231,6 +231,10 @@ def sql_environment():
     return """
 SELECT @@VERSION AS version,
        DB_NAME() AS database_name,
+       @@SERVERNAME AS server_name,
+       @@SERVICENAME AS service_name,
+       SERVERPROPERTY('InstanceName') AS instance_name,
+       SERVERPROPERTY('ServerName') AS server_full_name,
        SUSER_SNAME() AS login_name,
        USER_NAME() AS db_user_name,
        ORIGINAL_LOGIN() AS original_login,
@@ -1036,6 +1040,10 @@ def render_markdown(result, env, perms, generated_at, args):
     add("| 项 | 值 |")
     add("|---|---|")
     for key, label in (("version", "@@VERSION"), ("database_name", "数据库"),
+                       ("server_name", "实例名 @@SERVERNAME"),
+                       ("service_name", "服务名 @@SERVICENAME"),
+                       ("instance_name", "命名实例"),
+                       ("server_full_name", "服务器全名"),
                        ("machine_name", "机器名"), ("collation", "排序规则"),
                        ("original_login", "原始登录名")):
         add("| %s | %s |" % (label, cell(env.get(key))))
