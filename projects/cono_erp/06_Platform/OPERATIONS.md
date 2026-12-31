@@ -119,6 +119,9 @@ echo %CONO_ERP_TARGET_PASSWORD%
 
 输出还是中文占位符，就说明没换。
 
+密钥建议用随机 ASCII 串。中文密钥能登录（Cookie 存的是摘要），
+但 `X-Admin-Key`、`X-API-Key` 这类 HTTP 头装不下中文，脚本调用会失败。
+
 生成随机密钥：
 
 ```cmd
@@ -401,6 +404,7 @@ curl http://127.0.0.1:8001/health/deep
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
+| 登录时页面显示 `Internal Server Error` | 密钥含中文，旧版直接比较会抛 TypeError | 已修：Cookie 改存密钥摘要，比较先转字节。仍建议换成随机 ASCII 串 |
 | `pip install` 报 `UnicodeDecodeError: 'gbk' codec can't decode byte` | `requirements.txt` 里有中文注释，pip 用系统编码（GBK）解码 | 已在仓库里改成纯 ASCII；自己改这个文件时不要加中文 |
 | `平台库配置不完整：环境变量 X 未设置` | 环境变量没设，或设完没重开命令行 | 设变量、重开窗口、重启服务 |
 | `平台库连接失败：No module named 'pyodbc'` | 没装依赖 | `pip install -r requirements.txt` |

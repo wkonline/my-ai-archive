@@ -9,12 +9,12 @@ from __future__ import annotations
 import inspect
 import logging
 import os
-import secrets
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from api.security import key_digest, same_secret
 from connector.objects import ENTITIES, get_entity
 from core import mapping, query_service
 
@@ -108,8 +108,10 @@ def build_admin_router(settings, get_store, sync_runner):
         expected = admin_key()
         if not expected:
             return False
-        supplied = request.cookies.get(COOKIE_NAME) or request.headers.get("X-Admin-Key")
-        return bool(supplied) and secrets.compare_digest(supplied, expected)
+        header = request.headers.get("X-Admin-Key")
+        if same_secret(header, expected):
+            return True
+        return same_secret(request.cookies.get(COOKIE_NAME), key_digest(expected))
 
     def require_admin(request: Request):
         if not admin_key():
@@ -165,14 +167,14 @@ def build_admin_router(settings, get_store, sync_runner):
         if not expected:
             return _render(templates, request, "login.html",
                            {"error": "服务端未配置管理密钥"}, status_code=503)
-        if not secrets.compare_digest(key, expected):
+        if not same_secret(key, expected):
             logger.warning("管理界面登录失败，来源 %s", _client(request))
             audit(request, "login.failed")
             return _render(templates, request, "login.html",
                            {"error": "密钥不正确"}, status_code=401)
         response = RedirectResponse("/admin", status_code=303)
-        response.set_cookie(COOKIE_NAME, key, httponly=True, samesite="lax",
-                            max_age=8 * 3600)
+        response.set_cookie(COOKIE_NAME, key_digest(expected), httponly=True,
+                            samesite="lax", max_age=8 * 3600)
         audit(request, "login.ok")
         return response
 

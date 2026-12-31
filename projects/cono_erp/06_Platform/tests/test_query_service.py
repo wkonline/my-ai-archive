@@ -194,6 +194,16 @@ class ApiEndpointTest(unittest.TestCase):
                                    headers={"X-API-Key": "wrong"})
         self.assertEqual(response.status_code, 401)
 
+    def test_non_ascii_api_key_does_not_crash(self):
+        # 密钥配成中文时，比较不能抛 TypeError（否则每个请求都是 500）
+        os.environ["CONO_ERP_TEST_API_KEY"] = "接口密钥"
+        try:
+            response = self.client.get("/api/v1/products",
+                                       headers={"X-API-Key": "wrong"})
+            self.assertEqual(response.status_code, 401)
+        finally:
+            os.environ["CONO_ERP_TEST_API_KEY"] = API_KEY
+
     def test_products_endpoint(self):
         response = self.client.get("/api/v1/products", headers=self.headers)
         self.assertEqual(response.status_code, 200)

@@ -10,7 +10,6 @@ import datetime
 import ipaddress
 import logging
 import os
-import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -18,6 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from api.admin import build_admin_router
+from api.security import same_secret
 from connector.objects import get_entity
 from connector.source import SourceDatabase, SourceUnavailable
 from core import query_service
@@ -178,7 +178,7 @@ def create_app(settings=None, store=None, sync_runner=None):
         expected = os.environ.get(env)
         if not expected:
             raise HTTPException(status_code=503, detail="服务端未配置 API Key")
-        if not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        if not same_secret(x_api_key, expected):
             raise HTTPException(status_code=401, detail="API Key 无效")
         return True
 

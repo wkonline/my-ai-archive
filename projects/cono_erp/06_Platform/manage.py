@@ -181,6 +181,10 @@ def cmd_serve(settings, args):
 
 def cmd_api(settings, args):
     import uvicorn
+
+    # api.main 在导入时会按 CONO_ERP_CONFIG 建一个模块级实例，
+    # 不指过去就会报"配置未加载"，还会白建一个用不上的 app
+    os.environ.setdefault("CONO_ERP_CONFIG", settings.config_path)
     from api.main import create_app
 
     host = args.host or settings.api.host
@@ -189,6 +193,11 @@ def cmd_api(settings, args):
         logger.warning("未设置 %s，数据接口会拒绝请求", settings.api.api_key_env)
     if not os.environ.get(settings.api.admin_key_env):
         logger.warning("未设置 %s，管理界面无法登录", settings.api.admin_key_env)
+    for name in (settings.api.api_key_env, settings.api.admin_key_env):
+        value = os.environ.get(name) or ""
+        if value and not value.isascii():
+            logger.warning("%s 含非 ASCII 字符，浏览器能登录，但脚本调用接口要 URL 编码；"
+                           "建议换成随机 ASCII 串", name)
     logger.info("API 与管理界面启动：http://%s:%d/admin", host, port)
     uvicorn.run(create_app(settings), host=host, port=port)
     return 0

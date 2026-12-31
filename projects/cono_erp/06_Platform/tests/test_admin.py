@@ -85,6 +85,33 @@ class AdminTest(unittest.TestCase):
     def test_login_sets_cookie(self):
         response = self.login()
         self.assertIn("cono_admin", response.cookies)
+        # Cookie 里放的是密钥摘要，不是密钥本身
+        self.assertNotEqual(response.cookies["cono_admin"], ADMIN_KEY)
+
+    def test_cookie_survives_non_ascii_key(self):
+        os.environ["CONO_ERP_TEST_ADMIN_KEY"] = "管理界面密钥"
+        try:
+            response = self.client.post("/admin/login",
+                                        data={"key": "管理界面密钥"},
+                                        follow_redirects=False)
+            self.assertEqual(response.status_code, 303)
+            self.assertTrue(response.cookies["cono_admin"].isascii())
+            page = self.client.get("/admin")
+            self.assertEqual(page.status_code, 200)
+        finally:
+            os.environ["CONO_ERP_TEST_ADMIN_KEY"] = ADMIN_KEY
+
+    def test_non_ascii_key_rejects_wrong_input_without_crashing(self):
+        # HTTP 头装不下中文，所以中文密钥只走登录页；这里确认输错不会 500
+        os.environ["CONO_ERP_TEST_ADMIN_KEY"] = "管理界面密钥"
+        try:
+            wrong = self.client.post("/admin/login", data={"key": "管理界面密"})
+            self.assertEqual(wrong.status_code, 401)
+            header = self.client.get("/admin", headers={"X-Admin-Key": "ascii-key"},
+                                     follow_redirects=False)
+            self.assertEqual(header.status_code, 303)
+        finally:
+            os.environ["CONO_ERP_TEST_ADMIN_KEY"] = ADMIN_KEY
 
     def test_header_key_also_accepted(self):
         response = self.client.get("/admin", headers={"X-Admin-Key": ADMIN_KEY})
