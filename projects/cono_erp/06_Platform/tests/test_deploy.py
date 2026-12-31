@@ -235,6 +235,14 @@ class SmbTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--user", output)
 
+    def test_dry_run_without_user_still_shows_plan(self):
+        code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                     "--path", "D$/cono_erp", "--transport", "smb",
+                                     "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("<账号>", output)
+        self.assertIn("--dry-run", output)
+
     def test_smb_requires_password(self):
         os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
         code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",

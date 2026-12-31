@@ -288,7 +288,8 @@ def push_smb(args, host, remote_path):
     except ValueError as exc:
         print("参数错误：%s" % exc)
         return 2
-    if not args.mountpoint and not args.user:
+    preview = args.print_only or args.dry_run
+    if not args.mountpoint and not args.user and not preview:
         print("参数错误：--transport smb 需要 --user（或先挂好共享再用 --mountpoint）")
         return 2
 
@@ -300,7 +301,8 @@ def push_smb(args, host, remote_path):
 
     if args.print_only:
         if own_mount:
-            print("  $ " + " ".join(mount_command(host, share, args.user,
+            print("  $ " + " ".join(mount_command(host, share,
+                                                  args.user or "<账号>",
                                                   "<密码>", mountpoint)))
         print("  $ " + " ".join(command))
         if own_mount:
@@ -311,7 +313,8 @@ def push_smb(args, host, remote_path):
     if own_mount and not password:
         if args.dry_run:
             # 预览不挂载也不读密码，直接把要跑的命令列出来
-            print("  $ " + " ".join(mount_command(host, share, args.user,
+            print("  $ " + " ".join(mount_command(host, share,
+                                                  args.user or "<账号>",
                                                   "<密码>", mountpoint)))
             print("  $ " + " ".join(command))
             print("  $ " + " ".join(unmount_command(mountpoint)))
