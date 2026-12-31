@@ -708,7 +708,7 @@ def supports_offset_fetch(product_version, compatibility_level):
 
 # ---------------------------------------------------------------- 元数据降级
 
-PROBE_VERSION = "2026-12-31.6"
+PROBE_VERSION = "2026-12-31.7"
 
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -1067,7 +1067,7 @@ def render_markdown(result, env, perms, generated_at, args):
     for key, label, expect in (
             ("is_db_owner", "db_owner", "0"),
             ("is_sysadmin", "sysadmin", "0"),
-            ("is_datareader", "db_datareader", "1"),
+            ("is_datareader", "db_datareader", "1 或已逐表授权"),
             ("is_datawriter", "db_datawriter", "0"),
             ("is_denydatareader", "db_denydatareader", "0"),
             ("is_denydatawriter", "db_denydatawriter", "0"),
@@ -1265,7 +1265,7 @@ def render_markdown(result, env, perms, generated_at, args):
     if result["missing_objects"] or result["missing_columns"]:
         steps.append("**结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
     if not steps:
-        steps.append("环境检查全部通过，可以进入 M1（骨架与连通性）。")
+        steps.append("环境检查全部通过，可以进入 M2（同步核心）。")
     if not result["supports_offset_fetch"] and result["supports_row_number"]:
         steps.append("分页统一用 `ROW_NUMBER()`，代码已按此实现，无需额外动作。")
     elif not result["supports_row_number"]:

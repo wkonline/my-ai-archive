@@ -109,7 +109,8 @@ def keyset_params(keys, last_values):
     return tuple(params)
 
 
-def build_keyset_query(schema, table, columns, keys, limit=2000, first_page=True):
+def build_keyset_query(schema, table, columns, keys, limit=2000, first_page=True,
+                       extra_where=None):
     """TOP + 键集分页。
 
     兼容级别 80（SQL Server 2000 语义）下 ROW_NUMBER() 不可用，
@@ -127,9 +128,30 @@ def build_keyset_query(schema, table, columns, keys, limit=2000, first_page=True
     order_sql = ", ".join(quote(k) for k in keys)
     sql = "SELECT TOP %d %s\nFROM %s.%s WITH (NOLOCK)" % (
         limit, column_sql, quote(schema), quote(table))
+    conditions = []
+    if extra_where:
+        conditions.append("(%s)" % extra_where)
     if not first_page:
-        sql += "\nWHERE " + keyset_predicate(keys)
+        predicate = keyset_predicate(keys)
+        # 与 extra_where 同时出现时必须加括号：predicate 内部是 OR 组合
+        conditions.append("(%s)" % predicate if extra_where else predicate)
+    if conditions:
+        sql += "\nWHERE " + " AND ".join(conditions)
     sql += "\nORDER BY " + order_sql
+    assert_read_only(sql)
+    return sql
+
+
+def build_in_list_query(schema, table, columns, key_column, count):
+    """按键批量取行，count 为占位符个数。分块是为了避开 2100 个参数上限。"""
+    if not columns:
+        raise QueryError("columns 不能为空")
+    if count <= 0:
+        raise QueryError("count 必须为正数")
+    column_sql = ", ".join(quote(c) for c in columns)
+    placeholders = ", ".join("?" for _ in range(count))
+    sql = "SELECT %s FROM %s.%s WITH (NOLOCK) WHERE %s IN (%s)" % (
+        column_sql, quote(schema), quote(table), quote(key_column), placeholders)
     assert_read_only(sql)
     return sql
 

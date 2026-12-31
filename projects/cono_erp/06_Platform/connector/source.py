@@ -181,6 +181,41 @@ class SourceDatabase:
                 return
             last_values = [rows[-1][key] for key in keys]
 
+    def paginate_where(self, schema, table, columns, keys, where=None, params=()):
+        """带附加条件的键集分页，增量同步用（水位条件走 where）。"""
+        if not is_allowed_table(schema, table):
+            raise query.QueryError("表不在白名单内：%s.%s" % (schema, table))
+
+        page_size = self.settings.page_size
+        last_values = None
+        while True:
+            sql = query.build_keyset_query(
+                schema, table, columns, keys, limit=page_size,
+                first_page=last_values is None, extra_where=where)
+            page_params = tuple(params)
+            if last_values is not None:
+                page_params += query.keyset_params(keys, last_values)
+
+            rows = self.fetch(sql, page_params)
+            if not rows:
+                return
+            yield rows
+            if len(rows) < page_size:
+                return
+            last_values = [rows[-1][key] for key in keys]
+
+    def read_by_keys(self, schema, table, columns, key_column, values, chunk=500):
+        """按主键批量取行，分块避免超过 2100 个参数上限。"""
+        if not is_allowed_table(schema, table):
+            raise query.QueryError("表不在白名单内：%s.%s" % (schema, table))
+        values = list(values)
+        for start in range(0, len(values), chunk):
+            part = values[start:start + chunk]
+            sql = query.build_in_list_query(schema, table, columns, key_column,
+                                            len(part))
+            for row in self.fetch(sql, tuple(part)):
+                yield row
+
     def read_entity(self, entity):
         """按实体全量读取，产出 (表名, 行)。全量/reconcile 用，同步编排在 core 层。"""
         for table in entity.tables:
