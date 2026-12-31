@@ -1165,4 +1165,4 @@ def warehouse_delete(request):
 - 前端冒烟：`npm run test:e2e`（Playwright，先 `npx playwright install chromium`；用 `vite preview` 起 dist，API 请求在测试内 mock）。
 - `npm run build` 的 `postbuild` 会检查 JS gzip 体积上限 750 KB；新增依赖导致超限时先拆包，不要直接调高阈值。
 - CI：`.github/workflows/cono-frontend.yml` 在 frontend 变更时跑 `npm ci → npm test → npm run build → Playwright`；`.github/workflows/cono-api.yml` 在 api/cono 变更时跑 API 388 条与老系统 26 条测试（SQLite + `local_test_settings`，不依赖生产库）。
-- 依赖审计：`uvx pip-audit -r api/requirements.txt`、`npm audit`。`api/requirements.txt` 已升到 Django 6.1.4 / DRF 3.18.3 / simplejwt 5.5.1 / pandas 3.1.2 / cryptography 51.0.1 / pypdf 7.4.2；Django 6 需要 Python 3.12+（CI、Docker、start.sh 已同步）。Pillow 13.0.0 的 CVE-2026-137940 暂无修复版本，升级前先确认上游。
+- 依赖审计：`uvx pip-audit -r api/requirements.txt`、`npm audit`。`api/requirements.txt` 已升到 Django 5.2.20 / DRF 3.18.3 / simplejwt 5.5.1 / pandas 3.1.2 / cryptography 51.0.1 / pypdf 7.4.2；CI、Docker、start.sh 统一用 Python 3.12。Django 6.x 要求 MySQL 8.4+，当前 NAS 是 MySQL 8.0.38，升级数据库前不要升 Django 6。Pillow 13.0.0 的 CVE-2026-137940 暂无修复版本，升级前先确认上游。

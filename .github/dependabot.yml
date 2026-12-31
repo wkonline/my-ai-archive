@@ -16,3 +16,7 @@ updates:
     groups:
       api:
         patterns: ['*']
+    ignore:
+      # MySQL 8.0.38 on the NAS is below Django 6's MySQL 8.4 minimum.
+      - dependency-name: django
+        update-types: ['version-update:semver-major']

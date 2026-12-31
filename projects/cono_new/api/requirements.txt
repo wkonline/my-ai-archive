@@ -1,6 +1,7 @@
 # 新版 API 依赖：api/Dockerfile 与本地 start.sh 使用本文件。
 # 老版系统镜像依赖在根 requirements-linux.txt，两者版本不同，不要合并。
-Django==6.1.4
+# Django 6.x 要求 MySQL 8.4+；NAS 目前是 MySQL 8.0.38。
+Django==5.2.20
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.9.0
