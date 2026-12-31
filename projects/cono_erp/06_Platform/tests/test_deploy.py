@@ -109,10 +109,11 @@ class MainTest(unittest.TestCase):
 
     def test_user_without_password(self):
         os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
-        code, output = self.run_main("--source", self.source,
-                                     "--dest", "\\\\h\\D$\\x",
-                                     "--transport", "robocopy",
-                                     "--user", "h\\Administrator")
+        with mock.patch.object(deploy_push.sys.stdin, "isatty", return_value=False):
+            code, output = self.run_main("--source", self.source,
+                                         "--dest", "\\\\h\\D$\\x",
+                                         "--transport", "robocopy",
+                                         "--user", "h\\Administrator")
         self.assertEqual(code, 2)
         self.assertIn("CONO_ERP_DEPLOY_PASSWORD", output)
 
@@ -250,13 +251,45 @@ class SmbTest(unittest.TestCase):
         self.assertIn("<账号>", output)
         self.assertIn("--dry-run", output)
 
-    def test_smb_requires_password(self):
+    def test_smb_requires_password_when_not_interactive(self):
         os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
-        code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
-                                     "--path", "D$/x", "--transport", "smb",
-                                     "--user", "Administrator")
+        with mock.patch.object(deploy_push.sys.stdin, "isatty", return_value=False):
+            code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                         "--path", "D$/x", "--transport", "smb",
+                                         "--user", "Administrator")
         self.assertEqual(code, 2)
         self.assertIn("CONO_ERP_DEPLOY_PASSWORD", output)
+
+    def test_password_is_prompted_when_interactive(self):
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        with mock.patch.object(deploy_push.sys.stdin, "isatty", return_value=True), \
+                mock.patch.object(deploy_push.getpass, "getpass", return_value="typed-pw") as ask, \
+                mock.patch.object(deploy_push, "run", return_value=(0, "")) as fake_run, \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, _output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                          "--path", "D$/cono_erp", "--transport", "smb",
+                                          "--user", "Administrator")
+        self.assertEqual(code, 0)
+        ask.assert_called_once()
+        mount = fake_run.call_args_list[0][0][0]
+        self.assertIn("typed-pw", mount[1])
+
+    def test_env_password_wins_over_prompt(self):
+        os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "env-pw"
+        try:
+            with mock.patch.object(deploy_push.getpass, "getpass") as ask:
+                password = deploy_push.resolve_password(
+                    deploy_push.build_parser().parse_args([]))
+            self.assertEqual(password, "env-pw")
+            ask.assert_not_called()
+        finally:
+            os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+
+    def test_password_absent_without_tty(self):
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        with mock.patch.object(deploy_push.sys.stdin, "isatty", return_value=False):
+            self.assertIsNone(deploy_push.resolve_password(
+                deploy_push.build_parser().parse_args([])))
 
     def test_mountpoint_skips_mount_and_umount(self):
         os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "pw"

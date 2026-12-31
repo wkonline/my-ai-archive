@@ -19,13 +19,14 @@ macOS：
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 
-SCRIPT_VERSION = "2"
+SCRIPT_VERSION = "3"
 
 SOURCE_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -163,6 +164,24 @@ def unmount_command(mountpoint):
     return ["umount", mountpoint]
 
 
+def resolve_password(args):
+    """密码来源：环境变量优先，其次交互式提示。都没有就返回 None。
+
+    提示输入比 set/export 省事：不会留在命令历史，也不会被粘贴的多行命令吃掉。
+    """
+    password = os.environ.get(args.password_env)
+    if password:
+        return password
+    if not sys.stdin.isatty():
+        return None
+    try:
+        return getpass.getpass("目标机密码（%s，输入时不显示）："
+                               % (args.user or args.host or "共享"))
+    except (EOFError, KeyboardInterrupt):
+        print("")
+        return None
+
+
 def run(command, dry_run=False):
     """执行外部命令，返回 (退出码, 输出)。dry_run 只打印不执行。"""
     if dry_run:
@@ -242,10 +261,10 @@ def push_robocopy(args, dest):
             print("  $ " + " ".join(net_use_delete_command(share)))
         return 0
 
-    password = os.environ.get(args.password_env)
+    password = resolve_password(args) if share else None
     if share and not password:
-        print("缺少密码：请先设置环境变量 %s（不要把密码写进命令行，"
-              "会留在命令历史）" % args.password_env)
+        print("缺少密码：在终端里跑会提示输入；脚本里跑请设环境变量 %s"
+              % args.password_env)
         return 2
 
     if share:
@@ -312,21 +331,21 @@ def push_smb(args, host, remote_path):
             print("  $ " + " ".join(unmount_command(mountpoint)))
         return 0
 
-    password = os.environ.get(args.password_env)
+    # 预览时没给密码就不挂载、也不弹提示，只把命令列出来
+    if own_mount and args.dry_run and not os.environ.get(args.password_env):
+        print("  $ " + " ".join(mount_command(host, share, args.user or "<账号>",
+                                              "<密码>", mountpoint)))
+        print("  $ " + " ".join(command))
+        print("  $ " + " ".join(unmount_command(mountpoint)))
+        print("")
+        print("预览模式，没有挂载也没有复制。设好 %s 才能看到文件差异。"
+              % args.password_env)
+        return 0
+
+    password = resolve_password(args) if own_mount else None
     if own_mount and not password:
-        if args.dry_run:
-            # 预览不挂载也不读密码，直接把要跑的命令列出来
-            print("  $ " + " ".join(mount_command(host, share,
-                                                  args.user or "<账号>",
-                                                  "<密码>", mountpoint)))
-            print("  $ " + " ".join(command))
-            print("  $ " + " ".join(unmount_command(mountpoint)))
-            print("")
-            print("预览模式，没有挂载也没有复制。设好 %s 才能看到文件差异。"
-                  % args.password_env)
-            return 0
-        print("缺少密码：请先设置环境变量 %s（不要把密码写进命令行，"
-              "会留在命令历史）" % args.password_env)
+        print("缺少密码：在终端里跑会提示输入；脚本里跑请设环境变量 %s"
+              % args.password_env)
         return 2
 
     if shutil.which("rsync") is None:

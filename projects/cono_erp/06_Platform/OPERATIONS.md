@@ -603,11 +603,19 @@ Mac 上没有 robocopy，脚本会自动改用 SMB 挂载 + rsync。两个前提
 python3 tools/deploy_push.py --host 192.168.1.158 \
     --path "D$/cono_erp/06_Platform" --dry-run
 
-# 2. 真推，密码走环境变量
-read -s CONO_ERP_DEPLOY_PASSWORD && export CONO_ERP_DEPLOY_PASSWORD
+# 2. 真推，运行时会提示输密码（输入不回显）
 python3 tools/deploy_push.py --host 192.168.1.158 \
     --path "D$/cono_erp/06_Platform" --user Administrator
 ```
+
+密码会提示输入，不用 `set` 也不用 `export`。脚本里无人值守跑时，才用环境变量：
+
+```bash
+export CONO_ERP_DEPLOY_PASSWORD=目标机密码   # 会留在 history，只在脚本里这么写
+```
+
+注意别把 `read -s` 和后面的命令一次粘进终端：`read` 会把下一行当成密码吃掉，
+命令就不会执行。
 
 `--dry-run` 不需要密码，它只把要执行的命令列出来。
 
