@@ -191,6 +191,60 @@ python manage.py api
 
 然后浏览器打开 `http://服务器IP:8001/admin`，输入 `CONO_ERP_ADMIN_KEY` 的值登录。
 
+### 怎么重启
+
+服务就是那个 `python manage.py api` 进程。**重启 = 结束进程 + 再启动一次**。
+改完 `config.ini`、换代码、换密钥，都必须重启才生效。
+
+**先建好密码文件**（只在这台机器上，不推送到别的机器，也不进版本库）：
+
+```cmd
+cd D:\cono_erp\06_Platform
+copy config\env.example.bat config\env.bat
+notepad config\env.bat
+```
+
+里面四个值换成真实密码和随机串。以后启动都自动读这个文件，不用每次手敲 `set`。
+
+**启动**（窗口别关，关了服务就停）：
+
+```cmd
+tools\start_api.bat
+```
+
+**重启**（自动找到占用端口的进程并结束，然后重新启动）：
+
+```cmd
+tools\restart_api.bat
+```
+
+**调度器**同样有两个脚本：`tools\start_sync.bat`。
+
+**手工方式**也行，效果一样：
+
+```cmd
+:: 1. 找到 PID
+netstat -ano | findstr :8001
+:: 2. 结束（PID 换成上一步最后一列的数字）
+taskkill /PID 12345 /F
+:: 3. 重新启动
+tools\start_api.bat
+```
+
+在服务窗口里按 `CTRL+C` 也是正常停止，比 `taskkill /F` 干净一点。
+
+**已经做成 Windows 服务的话**（NSSM）：
+
+```cmd
+nssm restart ConoErpApi
+nssm restart ConoErpSync
+```
+
+或者 `net stop ConoErpApi && net start ConoErpApi`，也可以在 `services.msc` 里点重启。
+
+重启后确认在看：日志里要有 `Uvicorn running on http://0.0.0.0:8001`。
+`tools\check_lan.bat 8001` 能一次确认端口、监听地址、防火墙和 health。
+
 ### 方式二：做成 Windows 服务（M5 会用 NSSM 固化，先按这个手动配）
 
 用 [NSSM](https://nssm.cc/) 注册两个服务：

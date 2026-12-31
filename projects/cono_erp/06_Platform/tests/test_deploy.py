@@ -55,6 +55,11 @@ class CommandTest(unittest.TestCase):
         for name in ("config.ini", "*.db", "logs", "__pycache__"):
             self.assertIn(name, args)
 
+    def test_password_file_is_never_pushed(self):
+        # config\env.bat 存密码，推到别的机器等于把密码抄过去
+        args = deploy_push.rsync_args("/src", "/dst")
+        self.assertIn("env.bat", args)
+
     def test_same_source_and_destination_rejected(self):
         here = os.getcwd()
         with self.assertRaises(ValueError):

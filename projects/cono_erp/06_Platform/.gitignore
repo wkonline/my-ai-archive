@@ -6,6 +6,7 @@ logs/
 probe_reports/
 config/config.ini
 config/config.local.ini
+config/env.bat
 *.db
 .pytest_cache/
 *.egg-info/

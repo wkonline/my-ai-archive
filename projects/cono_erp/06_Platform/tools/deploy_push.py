@@ -33,8 +33,8 @@ SOURCE_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 目标机自己维护、不能被覆盖的：配置、日志、本地库、缓存
 EXCLUDE_DIRS = (".git", "__pycache__", ".venv", "venv", "logs", "probe_reports",
                 ".pytest_cache")
-EXCLUDE_FILES = ("config.ini", "config.local.ini", "*.db", "*.log", "*.pyc",
-                 "*.pyo")
+EXCLUDE_FILES = ("config.ini", "config.local.ini", "env.bat", "*.db", "*.log",
+                 "*.pyc", "*.pyo")
 
 ROBOCOPY_OK_MAX = 7
 
