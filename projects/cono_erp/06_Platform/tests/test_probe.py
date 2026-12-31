@@ -489,7 +489,7 @@ class PermissionDegradedTest(unittest.TestCase):
                                          "2026-12-31 02:00:00", self.args)
         self.assertIn("## 七、权限不足的查询", markdown)
         self.assertIn("GRANT VIEW DEFINITION", markdown)
-        self.assertIn("ALTER ROLE db_datareader ADD MEMBER cono_erp_ro", markdown)
+        self.assertIn("GRANT SELECT ON dbo.t_ICItemCore TO cono_erp_ro", markdown)
         self.assertIn("无法判断", markdown)
         self.assertNotIn("全部存在", markdown)
 
