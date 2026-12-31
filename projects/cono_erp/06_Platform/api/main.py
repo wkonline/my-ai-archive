@@ -15,6 +15,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from api.admin import build_admin_router
 from connector.objects import get_entity
@@ -63,6 +64,19 @@ def check_source(settings):
 
 def check_target(settings):
     check = {"name": "target", "status": "ok", "detail": {}}
+    if settings.target.url_override:
+        # 本地开发用的连接串（sqlite 等），不走 pyodbc
+        try:
+            store = TargetStore(settings.target.url())
+            with store.engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            check["detail"] = {"url": settings.target.url_override,
+                               "note": "本地开发连接串，非生产配置"}
+        except Exception as exc:
+            check["status"] = "error"
+            check["detail"] = {"message": str(exc)}
+        return check
+
     try:
         import pyodbc
     except ImportError:

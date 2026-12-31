@@ -30,7 +30,7 @@
 - 数据 API：产品、客户、供应商、仓库、库存、销售订单（含明细）
 - 标准化层：金蝶列名 → 对外字段名，映射来自 `config/mappings/*.yaml`
 - 管理界面：仪表盘、同步任务、数据浏览、运行历史、错误、字段映射、日志、设置 + 审计
-- 223 个单元测试
+- 226 个单元测试
 
 ## 使用
 
@@ -53,6 +53,22 @@ python manage.py status
 # 5. 常驻调度（Windows Service 的入口就是这条）
 python manage.py serve
 ```
+
+### 没有 SQL Server 也能跑（macOS / 本地演示）
+
+平台库可以用 sqlite 顶替，只为看界面和接口长什么样：
+
+```bash
+cp config/config.local.example.ini config/config.local.ini
+export CONO_ERP_ADMIN_KEY=demo CONO_ERP_API_KEY=demo
+python manage.py --config config/config.local.ini init-db
+python tools/seed_demo.py --config config/config.local.ini --rows 30
+python manage.py --config config/config.local.ini api
+```
+
+浏览器开 `http://127.0.0.1:8001/admin`，密钥 `demo`。
+`seed_demo.py` 的连接串不是 sqlite 就拒绝执行，不会误写生产库。
+Mac 上装 ODBC 驱动、连真实库的完整步骤见 `OPERATIONS.md` 第七节。
 
 ## 数据 API
 
@@ -120,25 +136,36 @@ python manage.py api --port 8080     # 临时改端口
 
 ```
 06_Platform/
+├── manage.py                # CLI：init-db / sync / status / serve / api
+├── OPERATIONS.md            # 部署与日常操作手册
 ├── tools/
 │   ├── probe_kingdee.py     # 只读探测：版本、权限、对象、主键、水位、行数漂移
 │   ├── probe.bat            # Windows 启动脚本
 │   ├── probe.sh             # macOS / Linux 启动脚本
-│   └── gen_mapping.py       # 从 03_Data_Mapping 生成字段映射 YAML
+│   ├── gen_mapping.py       # 从 03_Data_Mapping 生成字段映射 YAML
+│   └── seed_demo.py         # 往本地 sqlite 灌演示数据（只肯写 sqlite）
 ├── connector/               # ① 采集层
 │   ├── objects.py           # 源对象白名单（表 / 主键 / 水位列 / 模式）
 │   ├── query.py             # ROW_NUMBER 分页 + 只读校验 + 标识符白名单
 │   └── source.py            # 只读连接、自检、分页读取
 ├── core/                    # ② 标准化与同步层
 │   ├── settings.py          # 配置
+│   ├── store.py             # 平台库读写：幂等 upsert、运行记录、错误、审计
+│   ├── sync.py              # 全量 / 增量同步引擎、重试
+│   ├── mapping.py           # 字段映射加载与合并
+│   ├── query_service.py     # 对外数据投影
+│   ├── scheduler.py         # 按间隔调度
 │   └── logging_setup.py     # 日志
-├── api/                     # ③ API 层
-│   └── main.py              # FastAPI，目前只有健康检查
+├── api/                     # ③ API 与管理界面
+│   ├── main.py              # FastAPI 数据接口 + 健康检查
+│   ├── admin.py             # 八个管理页面
+│   └── templates/*.html
 ├── config/
 │   ├── config.example.ini
+│   ├── config.local.example.ini  # 本地演示：sqlite 当平台库
 │   └── mappings/*.yaml      # 自动生成，勿手改
-├── tests/                   # 74 个单元测试，不需要数据库
-└── requirements.txt         # 已按 Python 3.8 锁定
+├── tests/                   # 226 个单元测试，不需要数据库
+└── requirements.txt         # 已按 Windows 7 + Python 3.8 锁定
 ```
 
 ## 快速开始

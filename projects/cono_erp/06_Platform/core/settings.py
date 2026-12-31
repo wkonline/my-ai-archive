@@ -28,6 +28,7 @@ class SourceSettings:
     password_env: str
     timeout_seconds: int = 15
     page_size: int = 2000
+    encrypt: str = ""
 
     @property
     def password(self):
@@ -54,6 +55,8 @@ class TargetSettings:
     user: str
     password_env: str
     timeout_seconds: int = 15
+    url_override: str = ""
+    encrypt: str = ""
 
     @property
     def password(self):
@@ -67,15 +70,24 @@ class TargetSettings:
 
         用 URL.create 而不是手拼字符串：密码里的 @ / : / ; 等字符
         会破坏连接串，这类问题在 ODBC 上已经踩过一次。
+
+        `url_override` 来自配置里的 `[target] url`，只给本地开发用
+        （例如 sqlite:///./dev.db），生产不要配。
         """
+        if self.url_override:
+            return self.url_override
         from sqlalchemy.engine import URL
+        query = {"driver": self.driver, "TrustServerCertificate": "yes"}
+        if self.encrypt:
+            # ODBC Driver 18 默认强制加密，连 SQL Server 2008 R2 时要显式关掉
+            query["Encrypt"] = self.encrypt
         return URL.create(
             "mssql+pyodbc",
             username=self.user,
             password=password if password is not None else self.password,
             host=self.server,
             database=self.database,
-            query={"driver": self.driver, "TrustServerCertificate": "yes"},
+            query=query,
         )
 
 
@@ -120,6 +132,7 @@ class Settings:
             password_env=_get(parser, "source", "password_env", "CONO_ERP_SOURCE_PASSWORD"),
             timeout_seconds=_get_int(parser, "source", "timeout_seconds", 15),
             page_size=_get_int(parser, "source", "page_size", 2000),
+            encrypt=_get(parser, "source", "encrypt", ""),
         )
         source.validate()
 
@@ -130,6 +143,8 @@ class Settings:
             user=_get(parser, "target", "user"),
             password_env=_get(parser, "target", "password_env", "CONO_ERP_TARGET_PASSWORD"),
             timeout_seconds=_get_int(parser, "target", "timeout_seconds", 15),
+            url_override=_get(parser, "target", "url", ""),
+            encrypt=_get(parser, "target", "encrypt", ""),
         )
 
         api = ApiSettings(

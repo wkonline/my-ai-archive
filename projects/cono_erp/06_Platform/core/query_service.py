@@ -51,14 +51,20 @@ def _match(item, filters):
     return True
 
 
+def _ensure_key(item, key):
+    """映射出来的 source_key 可能是 None（某些表没有该列），用记录主键兜底。"""
+    if not item.get("source_key"):
+        item["source_key"] = key
+    return item
+
+
 def list_objects(store, entity, page=1, page_size=50, filters=None, search=None,
                  search_fields=()):
     records = store.fetch_records(entity)
     mapper = mapping.load(entity)
     items = []
     for key, rows in _group(records).items():
-        item = mapper.merge(rows)
-        item.setdefault("source_key", key)
+        item = _ensure_key(mapper.merge(rows), key)
         if filters and not _match(item, filters):
             continue
         if search:
@@ -80,7 +86,7 @@ def get_object(store, entity, source_key):
     mapper = mapping.load(entity)
     item = mapper.merge([(record["source_table"], record["payload"] or {})
                          for record in records])
-    item.setdefault("source_key", str(source_key))
+    _ensure_key(item, str(source_key))
     return item
 
 
@@ -102,8 +108,7 @@ def list_sales_orders(store, page=1, page_size=50, customer=None, date_from=None
 
     items = []
     for key, rows in _group(store.fetch_records("sales_order")).items():
-        order = header_mapper.merge(rows)
-        order.setdefault("source_key", key)
+        order = _ensure_key(header_mapper.merge(rows), key)
         order["lines"] = sorted(lines.get(key.split("|")[-1], []),
                                 key=lambda line: str(line.get("line_no") or ""))
         if customer and str(order.get("customer_key") or "").strip().lower() \
@@ -125,8 +130,7 @@ def list_inventory(store, page=1, page_size=50, warehouse=None, item=None):
     mapper = mapping.load("inventory_current")
     items = []
     for key, rows in _group(store.fetch_records("inventory_current")).items():
-        record = mapper.merge(rows)
-        record.setdefault("source_key", key)
+        record = _ensure_key(mapper.merge(rows), key)
         if warehouse and str(record.get("warehouse_key") or "").strip().lower() \
                 != str(warehouse).strip().lower():
             continue

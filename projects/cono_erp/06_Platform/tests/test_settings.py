@@ -91,6 +91,32 @@ class SettingsTest(unittest.TestCase):
         # str() 必须隐藏密码，避免写进日志
         self.assertNotIn("p@ss:word;1", str(url))
 
+    def test_target_url_override_needs_no_password(self):
+        # 本地开发用 sqlite 时不该强制要求平台库密码环境变量
+        self.write()
+        with open(self.path, encoding="utf-8") as handle:
+            text = handle.read()
+        text = text.replace("[target]\n", "[target]\nurl = sqlite:///./dev.db\n")
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        settings = Settings.load(self.path)
+        self.assertEqual(settings.target.url(), "sqlite:///./dev.db")
+
+    def test_encrypt_option_reaches_connections(self):
+        # ODBC Driver 18 默认强制加密，连 SQL Server 2008 R2 必须能关掉
+        self.write()
+        with open(self.path, encoding="utf-8") as handle:
+            text = handle.read()
+        text = text.replace("password_env = CONO_ERP_TEST_TARGET_PWD",
+                            "password_env = CONO_ERP_TEST_TARGET_PWD\nencrypt = no")
+        text = text.replace("password_env = CONO_ERP_TEST_SOURCE_PWD",
+                            "password_env = CONO_ERP_TEST_SOURCE_PWD\nencrypt = no")
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        settings = Settings.load(self.path)
+        self.assertEqual(settings.target.url(password="x").query["Encrypt"], "no")
+        self.assertEqual(settings.source.encrypt, "no")
+
     def test_sa_account_rejected(self):
         self.write(user="sa")
         with self.assertRaises(ConfigError) as ctx:

@@ -100,6 +100,16 @@ class QueryServiceTest(unittest.TestCase):
         self.assertNotIn("FName", item)
         self.assertNotIn("null", item)
 
+    def test_source_key_falls_back_when_mapping_yields_none(self):
+        # 有些表没有映射到 source_key 的列，合并后该字段是 None，
+        # 此时必须用记录主键兜底，否则对外输出 source_key: null
+        self.store.upsert_rows("customer", "t_Organization", [
+            ("200", {"FNumber": "C009", "FName": "无内码客户"}, "c9")])
+        page = query_service.list_objects(self.store, "customer",
+                                          filters={"code": "C009"})
+        self.assertEqual(page["total"], 1)
+        self.assertEqual(page["items"][0]["source_key"], "200")
+
     def test_get_object_by_source_key(self):
         item = query_service.get_object(self.store, "product", "2")
         self.assertEqual(item["code"], "P002")

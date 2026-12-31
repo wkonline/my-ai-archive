@@ -30,7 +30,7 @@ def build_connect_kwargs(settings, app_name="cono-erp"):
     密码含 ; { } 时拼接的连接串会被 ODBC 驱动解析坏，
     报「没有提供任何 DSN 或 SERVER 关键字」——这类问题在探测脚本里已经踩过。
     """
-    return {
+    kwargs = {
         "driver": settings.driver,
         "server": settings.server,
         "database": settings.database,
@@ -38,6 +38,10 @@ def build_connect_kwargs(settings, app_name="cono-erp"):
         "pwd": settings.password,
         "APP": app_name,
     }
+    if getattr(settings, "encrypt", ""):
+        # ODBC Driver 18 默认强制加密，连 SQL Server 2008 R2 时要显式关掉
+        kwargs["Encrypt"] = settings.encrypt
+    return kwargs
 
 
 PERMISSION_SQL = """

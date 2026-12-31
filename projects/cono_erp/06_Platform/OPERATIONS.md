@@ -417,11 +417,120 @@ curl http://127.0.0.1:8001/health/deep
 
 ---
 
-## 七、现在还没做的（M5 范围）
+## 七、在 Mac 上跑
+
+能跑，但要看你想跑到什么程度。三条路线：
+
+| 路线 | Mac 上跑什么 | 平台库在哪 | 能同步金蝶吗 |
+|---|---|---|---|
+| A 正式使用 | API + 管理界面 + 调度 | Windows 上的 SQL Server | 能，前提是 Mac 能连 192.168.1.201 |
+| B 本地演示 | 全部 | Mac 上的 sqlite 文件 | 不能，没有金蝶数据 |
+| C 只跑测试 | 测试套件 | 临时 sqlite | — |
+
+先明确一件容易误会的事：**SQL Server 不能装在 Mac 上**（Docker 里的 mssql 是 Linux 版，
+且没有 2008 R2 的镜像）。所以平台库要么留在 Windows 机器上，要么本地用 sqlite 顶替。
+金蝶 K3 的客户端也装不了，但它底下就是标准 SQL Server，走 ODBC 读没问题。
+
+### 路线 B：本地演示（最快看到效果）
+
+不需要 SQL Server，也不需要金蝶。适合先看界面和 API 长什么样。
+
+```bash
+cd 06_Platform
+python3 -m pip install fastapi uvicorn "sqlalchemy>=2" apscheduler pyyaml \
+    jinja2 python-multipart
+
+cp config/config.local.example.ini config/config.local.ini
+export CONO_ERP_ADMIN_KEY=demo
+export CONO_ERP_API_KEY=demo
+
+python3 manage.py --config config/config.local.ini init-db
+python3 tools/seed_demo.py --config config/config.local.ini --rows 30
+python3 manage.py --config config/config.local.ini api
+```
+
+浏览器开 `http://127.0.0.1:8001/admin`，密钥 `demo`。八个页面都有数据，
+API 用 `X-API-Key: demo` 调。
+
+`tools/seed_demo.py` 只肯写 sqlite 库，连接串不是 sqlite 开头就拒绝执行，
+不会误伤生产库。
+
+### 路线 A：Mac 当客户端，库还在 Windows 上
+
+Mac 上需要 ODBC 驱动。分两步：
+
+```bash
+brew install unixodbc
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+brew install msodbcsql17
+```
+
+装 pyodbc（Apple Silicon 上要指一下 unixODBC 的头文件和库）：
+
+```bash
+export LDFLAGS="-L$(brew --prefix unixodbc)/lib"
+export CPPFLAGS="-I$(brew --prefix unixodbc)/include"
+python3 -m pip install pyodbc
+```
+
+验证驱动能被看到：
+
+```bash
+python3 -c "import pyodbc; print(pyodbc.drivers())"
+```
+
+配置文件里 `[source]` 和 `[target]` 的 driver 都要改成 Mac 上装的名字：
+
+```ini
+driver = ODBC Driver 17 for SQL Server
+```
+
+Windows 上那个 `SQL Server Native Client 10.0` 是 Windows 专有的，Mac 没有。
+
+**关于驱动版本，这里有个坑**：ODBC Driver 18 默认强制加密，并且要求 TLS 1.2，
+而 SQL Server 2008 R2 默认不支持 TLS 1.2，连上去会直接失败。两个选择：
+
+1. 用 Driver 17（默认不加密），最省事；
+2. 只能用 Driver 18 的话，在配置里加一行关掉加密：
+
+```ini
+[source]
+encrypt = no
+
+[target]
+encrypt = no
+```
+
+`encrypt` 是可选配置，不写就用驱动自己的默认值。
+
+其余步骤和 Windows 一样：设四个环境变量、`init-db`、`sync`。
+
+Mac 上没有 Windows 服务，想开机自启要用 `launchd` 写 plist，
+或者干脆让 Mac 当前台工具用、正式服务还是留在 Windows 上。
+
+### 路线 C：跑测试
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+全部离线，不连任何数据库，几秒钟跑完。
+
+### 版本兼容性
+
+`requirements.txt` 里的版本是按 Windows 7 + Python 3.8 钉死的。Mac 上用不着这么旧，
+代码本身是跨版本的：测试是在 Python 3.13 + FastAPI 0.170 + Pydantic 2 + SQLAlchemy 2.1
+上跑通的。所以 Mac 上直接装最新版即可，不用照抄 `requirements.txt`。
+
+反过来要注意：**别把 Mac 上装出来的新版本号抄回 `requirements.txt`**，
+那会破坏 Windows 7 上的部署。
+
+## 八、现在还没做的（M5 范围）
 
 - NSSM 双服务的一键安装/卸载脚本（现在按第二节手敲）
 - 开机自启的自动校验
 - 备份与监控脚本
 - 同步服务与 API 服务的心跳互检
+- macOS 的 `launchd` 启动脚本（现在只能前台跑）
 
 在这些补齐之前，第二节的 NSSM 手动配置就是当前的正式做法。
