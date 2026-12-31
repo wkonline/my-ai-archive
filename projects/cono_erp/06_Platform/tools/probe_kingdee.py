@@ -603,6 +603,20 @@ def sweep_tds_versions(args, password):
     return None
 
 
+def safe_fetch(conn, label, sql, params=()):
+    """执行查询；失败时不中断，返回 (行, 错误信息)。
+
+    诊断工具不能因为一条元数据查询没权限就整体失败——
+    已经拿到的版本、权限信息仍然有价值。
+    """
+    try:
+        return fetch(conn, sql, params), None
+    except Exception as exc:
+        message = str(exc).replace("\n", " ")[:400]
+        sys.stderr.write("[警告] %s 查询失败：%s\n" % (label, message))
+        return [], message
+
+
 def fetch(conn, sql, params=()):
     cursor = conn.cursor()
     try:
@@ -641,9 +655,14 @@ def index_by_object(rows, key="object_name"):
 
 
 def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
-            exact_counts, admin_override=False):
+            exact_counts, admin_override=False, errors=None):
+    errors = errors or {}
     version = env.get("product_version")
     level = compat[0]["compatibility_level"] if compat else None
+    objects_ok = "objects" not in errors
+    columns_ok = "columns" not in errors
+    pk_ok = "primary_keys" not in errors
+    rowcounts_ok = "rowcounts" not in errors
     object_types = {row["object_name"]: row["type_desc"] for row in objects}
 
     col_map = index_by_object(columns)
@@ -657,11 +676,13 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
 
     for group in SCOPE:
         for schema, table, required in group["tables"]:
+            if not objects_ok:
+                continue
             if table not in object_types:
                 missing_objects.append(table)
                 continue
             have = {row["column_name"]: row for row in col_map.get(table, [])}
-            for column in required:
+            for column in (required if columns_ok else []):
                 if column not in have:
                     missing_columns.append({"table": table, "column": column,
                                             "entity": group["entity"]})
@@ -676,9 +697,10 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
                     "type_name": info["type_name"] if info else None,
                 })
         main_table = group["tables"][0][1]
-        keys = [row["column_name"] for row in pk_map.get(main_table, [])]
-        pk_report.append({"entity": group["entity"], "table": main_table,
-                          "primary_key": keys, "has_pk": bool(keys)})
+        if pk_ok:
+            keys = [row["column_name"] for row in pk_map.get(main_table, [])]
+            pk_report.append({"entity": group["entity"], "table": main_table,
+                              "primary_key": keys, "has_pk": bool(keys)})
 
     drift = []
     for table, expected in sorted(REPORT_ROWCOUNTS.items()):
@@ -706,6 +728,11 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
         "admin_override": admin_override,
+        "objects_available": objects_ok,
+        "columns_available": columns_ok,
+        "primary_keys_available": pk_ok,
+        "rowcounts_available": rowcounts_ok,
+        "errors": errors,
         "missing_objects": missing_objects,
         "missing_columns": missing_columns,
         "watermarks": watermarks,
@@ -755,13 +782,19 @@ def render_markdown(result, env, perms, generated_at, args):
     else:
         account_line = "**否，存在写权限，需调整**"
     add("| 账号是否真只读 | %s |" % account_line)
-    add("| 必需对象是否齐全 | %s |" % (
-        "全部存在" if not result["missing_objects"]
-        else "缺失 %d 个：%s" % (len(result["missing_objects"]),
-                                 "、".join(result["missing_objects"]))))
-    add("| 必需字段是否齐全 | %s |" % (
-        "全部存在" if not result["missing_columns"]
-        else "缺失 %d 个（见第四节）" % len(result["missing_columns"])))
+    if not result["objects_available"]:
+        add("| 必需对象是否齐全 | **无法判断**（无权限读取 `sys.objects`） |")
+    else:
+        add("| 必需对象是否齐全 | %s |" % (
+            "全部存在" if not result["missing_objects"]
+            else "缺失 %d 个：%s" % (len(result["missing_objects"]),
+                                     "、".join(result["missing_objects"]))))
+    if not result["columns_available"]:
+        add("| 必需字段是否齐全 | **无法判断**（无权限读取 `sys.columns`） |")
+    else:
+        add("| 必需字段是否齐全 | %s |" % (
+            "全部存在" if not result["missing_columns"]
+            else "缺失 %d 个（见第四节）" % len(result["missing_columns"])))
     add("")
 
     add("## 二、环境")
@@ -797,11 +830,15 @@ def render_markdown(result, env, perms, generated_at, args):
     add("")
     add("### 4.1 对象类型")
     add("")
-    add("| 对象 | 类型 |")
-    add("|---|---|")
-    for name in sorted(result["object_types"]):
-        add("| %s | %s |" % (name, result["object_types"][name]))
-    add("")
+    if not result["objects_available"]:
+        add("（无权限读取 `sys.objects`，本节为空。见第七节需要的授权。）")
+        add("")
+    else:
+        add("| 对象 | 类型 |")
+        add("|---|---|")
+        for name in sorted(result["object_types"]):
+            add("| %s | %s |" % (name, result["object_types"][name]))
+        add("")
 
     if result["missing_objects"]:
         add("### 4.2 缺失对象")
@@ -821,6 +858,10 @@ def render_markdown(result, env, perms, generated_at, args):
 
     add("## 五、主键与水位列")
     add("")
+    if not result["primary_keys_available"]:
+        add("（无权限读取 `sys.indexes`，本节为空。见第七节需要的授权。）")
+        add("")
+        wm_map = {}
     add("| 实体 | 表 | 声明主键 | 水位列 | 水位列类型 |")
     add("|---|---|---|---|---|")
     wm_map = {row["table"]: row for row in result["watermarks"]}
@@ -845,17 +886,46 @@ def render_markdown(result, env, perms, generated_at, args):
         add("无漂移，或行数与报告一致。")
     add("")
 
-    add("## 七、下一步")
+    if result["errors"]:
+        add("## 七、权限不足的查询")
+        add("")
+        add("以下元数据查询因权限不足失败，报告相应部分为空：")
+        add("")
+        add("| 查询 | 错误信息 |")
+        add("|---|---|")
+        for label, message in sorted(result["errors"].items()):
+            add("| %s | %s |" % (label, cell(message)))
+        add("")
+        add("请 DBA 执行以下授权（只给读权限，不给任何写权限）：")
+        add("")
+        add("```sql")
+        add("USE %s;" % args.database)
+        add("ALTER ROLE db_datareader ADD MEMBER %s;   -- 读业务表" % args.user)
+        add("GRANT VIEW DEFINITION TO %s;              -- 读元数据 sys.*" % args.user)
+        add("```")
+        add("")
+        add("`VIEW DEFINITION` 只能看到对象定义，不能读写数据，属于最小权限。")
+        add("")
+
+    add("## 八、下一步")
     add("")
+    steps = []
+    if result["errors"]:
+        steps.append("**先补授权**：元数据读不到就没法核对表结构和主键，"
+                     "按第七节的 SQL 授权后重跑本探测。")
     if not result["read_only_ok"]:
-        add("1. **先解决账号权限**：当前账号存在写权限或管理员角色，方案要求只读账号，否则不能开工。"
-            + ("（本次为临时放行，不能作为日常同步账号）" if result.get("admin_override") else ""))
+        steps.append("**先解决账号权限**：当前账号存在写权限或管理员角色，"
+                     "方案要求只读账号，否则不能开工。"
+                     + ("（本次为临时放行，不能作为日常同步账号）"
+                        if result.get("admin_override") else ""))
     if result["missing_objects"] or result["missing_columns"]:
-        add("2. **结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
+        steps.append("**结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
+    if not steps:
+        steps.append("环境检查全部通过，可以进入 M1（骨架与连通性）。")
     if not result["supports_offset_fetch"]:
-        add("3. 分页必须用 `ROW_NUMBER()`，代码已按此实现，无需额外动作。")
-    if result["read_only_ok"] and not result["missing_objects"] and not result["missing_columns"]:
-        add("1. 环境检查全部通过，可以进入 M1（骨架与连通性）。")
+        steps.append("分页统一用 `ROW_NUMBER()`，代码已按此实现，无需额外动作。")
+    for index, step in enumerate(steps, start=1):
+        add("%d. %s" % (index, step))
     add("")
     return "\n".join(lines)
 
@@ -1041,15 +1111,23 @@ def main(argv=None):
                 "警告：当前账号具备管理员角色。本次探测仍只执行 SELECT，\n"
                 "但该账号不能用于日常同步，报告会标注账号不合规。\n")
 
-        compat = fetch(conn, sql_compat())
+        errors = {}
+
+        compat, errors["compat"] = safe_fetch(conn, "compat", sql_compat())
+
         objects_sql, objects_params = sql_objects()
-        objects = fetch(conn, objects_sql, objects_params)
+        objects, errors["objects"] = safe_fetch(conn, "objects", objects_sql, objects_params)
+
         rc_sql, rc_params = sql_rowcounts()
-        rowcounts = fetch(conn, rc_sql, rc_params)
+        rowcounts, errors["rowcounts"] = safe_fetch(conn, "rowcounts", rc_sql, rc_params)
+
         pk_sql, pk_params = sql_primary_keys()
-        primary_keys = fetch(conn, pk_sql, pk_params)
+        primary_keys, errors["primary_keys"] = safe_fetch(conn, "primary_keys",
+                                                          pk_sql, pk_params)
+
         col_sql, col_params = sql_columns()
-        columns = fetch(conn, col_sql, col_params)
+        columns, errors["columns"] = safe_fetch(conn, "columns", col_sql, col_params)
+        errors = {key: value for key, value in errors.items() if value}
 
         exact_counts = {}
         if args.exact_counts:
@@ -1057,13 +1135,15 @@ def main(argv=None):
                 for schema, table, _cols in group["tables"]:
                     sql = sql_exact_count(schema, table)
                     assert_read_only(sql)
-                    rows = fetch(conn, sql)
+                    rows, error = safe_fetch(conn, "count:%s" % table, sql)
+                    if error:
+                        continue
                     exact_counts[table] = int(rows[0]["row_count"])
     finally:
         conn.close()
 
     result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
-                     exact_counts, admin_override=args.allow_admin)
+                     exact_counts, admin_override=args.allow_admin, errors=errors)
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     markdown = render_markdown(result, env, perms, generated_at, args)
@@ -1083,6 +1163,9 @@ def main(argv=None):
 
     print(markdown)
     print("\n报告已保存：\n  %s\n  %s" % (md_path, json_path))
+    if result["errors"]:
+        sys.stderr.write("\n[注意] 部分元数据查询因权限不足失败，报告不完整。\n")
+        return 4
     return 0 if (result["read_only_ok"] or args.allow_admin) else 1
 
 

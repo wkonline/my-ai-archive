@@ -291,6 +291,53 @@ class AnalyseTest(unittest.TestCase):
         self.assertEqual(result["rowcount_drift"], [])
 
 
+class PermissionDegradedTest(unittest.TestCase):
+    """账号没有元数据权限时，报告要说明"读不到"，而不是谎报"缺失"。"""
+
+    def setUp(self):
+        (self.env, self.perms, self.compat, self.objects, self.rowcounts,
+         self.primary_keys, self.columns) = full_dataset()
+        self.args = probe.parse_args([])
+
+    def degraded(self, **errors):
+        return probe.analyse(self.env, self.perms, self.compat, [], self.rowcounts,
+                             [], [], {}, errors=errors)
+
+    def test_unreadable_objects_are_not_reported_as_missing(self):
+        result = self.degraded(objects="denied", columns="denied")
+        self.assertFalse(result["objects_available"])
+        self.assertFalse(result["columns_available"])
+        self.assertEqual(result["missing_objects"], [])
+        self.assertEqual(result["missing_columns"], [])
+
+    def test_unreadable_primary_keys_produce_no_rows(self):
+        result = self.degraded(primary_keys="denied")
+        self.assertFalse(result["primary_keys_available"])
+        self.assertEqual(result["primary_keys"], [])
+
+    def test_rowcounts_still_used_when_only_objects_failed(self):
+        result = self.degraded(objects="denied")
+        self.assertTrue(result["rowcounts_available"])
+        self.assertEqual(result["rowcount_drift"], [])
+
+    def test_report_states_unknown_and_lists_grants(self):
+        result = self.degraded(objects="denied", columns="denied", primary_keys="denied")
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 02:00:00", self.args)
+        self.assertIn("## 七、权限不足的查询", markdown)
+        self.assertIn("GRANT VIEW DEFINITION", markdown)
+        self.assertIn("ALTER ROLE db_datareader ADD MEMBER cono_erp_ro", markdown)
+        self.assertIn("无法判断", markdown)
+        self.assertNotIn("全部存在", markdown)
+
+    def test_clean_run_has_no_permission_section(self):
+        result = probe.analyse(self.env, self.perms, self.compat, self.objects,
+                               self.rowcounts, self.primary_keys, self.columns, {})
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 02:00:00", self.args)
+        self.assertNotIn("权限不足的查询", markdown)
+
+
 class RenderTest(unittest.TestCase):
 
     class Args(object):
@@ -305,7 +352,7 @@ class RenderTest(unittest.TestCase):
                                         self.Args())
         for heading in ("## 一、结论", "## 二、环境", "## 三、账号权限",
                         "## 四、对象与字段", "## 五、主键与水位列",
-                        "## 六、行数漂移", "## 七、下一步"):
+                        "## 六、行数漂移", "## 八、下一步"):
             self.assertIn(heading, markdown)
         # 版本号里的换行不能打断表格
         self.assertNotIn("2008 R2\r\n", markdown)
