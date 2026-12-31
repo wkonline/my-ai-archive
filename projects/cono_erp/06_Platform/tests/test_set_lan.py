@@ -142,6 +142,20 @@ class MainTest(unittest.TestCase):
         self.assertIn("allowed_networks = 192.168.1.0/24", text)
         self.assertTrue(os.path.exists(self.path + ".bak"))
 
+    def test_gbk_config_is_edited_and_stays_gbk(self):
+        with open(self.path, "wb") as handle:
+            handle.write(CONFIG.encode("gbk"))
+        code = self.run_main(["--config", self.path, "--host", "0.0.0.0",
+                              "--networks", "192.168.1.0/24", "--apply"])
+        self.assertEqual(code, 0)
+        with open(self.path, "rb") as handle:
+            data = handle.read()
+        text = data.decode("gbk")
+        self.assertIn("host = 0.0.0.0", text)
+        self.assertIn("; 顶部注释", text)
+        with self.assertRaises(UnicodeDecodeError):
+            data.decode("utf-8")
+
     def test_missing_config_returns_two(self):
         code = self.run_main(["--config", os.path.join(self.tmp, "nope.ini")])
         self.assertEqual(code, 2)

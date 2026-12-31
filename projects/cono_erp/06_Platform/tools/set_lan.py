@@ -21,6 +21,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from core.netinfo import lan_addresses  # noqa: E402
+from core.textio import read_text, write_text  # noqa: E402
 
 SECTION = "api"
 DEFAULT_CONFIG = os.path.join(ROOT, "config", "config.ini")
@@ -182,8 +183,9 @@ def main(argv=None):
         print("先复制：copy config\\config.example.ini config\\config.ini", file=sys.stderr)
         return 2
 
-    with open(args.config, encoding="utf-8") as handle:
-        text = handle.read()
+    text, encoding = read_text(args.config)
+    if encoding not in ("utf-8-sig", "utf-8"):
+        print("配置文件是 %s 编码（记事本存的 ANSI），按原编码读入" % encoding)
 
     try:
         values = build_values(args, read_current(text))
@@ -205,9 +207,10 @@ def main(argv=None):
 
     backup = args.config + ".bak"
     shutil.copy2(args.config, backup)
-    with open(args.config, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(new_text)
-    print("已写入 %s（备份 %s）" % (args.config, backup))
+    # 按原编码写回，别把 GBK 文件变成 UTF-8 让记事本打开变乱码
+    write_text(args.config, new_text,
+               "utf-8" if encoding == "utf-8-sig" else encoding)
+    print("已写入 %s（备份 %s，编码 %s）" % (args.config, backup, encoding))
     return 0
 
 

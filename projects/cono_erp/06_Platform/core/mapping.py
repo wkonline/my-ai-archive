@@ -11,6 +11,8 @@ import os
 
 import yaml
 
+from core.textio import read_text
+
 MAPPING_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            "config", "mappings")
 
@@ -104,8 +106,8 @@ def load(entity, directory=MAPPING_DIR):
     path = os.path.join(directory, "%s.yaml" % entity)
     if not os.path.isfile(path):
         raise MappingError("缺少映射文件：%s" % path)
-    with open(path, encoding="utf-8") as handle:
-        data = yaml.safe_load(handle) or {}
+    text, _encoding = read_text(path)
+    data = yaml.safe_load(text) or {}
     fields = data.get("fields") or []
     if not fields:
         raise MappingError("映射文件没有字段：%s" % path)

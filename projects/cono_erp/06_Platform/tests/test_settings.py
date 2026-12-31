@@ -62,6 +62,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings.logging.keep_days, 30)
         self.assertTrue(settings.logging.directory.endswith("logs"))
 
+    def test_gbk_config_loads(self):
+        # 记事本在中文 Windows 上存成 ANSI，配置不能因此读不了
+        with open(self.path, "wb") as handle:
+            handle.write((CONFIG % {"user": "cono_erp_reader"}).encode("gbk"))
+        settings = Settings.load(self.path)
+        self.assertEqual(settings.api.port, 8002)
+
     def test_cors_origins_default_empty(self):
         self.write()
         self.assertEqual(Settings.load(self.path).api.cors_origins, "")
