@@ -280,6 +280,25 @@ def sql_denies():
     return sql
 
 
+def sql_grants():
+    """当前用户与只读角色实际持有的权限。
+
+    「在 db_datareader 里」和「db_datareader 有 SELECT 权限」是两件事：
+    角色权限被 REVOKE 过时，成员身份还在但什么都读不到，且不会留下 DENY 记录。
+    """
+    sql = (
+        "SELECT dp.name AS principal,\n"
+        "       p.permission_name,\n"
+        "       p.state_desc,\n"
+        "       p.class_desc\n"
+        "FROM sys.database_permissions p\n"
+        "JOIN sys.database_principals dp ON dp.principal_id = p.grantee_principal_id\n"
+        "WHERE dp.name IN ('db_datareader', 'db_datawriter', USER_NAME(), 'public')\n"
+        "ORDER BY dp.name, p.permission_name"
+    )
+    return sql
+
+
 def sql_compat():
     return """
 SELECT compatibility_level
@@ -829,7 +848,7 @@ def index_by_object(rows, key="object_name"):
 
 def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
             exact_counts, admin_override=False, errors=None, data_access=None,
-            metadata_sources=None, denies=None):
+            metadata_sources=None, denies=None, grants=None):
     errors = errors or {}
     version = env.get("product_version")
     level = compat[0]["compatibility_level"] if compat else None
@@ -889,6 +908,7 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
 
     data_access = data_access or []
     denies = denies or []
+    grants = grants or []
     metadata_sources = metadata_sources or {}
     level_int = int(level) if level is not None else None
 
@@ -908,6 +928,7 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
         "data_access_ok": all(row["ok"] for row in data_access) if data_access else None,
         "metadata_sources": metadata_sources,
         "denies": denies,
+        "grants": grants,
         "object_types": object_types,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
@@ -1065,6 +1086,30 @@ def render_markdown(result, env, perms, generated_at, args):
         add("REVOKE SELECT ON SCHEMA::dbo TO <上表中的被拒绝者>;")
         add("```")
         add("")
+
+    if result.get("grants"):
+        add("### 3.3 实际持有的权限")
+        add("")
+        add("| 主体 | 权限 | 状态 | 范围 |")
+        add("|---|---|---|---|")
+        for row in result["grants"]:
+            add("| %s | %s | %s | %s |" % (
+                cell(row.get("principal")), cell(row.get("permission_name")),
+                cell(row.get("state_desc")), cell(row.get("class_desc"))))
+        add("")
+        if not any(row.get("principal") == "db_datareader"
+                   and row.get("permission_name") == "SELECT"
+                   and row.get("state_desc") == "GRANT"
+                   for row in result["grants"]):
+            add("**`db_datareader` 没有生效的 SELECT 授权**：成员身份还在，"
+                "但角色权限被撤销过，所以成员读不到数据。")
+            add("")
+            add("```sql")
+            add("USE %s;" % args.database)
+            add("GRANT SELECT TO %s;   -- 直接给用户数据库级 SELECT"
+                % (env.get("db_user_name") or args.user))
+            add("```")
+            add("")
 
     add("## 四、对象与字段")
     add("")
@@ -1389,6 +1434,7 @@ def main(argv=None):
             errors["columns"] = error
 
         denies, errors["denies"] = safe_fetch(conn, "denies", sql_denies())
+        grants, errors["grants"] = safe_fetch(conn, "grants", sql_grants())
         errors = {key: value for key, value in errors.items() if value}
 
         # 元数据读不到不代表数据读不到，单独验证
@@ -1410,7 +1456,7 @@ def main(argv=None):
     result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
                      exact_counts, admin_override=args.allow_admin, errors=errors,
                      data_access=data_access, metadata_sources=sources,
-                     denies=denies)
+                     denies=denies, grants=grants)
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     markdown = render_markdown(result, env, perms, generated_at, args)
