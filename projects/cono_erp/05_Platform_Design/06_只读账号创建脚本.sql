@@ -175,6 +175,54 @@ GO
 */
 
 
+
+/* ============================================================================
+   方案 C：逐表授权（库级授权不生效时的最终手段）
+
+   2026-12-31 实测：cono_reader 持有数据库级 SELECT、VIEW DEFINITION，
+   无任何 DENY，登录映射正确，但 SELECT 业务表仍报 229。
+   该库兼容级别为 80（SQL Server 2000 语义），权限按对象所有者解析，
+   库级授权未必覆盖。逐表授权可绕开所有层级解析问题。
+
+   额外好处：权限范围恰好是集成平台需要的表，比库级 SELECT 更符合最小权限。
+   新增实体时，同步在本节追加对应 GRANT。
+   ============================================================================ */
+
+USE [AIS20240315112719];
+GO
+
+GRANT SELECT ON dbo.t_ICItemCore TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemBase TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemPlan TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemMaterial TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemDesign TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemQuality TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemStandard TO cono_reader;
+GRANT SELECT ON dbo.t_ICItemCustom TO cono_reader;
+GRANT SELECT ON dbo.t_Organization TO cono_reader;
+GRANT SELECT ON dbo.t_Supplier TO cono_reader;
+GRANT SELECT ON dbo.t_Stock TO cono_reader;
+GRANT SELECT ON dbo.t_StockPlace TO cono_reader;
+GRANT SELECT ON dbo.t_StockPlaceGroup TO cono_reader;
+GRANT SELECT ON dbo.t_MeasureUnit TO cono_reader;
+GRANT SELECT ON dbo.t_ItemClass TO cono_reader;
+GRANT SELECT ON dbo.t_Department TO cono_reader;
+GRANT SELECT ON dbo.t_Emp TO cono_reader;
+GRANT SELECT ON dbo.t_Currency TO cono_reader;
+GRANT SELECT ON dbo.ICInventory TO cono_reader;
+GRANT SELECT ON dbo.ICInvBal TO cono_reader;
+GRANT SELECT ON dbo.SEOrder TO cono_reader;
+GRANT SELECT ON dbo.SEOrderEntry TO cono_reader;
+GO
+
+-- 验证：以真实登录身份执行
+EXECUTE AS LOGIN = 'cono_erp_ro';
+GO
+SELECT TOP 1 FItemID FROM dbo.t_ICItemCore;
+GO
+REVERT;
+GO
+
 /* ============================================================================
    附录：几个容易踩的坑
 
