@@ -42,6 +42,11 @@ def lan_addresses():
     return result
 
 
+def is_loopback_host(host):
+    """监听地址是否只对本机开放。"""
+    return (host or "").strip() in ("127.0.0.1", "localhost", "::1")
+
+
 def port_in_use(host, port):
     """端口是否已被占用。监听 0.0.0.0 时按「任意地址」探测。"""
     probe_host = "" if host in ("0.0.0.0", "::", "") else host

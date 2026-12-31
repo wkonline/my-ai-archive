@@ -26,7 +26,7 @@ from sqlalchemy import text  # noqa: E402
 from connector.objects import ENTITIES, get_entity  # noqa: E402
 from connector.source import SourceDatabase  # noqa: E402
 from core.logging_setup import setup_logging
-from core.netinfo import access_urls, port_in_use  # noqa: E402
+from core.netinfo import access_urls, is_loopback_host, port_in_use  # noqa: E402
 from core.scheduler import Scheduler  # noqa: E402
 from core.settings import ConfigError, Settings  # noqa: E402
 from core.store import TargetStore  # noqa: E402
@@ -204,6 +204,8 @@ def cmd_api(settings, args):
         logger.error("查占用进程：netstat -ano | findstr :%d，"
                      "或在 config.ini 里换个端口（如 8100）", port)
         return 1
+    if is_loopback_host(host):
+        logger.warning("监听 %s，只有这台机器能访问；局域网要用就把 [api] host 改成 0.0.0.0", host)
     if port in (8000, 8001, 8002):
         logger.warning("端口 %d 和网站用的端口重叠（8000 老版 / 8001 前端 / "
                        "8002 新版 API）；同机部署请改用 8100", port)

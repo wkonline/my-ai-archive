@@ -679,6 +679,10 @@ allowed_networks = 192.168.1.0/24
 ; cors_origins = http://192.168.1.50:8080
 ```
 
+**用 `config.example.ini` 做底，不要用 `config.local.example.ini`。** 后者是本地演示
+配置，里面 `host = 127.0.0.1`（只有本机能连）、平台库是 sqlite 文件，照它复制出来的
+`config.ini` 局域网一定打不开，而且连的不是真库。
+
 启动时日志会直接给出地址：
 
 ```

@@ -12,7 +12,17 @@ if not exist config\config.ini (
     echo     Copy config\config.example.ini to config\config.ini first.
     goto end
 )
-findstr /B /C:"host" /C:"port" config\config.ini
+findstr /B /C:"host" /C:"port" /C:"allowed_networks" config\config.ini
+findstr /R /C:"^host *= *127\.0\.0\.1" config\config.ini >nul 2>&1
+if not errorlevel 1 (
+    echo [X] host = 127.0.0.1 - only this machine can connect.
+    echo     Change it to 0.0.0.0 for LAN access.
+)
+findstr /C:"sqlite:" config\config.ini >nul 2>&1
+if not errorlevel 1 (
+    echo [i] Target DB is sqlite: this is the demo config, not the real platform DB.
+    echo     Use config\config.example.ini for the real SQL Server database.
+)
 
 echo.
 echo == 2. Listening on port %PORT% ==

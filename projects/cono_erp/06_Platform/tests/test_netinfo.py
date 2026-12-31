@@ -42,6 +42,19 @@ class AccessUrlsTest(unittest.TestCase):
                          ["http://127.0.0.1:8001/api/v1"])
 
 
+class LoopbackHostTest(unittest.TestCase):
+
+    def test_loopback_hosts(self):
+        for host in ("127.0.0.1", "localhost", "::1", " 127.0.0.1 "):
+            with self.subTest(host=host):
+                self.assertTrue(netinfo.is_loopback_host(host))
+
+    def test_lan_hosts(self):
+        for host in ("0.0.0.0", "::", "192.168.1.158", ""):
+            with self.subTest(host=host):
+                self.assertFalse(netinfo.is_loopback_host(host))
+
+
 class PortInUseTest(unittest.TestCase):
 
     def test_detects_listening_port(self):
