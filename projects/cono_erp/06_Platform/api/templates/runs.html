@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}运行记录 · CONO ERP{% endblock %}
+{% block content %}
+<h1>运行记录</h1>
+<div class="panel">
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>实体</th><th>模式</th><th>状态</th>
+      <th class="num">读取</th><th class="num">新增</th><th class="num">更新</th>
+      <th class="num">未变</th><th class="num">删除</th>
+      <th>开始</th><th>结束</th><th>错误</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for run in runs %}
+    <tr>
+      <td class="mono muted">{{ run.id }}</td>
+      <td>{{ run.entity }}</td>
+      <td>{{ run.mode }}</td>
+      <td>
+        {% if run.status == 'success' %}<span class="pill ok">成功</span>
+        {% elif run.status == 'failed' %}<span class="pill err">失败</span>
+        {% else %}<span class="pill warn">{{ run.status }}</span>{% endif %}
+      </td>
+      <td class="num">{{ run.rows_read }}</td>
+      <td class="num">{{ run.rows_inserted }}</td>
+      <td class="num">{{ run.rows_updated }}</td>
+      <td class="num">{{ run.rows_unchanged }}</td>
+      <td class="num">{{ run.rows_deleted }}</td>
+      <td class="mono muted">{{ run.started_at }}</td>
+      <td class="mono muted">{{ run.finished_at or '-' }}</td>
+      <td class="mono muted">
+        <span class="truncate" title="{{ run.error_message or '' }}">{{ run.error_message or '' }}</span>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="12" class="empty">还没有运行记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

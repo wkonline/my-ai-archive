@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}数据浏览 · CONO ERP{% endblock %}
+{% block content %}
+<h1>数据浏览</h1>
+<form method="get" action="/admin/data">
+  <select name="entity">
+    {% for item in entities %}
+    <option value="{{ item.name }}" {% if item.name == entity %}selected{% endif %}>{{ item.label }}</option>
+    {% endfor %}
+  </select>
+  <input type="text" name="search" value="{{ search or '' }}" placeholder="搜索">
+  <button type="submit" class="primary">查询</button>
+</form>
+
+<p class="muted" style="margin-top:12px">
+  共 {{ result["total"] }} 条，第 {{ result["page"] }} 页，每页 {{ result["page_size"] }} 条。
+  这里显示的是平台库里的标准化结果，不是金蝶原始表。
+</p>
+
+<div class="panel">
+<table>
+  <thead>
+    <tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for item in result["items"] %}
+    <tr>
+      {% for column in columns %}
+      <td class="mono {% if item[column] is number %}num{% endif %}">{{ item[column] if item[column] is not none else '' }}</td>
+      {% endfor %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length or 1 }}" class="empty">没有数据</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div style="margin-top:12px">
+  {% if result["page"] > 1 %}
+  <a href="/admin/data?entity={{ entity }}&search={{ search or '' }}&page={{ result["page"] - 1 }}">上一页</a>
+  {% endif %}
+  {% if result["page"] * result["page_size"] < result["total"] %}
+  <a href="/admin/data?entity={{ entity }}&search={{ search or '' }}&page={{ result["page"] + 1 }}">下一页</a>
+  {% endif %}
+</div>
+{% endblock %}

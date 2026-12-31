@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}系统设置 · CONO ERP{% endblock %}
+{% block content %}
+<h1>系统设置</h1>
+<p class="muted">只读展示当前生效的配置。改配置请编辑 <span class="mono">{{ config_path }}</span> 并重启服务。</p>
+
+{% for section in sections %}
+<h2>{{ section.title }}</h2>
+<div class="panel">
+<table>
+  <tbody>
+  {% for key, value in section["rows"] %}
+    <tr>
+      <th style="width:220px">{{ key }}</th>
+      <td class="mono">{{ value }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+
+<h2>最近审计</h2>
+<div class="panel">
+<table>
+  <thead><tr><th>时间</th><th>来源</th><th>操作</th><th>对象</th><th>详情</th></tr></thead>
+  <tbody>
+  {% for item in audit %}
+    <tr>
+      <td class="mono muted">{{ item.occurred_at }}</td>
+      <td class="mono">{{ item.actor }}</td>
+      <td>{{ item.action }}</td>
+      <td class="mono muted">{{ item.target or '-' }}</td>
+      <td class="mono muted">{{ item.detail or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="empty">还没有审计记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

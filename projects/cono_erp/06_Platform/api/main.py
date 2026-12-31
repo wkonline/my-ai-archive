@@ -16,10 +16,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from api.admin import build_admin_router
+from connector.objects import get_entity
 from connector.source import SourceDatabase, SourceUnavailable
 from core import query_service
 from core.settings import ConfigError, Settings
 from core.store import TargetStore
+from core.sync import SyncEngine
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +114,36 @@ def _network_allowed(request, allowed):
     return False
 
 
-def create_app(settings=None, store=None):
+def _record_failed_run(settings, entity_name, mode, error):
+    """引擎还没建起来就失败了（配置错、平台库连不上），手动补一条失败记录。"""
+    try:
+        store = TargetStore(settings.target.url())
+        run_id = store.start_run(entity_name, mode)
+        store.finish_run(run_id, "failed", error_message=str(error))
+        store.record_error(entity_name, "sync", str(error))
+    except Exception:
+        logger.exception("记录同步失败时再次出错，跳过")
+
+
+def default_sync_runner(settings):
+    """管理界面手动触发同步时的默认执行方式：新建连接，跑完即关。"""
+    def run(entity_name, mode="auto"):
+        source = None
+        try:
+            store = TargetStore(settings.target.url())
+            source = SourceDatabase(settings.source)
+            source.assert_read_only_login()
+            SyncEngine(source, store).sync(get_entity(entity_name), mode=mode)
+        except Exception as exc:
+            logger.exception("手动同步失败：%s", entity_name)
+            _record_failed_run(settings, entity_name, mode, exc)
+        finally:
+            if source is not None:
+                source.close()
+    return run
+
+
+def create_app(settings=None, store=None, sync_runner=None):
     app = FastAPI(
         title="CONO ERP Integration API",
         version=VERSION,
@@ -235,6 +267,14 @@ def create_app(settings=None, store=None):
         return get_or_404("sales_order", source_key)
 
     app.include_router(api)
+
+    runner = sync_runner
+    if runner is None and settings is not None:
+        runner = default_sync_runner(settings)
+    if runner is None:
+        def runner(entity_name, mode="auto"):
+            raise HTTPException(status_code=503, detail="未加载配置，无法同步")
+    app.include_router(build_admin_router(settings, get_store, runner))
     return app
 
 

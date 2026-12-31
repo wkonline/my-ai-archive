@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}字段映射 · CONO ERP{% endblock %}
+{% block content %}
+<h1>字段映射</h1>
+<form method="get" action="/admin/mappings">
+  <select name="entity">
+    {% for item in entities %}
+    <option value="{{ item.name }}" {% if item.name == entity %}selected{% endif %}>{{ item.label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">查看</button>
+</form>
+
+{% if missing %}
+<p class="muted" style="margin-top:12px">该实体还没有映射文件：{{ missing }}</p>
+{% else %}
+<p class="muted" style="margin-top:12px">
+  共 {{ summary.total }} 个字段，已确认 {{ summary.confirmed }}，待确认 {{ summary.pending }}。
+  待确认字段会照常输出，但字段名可能随业务确认调整。
+</p>
+<div class="panel">
+<table>
+  <thead>
+    <tr><th>源表</th><th>源列</th><th>对外字段</th><th>类型</th><th>转换</th><th>状态</th><th>备注</th></tr>
+  </thead>
+  <tbody>
+  {% for field in fields %}
+    <tr>
+      <td class="mono muted">{{ field.source_table }}</td>
+      <td class="mono">{{ field.source_column }}</td>
+      <td class="mono">{{ field.target_field if field.target_field != 'null' else '—' }}</td>
+      <td class="mono muted">{{ field.sql_type or '' }}</td>
+      <td class="mono muted">{{ field.transform or '' }}</td>
+      <td>
+        {% if field.status == 'confirmed' %}<span class="pill ok">已确认</span>
+        {% else %}<span class="pill warn">待确认</span>{% endif %}
+      </td>
+      <td class="muted">{{ field.note or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="empty">映射文件是空的</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

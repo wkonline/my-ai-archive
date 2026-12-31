@@ -73,6 +73,17 @@ sync_error = Table(
                      name="uq_sync_error_key"),
 )
 
+audit_log = Table(
+    "audit_log", metadata,
+    Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True,
+           autoincrement=True),
+    Column("occurred_at", DateTime, nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("action", String(64), nullable=False),
+    Column("target", String(128), nullable=True),
+    Column("detail", Text, nullable=True),
+)
+
 
 def now():
     return datetime.datetime.now().replace(microsecond=0)
@@ -255,6 +266,20 @@ class TargetStore:
             conn.execute(insert(sync_error).values(
                 entity=entity, source_table=source_table, source_key=source_key,
                 stage=stage, message=str(message)[:2000], occurred_at=now()))
+
+    def record_audit(self, actor, action, target=None, detail=None):
+        """管理界面的关键操作留痕：谁、什么时候、做了什么。"""
+        with self.engine.begin() as conn:
+            conn.execute(insert(audit_log).values(
+                occurred_at=now(), actor=str(actor)[:64], action=str(action)[:64],
+                target=(str(target)[:128] if target is not None else None),
+                detail=(str(detail)[:2000] if detail is not None else None)))
+
+    def recent_audit(self, limit=50):
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(audit_log)
+                                .order_by(audit_log.c.id.desc()).limit(limit))
+            return [dict(row._mapping) for row in rows]
 
     def recent_errors(self, limit=50):
         with self.engine.connect() as conn:

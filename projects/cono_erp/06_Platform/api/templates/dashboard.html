@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}仪表盘 · CONO ERP{% endblock %}
+{% block content %}
+{% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+
+<div class="grid">
+  <div class="card">
+    <div class="label">实体</div>
+    <div class="value">{{ summary.entities }}</div>
+  </div>
+  <div class="card">
+    <div class="label">已同步</div>
+    <div class="value">{{ summary.ok }}</div>
+  </div>
+  <div class="card">
+    <div class="label">未同步</div>
+    <div class="value">{{ summary.never }}</div>
+  </div>
+  <div class="card">
+    <div class="label">失败</div>
+    <div class="value">{{ summary.failed }}</div>
+  </div>
+  <div class="card">
+    <div class="label">记录总数</div>
+    <div class="value">{{ summary.records }}</div>
+  </div>
+</div>
+
+<h2>最近运行</h2>
+<div class="panel">
+<table>
+  <thead>
+    <tr><th>实体</th><th>模式</th><th>状态</th><th class="num">读取</th>
+        <th class="num">新增</th><th class="num">更新</th><th>结束</th></tr>
+  </thead>
+  <tbody>
+  {% for run in runs %}
+    <tr>
+      <td>{{ run.entity }}</td>
+      <td>{{ run.mode }}</td>
+      <td>
+        {% if run.status == 'success' %}<span class="pill ok">成功</span>
+        {% elif run.status == 'failed' %}<span class="pill err">失败</span>
+        {% else %}<span class="pill warn">{{ run.status }}</span>{% endif %}
+      </td>
+      <td class="num">{{ run.rows_read }}</td>
+      <td class="num">{{ run.rows_inserted }}</td>
+      <td class="num">{{ run.rows_updated }}</td>
+      <td class="mono muted">{{ run.finished_at or '-' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="empty">还没有运行记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>最近错误</h2>
+<div class="panel">
+<table>
+  <thead><tr><th>时间</th><th>实体</th><th>阶段</th><th>信息</th></tr></thead>
+  <tbody>
+  {% for error in errors %}
+    <tr>
+      <td class="mono muted">{{ error.occurred_at }}</td>
+      <td>{{ error.entity }}</td>
+      <td>{{ error.stage }}</td>
+      <td><span class="truncate" title="{{ error.message }}">{{ error.message }}</span></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="empty">没有错误记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

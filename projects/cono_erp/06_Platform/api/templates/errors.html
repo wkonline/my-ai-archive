@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}错误 · CONO ERP{% endblock %}
+{% block content %}
+<h1>错误记录</h1>
+<div class="panel">
+<table>
+  <thead>
+    <tr><th>#</th><th>时间</th><th>实体</th><th>阶段</th><th>表</th><th>键</th><th>信息</th></tr>
+  </thead>
+  <tbody>
+  {% for error in errors %}
+    <tr>
+      <td class="mono muted">{{ error.id }}</td>
+      <td class="mono muted">{{ error.occurred_at }}</td>
+      <td>{{ error.entity }}</td>
+      <td>{{ error.stage }}</td>
+      <td class="mono muted">{{ error.source_table or '-' }}</td>
+      <td class="mono muted">{{ error.source_key or '-' }}</td>
+      <td><span class="truncate" title="{{ error.message }}">{{ error.message }}</span></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="empty">没有错误记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

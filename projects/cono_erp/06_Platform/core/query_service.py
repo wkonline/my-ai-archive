@@ -21,6 +21,15 @@ def _group(records):
     return grouped
 
 
+def _sort_key(item):
+    """内码是数字的按数值排，编码是文本的按字典序排，避免 1、10、100 混在一起。"""
+    value = str(item.get("source_key") or "")
+    try:
+        return (0, int(value), "")
+    except ValueError:
+        return (1, 0, value)
+
+
 def _paginate(items, page, page_size):
     total = len(items)
     start = max(0, (page - 1) * page_size)
@@ -59,7 +68,7 @@ def list_objects(store, entity, page=1, page_size=50, filters=None, search=None,
                        for field in fields):
                 continue
         items.append(item)
-    items.sort(key=lambda item: str(item.get("source_key")))
+    items.sort(key=_sort_key)
     return _paginate(items, page, page_size)
 
 

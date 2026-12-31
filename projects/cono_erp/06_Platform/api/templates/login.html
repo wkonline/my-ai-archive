@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · CONO ERP 集成平台</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center;
+         justify-content: center; background: #f6f7f9; color: #1f2328;
+         font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .box { background: #fff; border: 1px solid #e3e6eb; border-radius: 10px;
+         padding: 28px 32px; width: 340px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.hint { color: #6b7280; margin: 0 0 20px; font-size: 12px; }
+  label { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+  input { width: 100%; padding: 8px 10px; border: 1px solid #e3e6eb; border-radius: 6px;
+          font: inherit; }
+  button { margin-top: 16px; width: 100%; padding: 9px; border: 1px solid #2f6feb;
+           background: #2f6feb; color: #fff; border-radius: 6px; font: inherit;
+           cursor: pointer; }
+  .err { background: #fde8e6; border: 1px solid #f3c1bb; color: #b42318;
+         padding: 8px 12px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <form class="box" method="post" action="/admin/login">
+    <h1>CONO ERP 集成平台</h1>
+    <p class="hint">金蝶 K3 只读数据同步管理</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <label for="key">管理密钥</label>
+    <input id="key" name="key" type="password" autocomplete="current-password" autofocus>
+    <button type="submit">登录</button>
+  </form>
+</body>
+</html>

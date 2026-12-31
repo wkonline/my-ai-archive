@@ -69,6 +69,10 @@ def build_parser():
 
     serve = sub.add_parser("serve", help="常驻调度")
     serve.add_argument("--once", action="store_true", help="只跑一轮后退出")
+
+    api = sub.add_parser("api", help="启动 API 与管理界面")
+    api.add_argument("--host", help="监听地址，默认取配置")
+    api.add_argument("--port", type=int, help="监听端口，默认取配置")
     return parser
 
 
@@ -156,6 +160,21 @@ def cmd_serve(settings, args):
     return 0
 
 
+def cmd_api(settings, args):
+    import uvicorn
+    from api.main import create_app
+
+    host = args.host or settings.api.host
+    port = args.port or settings.api.port
+    if not os.environ.get(settings.api.api_key_env):
+        logger.warning("未设置 %s，数据接口会拒绝请求", settings.api.api_key_env)
+    if not os.environ.get(settings.api.admin_key_env):
+        logger.warning("未设置 %s，管理界面无法登录", settings.api.admin_key_env)
+    logger.info("API 与管理界面启动：http://%s:%d/admin", host, port)
+    uvicorn.run(create_app(settings), host=host, port=port)
+    return 0
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     settings = load_settings(args)
@@ -170,6 +189,8 @@ def main(argv=None):
         return cmd_status(settings)
     if args.command == "serve":
         return cmd_serve(settings, args)
+    if args.command == "api":
+        return cmd_api(settings, args)
     return 2
 
 

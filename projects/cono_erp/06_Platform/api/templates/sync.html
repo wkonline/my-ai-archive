@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}同步任务 · CONO ERP{% endblock %}
+{% block content %}
+{% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+<h1>同步任务</h1>
+<p class="muted">手动触发会在后台执行，页面立即返回。同一实体重复点击不会产生重复记录。</p>
+<div class="panel">
+<table>
+  <thead>
+    <tr>
+      <th>实体</th><th>表</th><th>模式</th><th>状态</th>
+      <th class="num">记录数</th><th>水位</th><th>最近成功</th><th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.label }}<div class="mono muted">{{ row.name }}</div></td>
+      <td class="mono muted">{{ row.tables }}</td>
+      <td>{{ row.mode }}</td>
+      <td>
+        {% if row.status == 'success' %}<span class="pill ok">成功</span>
+        {% elif row.status == 'failed' %}<span class="pill err">失败</span>
+        {% else %}<span class="pill idle">未同步</span>{% endif %}
+      </td>
+      <td class="num">{{ row.records }}</td>
+      <td class="mono muted">{{ row.watermark or '-' }}</td>
+      <td class="mono muted">{{ row.last_success_at or '-' }}</td>
+      <td class="actions">
+        <form class="inline" method="post" action="/admin/sync/{{ row.name }}">
+          <select name="mode">
+            <option value="auto">自动</option>
+            <option value="full">全量</option>
+            <option value="incremental">增量</option>
+          </select>
+          <button type="submit" class="primary">同步</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="empty">没有实体</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

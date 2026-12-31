@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}日志 · CONO ERP{% endblock %}
+{% block content %}
+<h1>日志 <span class="muted mono">{{ log_file }}</span></h1>
+<form method="get" action="/admin/logs">
+  <select name="lines">
+    {% for option in [100, 200, 500, 1000] %}
+    <option value="{{ option }}" {% if option == lines %}selected{% endif %}>{{ option }} 行</option>
+    {% endfor %}
+  </select>
+  <button type="submit">刷新</button>
+</form>
+<div class="panel" style="margin-top:12px">
+  <pre class="log">{{ content or '（日志为空）' }}</pre>
+</div>
+{% endblock %}
