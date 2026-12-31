@@ -28,6 +28,17 @@ class PackagingTest(unittest.TestCase):
             with self.subTest(name=name):
                 data.decode("ascii")
 
+    def test_bat_files_use_crlf(self):
+        # cmd.exe 读 LF-only 的 .bat 时 goto 和 if 块会出错
+        directory = os.path.join(ROOT, "tools")
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(".bat"):
+                continue
+            with open(os.path.join(directory, name), "rb") as handle:
+                data = handle.read()
+            with self.subTest(name=name):
+                self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
+
     def test_bat_files_are_ascii(self):
         directory = os.path.join(ROOT, "tools")
         for name in sorted(os.listdir(directory)):
@@ -37,6 +48,17 @@ class PackagingTest(unittest.TestCase):
                 data = handle.read()
             with self.subTest(name=name):
                 data.decode("ascii")
+
+    def test_bat_files_use_crlf(self):
+        # cmd.exe 读 LF-only 的 .bat 时 goto 和 if 块会出错
+        directory = os.path.join(ROOT, "tools")
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(".bat"):
+                continue
+            with open(os.path.join(directory, name), "rb") as handle:
+                data = handle.read()
+            with self.subTest(name=name):
+                self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
 
     def test_requirement_lines_are_pinned(self):
         path = os.path.join(ROOT, "requirements.txt")
