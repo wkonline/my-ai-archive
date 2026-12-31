@@ -11,7 +11,7 @@ import os
 
 import yaml
 
-from core.textio import read_text
+from core.textio import TextDecodeError, read_text
 
 MAPPING_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            "config", "mappings")
@@ -106,7 +106,10 @@ def load(entity, directory=MAPPING_DIR):
     path = os.path.join(directory, "%s.yaml" % entity)
     if not os.path.isfile(path):
         raise MappingError("缺少映射文件：%s" % path)
-    text, _encoding = read_text(path)
+    try:
+        text, _encoding = read_text(path)
+    except TextDecodeError as exc:
+        raise MappingError("映射表编码坏了：%s" % exc)
     data = yaml.safe_load(text) or {}
     fields = data.get("fields") or []
     if not fields:

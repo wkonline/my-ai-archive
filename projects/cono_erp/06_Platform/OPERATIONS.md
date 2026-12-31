@@ -859,7 +859,28 @@ cors_origins = http://192.168.1.50:8080, http://192.168.1.50:8000
 
 改完重启服务。**后端转发是最省事的方式**，不用碰 CORS。
 
-### 4.1 配置文件编码
+### 4.1 配置坏了怎么修
+
+`config.ini` 被编辑器转码转坏（中文变乱码、换行丢掉、没有 `[段名]`）时，程序
+会直接说「配置错误」而不是抛堆栈。用一条命令重建：
+
+```cmd
+python tools\set_lan.py --apply --rebuild
+```
+
+它会：把坏掉的备份成 `config.ini.broken.bak` → 用 `config/config.example.ini`
+生成新的 → 把 `[api] host` 改成 `0.0.0.0` 并补上本机网段。
+
+`--rebuild` 只在文件缺失、读不了或结构坏了时才动手，正常的 `config.ini`
+不会被覆盖。
+
+平台库还没建、只想先看界面，可以拿本地演示配置重建：
+
+```cmd
+python tools\set_lan.py --apply --rebuild --rebuild-from config\config.local.example.ini
+```
+
+### 4.2 配置文件编码
 
 记事本在中文 Windows 上默认把文件存成 ANSI（GBK）。程序会先按 UTF-8 读，
 读不了再按 GBK 读，所以两种都能用；`set_lan.py` 写回时也按原编码，不会把你

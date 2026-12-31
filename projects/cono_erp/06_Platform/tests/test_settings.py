@@ -69,6 +69,12 @@ class SettingsTest(unittest.TestCase):
         settings = Settings.load(self.path)
         self.assertEqual(settings.api.port, 8002)
 
+    def test_broken_encoding_raises_config_error(self):
+        with open(self.path, "wb") as handle:
+            handle.write("没有段头".encode("utf-8") + b"\xff\xfe\xff")
+        with self.assertRaises(ConfigError):
+            Settings.load(self.path)
+
     def test_cors_origins_default_empty(self):
         self.write()
         self.assertEqual(Settings.load(self.path).api.cors_origins, "")

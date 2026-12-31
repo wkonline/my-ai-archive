@@ -11,6 +11,7 @@ configparser 会把注释全丢掉，所以这里按行处理。
 from __future__ import annotations
 
 import argparse
+import configparser
 import ipaddress
 import os
 import shutil
@@ -21,10 +22,11 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from core.netinfo import lan_addresses  # noqa: E402
-from core.textio import read_text, write_text  # noqa: E402
+from core.textio import TextDecodeError, read_text, write_text  # noqa: E402
 
 SECTION = "api"
 DEFAULT_CONFIG = os.path.join(ROOT, "config", "config.ini")
+EXAMPLE_CONFIG = os.path.join(ROOT, "config", "config.example.ini")
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = "8001"
 
@@ -95,6 +97,19 @@ def update_ini(text, values):
             changes.append((key, "", new))
 
     return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), changes
+
+
+def check_structure(text):
+    """结构坏了就别在上面改：没段头、被转码成一行的文件改完只会更乱。"""
+    parser = configparser.ConfigParser()
+    try:
+        parser.read_string(text)
+    except configparser.MissingSectionHeaderError:
+        raise EditError("文件里没有 [段名]，内容被转码或换行丢了")
+    except configparser.Error as exc:
+        raise EditError("文件不是合法的 ini：%s" % exc)
+    if not parser.has_section(SECTION):
+        raise EditError("文件里没有 [%s] 段" % SECTION)
 
 
 def _check_host(host):
@@ -168,6 +183,21 @@ def read_current(text):
     return current
 
 
+def rebuild(args, source=None):
+    """用示例配置重新生成一份，坏掉的那份先留着。"""
+    source = source or args.rebuild_from or EXAMPLE_CONFIG
+    if not os.path.exists(source):
+        print("找不到示例配置：%s" % source, file=sys.stderr)
+        return 2
+    if os.path.exists(args.config):
+        broken = args.config + ".broken.bak"
+        shutil.copy2(args.config, broken)
+        print("坏掉的旧文件已备份为 %s" % broken)
+    shutil.copy2(source, args.config)
+    print("已用 %s 重建 %s" % (source, args.config))
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="把 config.ini 的 [api] 改成本机可达")
     parser.add_argument("--config", default=DEFAULT_CONFIG)
@@ -176,20 +206,51 @@ def main(argv=None):
     parser.add_argument("--networks", default=None,
                         help="允许访问的网段，逗号分隔；不给就按本机网段补空值")
     parser.add_argument("--apply", action="store_true", help="真的写文件（默认只看）")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="当前文件读不了或结构坏了时，用示例配置重建")
+    parser.add_argument("--rebuild-from", default=None,
+                        help="重建用的示例文件，默认 config/config.example.ini")
     args = parser.parse_args(argv)
 
-    if not os.path.exists(args.config):
+    missing = not os.path.exists(args.config)
+    if missing and not args.rebuild:
         print("找不到配置文件：%s" % args.config, file=sys.stderr)
-        print("先复制：copy config\\config.example.ini config\\config.ini", file=sys.stderr)
+        print("加 --rebuild 用示例配置重建一份", file=sys.stderr)
         return 2
 
-    text, encoding = read_text(args.config)
+    text, encoding = "", "utf-8"
+    broken = missing
+    if not missing:
+        try:
+            text, encoding = read_text(args.config)
+        except TextDecodeError as exc:
+            print("读不了：%s" % exc, file=sys.stderr)
+            broken = True
+
+    if not broken:
+        try:
+            check_structure(text)
+        except EditError as exc:
+            print("文件结构不对：%s" % exc, file=sys.stderr)
+            broken = True
+
+    if broken:
+        if not args.rebuild:
+            print("加 --rebuild 用 config.example.ini 重建一份（坏的会备份）",
+                  file=sys.stderr)
+            return 3
+        result = rebuild(args)
+        if result is not None:
+            return result
+        text, encoding = read_text(args.config)
+
     if encoding not in ("utf-8-sig", "utf-8"):
         print("配置文件是 %s 编码（记事本存的 ANSI），按原编码读入" % encoding)
 
     try:
         values = build_values(args, read_current(text))
         new_text, changes = update_ini(text, values)
+        check_structure(new_text)
     except EditError as exc:
         print("改不了：%s" % exc, file=sys.stderr)
         return 2

@@ -228,7 +228,11 @@ def cmd_api(settings, args):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    settings = load_settings(args)
+    try:
+        settings = load_settings(args)
+    except ConfigError as exc:
+        print("配置错误：%s" % exc, file=sys.stderr)
+        return 2
     setup_logging(settings.logging.directory, settings.logging.level,
                   settings.logging.keep_days)
 

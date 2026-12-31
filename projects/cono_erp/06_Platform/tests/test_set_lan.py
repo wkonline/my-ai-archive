@@ -156,6 +156,29 @@ class MainTest(unittest.TestCase):
         with self.assertRaises(UnicodeDecodeError):
             data.decode("utf-8")
 
+    def test_broken_structure_is_refused_without_rebuild(self):
+        with open(self.path, "wb") as handle:
+            handle.write("没有段头的一行中文".encode("gbk"))
+        code = self.run_main(["--config", self.path, "--host", "0.0.0.0",
+                              "--apply"])
+        self.assertEqual(code, 3)
+        with open(self.path, "rb") as handle:
+            self.assertEqual(handle.read(), "没有段头的一行中文".encode("gbk"))
+
+    def test_rebuild_replaces_broken_file_and_keeps_backup(self):
+        with open(self.path, "wb") as handle:
+            handle.write(b"broken, no section header")
+        code = self.run_main(["--config", self.path, "--host", "0.0.0.0",
+                              "--networks", "192.168.1.0/24", "--apply",
+                              "--rebuild"])
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.exists(self.path + ".broken.bak"))
+        with open(self.path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("[source]", text)
+        self.assertIn("host = 0.0.0.0", text)
+        self.assertIn("allowed_networks = 192.168.1.0/24", text)
+
     def test_missing_config_returns_two(self):
         code = self.run_main(["--config", os.path.join(self.tmp, "nope.ini")])
         self.assertEqual(code, 2)

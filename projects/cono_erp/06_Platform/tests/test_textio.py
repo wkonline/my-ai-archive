@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from core.textio import read_text, write_text  # noqa: E402
+from core.textio import TextDecodeError, read_text, write_text  # noqa: E402
 
 TEXT = "; 中文注释\n[api]\nhost = 0.0.0.0\n"
 
@@ -50,6 +50,14 @@ class ReadTextTest(unittest.TestCase):
         text, encoding = read_text(self.path)
         self.assertIn("host = 0.0.0.0", text)
         self.assertEqual(encoding, "utf-8-sig")
+
+
+    def test_mixed_encoding_raises(self):
+        # 一半 UTF-8 一半 GBK：谁都解不开，必须报错而不是变成乱码
+        with open(self.path, "wb") as handle:
+            handle.write("中文".encode("utf-8") + "中文".encode("gbk") + b"\xff\xfe")
+        with self.assertRaises(TextDecodeError):
+            read_text(self.path)
 
 
 class WriteTextTest(unittest.TestCase):

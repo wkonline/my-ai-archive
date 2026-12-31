@@ -8,8 +8,12 @@ from __future__ import annotations
 ENCODINGS = ("utf-8-sig", "gbk")
 
 
+class TextDecodeError(Exception):
+    """文件既不是 UTF-8 也不是 GBK，多半被编辑器存坏了。"""
+
+
 def read_text(path):
-    """返回 (文本, 实际编码)。两种都解不开时按 latin-1 兜底，至少能读到 ASCII 部分。"""
+    """返回 (文本, 实际编码)。两种都解不开就报错，不用 latin-1 硬解成乱码。"""
     with open(path, "rb") as handle:
         data = handle.read()
     for encoding in ENCODINGS:
@@ -17,7 +21,8 @@ def read_text(path):
             return data.decode(encoding), encoding
         except UnicodeDecodeError:
             continue
-    return data.decode("latin-1", errors="replace"), "latin-1"
+    raise TextDecodeError(
+        "%s 既不是 UTF-8 也不是 GBK，可能被编辑器转码时弄坏了" % path)
 
 
 def write_text(path, text, encoding="utf-8"):

@@ -10,7 +10,7 @@ import configparser
 import os
 from dataclasses import dataclass
 
-from core.textio import read_text
+from core.textio import TextDecodeError, read_text
 
 DEFAULT_CONFIG_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "config.ini")
@@ -125,7 +125,10 @@ class Settings:
             raise ConfigError("配置文件不存在：%s（可从 config/config.example.ini 复制）" % path)
 
         # 记事本可能把配置存成 GBK，按实际编码读，别直接假设 UTF-8
-        text, _encoding = read_text(path)
+        try:
+            text, _encoding = read_text(path)
+        except TextDecodeError as exc:
+            raise ConfigError("%s；用 config\\config.example.ini 重建一份配置" % exc)
         parser = configparser.ConfigParser()
         parser.read_string(text, source=path)
 
