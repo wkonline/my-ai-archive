@@ -13,6 +13,7 @@ import os
 from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -107,6 +108,11 @@ def check_target(settings):
     return check
 
 
+def _split_list(raw):
+    """逗号分隔的配置项转列表，去掉空白和空项。"""
+    return [item.strip() for item in (raw or "").split(",") if item.strip()]
+
+
 def _network_allowed(request, allowed):
     """allowed 为空表示不限制；否则按 CIDR 白名单校验来源地址。"""
     if not allowed:
@@ -163,6 +169,15 @@ def create_app(settings=None, store=None, sync_runner=None):
         version=VERSION,
         description="金蝶 K3 只读集成平台。数据端点见 /docs。",
     )
+    origins = _split_list(settings.api.cors_origins) if settings else []
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["X-API-Key", "Content-Type"],
+        )
+
     state = {"store": store}
 
     def get_store():

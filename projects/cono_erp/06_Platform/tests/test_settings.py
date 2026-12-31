@@ -62,6 +62,22 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings.logging.keep_days, 30)
         self.assertTrue(settings.logging.directory.endswith("logs"))
 
+    def test_cors_origins_default_empty(self):
+        self.write()
+        self.assertEqual(Settings.load(self.path).api.cors_origins, "")
+
+    def test_cors_origins_from_config(self):
+        self.write()
+        with open(self.path, encoding="utf-8") as handle:
+            text = handle.read()
+        text = text.replace("[api]\nport = 8002",
+                            "[api]\nport = 8002\n"
+                            "cors_origins = http://192.168.1.50:8080, http://localhost:5173")
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        settings = Settings.load(self.path)
+        self.assertIn("192.168.1.50:8080", settings.api.cors_origins)
+
     def test_password_comes_from_environment(self):
         self.write()
         settings = Settings.load(self.path)

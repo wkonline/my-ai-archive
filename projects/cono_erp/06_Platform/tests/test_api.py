@@ -46,6 +46,22 @@ class HealthTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "CONO_ERP_TEST_SOURCE_PWD", None)
         self.addCleanup(os.environ.pop, "CONO_ERP_TEST_TARGET_PWD", None)
 
+    def test_cors_disabled_by_default(self):
+        client = TestClient(create_app(fake_settings()))
+        response = client.get("/health", headers={"Origin": "http://192.168.1.50:8080"})
+        self.assertNotIn("access-control-allow-origin", response.headers)
+
+    def test_cors_headers_when_origin_configured(self):
+        settings = fake_settings()
+        settings = Settings(source=settings.source, target=settings.target,
+                            api=ApiSettings(cors_origins="http://192.168.1.50:8080"),
+                            logging=settings.logging,
+                            config_path=settings.config_path)
+        client = TestClient(create_app(settings))
+        response = client.get("/health", headers={"Origin": "http://192.168.1.50:8080"})
+        self.assertEqual(response.headers.get("access-control-allow-origin"),
+                         "http://192.168.1.50:8080")
+
     def test_health_ok(self):
         client = TestClient(create_app(None))
         response = client.get("/health")

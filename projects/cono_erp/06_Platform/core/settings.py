@@ -98,6 +98,7 @@ class ApiSettings:
     api_key_env: str = "CONO_ERP_API_KEY"
     admin_key_env: str = "CONO_ERP_ADMIN_KEY"
     allowed_networks: str = ""
+    cors_origins: str = ""
 
 
 @dataclass(frozen=True)
@@ -153,6 +154,7 @@ class Settings:
             api_key_env=_get(parser, "api", "api_key_env", "CONO_ERP_API_KEY"),
             admin_key_env=_get(parser, "api", "admin_key_env", "CONO_ERP_ADMIN_KEY"),
             allowed_networks=_get(parser, "api", "allowed_networks", ""),
+            cors_origins=_get(parser, "api", "cors_origins", ""),
         )
 
         log_dir = _get(parser, "logging", "directory", "logs")

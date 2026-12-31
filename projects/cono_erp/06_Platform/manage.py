@@ -25,7 +25,8 @@ from sqlalchemy import text  # noqa: E402
 
 from connector.objects import ENTITIES, get_entity  # noqa: E402
 from connector.source import SourceDatabase  # noqa: E402
-from core.logging_setup import setup_logging  # noqa: E402
+from core.logging_setup import setup_logging
+from core.netinfo import access_urls  # noqa: E402
 from core.scheduler import Scheduler  # noqa: E402
 from core.settings import ConfigError, Settings  # noqa: E402
 from core.store import TargetStore  # noqa: E402
@@ -198,7 +199,18 @@ def cmd_api(settings, args):
         if value and not value.isascii():
             logger.warning("%s 含非 ASCII 字符，浏览器能登录，但脚本调用接口要 URL 编码；"
                            "建议换成随机 ASCII 串", name)
-    logger.info("API 与管理界面启动：http://%s:%d/admin", host, port)
+    urls = access_urls(host, port)
+    logger.info("管理界面：%s", urls[0])
+    for url in urls[1:]:
+        logger.info("局域网可访问：%s", url)
+    if host in ("0.0.0.0", "::"):
+        api_urls = access_urls(host, port, "/api/v1")
+        logger.info("网站调用地址：%s", api_urls[-1] if len(api_urls) > 1 else api_urls[0])
+        if not settings.api.allowed_networks:
+            logger.warning("监听 0.0.0.0 但没配 allowed_networks："
+                           "同一局域网里任何机器都能打开管理界面")
+        logger.warning("当前是明文 HTTP，管理密钥会以明文经过局域网；"
+                       "只在可信内网使用")
     uvicorn.run(create_app(settings), host=host, port=port)
     return 0
 
