@@ -1,155 +1,204 @@
 /* ============================================================================
-   CONO ERP 集成平台 —— 金蝶账套只读账号创建脚本
+   CONO ERP 集成平台 —— 金蝶账套只读账号：诊断、修复、新建
 
-   用途：给数据集成平台创建一个"能读数据、能看表结构、绝对写不了"的账号
+   用途：给数据集成平台准备一个"能读数据、能看表结构、绝对写不了"的账号
    执行身份：sysadmin 或 securityadmin
-   影响范围：只新增登录名和数据库用户，不修改任何业务数据、不改动现有对象
+   影响范围：只涉及登录名/用户/权限，不修改任何业务数据、不改动业务对象
    目标实例：192.168.1.201  （SQL Server 2008 R2）
    目标账套：AIS20240315112719
 
+   ----------------------------------------------------------------------------
+   重要背景：登录名 ≠ 数据库用户名
+
+   这台机器上的实际映射是：
+       登录名 cono_erp_ro  →  数据库用户 cono_reader
+
+   程序连接时用登录名，SQL Server 自动找到对应的数据库用户。
+   授权时必须对【数据库用户名】授权，写登录名会报：
+       15151 无法对用户 'cono_erp_ro' 执行查找，因为它不存在
+
+   ----------------------------------------------------------------------------
    语法按 SQL Server 2008 R2 编写：
    - 用 sp_addrolemember，而不是 ALTER ROLE ... ADD MEMBER（2012+ 才支持）
    - 用 IF EXISTS 判断，而不是 DROP ... IF EXISTS（2016+ 才支持）
 
-   执行前请把下面三处改成实际值：
-     1. 密码
-     2. 数据库名（若不是 AIS20240315112719）
-     3. 账号名（默认 cono_erp_ro，与程序默认值一致）
+   使用方式：全选整个脚本再按 F5。不要只选中某一段执行，
+             否则会跳过前置步骤，报错行号也对不上。
    ============================================================================ */
 
-/* ---------------------------------------------------------------------------
-   第 0 步：确认实例允许 SQL 账号登录
-   返回 1 = 混合认证（可用），返回 0 = 仅 Windows 认证（见文件末尾替代方案）
-   --------------------------------------------------------------------------- */
-SELECT SERVERPROPERTY('IsIntegratedSecurityOnly') AS only_windows_auth;
-GO
+
+/* ============================================================================
+   第 0 步：诊断 —— 先搞清楚现状，不要急着改
+   ============================================================================ */
 
 USE master;
 GO
 
-/* ---------------------------------------------------------------------------
-   第 1 步：清理同名旧账号（可选，仅当之前建过且状态不明时执行）
-   注意：若该登录名拥有作业、凭据或数据库对象，DROP 会失败，
-         先转移所有权再删。不确定就跳过本步，直接改名新建。
-   --------------------------------------------------------------------------- */
-IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'cono_erp_ro')
-BEGIN
-    PRINT '发现同名登录名，正在删除 ...';
-    DROP LOGIN [cono_erp_ro];
-    PRINT '已删除';
-END
-ELSE
-    PRINT '没有同名登录名，跳过';
+-- 0.1 实例认证模式：1 = 仅 Windows 认证（SQL 账号无法登录），0 = 混合认证
+SELECT SERVERPROPERTY('IsIntegratedSecurityOnly') AS only_windows_auth;
 GO
 
-/* ---------------------------------------------------------------------------
-   第 2 步：创建登录名
+-- 0.2 登录名 → 数据库用户名 的映射关系
+SELECT sp.name        AS login_name,
+       sp.type_desc   AS login_type,
+       sp.is_disabled AS login_disabled,
+       dp.name        AS db_user_name,
+       dp.type_desc   AS db_user_type
+FROM sys.server_principals sp
+LEFT JOIN [AIS20240315112719].sys.database_principals dp ON dp.sid = sp.sid
+WHERE sp.name IN ('cono_erp_ro', 'cono_erp_sync');
+GO
 
-   CHECK_POLICY = ON    ：密码必须满足 Windows 密码策略（推荐）
-   CHECK_EXPIRATION = OFF：密码永不过期。集成平台是无人值守服务，
-                          密码到期会导致同步静默中断，必须关掉
-   DEFAULT_DATABASE     ：登录后默认进入金蝶账套，避免误操作 master
-   --------------------------------------------------------------------------- */
-CREATE LOGIN [cono_erp_ro]
+USE [AIS20240315112719];
+GO
+
+-- 0.3 该数据库用户当前的角色成员关系
+SELECT u.name AS db_user, r.name AS role_name
+FROM sys.database_role_members rm
+JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
+JOIN sys.database_principals u ON u.principal_id = rm.member_principal_id
+WHERE u.name = 'cono_reader';
+GO
+
+-- 0.4 该数据库用户的显式授权/拒绝记录
+SELECT class_desc, permission_name, state_desc
+FROM sys.database_permissions
+WHERE grantee_principal_id = USER_ID('cono_reader')
+ORDER BY state_desc, permission_name;
+GO
+
+-- 0.5 以该用户身份实测权限（最准，比看角色列表可靠）
+EXECUTE AS USER = 'cono_reader';
+SELECT IS_MEMBER('db_owner')                                       AS is_db_owner,
+       IS_MEMBER('db_datareader')                                  AS is_datareader,
+       IS_MEMBER('db_datawriter')                                  AS is_datawriter,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SELECT')          AS can_select,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS can_view_definition,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT')          AS can_insert,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'UPDATE')          AS can_update,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'DELETE')          AS can_delete,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER')           AS can_alter;
+REVERT;
+GO
+
+
+/* ============================================================================
+   方案 A：修复现有账号（推荐，改动最小）
+
+   适用：登录名 cono_erp_ro / 数据库用户 cono_reader 已经存在，
+         只是缺少 VIEW DEFINITION（读表结构）权限。
+
+   2026-12-31 首次探测报的就是这个：
+       42000 拒绝了对对象 'schemas' 的 SELECT 权限 (229)
+   ============================================================================ */
+
+USE [AIS20240315112719];
+GO
+
+-- A.1 确保有读数据的角色（已是成员时跳过，不报错）
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.database_role_members rm
+    JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
+    JOIN sys.database_principals u ON u.principal_id = rm.member_principal_id
+    WHERE r.name = 'db_datareader' AND u.name = 'cono_reader')
+BEGIN
+    EXEC sp_addrolemember 'db_datareader', 'cono_reader';
+    PRINT '已把 cono_reader 加入 db_datareader';
+END
+ELSE
+    PRINT 'cono_reader 已在 db_datareader 中';
+GO
+
+-- A.2 授予读元数据的权限（读 sys.objects / sys.columns / sys.indexes 必需）
+GRANT VIEW DEFINITION TO cono_reader;
+PRINT '已授予 cono_reader VIEW DEFINITION';
+GO
+
+-- A.3 显式拒绝写操作（双保险：将来误加进高权限角色也写不了）
+DENY INSERT, UPDATE, DELETE, ALTER, TAKE OWNERSHIP TO cono_reader;
+PRINT '已拒绝 cono_reader 的写操作';
+GO
+
+-- A.4 复测
+EXECUTE AS USER = 'cono_reader';
+SELECT IS_MEMBER('db_datareader')                                  AS is_datareader,
+       IS_MEMBER('db_owner')                                       AS is_db_owner,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS can_view_definition,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT')          AS can_insert,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER')           AS can_alter;
+REVERT;
+GO
+
+-- A.5 元数据可读性验证：三条都应返回数字，不能报 229
+SELECT COUNT(*) AS object_count FROM sys.objects WHERE is_ms_shipped = 0;
+SELECT COUNT(*) AS table_count  FROM sys.tables;
+SELECT COUNT(*) AS column_count FROM sys.columns;
+GO
+
+
+/* ============================================================================
+   方案 B：新建独立账号（仅当方案 A 不可用，或希望与旧账号彻底隔离）
+
+   账号名用 cono_erp_sync，避免与现有 cono_erp_ro / cono_reader 纠缠。
+   建好后程序加参数：probe.bat --user cono_erp_sync
+   ============================================================================ */
+
+/*
+USE master;
+GO
+
+CREATE LOGIN cono_erp_sync
     WITH PASSWORD = N'在此填写强密码至少12位含大小写数字',
          CHECK_POLICY = ON,
          CHECK_EXPIRATION = OFF,
          DEFAULT_DATABASE = [AIS20240315112719];
 GO
 
-/* 若服务器密码策略过严导致创建失败，可临时改为：
-   CREATE LOGIN [cono_erp_ro] WITH PASSWORD = N'...', CHECK_POLICY = OFF,
-       DEFAULT_DATABASE = [AIS20240315112719];
-   但之后请自行确保密码强度。 */
-
 USE [AIS20240315112719];
 GO
 
-/* ---------------------------------------------------------------------------
-   第 3 步：创建数据库用户，并授予只读权限
-   --------------------------------------------------------------------------- */
-IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'cono_erp_ro')
-BEGIN
-    PRINT '发现同名数据库用户，正在删除 ...';
-    DROP USER [cono_erp_ro];
-END
+CREATE USER cono_erp_sync FOR LOGIN cono_erp_sync WITH DEFAULT_SCHEMA = dbo;
 GO
 
-CREATE USER [cono_erp_ro] FOR LOGIN [cono_erp_ro] WITH DEFAULT_SCHEMA = [dbo];
+EXEC sp_addrolemember 'db_datareader', 'cono_erp_sync';
+GRANT VIEW DEFINITION TO cono_erp_sync;
+DENY INSERT, UPDATE, DELETE, ALTER, TAKE OWNERSHIP TO cono_erp_sync;
 GO
 
-/* 读所有业务表和视图 —— 同步程序需要读数据 */
-EXEC sp_addrolemember 'db_datareader', 'cono_erp_ro';
+EXECUTE AS USER = 'cono_erp_sync';
+SELECT IS_MEMBER('db_datareader')                                  AS is_datareader,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS can_view_definition,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT')          AS can_insert;
+REVERT;
 GO
-
-/* 读元数据（sys.objects / sys.columns / sys.indexes 等）—— 核对表结构需要
-   没有这一条，程序查 sys.schemas 会报 229 权限拒绝 */
-GRANT VIEW DEFINITION TO [cono_erp_ro];
-GO
-
-/* ---------------------------------------------------------------------------
-   第 4 步：显式拒绝写操作（双保险）
-
-   db_datareader 本身不含写权限，但显式 DENY 可以防止将来有人误把它
-   加进 db_owner / db_datawriter 之类的角色。DENY 优先级高于 GRANT。
-   --------------------------------------------------------------------------- */
-DENY INSERT, UPDATE, DELETE, ALTER, TAKE OWNERSHIP TO [cono_erp_ro];
-GO
-
-/* ---------------------------------------------------------------------------
-   第 5 步：验证权限快照
-
-   期望结果：is_datareader=1, can_select=1, can_view_definition=1
-             其余全部为 0
-   --------------------------------------------------------------------------- */
-SELECT IS_MEMBER('db_owner')                                        AS is_db_owner,
-       IS_MEMBER('sysadmin')                                        AS is_sysadmin,
-       IS_MEMBER('db_datareader')                                   AS is_datareader,
-       IS_MEMBER('db_datawriter')                                   AS is_datawriter,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SELECT')           AS can_select,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT')           AS can_insert,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'UPDATE')           AS can_update,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'DELETE')           AS can_delete,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER')            AS can_alter,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CREATE TABLE')     AS can_create_table,
-       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION')  AS can_view_definition;
-GO
-
-/* ---------------------------------------------------------------------------
-   第 6 步：验证元数据可读、业务表可读
-
-   三条都应返回数字或数据，不能报「拒绝了对对象 ... 的 SELECT 权限」
-   --------------------------------------------------------------------------- */
-SELECT COUNT(*) AS object_count FROM sys.objects WHERE is_ms_shipped = 0;
-SELECT COUNT(*) AS table_count  FROM sys.tables;
-SELECT COUNT(*) AS column_count FROM sys.columns;
-SELECT TOP 5 name FROM sys.tables ORDER BY name;
-GO
-
-/* ---------------------------------------------------------------------------
-   第 7 步：以新账号实测连接（可选，DBA 用 SQLCMD 验证）
-
-   sqlcmd -S 192.168.1.201 -U cono_erp_ro -P <密码> -d AIS20240315112719 ^
-          -Q "SELECT COUNT(*) FROM dbo.t_ICItemCore;"
-
-   能返回数字即成功。
-   --------------------------------------------------------------------------- */
+*/
 
 
 /* ============================================================================
-   替代方案：若实例仅允许 Windows 认证（第 0 步返回 1）
+   附录：几个容易踩的坑
 
-   用域账号或本机账号，程序侧改用 Windows 集成认证，配置里不写用户名密码：
+   1. CHECK_EXPIRATION = OFF 必须加。
+      集成平台是无人值守服务，密码到期那天同步会静默停止——
+      不报错、不告警，数据就是不更新。这类故障最难查。
 
-   CREATE LOGIN [DOMAIN\svc_cono_erp] FROM WINDOWS
-       WITH DEFAULT_DATABASE = [AIS20240315112719];
-   GO
+   2. 不要给 sa 或 db_owner。
+      程序启动时会自检，发现是 db_owner/sysadmin 会拒绝启动
+      （除非显式加 --allow-admin，那只是临时探测用）。
 
-   USE [AIS20240315112719];
-   CREATE USER [DOMAIN\svc_cono_erp] FOR LOGIN [DOMAIN\svc_cono_erp];
-   EXEC sp_addrolemember 'db_datareader', 'DOMAIN\svc_cono_erp';
-   GRANT VIEW DEFINITION TO [DOMAIN\svc_cono_erp];
-   GO
+   3. 2008 R2 不支持 ALTER ROLE ... ADD MEMBER。
+      那是 2012+ 的语法，用了直接报语法错误。必须用 sp_addrolemember。
 
-   这种方式更安全（无密码可泄露），但要求运行服务的机器与账号在同一域内。
+   4. 若实例仅允许 Windows 认证（第 0.1 步返回 1），SQL 账号无法登录，
+      改用域账号：
+         CREATE LOGIN [DOMAIN\svc_cono_erp] FROM WINDOWS
+             WITH DEFAULT_DATABASE = [AIS20240315112719];
+         USE [AIS20240315112719];
+         CREATE USER [DOMAIN\svc_cono_erp] FOR LOGIN [DOMAIN\svc_cono_erp];
+         EXEC sp_addrolemember 'db_datareader', 'DOMAIN\svc_cono_erp';
+         GRANT VIEW DEFINITION TO [DOMAIN\svc_cono_erp];
+
+   5. 密码只放在环境变量里，不写进配置文件、不进版本库：
+         set CONO_ERP_SOURCE_PASSWORD=<密码>
+         probe.bat --user cono_erp_ro --password-env CONO_ERP_SOURCE_PASSWORD
    ============================================================================ */
