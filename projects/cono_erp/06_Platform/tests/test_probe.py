@@ -327,6 +327,46 @@ class CompatibilityLevelTest(unittest.TestCase):
         self.assertNotIn("键集分页", markdown)
 
 
+class DenyRoleTest(unittest.TestCase):
+    """db_denydatareader 的拒绝规则写死在引擎里，不会出现在 sys.database_permissions。"""
+
+    def setUp(self):
+        (self.env, self.perms, self.compat, self.objects, self.rowcounts,
+         self.primary_keys, self.columns) = full_dataset()
+        self.args = probe.parse_args([])
+
+    def analyse_with(self, **perms_override):
+        perms = dict(self.perms)
+        perms.update(perms_override)
+        return probe.analyse(self.env, perms, self.compat, self.objects,
+                             self.rowcounts, self.primary_keys, self.columns, {})
+
+    def test_deny_reader_role_is_detected(self):
+        result = self.analyse_with(is_denydatareader=1)
+        self.assertTrue(result["denied_read"])
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 13:00:00", self.args)
+        self.assertIn("db_denydatareader", markdown)
+        self.assertIn("sp_droprolemember", markdown)
+
+    def test_deny_writer_role_is_detected(self):
+        result = self.analyse_with(is_denydatawriter=1)
+        self.assertTrue(result["denied_write"])
+        self.assertFalse(result["denied_read"])
+
+    def test_clean_account_has_no_deny_section(self):
+        result = self.analyse_with(is_denydatareader=0, is_denydatawriter=0)
+        self.assertFalse(result["denied_read"])
+        markdown = probe.render_markdown(result, self.env, self.perms,
+                                         "2026-12-31 13:00:00", self.args)
+        self.assertNotIn("必须移除的拒绝角色", markdown)
+
+    def test_permission_query_checks_both_deny_roles(self):
+        sql = probe.sql_permissions()
+        self.assertIn("db_denydatareader", sql)
+        self.assertIn("db_denydatawriter", sql)
+
+
 class DataAccessTest(unittest.TestCase):
     """元数据读不到 ≠ 数据读不到，两件事分开验证。"""
 

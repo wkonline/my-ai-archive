@@ -247,6 +247,8 @@ def sql_permissions():
 SELECT IS_MEMBER('db_owner') AS is_db_owner,
        IS_MEMBER('sysadmin') AS is_sysadmin,
        IS_MEMBER('db_datareader') AS is_datareader,
+       IS_MEMBER('db_denydatareader') AS is_denydatareader,
+       IS_MEMBER('db_denydatawriter') AS is_denydatawriter,
        IS_MEMBER('db_datawriter') AS is_datawriter,
        HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SELECT') AS can_select,
        HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'INSERT') AS can_insert,
@@ -914,6 +916,9 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
     metadata_sources = metadata_sources or {}
     level_int = int(level) if level is not None else None
 
+    denied_read = bool(perms.get("is_denydatareader"))
+    denied_write = bool(perms.get("is_denydatawriter"))
+
     read_only_ok = (not perms.get("is_db_owner")
                     and not perms.get("is_sysadmin")
                     and not perms.get("can_insert")
@@ -934,6 +939,8 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
         "object_types": object_types,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
+        "denied_read": denied_read,
+        "denied_write": denied_write,
         "admin_override": admin_override,
         "objects_available": objects_ok,
         "columns_available": columns_ok,
@@ -999,6 +1006,9 @@ def render_markdown(result, env, perms, generated_at, args):
     else:
         account_line = "**否，存在写权限，需调整**"
     add("| 账号是否真只读 | %s |" % account_line)
+    if result.get("denied_read"):
+        add("| 拒绝读角色 | **是**：账号在 `db_denydatareader` 中，"
+            "该角色拒绝所有 SELECT，任何 GRANT 都盖不过 |")
     if result.get("data_access_ok") is None:
         add("| 能否读取业务数据 | 未测试 |")
     elif result["data_access_ok"]:
@@ -1041,6 +1051,8 @@ def render_markdown(result, env, perms, generated_at, args):
             ("is_sysadmin", "sysadmin", "0"),
             ("is_datareader", "db_datareader", "1"),
             ("is_datawriter", "db_datawriter", "0"),
+            ("is_denydatareader", "db_denydatareader", "0"),
+            ("is_denydatawriter", "db_denydatawriter", "0"),
             ("can_select", "SELECT（库级）", "—"),
             ("can_insert", "INSERT", "0"),
             ("can_update", "UPDATE", "0"),
@@ -1178,6 +1190,23 @@ def render_markdown(result, env, perms, generated_at, args):
         add("无漂移，或行数与报告一致。")
     add("")
 
+    if result.get("denied_read") or result.get("denied_write"):
+        add("### 3.4 必须移除的拒绝角色")
+        add("")
+        add("`db_denydatareader` / `db_denydatawriter` 是固定角色，拒绝规则写死在引擎里，"
+            "**不会出现在 `sys.database_permissions` 中**，所以查 DENY 是空的也正常。"
+            "只要账号在这两个角色里，授多少 GRANT 都读/写不了。")
+        add("")
+        add("```sql")
+        add("USE %s;" % args.database)
+        db_user = env.get("db_user_name") or args.user
+        if result.get("denied_read"):
+            add("EXEC sp_droprolemember 'db_denydatareader', '%s';" % db_user)
+        if result.get("denied_write"):
+            add("EXEC sp_droprolemember 'db_denydatawriter', '%s';" % db_user)
+        add("```")
+        add("")
+
     if result["errors"]:
         add("## 七、权限不足的查询")
         add("")
@@ -1207,6 +1236,11 @@ def render_markdown(result, env, perms, generated_at, args):
     add("## 八、下一步")
     add("")
     steps = []
+    if result.get("denied_read") or result.get("denied_write"):
+        steps.append("**先移除拒绝角色**：账号在 `db_denydatareader`"
+                     + ("／`db_denydatawriter`" if result.get("denied_write") else "")
+                     + " 中，该角色拒绝规则写死在引擎里，"
+                     "不会出现在权限表中，任何 GRANT 都无法覆盖。")
     if result["errors"]:
         steps.append("**先补授权**：元数据读不到就没法核对表结构和主键，"
                      "按第七节的 SQL 授权后重跑本探测。")

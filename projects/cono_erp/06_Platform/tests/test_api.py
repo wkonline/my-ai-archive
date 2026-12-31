@@ -10,10 +10,13 @@ if ROOT not in sys.path:
 
 try:
     from fastapi.testclient import TestClient
+    from api.main import check_source, create_app  # noqa: E402
+    HAVE_FASTAPI = True
 except ImportError:  # pragma: no cover
     TestClient = None
+    check_source = create_app = None
+    HAVE_FASTAPI = False
 
-from api.main import check_source, create_app  # noqa: E402
 from core.settings import (ApiSettings, LogSettings, Settings,  # noqa: E402
                            SourceSettings, TargetSettings)
 
@@ -34,6 +37,7 @@ def fake_settings():
 
 
 @unittest.skipUnless(TestClient, "未安装 fastapi/httpx")
+@unittest.skipUnless(HAVE_FASTAPI, "未安装 fastapi，跳过接口测试")
 class HealthTest(unittest.TestCase):
 
     def setUp(self):
