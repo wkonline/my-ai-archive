@@ -49,10 +49,10 @@ class BackupDatabaseCommandTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.settings_override = override_settings(BACKUP_DIR=self.tmp.name, DB_BACKUP_HOUR=23)
+        self.settings_override = override_settings(BACKUP_DIR=self.tmp.name, DB_BACKUP_HOUR=1)
         self.settings_override.enable()
         self.addCleanup(self.settings_override.disable)
-        self.now = timezone.make_aware(datetime(2026, 12, 10, 23, 0))
+        self.now = timezone.make_aware(datetime(2026, 12, 10, 1, 0))
 
     def _touch(self, name):
         path = os.path.join(self.tmp.name, name)
@@ -85,11 +85,15 @@ class BackupDatabaseCommandTests(TestCase):
 
         create.assert_called_once_with(prefix=db_backup.AUTO_PREFIX)
 
+    @override_settings(DB_BACKUP_HOUR=1)
+    def test_auto_backup_hour_reads_setting(self):
+        self.assertEqual(db_backup.auto_backup_hour(), 1)
+
     @patch('cono.tools.db_backup.db_config', return_value=DB_CONFIG)
     @patch('cono.tools.db_backup.timezone.localtime')
     @patch('cono.tools.db_backup.create_backup')
     def test_before_backup_hour_skips(self, create, localtime, _config):
-        localtime.return_value = timezone.make_aware(datetime(2026, 12, 10, 22, 50))
+        localtime.return_value = timezone.make_aware(datetime(2026, 12, 10, 0, 50))
 
         call_command('backup_database', if_due=True)
 

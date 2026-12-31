@@ -145,7 +145,7 @@ def auto_backup_exists(day=None):
 
 
 def auto_backup_hour():
-    return int(getattr(settings, 'DB_BACKUP_HOUR', 11))
+    return int(getattr(settings, 'DB_BACKUP_HOUR', 1))
 
 
 def auto_backup_due(now=None):

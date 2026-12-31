@@ -25,11 +25,11 @@ def _cleanup_by_days(days):
 
 
 class Command(BaseCommand):
-    help = '备份 MySQL 数据库，并清理超过保留天数的旧备份。每天 23:00 自动执行。'
+    help = '备份 MySQL 数据库，并清理超过保留天数的旧备份。每天 01:00 自动执行。'
 
     def add_arguments(self, parser):
         parser.add_argument('--if-due', action='store_true',
-                            help='只在到达每日备份时间（默认 23 点）且今天还没备份时执行')
+                            help='只在到达每日备份时间（默认 1 点）且今天还没备份时执行')
         parser.add_argument('--force', action='store_true', help='忽略时间判断，直接备份')
         parser.add_argument('--keep', type=int, default=None,
                             help='按份数保留（兼容旧配置），与 --retention-days 互斥')

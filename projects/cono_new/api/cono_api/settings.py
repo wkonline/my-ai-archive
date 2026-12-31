@@ -137,6 +137,10 @@ TIME_ZONE = 'Asia/Shanghai'
 USE_I18N = True
 USE_TZ = True
 
+# 数据库自动备份：每天凌晨 1 点执行，自动备份保留份数。
+DB_BACKUP_HOUR = int(os.environ.get('DJANGO_DB_BACKUP_HOUR', '1'))
+DB_BACKUP_KEEP = int(os.environ.get('DJANGO_DB_BACKUP_KEEP', '30'))
+
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 MEDIA_URL = '/media/'

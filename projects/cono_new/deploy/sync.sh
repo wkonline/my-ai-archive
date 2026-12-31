@@ -351,7 +351,7 @@ print(' '.join(m for m in need if u.find_spec(m) is None))
   echo "==> [old] 完成，刷新 http://192.168.1.202:8000 即可。"
 }
 
-# 老版备份容器：每天 11:00 由 cono_backup 每 5 分钟检查一次，到点且当天未备份才执行
+# 老版备份容器：每天 01:00 由 cono_backup 每 5 分钟检查一次，到点且当天未备份才执行
 ensure_old_backup_container() {
   local host port hosts
   if nas "sudo -n $DOCKER ps -a --format '{{.Names}}' | grep -qx cono_backup"; then
@@ -573,7 +573,7 @@ verify_new() {
   echo "==> [new] 完成: http://192.168.1.202:8001/"
 }
 
-# 新版备份容器：每天 23:00，保留 60 天
+# 新版备份容器：每天 01:00，保留 60 天
 # 必须走 api/manage.py（cono_api.settings 用 PyMySQL 充当 MySQLdb）；cono_api 镜像里
 # 没有 mysqlclient，跑根目录 manage.py（cono_new.settings）会直接 ImproperlyConfigured。
 ensure_new_backup_container() {
