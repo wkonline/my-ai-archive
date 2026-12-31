@@ -105,11 +105,42 @@ pyodbc 装不上 msodbcsql17 时还有 FreeTDS 兜底：`brew install freetds`�
 
 #### Windows
 
+只需要两个文件，拷到目标机器同一个文件夹即可（U 盘、共享盘、微信都行）：
+
+```
+tools\probe_kingdee.py
+tools\probe.bat
+```
+
+1. 装 Python 3.8+，安装时勾选 `Add Python to PATH`，装完重开命令行窗口
+2. 依次执行：
+
 ```bat
-cd tools
-probe.bat --dry-run        :: 只打印 SQL，送审用
-probe.bat                  :: 真跑，提示输入密码
-probe.bat --exact-counts   :: 额外做精确计数（会扫表，耗时更长）
+probe.bat --list-drivers     :: 确认驱动；金蝶服务器一般自带 SQL Server Native Client
+probe.bat --dry-run          :: 只打印 SQL，不连库
+probe.bat --user cono_erp_ro :: 真跑，提示输入密码
+probe.bat --exact-counts     :: 额外做精确计数（会扫表，耗时更长）
+```
+
+如果就在金蝶服务器本机跑，加 `--server .`，免去网络和防火墙问题：
+
+```bat
+probe.bat --server . --user cono_erp_ro
+```
+
+驱动由脚本自动挑选：有 ODBC 驱动用 pyodbc，否则退回 pymssql。
+`pyodbc` 装不上（无外网）时，在国内镜像下重试：
+
+```bat
+python -m pip install pyodbc -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+完全离线的机器，先在能上网的机器下载 wheel 再拷过去：
+
+```bash
+pip download pyodbc --only-binary=:all: --platform win_amd64 --python-version 38 -d wheels
+# 拷到目标机后：
+python -m pip install --no-index --find-links=wheels pyodbc
 ```
 
 驱动默认按平台选：Windows 用 `SQL Server Native Client 10.0`，
