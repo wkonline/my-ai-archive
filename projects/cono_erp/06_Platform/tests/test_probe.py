@@ -140,6 +140,28 @@ class BackendTest(unittest.TestCase):
             probe.choose_backend("auto", {"pyodbc": False, "pymssql": False})
         self.assertIn("pymssql", str(ctx.exception))
 
+    def test_pymssql_kwargs_defaults(self):
+        args = probe.parse_args(["--user", "ro"])
+        kwargs = probe.pymssql_kwargs(args, "pw")
+        self.assertEqual(kwargs["server"], "192.168.1.201")
+        self.assertEqual(kwargs["port"], 1433)
+        self.assertEqual(kwargs["charset"], "UTF-8")
+        self.assertNotIn("tds_version", kwargs)
+
+    def test_pymssql_kwargs_with_tds_version(self):
+        args = probe.parse_args(["--tds-version", "7.1"])
+        kwargs = probe.pymssql_kwargs(args, "pw")
+        self.assertEqual(kwargs["tds_version"], "7.1")
+
+    def test_pymssql_kwargs_with_named_instance(self):
+        args = probe.parse_args(["--instance", "K3"])
+        kwargs = probe.pymssql_kwargs(args, "pw")
+        self.assertEqual(kwargs["server"], "192.168.1.201\\K3")
+
+    def test_pymssql_kwargs_custom_port(self):
+        args = probe.parse_args(["--port", "14330"])
+        self.assertEqual(probe.pymssql_kwargs(args, "pw")["port"], 14330)
+
     def test_placeholders_adapted_for_pymssql(self):
         sql = "SELECT 1 WHERE a = ? AND b = ?"
         self.assertEqual(probe.adapt_placeholders(sql, "pymssql"),
@@ -161,6 +183,11 @@ class ConnectionStringTest(unittest.TestCase):
             "192.168.1.201", "AIS1", "ro", "pw", "SQL Server Native Client 10.0", 15)
         self.assertNotIn("Encrypt=", conn)
         self.assertNotIn("TrustServerCertificate", conn)
+
+    def test_connection_string_carries_port(self):
+        conn, _timeout = probe.build_connection_string(
+            "192.168.1.201", "AIS1", "ro", "pw", "ODBC Driver 18 for SQL Server", 15)
+        self.assertIn("SERVER={192.168.1.201,1433}", conn)
 
     def test_freetds_gets_tds_version_and_port(self):
         conn, _timeout = probe.build_connection_string(

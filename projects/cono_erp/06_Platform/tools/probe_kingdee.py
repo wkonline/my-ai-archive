@@ -408,13 +408,13 @@ def resolve_driver(preferred=None, platform=None, available=None):
 
 
 def build_connection_string(server, database, user, password, driver, timeout,
-                            encrypt=False):
+                            encrypt=False, port=1433):
     def odbc_value(value):
         return "{" + str(value).replace("}", "}}") + "}"
 
     parts = [
         "DRIVER=" + odbc_value(driver),
-        "SERVER=" + odbc_value(server),
+        "SERVER=" + odbc_value("%s,%d" % (server, port)),
         "DATABASE=" + odbc_value(database),
         "UID=" + odbc_value(user),
         "PWD=" + odbc_value(password),
@@ -423,7 +423,7 @@ def build_connection_string(server, database, user, password, driver, timeout,
     lowered = driver.lower()
     if "freetds" in lowered:
         # FreeTDS 不认 Encrypt/TrustServerCertificate，但需要显式 TDS 版本与端口
-        parts.append("PORT=1433")
+        parts.append("PORT=%d" % port)
         parts.append("TDS_Version=7.2")
     elif "native client" not in lowered:
         # 微软新驱动默认 Encrypt=yes，对着 SQL Server 2008 的自签证书会直接连不上。
@@ -530,18 +530,69 @@ def connect(args, password):
         raw.timeout = timeout
         return Connection(raw, backend)
 
-    import pymssql
     try:
-        raw = pymssql.connect(server=args.server, port=1433, user=args.user,
-                              password=password, database=args.database,
-                              timeout=args.timeout, login_timeout=args.timeout,
-                              appname="cono-erp-probe", charset="UTF-8")
+        raw = pymssql.connect(**pymssql_kwargs(args, password))
     except Exception as exc:
         sys.stderr.write("连接失败（pymssql）：%s\n" % exc)
-        sys.stderr.write("检查：服务器 %s:1433 是否可达、账号密码是否正确、"
-                         "数据库 %s 是否存在。\n" % (args.server, args.database))
+        sys.stderr.write("检查：服务器 %s:%d 是否可达、账号密码是否正确、"
+                         "数据库 %s 是否存在。\n" % (args.server, args.port, args.database))
+        if "20002" in str(exc) or "TDS" in str(exc):
+            sys.stderr.write(
+                "TDS 握手失败时先跑协议扫描：\n"
+                "  ./tools/probe.sh --tds-sweep\n"
+                "它会逐个试 TDS 版本，并告诉你该加哪个 --tds-version。\n")
         raise SystemExit(2)
     return Connection(raw, backend)
+
+
+def read_password(args):
+    """密码只从环境变量或交互输入取，不落盘。"""
+    if args.password_env:
+        password = os.environ.get(args.password_env)
+        if password is None:
+            sys.stderr.write("环境变量 %s 未设置\n" % args.password_env)
+        return password
+    return getpass.getpass("SQL 只读账号密码: ")
+
+
+def pymssql_kwargs(args, password, tds_version=None):
+    server = args.server
+    if getattr(args, "instance", None):
+        server = "%s\\%s" % (args.server, args.instance)
+    kwargs = {
+        "server": server,
+        "port": args.port,
+        "user": args.user,
+        "password": password,
+        "database": args.database,
+        "timeout": args.timeout,
+        "login_timeout": args.timeout,
+        "appname": "cono-erp-probe",
+        "charset": "UTF-8",
+    }
+    version = tds_version or getattr(args, "tds_version", None)
+    if version:
+        kwargs["tds_version"] = version
+    return kwargs
+
+
+TDS_CANDIDATES = ("7.4", "7.3", "7.2", "7.1", "7.0")
+
+
+def sweep_tds_versions(args, password):
+    """逐个尝试 TDS 协议版本，返回能握手的那一个（没有则 None）。"""
+    import pymssql
+    for version in TDS_CANDIDATES:
+        try:
+            conn = pymssql.connect(**pymssql_kwargs(args, password, tds_version=version))
+        except Exception as exc:
+            message = str(exc).splitlines()[0][:120]
+            print("  TDS %s  失败：%s" % (version, message))
+            continue
+        print("  TDS %s  成功" % version)
+        conn.close()
+        return version
+    return None
 
 
 def fetch(conn, sql, params=()):
@@ -859,6 +910,15 @@ def parse_args(argv):
                         help="强制加密连接（默认关闭，兼容 SQL Server 2008 自签证书）")
     parser.add_argument("--list-drivers", action="store_true",
                         help="列出本机已安装的 ODBC 驱动后退出")
+    parser.add_argument("--port", type=int, default=1433,
+                        help="SQL Server 端口，默认 1433")
+    parser.add_argument("--instance", default=None,
+                        help="命名实例名（如 K3），填了会走 SQL Browser 解析端口")
+    parser.add_argument("--tds-version", default=None,
+                        help="pymssql 的 TDS 协议版本，如 7.0 / 7.1 / 7.3；"
+                             "连老版本 SQL Server 握手失败时用 --tds-sweep 找出可用的")
+    parser.add_argument("--tds-sweep", action="store_true",
+                        help="逐个尝试 TDS 协议版本，找出能握手的那一个后退出")
     parser.add_argument("--backend", default="auto", choices=list(BACKENDS),
                         help="连接后端：auto（默认）| pyodbc | pymssql。"
                              "装不了 ODBC 驱动时用 pymssql")
@@ -912,6 +972,23 @@ def main(argv=None):
             print("将自动选用驱动：%s" % resolve_driver(args.driver, available=drivers))
         return 0
 
+    if args.tds_sweep:
+        if not installed_backends().get("pymssql"):
+            sys.stderr.write("协议扫描依赖 pymssql：pip install pymssql\n")
+            return 3
+        password = read_password(args)
+        if password is None:
+            return 3
+        print("扫描 TDS 协议版本（服务器 %s:%d）：" % (args.server, args.port))
+        found = sweep_tds_versions(args, password)
+        if found:
+            print("\n可用版本：TDS %s" % found)
+            print("下一步：./tools/probe.sh --tds-version %s --user %s" % (found, args.user))
+            return 0
+        print("\n所有版本都握手失败。这台服务器可能不在该端口，或要求加密连接。")
+        print("可尝试：--instance <实例名>，或改用 pyodbc + 微软 ODBC 驱动。")
+        return 1
+
     if args.dry_run:
         print("# 只读校验通过，共 %d 条语句。以下为将执行的 SQL：" % len(statements))
         for label, sql, params in statements:
@@ -929,14 +1006,9 @@ def main(argv=None):
         print(markdown)
         return 0
 
-    password = None
-    if args.password_env:
-        password = os.environ.get(args.password_env)
-        if password is None:
-            sys.stderr.write("环境变量 %s 未设置\n" % args.password_env)
-            return 2
-    else:
-        password = getpass.getpass("SQL 只读账号密码: ")
+    password = read_password(args)
+    if password is None:
+        return 2
 
     conn = connect(args, password)
     try:
