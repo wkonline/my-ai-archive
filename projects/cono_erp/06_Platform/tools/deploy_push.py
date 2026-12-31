@@ -1,32 +1,33 @@
 # -*- coding: utf-8 -*-
-"""把 06_Platform 推送到另一台 Windows 机器。
+"""把 06_Platform 推送到另一台 Windows。
 
-用 Windows 自带的管理共享（D$ / C$）+ robocopy，目标机不需要装任何东西，
-也不需要开 SSH。配置文件、日志、本地 sqlite、缓存都不推。
+两种传输方式，按系统自动选：
 
-用法（在 06_Platform 目录下执行）：
+  robocopy  Windows 开发机 → 目标机的管理共享（D$），目标机不用装任何东西
+  smb       macOS / Linux  → 目标机的管理共享，mount_smbfs + rsync
 
-    :: 先看会做什么，不实际写文件
-    python tools\\deploy_push.py --host 192.168.1.50 --path "D$\\cono_erp\\06_Platform" --dry-run
+配置文件、日志、本地 sqlite、缓存都不推。
 
-    :: 确认无误后真推
-    python tools\\deploy_push.py --host 192.168.1.50 --path "D$\\cono_erp\\06_Platform"
+Windows：
+    python tools\\deploy_push.py --host 192.168.1.158 --path "D$\\cono_erp\\06_Platform" --dry-run
 
-    :: 目标机账号跟当前登录账号不同时，密码放环境变量，不要写进命令行
-    set CONO_ERP_DEPLOY_USER=192.168.1.50\\Administrator
-    set CONO_ERP_DEPLOY_PASSWORD=目标机密码
-    python tools\\deploy_push.py --host 192.168.1.50 --path "D$\\cono_erp\\06_Platform"
+macOS：
+    python3 tools/deploy_push.py --host 192.168.1.158 --path "D$/cono_erp/06_Platform" --dry-run
+
+密码只从环境变量读，不要写进命令行。
 """
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 SOURCE_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# 目标机自己维护，不能被覆盖的：配置、日志、本地库、缓存
+# 目标机自己维护、不能被覆盖的：配置、日志、本地库、缓存
 EXCLUDE_DIRS = (".git", "__pycache__", ".venv", "venv", "logs", "probe_reports",
                 ".pytest_cache")
 EXCLUDE_FILES = ("config.ini", "config.local.ini", "*.db", "*.log", "*.pyc",
@@ -34,7 +35,7 @@ EXCLUDE_FILES = ("config.ini", "config.local.ini", "*.db", "*.log", "*.pyc",
 
 ROBOCOPY_OK_MAX = 7
 
-EXIT_TEXT = {
+ROBOCOPY_TEXT = {
     0: "没有需要复制的文件（目标已是最新）",
     1: "已复制文件",
     2: "目标有多余的文件或目录（本次未删除）",
@@ -47,11 +48,23 @@ EXIT_TEXT = {
     16: "致命错误：robocopy 无法继续，检查路径和权限",
 }
 
+# rsync：0 正常；24 复制过程中源文件被删了（同步场景正常）；23 有文件没传完
+RSYNC_OK = (0, 24)
+RSYNC_TEXT = {
+    0: "已同步",
+    23: "有文件没有传完（部分失败）",
+    24: "已同步（源端有文件在复制过程中被删掉，正常）",
+}
+
+
+def default_transport():
+    return "robocopy" if os.name == "nt" else "smb"
+
 
 def unc_path(host, remote_path):
     """拼 UNC 路径。host 可以是 192.168.1.50 或主机名。"""
     host = (host or "").strip().strip("\\")
-    remote_path = (remote_path or "").strip().strip("\\")
+    remote_path = (remote_path or "").strip().strip("\\/")
     if not host or not remote_path:
         raise ValueError("主机和目标路径都不能为空")
     return "\\\\%s\\%s" % (host, remote_path)
@@ -65,6 +78,14 @@ def share_root(unc):
     return "\\\\%s\\%s" % (parts[0], parts[1])
 
 
+def smb_split(remote_path):
+    """把 "D$/cono_erp/06_Platform" 拆成 ("D$", "cono_erp/06_Platform")。"""
+    parts = [part for part in (remote_path or "").replace("\\", "/").split("/") if part]
+    if not parts:
+        raise ValueError("目标路径不能为空")
+    return parts[0], "/".join(parts[1:])
+
+
 def robocopy_args(source, dest, mirror=False, dry_run=False, threads=None):
     """robocopy 参数。默认 /E（含子目录，不删目标多余文件）。"""
     if os.path.normcase(os.path.abspath(source)) == os.path.normcase(dest):
@@ -76,24 +97,42 @@ def robocopy_args(source, dest, mirror=False, dry_run=False, threads=None):
         args.append("/MIR")
     if dry_run:
         args.append("/L")
-    if EXCLUDE_DIRS:
-        args.append("/XD")
-        args.extend(EXCLUDE_DIRS)
-    if EXCLUDE_FILES:
-        args.append("/XF")
-        args.extend(EXCLUDE_FILES)
+    args.append("/XD")
+    args.extend(EXCLUDE_DIRS)
+    args.append("/XF")
+    args.extend(EXCLUDE_FILES)
+    return args
+
+
+def rsync_args(source, dest, mirror=False, dry_run=False):
+    """rsync 参数。-rlt 而不是 -a：SMB 挂载点改不了属主和权限，-a 会报错。"""
+    args = ["rsync", "-rlt", "--human-readable"]
+    if mirror:
+        args.append("--delete")
+    if dry_run:
+        args.append("--dry-run")
+    for name in EXCLUDE_DIRS:
+        args.extend(["--exclude", name + "/"])
+    for name in EXCLUDE_FILES:
+        args.extend(["--exclude", name])
+    # 末尾斜杠：复制目录内容，而不是目录本身
+    args.append(os.path.join(source, ""))
+    args.append(dest)
     return args
 
 
 def exit_meaning(code):
     """robocopy 的退出码是位掩码：0-7 都算成功，8 以上才是失败。"""
-    text = EXIT_TEXT.get(code)
+    text = ROBOCOPY_TEXT.get(code)
     if text is None:
-        if code > ROBOCOPY_OK_MAX:
-            text = "复制失败，退出码 %d" % code
-        else:
-            text = "退出码 %d" % code
+        text = ("复制失败，退出码 %d" % code) if code > ROBOCOPY_OK_MAX \
+            else ("退出码 %d" % code)
     return code <= ROBOCOPY_OK_MAX, text
+
+
+def rsync_meaning(code):
+    text = RSYNC_TEXT.get(code, "同步失败，退出码 %d" % code)
+    return code in RSYNC_OK, text
 
 
 def net_use_command(share, user, password):
@@ -104,11 +143,28 @@ def net_use_delete_command(share):
     return ["net", "use", share, "/delete", "/y"]
 
 
+def smb_user(user, host):
+    """mount_smbfs 的 URL 里已经写了主机，账号不要再带 "主机\\" 前缀。"""
+    user = (user or "").strip()
+    for prefix in (host + "\\", host + "/", ".\\"):
+        if user.lower().startswith(prefix.lower()):
+            return user[len(prefix):]
+    return user
+
+
+def mount_command(host, share, user, password, mountpoint):
+    url = "//%s:%s@%s/%s" % (smb_user(user, host), password, host, share)
+    return ["mount_smbfs", url, mountpoint]
+
+
+def unmount_command(mountpoint):
+    return ["umount", mountpoint]
+
+
 def run(command, dry_run=False):
     """执行外部命令，返回 (退出码, 输出)。dry_run 只打印不执行。"""
-    printable = " ".join(command)
     if dry_run:
-        print("  $ " + printable)
+        print("  $ " + " ".join(command))
         return 0, ""
     completed = subprocess.run(command, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True,
@@ -124,57 +180,48 @@ def resolve_destination(args):
     return unc_path(args.host, args.path)
 
 
+def print_plan(source, dest, mirror, transport):
+    print("源目录   %s" % source)
+    print("目标     %s" % dest)
+    print("传输     %s" % transport)
+    print("模式     %s" % ("镜像（会删除目标多余文件）" if mirror else "增量（不删除）"))
+    print("排除     目录 %s" % ", ".join(EXCLUDE_DIRS))
+    print("         文件 %s" % ", ".join(EXCLUDE_FILES))
+    print("")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="把 06_Platform 推送到另一台 Windows（robocopy + 管理共享）")
+        description="把 06_Platform 推送到另一台 Windows（管理共享 + robocopy/rsync）")
     parser.add_argument("--dest", help='目标 UNC，如 "\\\\192.168.1.50\\D$\\cono_erp\\06_Platform"')
     parser.add_argument("--host", help="目标机 IP 或主机名")
     parser.add_argument("--path", help='目标机上的路径，如 "D$\\cono_erp\\06_Platform"')
     parser.add_argument("--source", default=SOURCE_DEFAULT, help="源目录，默认当前项目")
+    parser.add_argument("--transport", choices=("auto", "robocopy", "smb"),
+                        default="auto", help="传输方式，默认按系统自动选")
     parser.add_argument("--dry-run", action="store_true", help="只列清单，不复制")
     parser.add_argument("--mirror", action="store_true",
                         help="镜像模式，会删掉目标多余文件（需同时给 --yes）")
     parser.add_argument("--yes", action="store_true", help="确认执行危险操作")
     parser.add_argument("--threads", type=int, default=8,
-                        help="并发线程数，1-128，默认 8")
+                        help="robocopy 并发线程数，1-128，默认 8")
     parser.add_argument("--user", help="目标机账号，如 192.168.1.50\\\\Administrator")
     parser.add_argument("--password-env", default="CONO_ERP_DEPLOY_PASSWORD",
                         help="存放密码的环境变量名")
+    parser.add_argument("--mountpoint",
+                        help="已经挂好的共享目录（如 /Volumes/D$），给了就跳过挂载和卸载")
     parser.add_argument("--print-only", action="store_true",
-                        help="只打印将执行的命令，不调用 robocopy")
+                        help="只打印将执行的命令，不调用任何外部程序")
     return parser
 
 
-def main(argv=None):
-    args = build_parser().parse_args(argv)
-
+def push_robocopy(args, dest):
     try:
-        dest = resolve_destination(args)
         command = robocopy_args(args.source, dest, mirror=args.mirror,
                                 dry_run=args.dry_run, threads=args.threads)
     except ValueError as exc:
         print("参数错误：%s" % exc)
         return 2
-
-    if not os.path.isdir(args.source):
-        print("源目录不存在：%s" % args.source)
-        return 2
-    if not 1 <= args.threads <= 128:
-        print("参数错误：--threads 要在 1 到 128 之间")
-        return 2
-
-    if args.mirror and not args.yes:
-        print("拒绝执行：--mirror 会删除目标机上源端没有的文件，"
-              "包括那台机器的 config.ini 和日志。")
-        print("确认要镜像的话，加上 --yes。")
-        return 2
-
-    print("源目录   %s" % args.source)
-    print("目标     %s" % dest)
-    print("模式     %s" % ("镜像（会删除目标多余文件）" if args.mirror else "增量（不删除）"))
-    print("排除     目录 %s" % ", ".join(EXCLUDE_DIRS))
-    print("         文件 %s" % ", ".join(EXCLUDE_FILES))
-    print("")
 
     share = None
     if args.user:
@@ -194,7 +241,7 @@ def main(argv=None):
 
     password = os.environ.get(args.password_env)
     if share and not password:
-        print("缺少密码：请先设置环境变量 %s（不要把密码写在命令行里，"
+        print("缺少密码：请先设置环境变量 %s（不要把密码写进命令行，"
               "会留在命令历史）" % args.password_env)
         return 2
 
@@ -210,7 +257,7 @@ def main(argv=None):
     try:
         code, output = run(["robocopy"] + command, dry_run=args.dry_run)
     except FileNotFoundError:
-        print("找不到 robocopy。这个脚本只能在 Windows 上跑。")
+        print("找不到 robocopy。macOS / Linux 上用 --transport smb。")
         return 2
     finally:
         if share:
@@ -228,11 +275,145 @@ def main(argv=None):
     if not ok:
         print("提示：如果提示文件被占用，先在目标机停掉服务（Ctrl+C 或停 Windows 服务）再推。")
         return 1
-
-    print("下一步：目标机若首次部署，复制 config\\config.example.ini 为 config\\config.ini，"
-          "设好环境变量，跑一次 python manage.py init-db。")
     print("代码有改动时，目标机需要重启服务才生效。")
     return 0
+
+
+def push_smb(args, host, remote_path):
+    if not host:
+        print("参数错误：--transport smb 需要 --host")
+        return 2
+    try:
+        share, subpath = smb_split(remote_path)
+    except ValueError as exc:
+        print("参数错误：%s" % exc)
+        return 2
+    if not args.mountpoint and not args.user:
+        print("参数错误：--transport smb 需要 --user（或先挂好共享再用 --mountpoint）")
+        return 2
+
+    own_mount = not args.mountpoint
+    mountpoint = args.mountpoint or tempfile.mkdtemp(prefix="cono_erp_smb_")
+    destination = os.path.join(mountpoint, subpath) if subpath else mountpoint
+    command = rsync_args(args.source, destination, mirror=args.mirror,
+                         dry_run=args.dry_run)
+
+    if args.print_only:
+        if own_mount:
+            print("  $ " + " ".join(mount_command(host, share, args.user,
+                                                  "<密码>", mountpoint)))
+        print("  $ " + " ".join(command))
+        if own_mount:
+            print("  $ " + " ".join(unmount_command(mountpoint)))
+        return 0
+
+    password = os.environ.get(args.password_env)
+    if own_mount and not password:
+        if args.dry_run:
+            # 预览不挂载也不读密码，直接把要跑的命令列出来
+            print("  $ " + " ".join(mount_command(host, share, args.user,
+                                                  "<密码>", mountpoint)))
+            print("  $ " + " ".join(command))
+            print("  $ " + " ".join(unmount_command(mountpoint)))
+            print("")
+            print("预览模式，没有挂载也没有复制。设好 %s 才能看到文件差异。"
+                  % args.password_env)
+            return 0
+        print("缺少密码：请先设置环境变量 %s（不要把密码写进命令行，"
+              "会留在命令历史）" % args.password_env)
+        return 2
+
+    if shutil.which("rsync") is None:
+        print("找不到 rsync。macOS 自带；Linux 上装 rsync 包。")
+        return 2
+
+    if own_mount:
+        os.makedirs(mountpoint, exist_ok=True)
+        print("挂载 //%s/%s 到 %s" % (host, share, mountpoint))
+        print("（密码会短暂出现在进程列表里；不想这样，就先用访达连一次共享，"
+              "再用 --mountpoint /Volumes/%s）" % share)
+        code, output = run(mount_command(host, share, args.user, password, mountpoint))
+        if code != 0:
+            print("挂载失败（mount_smbfs 退出码 %d）：" % code)
+            print(output.strip())
+            print("\n常见原因：账号密码错、共享名写错（是 D$ 不是 D:）、"
+                  "目标机没开管理共享、防火墙拦了 445。")
+            shutil.rmtree(mountpoint, ignore_errors=True)
+            return 1
+
+    if not args.dry_run:
+        try:
+            # rsync 只建最后一层，中间目录不存在会报 code 11
+            os.makedirs(destination, exist_ok=True)
+        except OSError as exc:
+            print("无法创建目标目录 %s：%s" % (destination, exc))
+            return 1
+
+    try:
+        code, output = run(command, dry_run=args.dry_run)
+    except FileNotFoundError:
+        print("找不到 rsync。")
+        return 2
+    finally:
+        if own_mount:
+            run(unmount_command(mountpoint))
+            shutil.rmtree(mountpoint, ignore_errors=True)
+
+    if args.dry_run:
+        if output.strip():
+            print(output.strip()[-2000:])
+        print("预览模式，没有复制任何文件。去掉 --dry-run 才会真推。")
+        return 0
+
+    ok, text = rsync_meaning(code)
+    print("")
+    if output.strip():
+        print(output.strip()[-2000:])
+    print("")
+    print("结果：%s" % text)
+    if not ok:
+        print("提示：文件被占用时先停目标机的服务再推；权限问题看共享是否给了写权限。")
+        return 1
+    print("代码有改动时，目标机需要重启服务才生效。")
+    return 0
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    transport = default_transport() if args.transport == "auto" else args.transport
+
+    if not os.path.isdir(args.source):
+        print("源目录不存在：%s" % args.source)
+        return 2
+    if not 1 <= args.threads <= 128:
+        print("参数错误：--threads 要在 1 到 128 之间")
+        return 2
+
+    if transport == "smb":
+        host = args.host
+        remote_path = args.path
+        if args.dest and not host:
+            parts = args.dest.strip().lstrip("\\").replace("\\", "/").split("/")
+            host = parts[0]
+            remote_path = "/".join(parts[1:])
+        print_plan(args.source, "//%s/%s" % (host, (remote_path or "").lstrip("/")),
+                   args.mirror, "smb（mount_smbfs + rsync）")
+        return push_smb(args, host, remote_path)
+
+    try:
+        dest = resolve_destination(args)
+    except ValueError as exc:
+        print("参数错误：%s" % exc)
+        return 2
+
+    if args.mirror and not args.yes:
+        print("拒绝执行：--mirror 会删除目标机上源端没有的文件，"
+              "包括那台机器的 config.ini 和日志。")
+        print("确认要镜像的话，加上 --yes。")
+        return 2
+
+    print_plan(args.source, dest, args.mirror, "robocopy（管理共享）")
+    return push_robocopy(args, dest)
 
 
 if __name__ == "__main__":

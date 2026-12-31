@@ -554,7 +554,9 @@ python3 -m unittest discover -s tests -t .
 
 ## 八、推送到另一台 Windows
 
-开发机改完代码，用 robocopy 推到目标机的管理共享。目标机不用装 SSH，也不用装额外软件。
+开发机改完代码，推到目标机的管理共享。目标机不用装 SSH，也不用装额外软件。
+
+传输方式按系统自动选：Windows 用 robocopy，macOS / Linux 用 mount_smbfs + rsync。
 
 ### 一次性准备（在目标机上做）
 
@@ -591,6 +593,34 @@ python tools\deploy_push.py --host 192.168.1.50 --path "D$\cono_erp\06_Platform"
 
 想先看命令长什么样又不执行，加 `--print-only`，它连密码都不用。
 
+### 在 Mac 上推
+
+Mac 上没有 robocopy，脚本会自动改用 SMB 挂载 + rsync。两个前提：目标机开了管理共享
+（默认开）、装了 rsync（macOS 自带）。
+
+```bash
+# 1. 路径用正斜杠，Python 用 python3（Mac 上没有 python 这个命令）
+python3 tools/deploy_push.py --host 192.168.1.158 \
+    --path "D$/cono_erp/06_Platform" --dry-run
+
+# 2. 真推，密码走环境变量
+read -s CONO_ERP_DEPLOY_PASSWORD && export CONO_ERP_DEPLOY_PASSWORD
+python3 tools/deploy_push.py --host 192.168.1.158 \
+    --path "D$/cono_erp/06_Platform" --user Administrator
+```
+
+`--dry-run` 不需要密码，它只把要执行的命令列出来。
+
+如果不想让密码出现在进程列表里，先用访达连一次这个共享（前往 → 连接服务器 →
+`smb://192.168.1.158/D$`），它会挂到 `/Volumes/D$`，然后：
+
+```bash
+python3 tools/deploy_push.py --host 192.168.1.158 \
+    --path "D$/cono_erp/06_Platform" --mountpoint "/Volumes/D$"
+```
+
+给了 `--mountpoint` 就不挂载也不卸载，也不读密码。
+
 ### 不会推的东西
 
 | 排除 | 原因 |
@@ -611,6 +641,11 @@ python tools\deploy_push.py --host 192.168.1.50 --path "D$\cono_erp\06_Platform"
 | `net use` 报 5 | 账号不是管理员。管理共享只给管理员用 |
 | 连不上，445 端口超时 | 防火墙拦了 SMB，目标机放行 445 |
 | robocopy 退出码 8 | 有文件被占用，先在目标机停服务再推 |
+| Mac 上 `zsh: command not found: python` | 用 `python3`，Mac 没有 `python` |
+| Mac 上路径被吃掉 | 反斜杠在 zsh 里是转义符，路径用正斜杠 `D$/cono_erp/06_Platform` |
+| `mount_smbfs` 报 Permission denied | 账号不是管理员，或共享名写成 `D:` |
+| rsync 退出码 11 | 目标目录建不出来，看共享是否给了写权限 |
+| rsync 退出码 23 | 有文件没传完，通常是文件被目标机的服务占用 |
 | 推完行为没变 | 忘了重启服务。Python 代码不会热加载 |
 
 ## 九、现在还没做的（M5 范围）

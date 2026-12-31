@@ -88,6 +88,7 @@ class MainTest(unittest.TestCase):
     def test_print_only_needs_no_password(self):
         code, output = self.run_main("--source", self.source,
                                      "--dest", "\\\\h\\D$\\x",
+                                     "--transport", "robocopy",
                                      "--user", "h\\Administrator", "--print-only")
         self.assertEqual(code, 0)
         self.assertIn("robocopy", output)
@@ -95,13 +96,14 @@ class MainTest(unittest.TestCase):
         self.assertIn("<密码>", output)
 
     def test_missing_destination_arguments(self):
-        code, output = self.run_main("--source", self.source)
+        code, output = self.run_main("--source", self.source,
+                                     "--transport", "robocopy")
         self.assertEqual(code, 2)
         self.assertIn("--dest", output)
 
     def test_mirror_requires_confirmation(self):
         code, output = self.run_main("--source", self.source, "--dest", self.dest,
-                                     "--mirror")
+                                     "--transport", "robocopy", "--mirror")
         self.assertEqual(code, 2)
         self.assertIn("--yes", output)
 
@@ -109,20 +111,23 @@ class MainTest(unittest.TestCase):
         os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
         code, output = self.run_main("--source", self.source,
                                      "--dest", "\\\\h\\D$\\x",
+                                     "--transport", "robocopy",
                                      "--user", "h\\Administrator")
         self.assertEqual(code, 2)
         self.assertIn("CONO_ERP_DEPLOY_PASSWORD", output)
 
     def test_missing_source(self):
         code, output = self.run_main("--source", os.path.join(self.tmp, "nope"),
-                                     "--dest", self.dest)
+                                     "--dest", self.dest,
+                                     "--transport", "robocopy")
         self.assertEqual(code, 2)
         self.assertIn("源目录不存在", output)
 
     def test_dry_run_does_not_call_robocopy(self):
         with mock.patch.object(deploy_push.subprocess, "run") as fake:
             code, output = self.run_main("--source", self.source,
-                                         "--dest", self.dest, "--dry-run")
+                                         "--dest", self.dest,
+                                         "--transport", "robocopy", "--dry-run")
         self.assertEqual(code, 0)
         fake.assert_not_called()
         self.assertIn("/L", output)
@@ -130,24 +135,167 @@ class MainTest(unittest.TestCase):
     def test_missing_robocopy_is_reported(self):
         with mock.patch.object(deploy_push.subprocess, "run",
                                side_effect=FileNotFoundError):
-            code, output = self.run_main("--source", self.source, "--dest", self.dest)
+            code, output = self.run_main("--source", self.source, "--dest", self.dest,
+                                         "--transport", "robocopy")
         self.assertEqual(code, 2)
         self.assertIn("robocopy", output)
 
     def test_failed_copy_returns_one(self):
         fake = mock.Mock(returncode=8, stdout="ERROR 32 file in use")
         with mock.patch.object(deploy_push.subprocess, "run", return_value=fake):
-            code, output = self.run_main("--source", self.source, "--dest", self.dest)
+            code, output = self.run_main("--source", self.source, "--dest", self.dest,
+                                         "--transport", "robocopy")
         self.assertEqual(code, 1)
         self.assertIn("复制失败", output)
+
+    def test_default_transport_follows_platform(self):
+        self.assertEqual(deploy_push.default_transport(),
+                         "robocopy" if os.name == "nt" else "smb")
+
+    def test_smb_split(self):
+        self.assertEqual(deploy_push.smb_split("D$/cono_erp/06_Platform"),
+                         ("D$", "cono_erp/06_Platform"))
+        self.assertEqual(deploy_push.smb_split("D$\\cono_erp\\x"),
+                         ("D$", "cono_erp/x"))
+        self.assertEqual(deploy_push.smb_split("D$"), ("D$", ""))
+        with self.assertRaises(ValueError):
+            deploy_push.smb_split("")
+
+    def test_smb_user_drops_host_prefix(self):
+        self.assertEqual(deploy_push.smb_user("192.168.1.158\\Administrator",
+                                              "192.168.1.158"), "Administrator")
+        self.assertEqual(deploy_push.smb_user("192.168.1.158/Administrator",
+                                              "192.168.1.158"), "Administrator")
+        self.assertEqual(deploy_push.smb_user("Administrator", "192.168.1.158"),
+                         "Administrator")
+
+    def test_mount_command_has_no_duplicated_host(self):
+        command = deploy_push.mount_command("10.0.0.5", "D$",
+                                            "10.0.0.5\\Administrator",
+                                            "pw", "/tmp/mnt")
+        self.assertEqual(command[1], "//Administrator:pw@10.0.0.5/D$")
+
+    def test_rsync_args_excludes_and_slash(self):
+        args = deploy_push.rsync_args("/src", "/mnt/dst")
+        self.assertIn("--exclude", args)
+        self.assertIn("config.ini", args)
+        self.assertIn("logs/", args)
+        self.assertTrue(args[-2].endswith("/"), args[-2])
+        self.assertEqual(args[-1], "/mnt/dst")
+        self.assertNotIn("--delete", args)
+
+    def test_rsync_mirror_and_dry_run(self):
+        args = deploy_push.rsync_args("/src", "/mnt/dst", mirror=True, dry_run=True)
+        self.assertIn("--delete", args)
+        self.assertIn("--dry-run", args)
+
+    def test_rsync_exit_codes(self):
+        self.assertTrue(deploy_push.rsync_meaning(0)[0])
+        self.assertTrue(deploy_push.rsync_meaning(24)[0])
+        self.assertFalse(deploy_push.rsync_meaning(23)[0])
+        self.assertFalse(deploy_push.rsync_meaning(1)[0])
+
 
     def test_successful_copy_returns_zero(self):
         fake = mock.Mock(returncode=1, stdout="Copied 12 files")
         with mock.patch.object(deploy_push.subprocess, "run", return_value=fake):
-            code, output = self.run_main("--source", self.source, "--dest", self.dest)
+            code, output = self.run_main("--source", self.source, "--dest", self.dest,
+                                         "--transport", "robocopy")
         self.assertEqual(code, 0)
         self.assertIn("已复制文件", output)
 
+
+class SmbTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.source = os.path.join(self.tmp, "src")
+        os.makedirs(self.source)
+
+    def run_main(self, *args):
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = deploy_push.main(list(args))
+        return code, buffer.getvalue()
+
+    def test_print_only_shows_mount_rsync_umount(self):
+        code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                     "--path", "D$/cono_erp", "--transport", "smb",
+                                     "--user", "Administrator", "--print-only")
+        self.assertEqual(code, 0)
+        self.assertIn("mount_smbfs", output)
+        self.assertIn("rsync", output)
+        self.assertIn("umount", output)
+        self.assertIn("<密码>", output)
+
+    def test_smb_requires_user_or_mountpoint(self):
+        code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                     "--path", "D$/x", "--transport", "smb")
+        self.assertEqual(code, 2)
+        self.assertIn("--user", output)
+
+    def test_smb_requires_password(self):
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                     "--path", "D$/x", "--transport", "smb",
+                                     "--user", "Administrator")
+        self.assertEqual(code, 2)
+        self.assertIn("CONO_ERP_DEPLOY_PASSWORD", output)
+
+    def test_mountpoint_skips_mount_and_umount(self):
+        os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "pw"
+        calls = []
+
+        def fake_run(command, dry_run=False):
+            calls.append(command)
+            return 0, ""
+
+        with mock.patch.object(deploy_push, "run", side_effect=fake_run), \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, _output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                          "--path", "D$/cono_erp", "--transport", "smb",
+                                          "--user", "Administrator",
+                                          "--mountpoint", self.tmp)
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "rsync")
+        self.assertTrue(calls[0][-1].startswith(self.tmp))
+
+    def test_destination_directories_are_created(self):
+        os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "pw"
+        with mock.patch.object(deploy_push, "run", return_value=(0, "")), \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, _output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                          "--path", "D$/cono_erp/deep/path",
+                                          "--transport", "smb",
+                                          "--user", "Administrator",
+                                          "--mountpoint", self.tmp)
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isdir(
+            os.path.join(self.tmp, "cono_erp", "deep", "path")))
+
+    def test_mount_failure_returns_one(self):
+        os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "pw"
+        with mock.patch.object(deploy_push, "run", return_value=(77, "Permission denied")), \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                         "--path", "D$/cono_erp", "--transport", "smb",
+                                         "--user", "Administrator")
+        os.environ.pop("CONO_ERP_DEPLOY_PASSWORD", None)
+        self.assertEqual(code, 1)
+        self.assertIn("挂载失败", output)
+
+    def test_dry_run_does_not_call_external_commands(self):
+        with mock.patch.object(deploy_push.subprocess, "run") as fake:
+            code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                         "--path", "D$/cono_erp", "--transport", "smb",
+                                         "--user", "Administrator", "--dry-run")
+        self.assertEqual(code, 0)
+        fake.assert_not_called()
+        self.assertIn("--dry-run", output)
 
 if __name__ == "__main__":
     unittest.main()
