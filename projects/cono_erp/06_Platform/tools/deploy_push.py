@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 
-SCRIPT_VERSION = "3"
+SCRIPT_VERSION = "4"
 
 SOURCE_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -93,7 +93,7 @@ def robocopy_args(source, dest, mirror=False, dry_run=False, threads=None):
     """robocopy 参数。默认 /E（含子目录，不删目标多余文件）。"""
     if os.path.normcase(os.path.abspath(source)) == os.path.normcase(dest):
         raise ValueError("源和目标不能是同一个目录")
-    args = [source, dest, "/E", "/R:2", "/W:2", "/NFL", "/NDL", "/NP"]
+    args = [source, dest, "/E", "/R:2", "/W:2", "/NDL", "/NP"]
     if threads:
         args.append("/MT:%d" % threads)
     if mirror:
@@ -109,7 +109,7 @@ def robocopy_args(source, dest, mirror=False, dry_run=False, threads=None):
 
 def rsync_args(source, dest, mirror=False, dry_run=False):
     """rsync 参数。-rlt 而不是 -a：SMB 挂载点改不了属主和权限，-a 会报错。"""
-    args = ["rsync", "-rlt", "--human-readable"]
+    args = ["rsync", "-rlt", "-i", "--human-readable"]
     if mirror:
         args.append("--delete")
     if dry_run:
@@ -122,6 +122,17 @@ def rsync_args(source, dest, mirror=False, dry_run=False):
     args.append(os.path.join(source, ""))
     args.append(dest)
     return args
+
+
+def summarize_rsync(output):
+    """数一下 rsync -i 的输出：复制了几个、删了几个。"""
+    copied = deleted = 0
+    for line in (output or "").splitlines():
+        if line.startswith(">f") or line.startswith(">d"):
+            copied += 1
+        elif line.startswith("*deleting"):
+            deleted += 1
+    return copied, deleted
 
 
 def exit_meaning(code):
@@ -391,10 +402,17 @@ def push_smb(args, host, remote_path):
         return 0
 
     ok, text = rsync_meaning(code)
+    copied, deleted = summarize_rsync(output)
     print("")
     if output.strip():
         print(output.strip()[-2000:])
-    print("")
+        print("")
+    if args.dry_run:
+        print("将要复制 %d 个文件" % copied)
+    elif copied or deleted:
+        print("本次复制 %d 个文件，删除 %d 个" % (copied, deleted))
+    else:
+        print("没有需要同步的文件（目标已是最新）")
     print("结果：%s" % text)
     if not ok:
         print("提示：文件被占用时先停目标机的服务再推；权限问题看共享是否给了写权限。")

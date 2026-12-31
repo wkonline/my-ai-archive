@@ -197,6 +197,20 @@ class MainTest(unittest.TestCase):
         self.assertIn("--delete", args)
         self.assertIn("--dry-run", args)
 
+    def test_rsync_itemizes_changes(self):
+        args = deploy_push.rsync_args("/src", "/mnt/dst")
+        self.assertIn("-i", args)
+
+    def test_summarize_rsync(self):
+        output = ">f+++++++++ api/main.py\n>f.st...... core/store.py\n" \
+                 "*deleting old.py\n>d+++++++++ newdir/\n"
+        self.assertEqual(deploy_push.summarize_rsync(output), (3, 1))
+        self.assertEqual(deploy_push.summarize_rsync(""), (0, 0))
+
+    def test_robocopy_lists_copied_files(self):
+        args = deploy_push.robocopy_args("/src", "/dst")
+        self.assertNotIn("/NFL", args)
+
     def test_rsync_exit_codes(self):
         self.assertTrue(deploy_push.rsync_meaning(0)[0])
         self.assertTrue(deploy_push.rsync_meaning(24)[0])
@@ -310,6 +324,25 @@ class SmbTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "rsync")
         self.assertTrue(calls[0][-1].startswith(self.tmp))
+
+    def test_reports_how_many_files_copied(self):
+        with mock.patch.object(deploy_push, "run",
+                               return_value=(0, ">f+++++++++ a.py\n>f+++++++++ b.py")), \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                         "--path", "D$/cono_erp", "--transport", "smb",
+                                         "--mountpoint", self.tmp)
+        self.assertEqual(code, 0)
+        self.assertIn("本次复制 2 个文件", output)
+
+    def test_reports_nothing_to_sync(self):
+        with mock.patch.object(deploy_push, "run", return_value=(0, "")), \
+                mock.patch.object(deploy_push.shutil, "which", return_value="/usr/bin/rsync"):
+            code, output = self.run_main("--source", self.source, "--host", "10.0.0.5",
+                                         "--path", "D$/cono_erp", "--transport", "smb",
+                                         "--mountpoint", self.tmp)
+        self.assertEqual(code, 0)
+        self.assertIn("没有需要同步的文件", output)
 
     def test_destination_directories_are_created(self):
         os.environ["CONO_ERP_DEPLOY_PASSWORD"] = "pw"
