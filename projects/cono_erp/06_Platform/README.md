@@ -82,6 +82,19 @@ python3 -m pip install pyodbc
 Apple Silicon 装不上 msodbcsql17 时，改用 FreeTDS：`brew install freetds`，
 然后 `./probe.sh --driver FreeTDS`。
 
+装完先确认驱动被认到：
+
+```bash
+./probe.sh --list-drivers     # 列出已安装驱动，并显示将自动选用哪一个
+```
+
+驱动名不用手填：脚本会从已安装驱动里按 `18 > 17 > 13 > Native Client > FreeTDS`
+的顺序自动挑。对着 SQL Server 2008，连接串会自动带 `Encrypt=no;TrustServerCertificate=yes`，
+否则微软新驱动会因为自签证书直接连不上。
+
+如果手上只有 `sa` 或 `db_owner` 账号、暂时申请不到只读账号，可加 `--allow-admin`
+先跑一次探测（脚本仍然只执行 SELECT，但报告会把账号标为不合规）。
+
 #### Windows
 
 ```bat

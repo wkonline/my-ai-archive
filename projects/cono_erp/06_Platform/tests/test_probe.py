@@ -93,6 +93,44 @@ class DriverDefaultTest(unittest.TestCase):
     def test_hint_mentions_brew_on_macos(self):
         self.assertIn("brew", probe.driver_hint("darwin"))
 
+    def test_prefers_newest_installed_driver(self):
+        installed = ["SQL Server Native Client 10.0", "ODBC Driver 18 for SQL Server"]
+        self.assertEqual(probe.resolve_driver(available=installed),
+                         "ODBC Driver 18 for SQL Server")
+
+    def test_falls_back_to_any_sql_server_driver(self):
+        self.assertEqual(probe.resolve_driver(available=["SQL Server", "MySQL"]),
+                         "SQL Server")
+
+    def test_explicit_driver_wins(self):
+        self.assertEqual(probe.resolve_driver("FreeTDS", available=["ODBC Driver 17 for SQL Server"]),
+                         "FreeTDS")
+
+    def test_unknown_drivers_fall_back_to_platform_default(self):
+        self.assertEqual(probe.resolve_driver(available=["MySQL"], platform="darwin"),
+                         "ODBC Driver 17 for SQL Server")
+
+
+class ConnectionStringTest(unittest.TestCase):
+
+    def test_new_driver_disables_encryption_for_old_servers(self):
+        # 微软新驱动默认加密，对着 SQL Server 2008 自签证书会连不上
+        conn, _timeout = probe.build_connection_string(
+            "192.168.1.201", "AIS1", "ro", "pw", "ODBC Driver 18 for SQL Server", 15)
+        self.assertIn("Encrypt=no", conn)
+        self.assertIn("TrustServerCertificate=yes", conn)
+
+    def test_legacy_native_client_gets_no_extra_keywords(self):
+        conn, _timeout = probe.build_connection_string(
+            "192.168.1.201", "AIS1", "ro", "pw", "SQL Server Native Client 10.0", 15)
+        self.assertNotIn("Encrypt=", conn)
+        self.assertNotIn("TrustServerCertificate", conn)
+
+    def test_password_is_braced(self):
+        conn, _timeout = probe.build_connection_string(
+            "h", "d", "u", "p;w}d", "ODBC Driver 18 for SQL Server", 15)
+        self.assertIn("PWD={p;w}}d}", conn)
+
 
 class AnalyseTest(unittest.TestCase):
 

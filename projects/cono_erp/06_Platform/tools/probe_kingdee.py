@@ -379,7 +379,36 @@ def driver_hint(platform=None):
     return DRIVER_HINTS.get(platform or sys.platform, "")
 
 
-def build_connection_string(server, database, user, password, driver, timeout):
+# 驱动选择优先级：新版微软驱动 > 旧版 > FreeTDS
+DRIVER_PREFERENCES = ("ODBC Driver 18 for SQL Server",
+                      "ODBC Driver 17 for SQL Server",
+                      "ODBC Driver 13 for SQL Server",
+                      "SQL Server Native Client 11.0",
+                      "SQL Server Native Client 10.0",
+                      "FreeTDS")
+
+
+def resolve_driver(preferred=None, platform=None, available=None):
+    """选出实际可用的驱动。
+
+    preferred 明确指定时直接用它（用户说了算）。
+    否则在已安装驱动里按优先级挑，挑不到再退回平台默认值。
+    """
+    if preferred:
+        return preferred
+    if available:
+        lowered = {name.lower(): name for name in available}
+        for candidate in DRIVER_PREFERENCES:
+            if candidate.lower() in lowered:
+                return lowered[candidate.lower()]
+        for name in available:
+            if "sql server" in name.lower():
+                return name
+    return default_driver(platform)
+
+
+def build_connection_string(server, database, user, password, driver, timeout,
+                            encrypt=False):
     def odbc_value(value):
         return "{" + str(value).replace("}", "}}") + "}"
 
@@ -391,6 +420,11 @@ def build_connection_string(server, database, user, password, driver, timeout):
         "PWD=" + odbc_value(password),
         "APP=cono-erp-probe",
     ]
+    # 微软新驱动默认 Encrypt=yes，对着 SQL Server 2008 的自签证书会直接连不上。
+    # Native Client 不认识这些关键字，所以只对新驱动追加。
+    if "native client" not in driver.lower():
+        parts.append("Encrypt=" + ("yes" if encrypt else "no"))
+        parts.append("TrustServerCertificate=yes")
     return ";".join(parts) + ";", timeout
 
 
@@ -403,12 +437,25 @@ def connect(args, password):
             "Windows 上还需安装 SQL Server ODBC 驱动（Native Client 10.0 或 ODBC Driver 17）。\n")
         raise SystemExit(3)
 
+    try:
+        installed = list(pyodbc.drivers())
+    except Exception:
+        installed = []
+    driver = resolve_driver(args.driver, available=installed)
+    args.driver = driver
+    if not installed:
+        sys.stderr.write("系统里没有可用的 ODBC 驱动。\n%s\n" % driver_hint())
+        raise SystemExit(3)
+
     conn_str, timeout = build_connection_string(
-        args.server, args.database, args.user, args.driver, args.timeout)
+        args.server, args.database, args.user, password, driver, args.timeout,
+        encrypt=args.encrypt)
     try:
         conn = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
     except Exception as exc:
-        sys.stderr.write("连接失败：%s\n驱动：%s\n%s\n" % (exc, args.driver, driver_hint()))
+        sys.stderr.write("连接失败：%s\n驱动：%s\n" % (exc, driver))
+        sys.stderr.write("已安装的驱动：%s\n" % (", ".join(installed) or "无"))
+        sys.stderr.write("%s\n" % driver_hint())
         raise SystemExit(2)
     conn.timeout = timeout
     return conn
@@ -451,7 +498,8 @@ def index_by_object(rows, key="object_name"):
     return result
 
 
-def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns, exact_counts):
+def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
+            exact_counts, admin_override=False):
     version = env.get("product_version")
     level = compat[0]["compatibility_level"] if compat else None
     object_types = {row["object_name"]: row["type_desc"] for row in objects}
@@ -515,6 +563,7 @@ def analyse(env, perms, compat, objects, rowcounts, primary_keys, columns, exact
         "object_types": object_types,
         "t_icitem_type": object_types.get("t_ICItem", "未找到"),
         "read_only_ok": read_only_ok,
+        "admin_override": admin_override,
         "missing_objects": missing_objects,
         "missing_columns": missing_columns,
         "watermarks": watermarks,
@@ -553,8 +602,13 @@ def render_markdown(result, env, perms, generated_at, args):
         "支持 `OFFSET/FETCH`（2012+）" if result["supports_offset_fetch"]
         else "**不支持** `OFFSET/FETCH`，必须用 `ROW_NUMBER()`"))
     add("| B3/T8 `t_ICItem` 类型 | %s |" % result["t_icitem_type"])
-    add("| 账号是否真只读 | %s |" % ("是，符合要求" if result["read_only_ok"]
-                                     else "**否，存在写权限，需调整**"))
+    if result["read_only_ok"]:
+        account_line = "是，符合要求"
+    elif result.get("admin_override"):
+        account_line = "**否（本次用 --allow-admin 临时放行，仅可用于探测）**"
+    else:
+        account_line = "**否，存在写权限，需调整**"
+    add("| 账号是否真只读 | %s |" % account_line)
     add("| 必需对象是否齐全 | %s |" % (
         "全部存在" if not result["missing_objects"]
         else "缺失 %d 个：%s" % (len(result["missing_objects"]),
@@ -648,7 +702,8 @@ def render_markdown(result, env, perms, generated_at, args):
     add("## 七、下一步")
     add("")
     if not result["read_only_ok"]:
-        add("1. **先解决账号权限**：当前账号存在写权限或管理员角色，方案要求只读账号，否则不能开工。")
+        add("1. **先解决账号权限**：当前账号存在写权限或管理员角色，方案要求只读账号，否则不能开工。"
+            + ("（本次为临时放行，不能作为日常同步账号）" if result.get("admin_override") else ""))
     if result["missing_objects"] or result["missing_columns"]:
         add("2. **结构有变化**：缺失对象/字段需先更新字段映射，再开始同步。")
     if not result["supports_offset_fetch"]:
@@ -716,8 +771,14 @@ def parse_args(argv):
     parser.add_argument("--database", default="AIS20240315112719")
     parser.add_argument("--user", default="cono_erp_ro")
     parser.add_argument("--driver", default=None,
-                        help="ODBC 驱动名；默认按平台选（Windows 用 Native Client 10.0，"
-                             "macOS/Linux 用 ODBC Driver 17）")
+                        help="ODBC 驱动名；默认自动从已安装驱动里挑")
+    parser.add_argument("--encrypt", action="store_true",
+                        help="强制加密连接（默认关闭，兼容 SQL Server 2008 自签证书）")
+    parser.add_argument("--list-drivers", action="store_true",
+                        help="列出本机已安装的 ODBC 驱动后退出")
+    parser.add_argument("--allow-admin", action="store_true",
+                        help="允许用 db_owner/sysadmin 账号执行本次探测（仅探测用，"
+                             "报告会标注账号不合规）")
     parser.add_argument("--timeout", type=int, default=15)
     parser.add_argument("--password-env", default=None,
                         help="从该环境变量读取密码；不给则交互输入")
@@ -744,6 +805,19 @@ def main(argv=None):
         except ReadOnlyViolation as exc:
             sys.stderr.write("只读校验失败（%s）：%s\n" % (label, exc))
             return 1
+
+    if args.list_drivers:
+        try:
+            import pyodbc
+        except ImportError:
+            print("缺少 pyodbc：python3 -m pip install pyodbc")
+            return 3
+        drivers = list(pyodbc.drivers())
+        print("已安装的 ODBC 驱动：")
+        for name in drivers:
+            print("  - %s" % name)
+        print("\n将自动选用：%s" % resolve_driver(args.driver, available=drivers))
+        return 0
 
     if args.dry_run:
         print("# 只读校验通过，共 %d 条语句。以下为将执行的 SQL：" % len(statements))
@@ -779,11 +853,17 @@ def main(argv=None):
             return 2
 
         perms = fetch(conn, sql_permissions())[0]
-        if perms.get("is_db_owner") or perms.get("is_sysadmin"):
+        admin_account = bool(perms.get("is_db_owner") or perms.get("is_sysadmin"))
+        if admin_account and not args.allow_admin:
             sys.stderr.write(
                 "当前账号是 db_owner 或 sysadmin，不符合只读要求，拒绝继续。\n"
-                "请使用只有 db_datareader 的账号。\n")
+                "请使用只有 db_datareader 的账号；\n"
+                "若只是本次探测临时借用，加 --allow-admin（脚本本身仍然只执行 SELECT）。\n")
             return 1
+        if admin_account:
+            sys.stderr.write(
+                "警告：当前账号具备管理员角色。本次探测仍只执行 SELECT，\n"
+                "但该账号不能用于日常同步，报告会标注账号不合规。\n")
 
         compat = fetch(conn, sql_compat())
         objects_sql, objects_params = sql_objects()
@@ -807,7 +887,7 @@ def main(argv=None):
         conn.close()
 
     result = analyse(env, perms, compat, objects, rowcounts, primary_keys, columns,
-                     exact_counts)
+                     exact_counts, admin_override=args.allow_admin)
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     markdown = render_markdown(result, env, perms, generated_at, args)
@@ -827,7 +907,7 @@ def main(argv=None):
 
     print(markdown)
     print("\n报告已保存：\n  %s\n  %s" % (md_path, json_path))
-    return 0 if result["read_only_ok"] else 1
+    return 0 if (result["read_only_ok"] or args.allow_admin) else 1
 
 
 if __name__ == "__main__":
