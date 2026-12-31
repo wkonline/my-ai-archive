@@ -1,7 +1,9 @@
 /* ============================================================================
    CONO ERP 集成平台 —— 全新只读账号（一次性建好并验证）
 
-   账号名：cono_erp_reader（全新名字，不复用 cono_erp_ro / cono_reader / cono_sync）
+   账号名：cono_erp_reader（生产使用的正式只读账号）
+   历史账号：cono_erp_ro / cono_reader 曾误入 db_denydatareader 角色，
+             问题已修复，但该账号有历史包袱，仅作备用
    执行身份：sysadmin 或数据库所有者
    影响范围：只新增登录名、用户和授权，不修改任何业务数据
 

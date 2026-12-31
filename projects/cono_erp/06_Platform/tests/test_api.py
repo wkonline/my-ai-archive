@@ -24,7 +24,7 @@ from core.settings import (ApiSettings, LogSettings, Settings,  # noqa: E402
 def fake_settings():
     return Settings(
         source=SourceSettings(server="127.0.0.1", database="NOPE",
-                              driver="No Such Driver", user="cono_erp_ro",
+                              driver="No Such Driver", user="cono_erp_reader",
                               password_env="CONO_ERP_TEST_SOURCE_PWD",
                               timeout_seconds=1, page_size=10),
         target=TargetSettings(server="127.0.0.1", database="NOPE",

@@ -46,7 +46,7 @@ class SettingsTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.path = os.path.join(self.tmp, "config.ini")
 
-    def write(self, user="cono_erp_ro"):
+    def write(self, user="cono_erp_reader"):
         with open(self.path, "w", encoding="utf-8") as handle:
             handle.write(CONFIG % {"user": user})
 

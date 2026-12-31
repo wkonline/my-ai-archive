@@ -17,7 +17,7 @@
 兼容：Windows 7 + Python 3.8 + SQL Server 2008/2008 R2（不使用 OFFSET/FETCH）。
 
 用法：
-    python probe_kingdee.py --server 192.168.1.201 --database AIS20240315112719 --user cono_erp_ro
+    python probe_kingdee.py --server 192.168.1.201 --database AIS20240315112719 --user cono_erp_reader
     python probe_kingdee.py --dry-run
     python probe_kingdee.py ... --exact-counts
 """
@@ -1311,8 +1311,8 @@ def synthetic_dataset():
     env = {
         "version": "Microsoft SQL Server 2008 R2 (SP3) - 10.50.6000.34 (X64)",
         "database_name": "AIS20240315112719",
-        "login_name": "cono_erp_ro",
-        "original_login": "cono_erp_ro",
+        "login_name": "cono_erp_reader",
+        "original_login": "cono_erp_reader",
         "product_version": "10.50.6000.34",
         "product_level": "SP3",
         "edition": "Standard Edition",
@@ -1332,7 +1332,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description="金蝶账套只读探测（不写库、不读业务数据）")
     parser.add_argument("--server", default="192.168.1.201")
     parser.add_argument("--database", default="AIS20240315112719")
-    parser.add_argument("--user", default="cono_erp_ro")
+    parser.add_argument("--user", default="cono_erp_reader")
     parser.add_argument("--driver", default=None,
                         help="ODBC 驱动名；默认自动从已安装驱动里挑")
     parser.add_argument("--encrypt", action="store_true",
