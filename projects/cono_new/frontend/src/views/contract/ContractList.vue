@@ -266,20 +266,52 @@ const monthlyChartOption = computed(() => {
   }
 })
 
+const formatWan = (value) => {
+  const wan = Number(value || 0) / 10000
+  return `${wan.toFixed(1)}万`
+}
+
 const topCustomerChartOption = computed(() => {
   const colors = pickColors(chartData.value.top_customers.length)
   return {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: 20, right: 15, top: 28, bottom: 20, containLabel: true },
-    xAxis: { type: 'value' },
-    yAxis: { type: 'category', data: chartData.value.top_customers.map(i => i.name), axisLabel: { fontSize: 10 } },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params) => {
+        const item = Array.isArray(params) ? params[0] : params
+        if (!item) return ''
+        return `${item.name}<br/>合同额：${money(item.value)} 元（${formatWan(item.value)}）`
+      },
+    },
+    // 金额标签放在柱条末端，横轴刻度不再显示，避免窄卡片里数字互相重叠。
+    grid: { left: 4, right: 56, top: 8, bottom: 4, containLabel: true },
+    xAxis: {
+      type: 'value',
+      axisLabel: { show: false },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: '#eef3f8' } },
+    },
+    yAxis: {
+      type: 'category',
+      data: chartData.value.top_customers.map(i => i.name),
+      axisLabel: { fontSize: 10, width: 92, overflow: 'truncate' },
+    },
     series: [{
       type: 'bar',
       data: chartData.value.top_customers.map((i, idx) => ({
         value: i.value,
         itemStyle: { color: colors[idx % colors.length], borderRadius: [0, 4, 4, 0] }
       })),
-      barMaxWidth: 20,
+      barMaxWidth: 16,
+      label: {
+        show: true,
+        position: 'right',
+        distance: 4,
+        fontSize: 10,
+        color: '#4a5a6a',
+        formatter: (item) => formatWan(item.value),
+      },
     }]
   }
 })
