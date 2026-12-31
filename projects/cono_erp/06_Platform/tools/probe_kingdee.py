@@ -420,9 +420,14 @@ def build_connection_string(server, database, user, password, driver, timeout,
         "PWD=" + odbc_value(password),
         "APP=cono-erp-probe",
     ]
-    # 微软新驱动默认 Encrypt=yes，对着 SQL Server 2008 的自签证书会直接连不上。
-    # Native Client 不认识这些关键字，所以只对新驱动追加。
-    if "native client" not in driver.lower():
+    lowered = driver.lower()
+    if "freetds" in lowered:
+        # FreeTDS 不认 Encrypt/TrustServerCertificate，但需要显式 TDS 版本与端口
+        parts.append("PORT=1433")
+        parts.append("TDS_Version=7.2")
+    elif "native client" not in lowered:
+        # 微软新驱动默认 Encrypt=yes，对着 SQL Server 2008 的自签证书会直接连不上。
+        # Native Client 不认识这些关键字，所以只对新驱动追加。
         parts.append("Encrypt=" + ("yes" if encrypt else "no"))
         parts.append("TrustServerCertificate=yes")
     return ";".join(parts) + ";", timeout

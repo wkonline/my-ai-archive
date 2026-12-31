@@ -126,6 +126,13 @@ class ConnectionStringTest(unittest.TestCase):
         self.assertNotIn("Encrypt=", conn)
         self.assertNotIn("TrustServerCertificate", conn)
 
+    def test_freetds_gets_tds_version_and_port(self):
+        conn, _timeout = probe.build_connection_string(
+            "192.168.1.201", "AIS1", "ro", "pw", "FreeTDS", 15)
+        self.assertIn("TDS_Version=7.2", conn)
+        self.assertIn("PORT=1433", conn)
+        self.assertNotIn("Encrypt=", conn)
+
     def test_password_is_braced(self):
         conn, _timeout = probe.build_connection_string(
             "h", "d", "u", "p;w}d", "ODBC Driver 18 for SQL Server", 15)
