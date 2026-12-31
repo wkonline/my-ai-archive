@@ -10,7 +10,7 @@
 | M1 | 骨架：配置、日志、只读连接自检、健康检查、只读探测脚本、字段映射 | **已完成** |
 | M2 | 同步核心：全量 / 增量 / 重比对 / 幂等 / 重试 | **已完成** |
 | M3 | 调度与命令行入口（`manage.py`） | **已完成** |
-| M4 | 数据 API（`/api/v1/*`）+ 鉴权 | 未开始 |
+| M4 | 数据 API（`/api/v1/*`）+ 鉴权 | **已完成** |
 | M5 | 服务化部署（双 Windows 服务、自启、备份） | 未开始 |
 
 已实现的能力：
@@ -26,7 +26,9 @@
 - 同步核心：全量、增量（rowversion 水位）、无水位实体自动全量重比对、
   幂等 upsert、软删除、失败重试（指数退避）、运行与错误记录
 - 命令行：`init-db` / `sync` / `status` / `serve`
-- 173 个单元测试
+- 数据 API：产品、客户、供应商、仓库、库存、销售订单（含明细）
+- 标准化层：金蝶列名 → 对外字段名，映射来自 `config/mappings/*.yaml`
+- 197 个单元测试
 
 ## 使用
 
@@ -49,6 +51,30 @@ python manage.py status
 # 5. 常驻调度（Windows Service 的入口就是这条）
 python manage.py serve
 ```
+
+## 数据 API
+
+```bash
+uvicorn api.main:app --host 0.0.0.0 --port 8001
+```
+
+除 `/health` 外都要带 `X-API-Key` 头。
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/v1/products` | 产品列表，支持 `search`、`code`、`name`、分页 |
+| `GET /api/v1/products/{source_key}` | 产品详情 |
+| `GET /api/v1/customers` | 客户列表，支持 `search`、`code` |
+| `GET /api/v1/customers/{source_key}` | 客户详情 |
+| `GET /api/v1/suppliers` | 供应商列表 |
+| `GET /api/v1/warehouses` | 仓库列表 |
+| `GET /api/v1/inventory?warehouse=&item=` | 库存，按仓库和产品过滤 |
+| `GET /api/v1/sales-orders` | 销售订单主表 + 明细，支持 `customer`、`date_from`、`date_to` |
+| `GET /api/v1/sales-orders/{source_key}` | 订单详情 |
+
+返回结构统一为 `{items, total, page, page_size}`。
+字段名用映射表的 `target_field`（`code`、`name`、`qty`、`bill_no` 等），
+不带出金蝶原始列名。
 
 同步语义：
 

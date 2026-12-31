@@ -1,22 +1,29 @@
 # -*- coding: utf-8 -*-
-"""ERP API 入口（M1：健康检查）。
+"""ERP API 入口：健康检查 + 标准化数据接口。
 
-数据端点（/api/v1/products 等）在 M4 实现，接口契约见
+网站只调用这里，不接触金蝶表结构。接口契约见
 `05_Platform_Design/03_API契约草案.md`。
 """
 from __future__ import annotations
 
 import datetime
+import ipaddress
 import logging
+import os
+import secrets
+from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 
 from connector.source import SourceDatabase, SourceUnavailable
+from core import query_service
 from core.settings import ConfigError, Settings
+from core.store import TargetStore
 
 logger = logging.getLogger(__name__)
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def _now():
@@ -29,7 +36,7 @@ def check_source(settings):
     database = SourceDatabase(settings.source)
     try:
         environment = database.environment()
-        permissions = database.assert_read_only_login()
+        database.assert_read_only_login()
         check["detail"] = {
             "database": environment.get("database_name"),
             "product_version": environment.get("product_version"),
@@ -42,7 +49,7 @@ def check_source(settings):
         check["status"] = "error"
         check["detail"] = {"message": str(exc)}
         logger.warning("源库不可用：%s", exc)
-    except Exception as exc:  # 只读校验失败
+    except Exception as exc:
         check["status"] = "error"
         check["detail"] = {"message": str(exc), "read_only": False}
         logger.error("源库只读校验失败：%s", exc)
@@ -60,21 +67,12 @@ def check_target(settings):
         check["detail"] = {"message": "未安装 pyodbc"}
         return check
 
-    def value(name):
-        return "{" + str(name).replace("}", "}}") + "}"
-
-    connection_string = ";".join([
-        "DRIVER=" + value(settings.target.driver),
-        "SERVER=" + value(settings.target.server),
-        "DATABASE=" + value(settings.target.database),
-        "UID=" + value(settings.target.user),
-        "PWD=" + value(settings.target.password),
-        "APP=cono-erp-api",
-    ]) + ";"
     try:
-        connection = pyodbc.connect(connection_string,
-                                    timeout=settings.target.timeout_seconds,
-                                    autocommit=True)
+        connection = pyodbc.connect(
+            timeout=settings.target.timeout_seconds, autocommit=True,
+            driver=settings.target.driver, server=settings.target.server,
+            database=settings.target.database, uid=settings.target.user,
+            pwd=settings.target.password, APP="cono-erp-api")
         try:
             cursor = connection.cursor()
             try:
@@ -92,12 +90,64 @@ def check_target(settings):
     return check
 
 
-def create_app(settings=None):
+def _network_allowed(request, allowed):
+    """allowed 为空表示不限制；否则按 CIDR 白名单校验来源地址。"""
+    if not allowed:
+        return True
+    client = request.client.host if request.client else ""
+    try:
+        address = ipaddress.ip_address(client)
+    except ValueError:
+        return False
+    for item in allowed.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            if address in ipaddress.ip_network(item, strict=False):
+                return True
+        except ValueError:
+            logger.warning("网段配置无效：%s", item)
+    return False
+
+
+def create_app(settings=None, store=None):
     app = FastAPI(
         title="CONO ERP Integration API",
         version=VERSION,
         description="金蝶 K3 只读集成平台。数据端点见 /docs。",
     )
+    state = {"store": store}
+
+    def get_store():
+        if state["store"] is None:
+            if settings is None:
+                raise HTTPException(status_code=503, detail="未加载配置")
+            state["store"] = TargetStore(settings.target.url())
+        return state["store"]
+
+    def require_key(x_api_key: Optional[str] = Header(default=None,
+                                                      alias="X-API-Key")):
+        env = settings.api.api_key_env if settings else "CONO_ERP_API_KEY"
+        expected = os.environ.get(env)
+        if not expected:
+            raise HTTPException(status_code=503, detail="服务端未配置 API Key")
+        if not x_api_key or not secrets.compare_digest(x_api_key, expected):
+            raise HTTPException(status_code=401, detail="API Key 无效")
+        return True
+
+    def get_or_404(entity, source_key):
+        try:
+            return query_service.get_object(get_store(), entity, source_key)
+        except query_service.NotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.middleware("http")
+    async def restrict_network(request: Request, call_next):
+        allowed = settings.api.allowed_networks if settings else ""
+        if not _network_allowed(request, allowed):
+            return JSONResponse(status_code=403, content={"detail": "来源地址不在允许网段"})
+        return await call_next(request)
 
     @app.get("/health", tags=["health"], summary="进程存活")
     def health():
@@ -115,6 +165,76 @@ def create_app(settings=None):
         return {"status": status, "version": VERSION, "generated_at": _now(),
                 "checks": checks}
 
+    api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_key)],
+                    tags=["data"])
+
+    @api.get("/products", summary="产品列表")
+    def products(page: int = Query(1, ge=1),
+                 page_size: int = Query(50, ge=1, le=500),
+                 search: Optional[str] = None,
+                 code: Optional[str] = None,
+                 name: Optional[str] = None):
+        return query_service.list_objects(
+            get_store(), "product", page=page, page_size=page_size,
+            filters={"code": code, "name": name}, search=search,
+            search_fields=("code", "name", "model"))
+
+    @api.get("/products/{source_key}", summary="产品详情")
+    def product(source_key: str):
+        return get_or_404("product", source_key)
+
+    @api.get("/customers", summary="客户列表")
+    def customers(page: int = Query(1, ge=1),
+                  page_size: int = Query(50, ge=1, le=500),
+                  search: Optional[str] = None,
+                  code: Optional[str] = None):
+        return query_service.list_objects(
+            get_store(), "customer", page=page, page_size=page_size,
+            filters={"code": code}, search=search,
+            search_fields=("code", "name", "short_name"))
+
+    @api.get("/customers/{source_key}", summary="客户详情")
+    def customer(source_key: str):
+        return get_or_404("customer", source_key)
+
+    @api.get("/suppliers", summary="供应商列表")
+    def suppliers(page: int = Query(1, ge=1),
+                  page_size: int = Query(50, ge=1, le=500),
+                  search: Optional[str] = None):
+        return query_service.list_objects(
+            get_store(), "supplier", page=page, page_size=page_size,
+            search=search, search_fields=("code", "name"))
+
+    @api.get("/warehouses", summary="仓库列表")
+    def warehouses(page: int = Query(1, ge=1),
+                   page_size: int = Query(50, ge=1, le=500)):
+        return query_service.list_objects(
+            get_store(), "warehouse", page=page, page_size=page_size)
+
+    @api.get("/inventory", summary="库存（按仓库、产品过滤）")
+    def inventory(page: int = Query(1, ge=1),
+                  page_size: int = Query(50, ge=1, le=500),
+                  warehouse: Optional[str] = None,
+                  item: Optional[str] = None):
+        return query_service.list_inventory(
+            get_store(), page=page, page_size=page_size,
+            warehouse=warehouse, item=item)
+
+    @api.get("/sales-orders", summary="销售订单（含明细）")
+    def sales_orders(page: int = Query(1, ge=1),
+                     page_size: int = Query(50, ge=1, le=500),
+                     customer: Optional[str] = None,
+                     date_from: Optional[str] = None,
+                     date_to: Optional[str] = None):
+        return query_service.list_sales_orders(
+            get_store(), page=page, page_size=page_size, customer=customer,
+            date_from=date_from, date_to=date_to)
+
+    @api.get("/sales-orders/{source_key}", summary="销售订单详情")
+    def sales_order(source_key: str):
+        return get_or_404("sales_order", source_key)
+
+    app.include_router(api)
     return app
 
 
