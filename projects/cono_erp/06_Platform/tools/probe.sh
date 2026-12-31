@@ -24,14 +24,15 @@ for arg in "$@"; do
     esac
 done
 
-if ! "$PY" -c "import pyodbc" >/dev/null 2>&1; then
-    echo "[提示] 缺少 pyodbc。"
-    echo "  pip 安装：$PY -m pip install pyodbc"
-    echo "  驱动安装（macOS）："
+if ! "$PY" -c "import pyodbc" >/dev/null 2>&1 \
+   && ! "$PY" -c "import pymssql" >/dev/null 2>&1; then
+    echo "[提示] 缺少数据库驱动。推荐直接用 pymssql（自带驱动，不需要 brew）："
+    echo "    $PY -m pip install pymssql"
+    echo ""
+    echo "  或者用 pyodbc + 微软 ODBC 驱动（需要能访问 GitHub 装 brew tap）："
+    echo "    $PY -m pip install pyodbc"
     echo "    brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release"
-    echo "    brew install microsoft/mssql-release/msodbcsql17 unixodbc"
-    echo "  驱动安装（Ubuntu/Debian）：msodbcsql17 + unixodbc-dev"
-    echo "  装好后重跑本脚本；驱动名默认按平台选，无需手填。"
+    echo "    ACCEPT_EULA=Y brew install microsoft/mssql-release/msodbcsql17 unixodbc"
     exit 3
 fi
 

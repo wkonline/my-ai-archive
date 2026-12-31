@@ -433,43 +433,121 @@ def build_connection_string(server, database, user, password, driver, timeout,
     return ";".join(parts) + ";", timeout
 
 
-def connect(args, password):
+class Connection(object):
+    """统一 pyodbc 与 pymssql 的差异。"""
+
+    def __init__(self, raw, backend):
+        self.raw = raw
+        self.backend = backend
+
+    def cursor(self):
+        return self.raw.cursor()
+
+    def close(self):
+        self.raw.close()
+
+
+BACKENDS = ("auto", "pyodbc", "pymssql")
+
+
+def installed_backends():
+    """返回可用的后端：{'pyodbc': True/False, 'pymssql': ...}"""
+    result = {}
+    for name in ("pyodbc", "pymssql"):
+        try:
+            __import__(name)
+            result[name] = True
+        except ImportError:
+            result[name] = False
+    return result
+
+
+def pyodbc_drivers():
+    """本机已安装的 ODBC 驱动；导入失败或没有驱动时返回空列表。"""
     try:
         import pyodbc
-    except ImportError:
-        sys.stderr.write(
-            "缺少 pyodbc。请先执行：pip install pyodbc\n"
-            "Windows 上还需安装 SQL Server ODBC 驱动（Native Client 10.0 或 ODBC Driver 17）。\n")
-        raise SystemExit(3)
-
-    try:
-        installed = list(pyodbc.drivers())
+        return list(pyodbc.drivers())
     except Exception:
-        installed = []
-    driver = resolve_driver(args.driver, available=installed)
-    args.driver = driver
-    if not installed:
-        sys.stderr.write("系统里没有可用的 ODBC 驱动。\n%s\n" % driver_hint())
-        raise SystemExit(3)
+        return []
 
-    conn_str, timeout = build_connection_string(
-        args.server, args.database, args.user, password, driver, args.timeout,
-        encrypt=args.encrypt)
+
+def choose_backend(requested, available=None, driver_lister=None):
+    """auto：有 pyodbc 且系统装了 ODBC 驱动就用它，否则退回 pymssql。
+
+    pymssql 自带 FreeTDS，不需要系统 ODBC 驱动，
+    适合无法访问 GitHub、装不了 msodbcsql 的机器。
+    """
+    available = available or installed_backends()
+    if requested and requested != "auto":
+        if not available.get(requested):
+            raise RuntimeError("未安装 %s：pip install %s" % (requested, requested))
+        return requested
+    if available.get("pyodbc"):
+        lister = driver_lister or pyodbc_drivers
+        if lister():
+            return "pyodbc"
+    if available.get("pymssql"):
+        return "pymssql"
+    if available.get("pyodbc"):
+        return "pyodbc"
+    raise RuntimeError(
+        "既没有可用的 pyodbc ODBC 驱动，也没有 pymssql。\n"
+        "最省事：pip install pymssql（自带驱动，无需 brew）\n"
+        + driver_hint())
+
+
+def adapt_placeholders(sql, backend):
+    """pymssql 用 %s 占位符，pyodbc 用 ?。"""
+    if backend == "pymssql":
+        return sql.replace("?", "%s")
+    return sql
+
+
+def connect(args, password):
+    backend = choose_backend(args.backend)
+    args.backend = backend
+
+    if backend == "pyodbc":
+        import pyodbc
+        installed = pyodbc_drivers()
+        driver = resolve_driver(args.driver, available=installed)
+        args.driver = driver
+        if not installed:
+            sys.stderr.write("系统里没有可用的 ODBC 驱动。\n%s\n" % driver_hint())
+            raise SystemExit(3)
+        conn_str, timeout = build_connection_string(
+            args.server, args.database, args.user, password, driver, args.timeout,
+            encrypt=args.encrypt)
+        try:
+            raw = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+        except Exception as exc:
+            sys.stderr.write("连接失败：%s\n驱动：%s\n" % (exc, driver))
+            sys.stderr.write("已安装的驱动：%s\n" % (", ".join(installed) or "无"))
+            sys.stderr.write("%s\n" % driver_hint())
+            sys.stderr.write("提示：装不了驱动时改用 pymssql：pip install pymssql，"
+                             "然后加 --backend pymssql\n")
+            raise SystemExit(2)
+        raw.timeout = timeout
+        return Connection(raw, backend)
+
+    import pymssql
     try:
-        conn = pyodbc.connect(conn_str, timeout=timeout, autocommit=True)
+        raw = pymssql.connect(server=args.server, port=1433, user=args.user,
+                              password=password, database=args.database,
+                              timeout=args.timeout, login_timeout=args.timeout,
+                              appname="cono-erp-probe", charset="UTF-8")
     except Exception as exc:
-        sys.stderr.write("连接失败：%s\n驱动：%s\n" % (exc, driver))
-        sys.stderr.write("已安装的驱动：%s\n" % (", ".join(installed) or "无"))
-        sys.stderr.write("%s\n" % driver_hint())
+        sys.stderr.write("连接失败（pymssql）：%s\n" % exc)
+        sys.stderr.write("检查：服务器 %s:1433 是否可达、账号密码是否正确、"
+                         "数据库 %s 是否存在。\n" % (args.server, args.database))
         raise SystemExit(2)
-    conn.timeout = timeout
-    return conn
+    return Connection(raw, backend)
 
 
 def fetch(conn, sql, params=()):
     cursor = conn.cursor()
     try:
-        cursor.execute(sql, *params)
+        cursor.execute(adapt_placeholders(sql, conn.backend), *params)
         names = [d[0] for d in cursor.description]
         return [dict(zip(names, row)) for row in cursor.fetchall()]
     finally:
@@ -781,6 +859,9 @@ def parse_args(argv):
                         help="强制加密连接（默认关闭，兼容 SQL Server 2008 自签证书）")
     parser.add_argument("--list-drivers", action="store_true",
                         help="列出本机已安装的 ODBC 驱动后退出")
+    parser.add_argument("--backend", default="auto", choices=list(BACKENDS),
+                        help="连接后端：auto（默认）| pyodbc | pymssql。"
+                             "装不了 ODBC 驱动时用 pymssql")
     parser.add_argument("--allow-admin", action="store_true",
                         help="允许用 db_owner/sysadmin 账号执行本次探测（仅探测用，"
                              "报告会标注账号不合规）")
@@ -812,16 +893,23 @@ def main(argv=None):
             return 1
 
     if args.list_drivers:
-        try:
-            import pyodbc
-        except ImportError:
-            print("缺少 pyodbc：python3 -m pip install pyodbc")
-            return 3
-        drivers = list(pyodbc.drivers())
-        print("已安装的 ODBC 驱动：")
+        available = installed_backends()
+        print("可用后端：")
+        for name in ("pyodbc", "pymssql"):
+            print("  %-8s %s" % (name, "已安装" if available.get(name) else "未安装"))
+        drivers = pyodbc_drivers() if available.get("pyodbc") else []
+        print("\n已安装的 ODBC 驱动：")
         for name in drivers:
             print("  - %s" % name)
-        print("\n将自动选用：%s" % resolve_driver(args.driver, available=drivers))
+        if not drivers:
+            print("  （无）")
+        try:
+            print("\n将自动选用后端：%s" % choose_backend(args.backend, available))
+        except RuntimeError as exc:
+            print("\n%s" % exc)
+            return 3
+        if drivers:
+            print("将自动选用驱动：%s" % resolve_driver(args.driver, available=drivers))
         return 0
 
     if args.dry_run:

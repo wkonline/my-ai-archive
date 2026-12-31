@@ -111,6 +111,42 @@ class DriverDefaultTest(unittest.TestCase):
                          "ODBC Driver 17 for SQL Server")
 
 
+class BackendTest(unittest.TestCase):
+
+    def test_explicit_backend_honoured(self):
+        available = {"pyodbc": True, "pymssql": True}
+        self.assertEqual(probe.choose_backend("pymssql", available), "pymssql")
+
+    def test_missing_backend_raises(self):
+        with self.assertRaises(RuntimeError):
+            probe.choose_backend("pymssql", {"pyodbc": True, "pymssql": False})
+
+    def test_auto_falls_back_to_pymssql_without_odbc_driver(self):
+        # pyodbc 装了但系统没有 ODBC 驱动（macOS 装不上 msodbcsql 的情形）
+        available = {"pyodbc": True, "pymssql": True}
+        self.assertEqual(
+            probe.choose_backend("auto", available, driver_lister=lambda: []),
+            "pymssql")
+
+    def test_auto_prefers_pyodbc_when_driver_present(self):
+        available = {"pyodbc": True, "pymssql": True}
+        self.assertEqual(
+            probe.choose_backend("auto", available,
+                                 driver_lister=lambda: ["ODBC Driver 17 for SQL Server"]),
+            "pyodbc")
+
+    def test_auto_with_nothing_available_raises_with_hint(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            probe.choose_backend("auto", {"pyodbc": False, "pymssql": False})
+        self.assertIn("pymssql", str(ctx.exception))
+
+    def test_placeholders_adapted_for_pymssql(self):
+        sql = "SELECT 1 WHERE a = ? AND b = ?"
+        self.assertEqual(probe.adapt_placeholders(sql, "pymssql"),
+                         "SELECT 1 WHERE a = %s AND b = %s")
+        self.assertEqual(probe.adapt_placeholders(sql, "pyodbc"), sql)
+
+
 class ConnectionStringTest(unittest.TestCase):
 
     def test_new_driver_disables_encryption_for_old_servers(self):

@@ -71,16 +71,24 @@ cd tools
 ./probe.sh                  # 真跑，提示输入只读账号密码
 ```
 
-真跑前要先装驱动（一次性）：
+真跑前要先装驱动，两种方式，推荐第一种：
 
 ```bash
-brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
-brew install microsoft/mssql-release/msodbcsql17 unixodbc
+# 方式一：pymssql —— 自带 FreeTDS，不需要 brew，不需要 ODBC 驱动
+python3 -m pip install pymssql
+
+# 方式二：pyodbc + 微软 ODBC 驱动（需要能访问 GitHub 装 brew tap）
 python3 -m pip install pyodbc
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+ACCEPT_EULA=Y brew install microsoft/mssql-release/msodbcsql17 unixodbc
 ```
 
-Apple Silicon 装不上 msodbcsql17 时，改用 FreeTDS：`brew install freetds`，
-然后 `./probe.sh --driver FreeTDS`。
+`--backend auto`（默认）会自动选：装了 ODBC 驱动就用 pyodbc，否则退回 pymssql。
+也可以显式指定 `--backend pymssql`。国内网络访问不了 github.com 时，
+`brew tap` 会失败，直接用方式一即可。
+
+pyodbc 装不上 msodbcsql17 时还有 FreeTDS 兜底：`brew install freetds`，
+然后 `./probe.sh --driver FreeTDS`（连接串会自动补 `TDS_Version=7.2`）。
 
 装完先确认驱动被认到：
 
