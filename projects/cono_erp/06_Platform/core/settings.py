@@ -166,7 +166,7 @@ class Settings:
 
         log_dir = _get(parser, "logging", "directory", "logs")
         if not os.path.isabs(log_dir):
-            log_dir = os.path.join(os.path.dirname(path), "..", log_dir)
+            log_dir = os.path.join(_base_dir(path), log_dir)
         log_dir = os.path.normpath(log_dir)
         log = LogSettings(
             directory=log_dir,
@@ -175,6 +175,17 @@ class Settings:
         )
 
         return cls(source=source, target=target, api=api, logging=log, config_path=path)
+
+
+def _base_dir(path):
+    """配置文件所在目录；如果它在 config/ 下，就用上一级（项目根）。
+
+    --config 可以指向任意位置，不能假设一定在 <root>/config/ 里。
+    """
+    base = os.path.dirname(os.path.abspath(path))
+    if os.path.basename(base).lower() == "config":
+        return os.path.dirname(base)
+    return base
 
 
 def _get(parser, section, option, default=None):

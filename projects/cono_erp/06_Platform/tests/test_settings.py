@@ -75,6 +75,24 @@ class SettingsTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             Settings.load(self.path)
 
+    def test_log_dir_next_to_config_outside_project(self):
+        # --config 指向别处时，日志放在配置文件旁边，不要跑到盘根
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "cono.ini")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(CONFIG % {"user": "u"})
+            settings = Settings.load(path)
+            self.assertEqual(settings.logging.directory, os.path.join(tmp, "logs"))
+
+    def test_log_dir_under_config_dir_uses_project_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.mkdir(os.path.join(tmp, "config"))
+            path = os.path.join(tmp, "config", "config.ini")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(CONFIG % {"user": "u"})
+            settings = Settings.load(path)
+            self.assertEqual(settings.logging.directory, os.path.join(tmp, "logs"))
+
     def test_cors_origins_default_empty(self):
         self.write()
         self.assertEqual(Settings.load(self.path).api.cors_origins, "")
