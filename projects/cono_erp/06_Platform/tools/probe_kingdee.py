@@ -692,6 +692,8 @@ def supports_offset_fetch(product_version, compatibility_level):
 
 # ---------------------------------------------------------------- 元数据降级
 
+PROBE_VERSION = "2026-12-31.4"
+
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -959,6 +961,7 @@ def render_markdown(result, env, perms, generated_at, args):
     add = lines.append
     add("# 金蝶账套只读探测报告")
     add("")
+    add("- 探测脚本版本：`%s`" % PROBE_VERSION)
     add("- 生成时间：%s" % generated_at)
     driver = getattr(args, "driver", None)
     backend = getattr(args, "backend", None)
@@ -1383,6 +1386,8 @@ def main(argv=None):
         print("# 自检模式：以下为示例报告（合成数据，未连接数据库）\n")
         print(markdown)
         return 0
+
+    sys.stderr.write("探测脚本版本 %s\n" % PROBE_VERSION)
 
     password = read_password(args)
     if password is None:
